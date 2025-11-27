@@ -51,6 +51,11 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
   try {
     const supabase = await createClient();
 
+    // Vérifier l'utilisateur connecté
+    const { data: { user } } = await supabase.auth.getUser();
+    console.log('[getEleveById] User:', user?.email || 'Non connecté');
+    console.log('[getEleveById] ID recherché:', id);
+
     const { data, error } = await supabase
       .from('eleves')
       .select(`
@@ -60,12 +65,20 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
       .eq('id', id)
       .single();
 
+    console.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
+
     if (error) {
+      console.error('[getEleveById] Erreur Supabase:', error);
       return { success: false, error: error.message };
+    }
+
+    if (!data) {
+      return { success: false, error: 'Élève non trouvé' };
     }
 
     return { success: true, data: data as Eleve };
   } catch (error) {
+    console.error('[getEleveById] Exception:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération de l\'élève',

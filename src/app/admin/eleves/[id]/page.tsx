@@ -7,8 +7,9 @@ import { getEleveById } from '@/lib/actions/eleves';
 import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
 
-export default async function EleveDetailPage({ params }: { params: { id: string } }) {
-  const result = await getEleveById(params.id);
+export default async function EleveDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const result = await getEleveById(id);
 
   if (!result.success || !result.data) {
     notFound();

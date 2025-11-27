@@ -69,7 +69,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 py-4">
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-md text-sm">
           {error}
@@ -77,8 +77,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       )}
 
       {/* Identité Élève */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold border-b pb-2">Identité de l'Élève</h3>
+      <div className="space-y-4 bg-gray-50 p-4 rounded-lg">
+        <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-300 pb-2">Identité de l'Élève</h3>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -127,8 +127,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       </div>
 
       {/* Tuteur Légal */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold border-b pb-2">Tuteur Légal</h3>
+      <div className="space-y-4 bg-blue-50 p-4 rounded-lg">
+        <h3 className="text-lg font-semibold text-gray-900 border-b border-blue-300 pb-2">Tuteur Légal</h3>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -182,8 +182,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       </div>
 
       {/* Situation Familiale */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold border-b pb-2">Situation Familiale</h3>
+      <div className="space-y-4 bg-green-50 p-4 rounded-lg">
+        <h3 className="text-lg font-semibold text-gray-900 border-b border-green-300 pb-2">Situation Familiale</h3>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -219,8 +219,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       </div>
 
       {/* Informations Spécifiques */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold border-b pb-2">Informations Spécifiques</h3>
+      <div className="space-y-4 bg-yellow-50 p-4 rounded-lg">
+        <h3 className="text-lg font-semibold text-gray-900 border-b border-yellow-300 pb-2">Informations Spécifiques</h3>
 
         <div className="space-y-2">
           <Label htmlFor="handicap">Handicap ou Besoins Spéciaux</Label>
@@ -260,8 +260,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       </div>
 
       {/* Inscription */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold border-b pb-2">Inscription</h3>
+      <div className="space-y-4 bg-purple-50 p-4 rounded-lg">
+        <h3 className="text-lg font-semibold text-gray-900 border-b border-purple-300 pb-2">Inscription</h3>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -308,11 +308,11 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-end space-x-4 pt-4 border-t">
-        <Button type="button" variant="outline" onClick={() => onSuccess?.()} disabled={isPending}>
+      <div className="flex items-center justify-end space-x-4 pt-6 border-t-2 border-gray-200 mt-6 bg-white sticky bottom-0">
+        <Button type="button" variant="outline" onClick={() => onSuccess?.()} disabled={isPending} className="px-6">
           Annuler
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending} className="px-6 bg-blue-600 hover:bg-blue-700">
           {isPending ? 'Enregistrement...' : eleve ? 'Mettre à jour' : 'Créer l\'élève'}
         </Button>
       </div>

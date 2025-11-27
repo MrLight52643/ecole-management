@@ -15,11 +15,13 @@ export function CreateEleveButton() {
           + Ajouter un Élève
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Nouvel Élève</DialogTitle>
+      <DialogContent className="max-w-5xl max-h-[85vh] overflow-hidden flex flex-col">
+        <DialogHeader className="pb-4 border-b">
+          <DialogTitle className="text-2xl">Nouvel Élève</DialogTitle>
         </DialogHeader>
-        <EleveForm onSuccess={() => setOpen(false)} />
+        <div className="overflow-y-auto flex-1 pr-2">
+          <EleveForm onSuccess={() => setOpen(false)} />
+        </div>
       </DialogContent>
     </Dialog>
   );
