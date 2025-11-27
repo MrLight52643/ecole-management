@@ -166,3 +166,103 @@ export async function requireAuth() {
     redirect('/login');
   }
 }
+
+/**
+ * Helper: Récupérer le rôle de l'utilisateur actuel
+ */
+export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'parent' | null> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return null;
+
+    const { data: account, error } = await supabase
+      .from('professeur_accounts')
+      .select('role')
+      .eq('user_id', user.id)
+      .eq('actif', true)
+      .single();
+
+    if (error) {
+      console.error('Erreur getCurrentUserRole:', error);
+      return null;
+    }
+
+    return (account?.role as 'admin' | 'professeur' | 'parent') ?? null;
+
+  } catch (error) {
+    console.error('Erreur getCurrentUserRole:', error);
+    return null;
+  }
+}
+
+/**
+ * Helper: Vérifier et exiger un rôle spécifique
+ */
+export async function requireRole(allowedRoles: Array<'admin' | 'professeur' | 'parent'>): Promise<'admin' | 'professeur' | 'parent'> {
+  const role = await getCurrentUserRole();
+
+  if (!role || !allowedRoles.includes(role)) {
+    redirect('/login');
+  }
+
+  return role;
+}
+
+/**
+ * Type pour le compte avec professeur inclus
+ */
+export type ProfesseurAccount = {
+  id: string;
+  user_id: string;
+  professeur_id: string;
+  role: string;
+  actif: boolean;
+  created_at: string;
+  updated_at: string;
+  professeur: {
+    id: string;
+    nom: string;
+    prenom: string;
+    email: string;
+    telephone: string | null;
+    actif: boolean;
+    created_at: string;
+    updated_at: string;
+  };
+};
+
+/**
+ * Helper: Récupérer les informations complètes du compte
+ */
+export async function getCurrentAccount(): Promise<ProfesseurAccount | null> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return null;
+
+    const { data: account, error } = await supabase
+      .from('professeur_accounts')
+      .select(`
+        *,
+        professeur:professeurs(*)
+      `)
+      .eq('user_id', user.id)
+      .eq('actif', true)
+      .single();
+
+    if (error) {
+      console.error('Erreur getCurrentAccount:', error);
+      return null;
+    }
+
+    // Cast avec assertion - Supabase retourne le bon type mais TypeScript ne le voit pas
+    return account as unknown as ProfesseurAccount;
+
+  } catch (error) {
+    console.error('Erreur getCurrentAccount:', error);
+    return null;
+  }
+}
