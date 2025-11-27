@@ -1,0 +1,111 @@
+import { z } from 'zod';
+
+/**
+ * Schéma de validation pour un élève
+ * Tous les champs correspondent à la table `eleves` dans Supabase
+ */
+export const eleveSchema = z.object({
+  // Identité élève
+  nom: z.string()
+    .min(2, 'Le nom doit contenir au moins 2 caractères')
+    .max(100, 'Le nom ne peut pas dépasser 100 caractères'),
+
+  prenom: z.string()
+    .min(2, 'Le prénom doit contenir au moins 2 caractères')
+    .max(100, 'Le prénom ne peut pas dépasser 100 caractères'),
+
+  date_naissance: z.string()
+    .refine((date) => {
+      const parsed = new Date(date);
+      return !isNaN(parsed.getTime());
+    }, 'Date de naissance invalide'),
+
+  lieu_naissance: z.string().max(255, 'Le lieu de naissance ne peut pas dépasser 255 caractères').nullable(),
+
+  sexe: z.enum(['M', 'F'], { message: 'Veuillez sélectionner un sexe' }),
+
+  // Tuteur légal
+  nom_tuteur: z.string()
+    .min(2, 'Le nom du tuteur doit contenir au moins 2 caractères')
+    .max(100, 'Le nom du tuteur ne peut pas dépasser 100 caractères'),
+
+  prenom_tuteur: z.string()
+    .min(2, 'Le prénom du tuteur doit contenir au moins 2 caractères')
+    .max(100, 'Le prénom du tuteur ne peut pas dépasser 100 caractères'),
+
+  telephone_tuteur: z.string()
+    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
+
+  telephone_tuteur_2: z.string().regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide').nullable().or(z.literal('')),
+
+  email_tuteur: z.string().email('Email invalide').nullable().or(z.literal('')),
+
+  adresse: z.string()
+    .min(5, 'L\'adresse doit contenir au moins 5 caractères')
+    .max(500, 'L\'adresse ne peut pas dépasser 500 caractères'),
+
+  code_postal: z.string().regex(/^\d{5}$/, 'Code postal invalide (5 chiffres)').nullable().or(z.literal('')),
+
+  ville: z.string().min(2, 'La ville doit contenir au moins 2 caractères').max(100, 'La ville ne peut pas dépasser 100 caractères').nullable().or(z.literal('')),
+
+  // Situation familiale
+  situation_parents: z.enum(['Mariés', 'Divorcés', 'Veuf/Veuve', 'Autre'], { message: 'Veuillez sélectionner une situation' }).nullable(),
+
+  nombre_freres_soeurs: z.number()
+    .int('Le nombre doit être un entier')
+    .min(0, 'Le nombre ne peut pas être négatif')
+    .max(20, 'Nombre maximum: 20'),
+
+  // Informations spécifiques
+  handicap: z.string().max(500, 'La description ne peut pas dépasser 500 caractères').nullable().or(z.literal('')),
+
+  allergies: z.string().max(500, 'La description ne peut pas dépasser 500 caractères').nullable().or(z.literal('')),
+
+  autorisation_sortie: z.boolean(),
+
+  autorisation_photo: z.boolean(),
+
+  // Formule inscription
+  formule_inscription: z.enum(['Coran Homme', 'Coran Femme', 'Coran Enfant', 'Arabe'], { message: 'Veuillez sélectionner une formule' }),
+
+  // Affectation classe
+  classe_id: z.string().uuid('ID de classe invalide').nullable(),
+
+  // Statut
+  actif: z.boolean(),
+});
+
+/**
+ * Type TypeScript inféré du schéma
+ */
+export type EleveFormData = z.infer<typeof eleveSchema>;
+
+/**
+ * Schéma pour la création (tous les champs requis sauf optionnels)
+ */
+export const createEleveSchema = eleveSchema;
+
+/**
+ * Schéma pour la mise à jour (tous les champs optionnels)
+ */
+export const updateEleveSchema = eleveSchema.partial();
+
+/**
+ * Valeurs par défaut pour le formulaire
+ */
+export const eleveDefaultValues: Partial<EleveFormData> = {
+  sexe: 'M',
+  nombre_freres_soeurs: 0,
+  autorisation_sortie: false,
+  autorisation_photo: false,
+  actif: true,
+  classe_id: null,
+  lieu_naissance: null,
+  telephone_tuteur_2: null,
+  email_tuteur: null,
+  code_postal: null,
+  ville: null,
+  situation_parents: null,
+  handicap: null,
+  allergies: null,
+};

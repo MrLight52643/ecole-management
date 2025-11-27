@@ -1,0 +1,329 @@
+import { notFound } from 'next/navigation';
+import { getInscriptionById } from '@/lib/actions/inscriptions';
+import { generateWhatsAppLink } from '@/lib/utils/whatsapp';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { ArrowLeft, MessageCircle } from 'lucide-react';
+import Link from 'next/link';
+import { InscriptionActions } from '../inscription-actions';
+
+const STATUT_COLORS = {
+  en_attente: 'bg-orange-100 text-orange-800 border-orange-300',
+  contacte: 'bg-blue-100 text-blue-800 border-blue-300',
+  rdv_fixe: 'bg-purple-100 text-purple-800 border-purple-300',
+  valide: 'bg-green-100 text-green-800 border-green-300',
+  refuse: 'bg-red-100 text-red-800 border-red-300',
+};
+
+const STATUT_LABELS = {
+  en_attente: 'En attente',
+  contacte: 'Contactée',
+  rdv_fixe: 'RDV fixé',
+  valide: 'Validée',
+  refuse: 'Refusée',
+};
+
+const FORMULE_COLORS = {
+  'Coran Homme': 'bg-blue-100 text-blue-800',
+  'Coran Femme': 'bg-pink-100 text-pink-800',
+  'Coran Enfant': 'bg-green-100 text-green-800',
+  'Arabe': 'bg-orange-100 text-orange-800',
+};
+
+export default async function InscriptionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const result = await getInscriptionById(id);
+
+  if (!result.success || !result.data) {
+    notFound();
+  }
+
+  const inscription = result.data;
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  const formatDateTime = (dateStr: string | null) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const whatsappMessage = `Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`;
+
+  const whatsappLink = generateWhatsAppLink(inscription.telephone_tuteur, whatsappMessage);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/admin/inscriptions">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Retour
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              {inscription.prenom} {inscription.nom}
+            </h1>
+            <div className="mt-2 flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className={
+                  STATUT_COLORS[inscription.statut as keyof typeof STATUT_COLORS]
+                }
+              >
+                {STATUT_LABELS[inscription.statut as keyof typeof STATUT_LABELS]}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={
+                  FORMULE_COLORS[
+                    inscription.formule_inscription as keyof typeof FORMULE_COLORS
+                  ]
+                }
+              >
+                {inscription.formule_inscription}
+              </Badge>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
+            <Button variant="outline">
+              <MessageCircle className="mr-2 h-4 w-4 text-green-600" />
+              WhatsApp
+            </Button>
+          </a>
+          <InscriptionActions inscription={inscription} />
+        </div>
+      </div>
+
+      {/* Informations */}
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* Identité de l'élève */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Identité de l&apos;élève</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Nom complet</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.prenom} {inscription.nom}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Date de naissance</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {formatDate(inscription.date_naissance)}
+              </dd>
+            </div>
+            {inscription.lieu_naissance && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Lieu de naissance</dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {inscription.lieu_naissance}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Sexe</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.sexe === 'M' ? 'Masculin' : 'Féminin'}
+              </dd>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Tuteur légal */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Tuteur légal</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Nom complet</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.prenom_tuteur} {inscription.nom_tuteur}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Téléphone principal</dt>
+              <dd className="mt-1 font-mono text-sm text-gray-900">
+                {inscription.telephone_tuteur}
+              </dd>
+            </div>
+            {inscription.telephone_tuteur_2 && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">
+                  Téléphone secondaire
+                </dt>
+                <dd className="mt-1 font-mono text-sm text-gray-900">
+                  {inscription.telephone_tuteur_2}
+                </dd>
+              </div>
+            )}
+            {inscription.email_tuteur && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Email</dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {inscription.email_tuteur}
+                </dd>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Adresse */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Adresse</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Adresse complète</dt>
+              <dd className="mt-1 text-sm text-gray-900">{inscription.adresse}</dd>
+            </div>
+            {(inscription.code_postal || inscription.ville) && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">
+                  Code postal et ville
+                </dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {inscription.code_postal} {inscription.ville}
+                </dd>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Situation familiale */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Situation familiale</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {inscription.situation_parents && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">
+                  Situation des parents
+                </dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {inscription.situation_parents}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-sm font-medium text-gray-500">
+                Nombre de frères et sœurs
+              </dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.nombre_freres_soeurs}
+              </dd>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Informations spécifiques */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Informations spécifiques</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <dt className="text-sm font-medium text-gray-500">
+                Handicap ou besoins spéciaux
+              </dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.handicap || 'Aucun'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Allergies</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {inscription.allergies || 'Aucune'}
+              </dd>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <div
+                  className={`h-3 w-3 rounded-full ${
+                    inscription.autorisation_sortie ? 'bg-green-500' : 'bg-gray-300'
+                  }`}
+                />
+                <span className="text-sm text-gray-700">Autorisation de sortie</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div
+                  className={`h-3 w-3 rounded-full ${
+                    inscription.autorisation_photo ? 'bg-green-500' : 'bg-gray-300'
+                  }`}
+                />
+                <span className="text-sm text-gray-700">Autorisation de photos</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Suivi de l'inscription */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Suivi de l&apos;inscription</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <dt className="text-sm font-medium text-gray-500">Date de demande</dt>
+              <dd className="mt-1 text-sm text-gray-900">
+                {formatDate(inscription.created_at)}
+              </dd>
+            </div>
+            {inscription.date_rdv && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Date du RDV</dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {formatDateTime(inscription.date_rdv)}
+                </dd>
+              </div>
+            )}
+            {inscription.notes_admin && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Notes admin</dt>
+                <dd className="mt-1 text-sm text-gray-900">
+                  {inscription.notes_admin}
+                </dd>
+              </div>
+            )}
+            {inscription.raison_refus && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Raison du refus</dt>
+                <dd className="mt-1 text-sm text-red-600">
+                  {inscription.raison_refus}
+                </dd>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

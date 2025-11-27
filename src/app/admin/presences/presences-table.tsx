@@ -1,0 +1,146 @@
+'use client';
+
+import { useState } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search, CheckCircle, XCircle, Clock } from 'lucide-react';
+import type { Presence } from '@/lib/actions/presences';
+import { JustifierAbsenceButton } from './justifier-absence-button';
+
+interface PresencesTableProps {
+  presences: Presence[];
+}
+
+export function PresencesTable({ presences }: PresencesTableProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Filtrer les présences selon la recherche
+  const filteredPresences = presences.filter((presence) => {
+    const nomComplet = `${presence.eleve?.prenom || ''} ${presence.eleve?.nom || ''}`.toLowerCase();
+    const classe = presence.eleve?.classe?.nom?.toLowerCase() || '';
+    return (
+      nomComplet.includes(searchQuery.toLowerCase()) ||
+      classe.includes(searchQuery.toLowerCase())
+    );
+  });
+
+  const getStatutBadge = (statut: string) => {
+    switch (statut) {
+      case 'present':
+        return (
+          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+            <CheckCircle className="h-3 w-3 mr-1" />
+            Présent
+          </Badge>
+        );
+      case 'absent':
+        return (
+          <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+            <XCircle className="h-3 w-3 mr-1" />
+            Absent
+          </Badge>
+        );
+      case 'retard':
+        return (
+          <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+            <Clock className="h-3 w-3 mr-1" />
+            Retard
+          </Badge>
+        );
+      default:
+        return <Badge>{statut}</Badge>;
+    }
+  };
+
+  if (presences.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-muted-foreground">Aucune présence enregistrée pour aujourd'hui</p>
+        <p className="text-sm text-muted-foreground mt-2">
+          Les présences seront affichées ici une fois qu'elles auront été enregistrées
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Barre de recherche */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Rechercher un élève ou une classe..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      {/* Tableau */}
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Élève</TableHead>
+              <TableHead>Classe</TableHead>
+              <TableHead>Statut</TableHead>
+              <TableHead>Justifié</TableHead>
+              <TableHead>Motif</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredPresences.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-muted-foreground">
+                  Aucun résultat trouvé
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredPresences.map((presence) => (
+                <TableRow key={presence.id}>
+                  <TableCell className="font-medium">
+                    {presence.eleve?.prenom} {presence.eleve?.nom}
+                  </TableCell>
+                  <TableCell>{presence.eleve?.classe?.nom || 'Non affecté'}</TableCell>
+                  <TableCell>{getStatutBadge(presence.statut)}</TableCell>
+                  <TableCell>
+                    {presence.statut === 'absent' && (
+                      presence.justifie ? (
+                        <Badge variant="outline" className="bg-green-50">
+                          ✓ Justifié
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-red-50">
+                          ✗ Non justifié
+                        </Badge>
+                      )
+                    )}
+                    {presence.statut !== 'absent' && <span className="text-muted-foreground">-</span>}
+                  </TableCell>
+                  <TableCell>
+                    {presence.motif_justification || (
+                      <span className="text-muted-foreground text-sm">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {presence.statut === 'absent' && !presence.justifie && (
+                      <JustifierAbsenceButton presenceId={presence.id} eleveNom={`${presence.eleve?.prenom} ${presence.eleve?.nom}`} />
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Total */}
+      <p className="text-sm text-muted-foreground">
+        {filteredPresences.length} résultat{filteredPresences.length > 1 ? 's' : ''} sur {presences.length} présence{presences.length > 1 ? 's' : ''}
+      </p>
+    </div>
+  );
+}
