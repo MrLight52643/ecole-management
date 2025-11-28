@@ -7,7 +7,12 @@ import { AlertesSection } from './alertes-section';
 import { Users, GraduationCap, BookOpen, FileText, TrendingUp, TrendingDown, Clock } from 'lucide-react';
 
 export default async function DashboardPage() {
+  const pageStart = Date.now();
+  console.log('📄 [DASHBOARD PAGE] START');
+
   // Récupérer toutes les données en parallèle
+  console.log('🔄 [DASHBOARD PAGE] Fetching all data in parallel...');
+  const promiseStart = Date.now();
   const [statsResult, evolutionResult, absencesResult, formulesResult, alertesResult] = await Promise.all([
     getDashboardStats(),
     getPresencesEvolution(),
@@ -15,12 +20,15 @@ export default async function DashboardPage() {
     getRepartitionFormules(),
     getAlertes(),
   ]);
+  console.log(`⏱️  [DASHBOARD PAGE] Promise.all took ${Date.now() - promiseStart}ms`);
 
   const stats = statsResult.data;
   const evolution = evolutionResult.data || [];
   const absences = absencesResult.data || [];
   const formules = formulesResult.data || [];
   const alertes = alertesResult.data || [];
+
+  console.log(`✅ [DASHBOARD PAGE] DONE in ${Date.now() - pageStart}ms`);
 
   return (
     <div className="space-y-6">

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { login } from '@/lib/auth/actions';
+import { login, getCurrentUserRole } from '@/lib/auth/actions';
 
 export function LoginForm() {
   const router = useRouter();
@@ -18,14 +18,48 @@ export function LoginForm() {
     e.preventDefault();
     setError(null);
 
+    console.log('🔐 [LOGIN FORM] Starting login...');
+    const formStart = Date.now();
+
     startTransition(async () => {
+      console.log('🔐 [LOGIN FORM] Calling login action...');
+      const loginStart = Date.now();
       const result = await login(email, password);
+      console.log(`⏱️  [LOGIN FORM] login() took ${Date.now() - loginStart}ms`);
 
       if (result.success) {
-        // Rediriger vers le dashboard
-        router.push('/admin/dashboard');
-        router.refresh();
+        console.log('✅ [LOGIN FORM] Login successful, getting role...');
+
+        // Récupérer le rôle et rediriger intelligemment
+        const roleStart = Date.now();
+        const role = await getCurrentUserRole();
+        console.log(`⏱️  [LOGIN FORM] getCurrentUserRole() took ${Date.now() - roleStart}ms - Role: ${role}`);
+
+        // Déterminer l'URL de redirection selon le rôle
+        let redirectUrl = '/admin/dashboard';
+
+        if (role === 'admin') {
+          console.log('🔀 [LOGIN FORM] Redirecting to /admin/dashboard');
+          redirectUrl = '/admin/dashboard';
+        } else if (role === 'professeur') {
+          console.log('🔀 [LOGIN FORM] Redirecting to /prof/dashboard');
+          redirectUrl = '/prof/dashboard';
+        } else if (role === 'parent') {
+          console.log('🔀 [LOGIN FORM] Redirecting to /parent/dashboard');
+          redirectUrl = '/parent/dashboard';
+        } else {
+          console.log('⚠️  [LOGIN FORM] No role, redirecting to /admin/dashboard by default');
+          redirectUrl = '/admin/dashboard';
+        }
+
+        // Utiliser window.location.href pour forcer un rechargement complet
+        // Cela garantit que les cookies Supabase sont synchronisés
+        console.log(`🔄 [LOGIN FORM] Hard redirect to ${redirectUrl}`);
+        window.location.href = redirectUrl;
+
+        console.log(`✅ [LOGIN FORM] Total form submit took ${Date.now() - formStart}ms`);
       } else {
+        console.error('❌ [LOGIN FORM] Login failed:', result.error);
         setError(result.error || 'Erreur de connexion');
       }
     });

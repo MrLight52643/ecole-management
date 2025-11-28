@@ -1,154 +1,186 @@
+/**
+ * SCRIPT: Créer un compte professeur
+ *
+ * Ce script crée un compte complet pour un professeur:
+ * 1. Crée le compte d'authentification (auth.users)
+ * 2. Lie le compte à un professeur existant (professeur_accounts)
+ *
+ * Usage: npx tsx scripts/create-professeur.ts
+ */
+
+import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
-import * as readline from 'readline';
+import * as readline from 'readline/promises';
 
-// Configuration Supabase
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-
-if (!supabaseUrl || !supabaseServiceKey) {
-  console.error('❌ Variables d\'environnement manquantes');
-  console.error('Assurez-vous que NEXT_PUBLIC_SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont définis dans .env.local');
-  process.exit(1);
-}
-
-const supabase = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
-  }
-});
+// Charger les variables d'environnement depuis .env.local
+config({ path: '.env.local' });
 
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
 });
 
-function question(query: string): Promise<string> {
-  return new Promise((resolve) => {
-    rl.question(query, resolve);
-  });
-}
+async function createProfesseur() {
+  console.log('\n👨‍🏫 CRÉATION COMPTE PROFESSEUR\n');
 
-async function main() {
-  console.log('🏫 Création d\'un compte professeur\n');
+  // Récupérer credentials Supabase
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://mxhvcgxzjrophndsklmb.supabase.co';
+  const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  // 1. Lister les professeurs existants
-  const { data: professeurs, error: profError } = await supabase
-    .from('professeurs')
-    .select('id, nom, prenom, email')
-    .eq('actif', true)
-    .order('nom');
-
-  if (profError) {
-    console.error('❌ Erreur lors de la récupération des professeurs:', profError.message);
+  if (!SUPABASE_SERVICE_KEY) {
+    console.error('❌ SUPABASE_SERVICE_ROLE_KEY manquante dans .env.local');
+    console.error('   Cette clé est nécessaire pour créer des comptes.');
     process.exit(1);
   }
 
-  if (!professeurs || professeurs.length === 0) {
-    console.error('❌ Aucun professeur trouvé dans la base de données');
-    console.error('Veuillez d\'abord créer des professeurs via l\'interface admin');
-    process.exit(1);
-  }
-
-  console.log('📋 Professeurs disponibles:\n');
-  professeurs.forEach((prof, index) => {
-    console.log(`${index + 1}. ${prof.prenom} ${prof.nom} (${prof.email || 'pas d\'email'})`);
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
   });
 
-  // 2. Sélectionner un professeur
-  const profIndexStr = await question('\n👤 Numéro du professeur (1-' + professeurs.length + '): ');
-  const profIndex = parseInt(profIndexStr) - 1;
+  try {
+    // ÉTAPE 1: Lister les professeurs existants
+    console.log('📋 Chargement des professeurs disponibles...\n');
 
-  if (profIndex < 0 || profIndex >= professeurs.length) {
-    console.error('❌ Numéro invalide');
-    rl.close();
-    process.exit(1);
-  }
+    const { data: professeurs, error: profError } = await supabase
+      .from('professeurs')
+      .select('*')
+      .eq('actif', true)
+      .order('nom', { ascending: true });
 
-  const selectedProf = professeurs[profIndex];
-  console.log(`\n✅ Professeur sélectionné: ${selectedProf.prenom} ${selectedProf.nom}`);
-
-  // 3. Vérifier si un compte existe déjà
-  const { data: existingAccount } = await supabase
-    .from('professeur_accounts')
-    .select('*')
-    .eq('professeur_id', selectedProf.id)
-    .single();
-
-  if (existingAccount) {
-    console.error(`\n❌ Un compte existe déjà pour ce professeur`);
-    rl.close();
-    process.exit(1);
-  }
-
-  // 4. Demander email et mot de passe
-  const email = await question('\n📧 Email de connexion: ');
-  const password = await question('🔒 Mot de passe (min 6 caractères): ');
-
-  if (!email || !password || password.length < 6) {
-    console.error('❌ Email ou mot de passe invalide');
-    rl.close();
-    process.exit(1);
-  }
-
-  // 5. Créer le compte Supabase Auth
-  console.log('\n⏳ Création du compte...');
-
-  const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true, // Confirmer l'email automatiquement
-    user_metadata: {
-      nom: selectedProf.nom,
-      prenom: selectedProf.prenom,
-      role: 'professeur',
+    if (profError) {
+      console.error('❌ Erreur récupération professeurs:', profError.message);
+      process.exit(1);
     }
-  });
 
-  if (authError) {
-    console.error('❌ Erreur lors de la création du compte auth:', authError.message);
-    rl.close();
-    process.exit(1);
-  }
+    if (!professeurs || professeurs.length === 0) {
+      console.error('❌ Aucun professeur trouvé dans la base de données.');
+      console.error('   Veuillez d\'abord créer des professeurs via l\'interface admin.');
+      process.exit(1);
+    }
 
-  if (!authData.user) {
-    console.error('❌ Erreur: Utilisateur non créé');
-    rl.close();
-    process.exit(1);
-  }
+    // Vérifier quels professeurs ont déjà un compte
+    const { data: existingAccounts } = await supabase
+      .from('professeur_accounts')
+      .select('professeur_id');
 
-  // 6. Créer l'entrée dans professeur_accounts
-  const { error: accountError } = await supabase
-    .from('professeur_accounts')
-    .insert({
-      user_id: authData.user.id,
-      professeur_id: selectedProf.id,
-      role: 'professeur',
-      actif: true,
+    const existingProfIds = new Set(
+      existingAccounts?.map(a => a.professeur_id) || []
+    );
+
+    // Afficher professeurs disponibles
+    console.log('Professeurs disponibles:\n');
+    professeurs.forEach((prof, index) => {
+      const hasAccount = existingProfIds.has(prof.id);
+      const status = hasAccount ? '✅ (compte existant)' : '❌ (sans compte)';
+      console.log(`${index + 1}. ${prof.prenom} ${prof.nom} - ${prof.email} ${status}`);
     });
 
-  if (accountError) {
-    console.error('❌ Erreur lors de la création du compte professeur:', accountError.message);
+    // ÉTAPE 2: Sélectionner un professeur
+    console.log('');
+    const choixStr = await rl.question('Choisissez un professeur (numéro): ');
+    const choix = parseInt(choixStr, 10);
 
-    // Nettoyer le compte auth créé
-    await supabase.auth.admin.deleteUser(authData.user.id);
+    if (isNaN(choix) || choix < 1 || choix > professeurs.length) {
+      console.error('❌ Choix invalide');
+      process.exit(1);
+    }
 
-    rl.close();
+    const professeurChoisi = professeurs[choix - 1];
+
+    // Vérifier si déjà un compte
+    if (existingProfIds.has(professeurChoisi.id)) {
+      console.error(`\n❌ Le professeur ${professeurChoisi.prenom} ${professeurChoisi.nom} a déjà un compte.`);
+      process.exit(1);
+    }
+
+    console.log(`\n✅ Professeur sélectionné: ${professeurChoisi.prenom} ${professeurChoisi.nom}`);
+
+    // ÉTAPE 3: Demander email/password
+    console.log('');
+    const email = await rl.question(`Email de connexion (défaut: ${professeurChoisi.email}): `);
+    const emailFinal = email.trim() || professeurChoisi.email;
+
+    const password = await rl.question('Mot de passe (min 6 caractères): ');
+
+    if (!password || password.length < 6) {
+      console.error('❌ Mot de passe requis (min 6 caractères)');
+      process.exit(1);
+    }
+
+    // ÉTAPE 4: Créer le compte auth
+    console.log('\n📝 Création du compte auth.users...');
+
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email: emailFinal,
+      password,
+      email_confirm: true, // Auto-confirmer le compte
+      user_metadata: {
+        nom: professeurChoisi.nom,
+        prenom: professeurChoisi.prenom,
+      },
+    });
+
+    if (authError) {
+      console.error('❌ Erreur création compte:', authError.message);
+      process.exit(1);
+    }
+
+    if (!authData.user) {
+      console.error('❌ Aucun utilisateur créé');
+      process.exit(1);
+    }
+
+    console.log(`✅ Compte auth créé (ID: ${authData.user.id})`);
+
+    // ÉTAPE 5: Créer l'entrée dans professeur_accounts
+    console.log('🔗 Création du lien professeur_accounts...');
+
+    const { data: accountData, error: accountError } = await supabase
+      .from('professeur_accounts')
+      .insert({
+        user_id: authData.user.id,
+        professeur_id: professeurChoisi.id,
+        role: 'professeur',
+        actif: true,
+      })
+      .select()
+      .single();
+
+    if (accountError) {
+      console.error('❌ Erreur création professeur_accounts:', accountError.message);
+      console.error('⚠️  Le compte auth a été créé mais le lien n\'a pas pu être établi.');
+
+      // Nettoyer le compte auth créé
+      await supabase.auth.admin.deleteUser(authData.user.id);
+
+      process.exit(1);
+    }
+
+    // ÉTAPE 6: Confirmation
+    console.log('\n🎉 COMPTE PROFESSEUR CRÉÉ AVEC SUCCÈS!\n');
+    console.log('═'.repeat(60));
+    console.log(`Professeur:   ${professeurChoisi.prenom} ${professeurChoisi.nom}`);
+    console.log(`Email:        ${emailFinal}`);
+    console.log(`Mot de passe: ${password}`);
+    console.log(`Rôle:         professeur`);
+    console.log(`User ID:      ${authData.user.id}`);
+    console.log(`Account ID:   ${accountData.id}`);
+    console.log('═'.repeat(60));
+    console.log('\n🔑 Vous pouvez maintenant vous connecter sur:');
+    console.log('   http://localhost:3000/login');
+    console.log('\n📱 Après connexion, accédez au dashboard professeur:');
+    console.log('   http://localhost:3000/prof/dashboard\n');
+
+  } catch (error) {
+    console.error('\n❌ Erreur inattendue:', error);
     process.exit(1);
+  } finally {
+    rl.close();
   }
-
-  console.log('\n✅ Compte professeur créé avec succès!');
-  console.log('\n📝 Informations de connexion:');
-  console.log(`   Email: ${email}`);
-  console.log(`   Mot de passe: ${password}`);
-  console.log(`   Rôle: professeur`);
-  console.log(`\n🌐 URL de connexion: http://localhost:3000/login`);
-
-  rl.close();
 }
 
-main().catch((error) => {
-  console.error('❌ Erreur:', error);
-  rl.close();
-  process.exit(1);
-});
+// Exécuter
+createProfesseur().catch(console.error);

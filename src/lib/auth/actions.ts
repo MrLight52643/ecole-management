@@ -130,20 +130,27 @@ export async function signup(
  * Helper: Récupérer l'utilisateur actuel
  */
 export async function getCurrentUser() {
+  const startTime = Date.now();
+  console.log('🔍 [AUTH] getCurrentUser - START');
+
   try {
     const supabase = await createClient();
+    console.log(`⏱️  [AUTH] createClient took ${Date.now() - startTime}ms`);
 
+    const authStart = Date.now();
     const { data: { user }, error } = await supabase.auth.getUser();
+    console.log(`⏱️  [AUTH] auth.getUser took ${Date.now() - authStart}ms`);
 
     if (error) {
-      console.error('Erreur getCurrentUser:', error);
+      console.error('❌ [AUTH] Erreur getCurrentUser:', error);
       return null;
     }
 
+    console.log(`✅ [AUTH] getCurrentUser - DONE in ${Date.now() - startTime}ms - User:`, user?.id);
     return user;
 
   } catch (error) {
-    console.error('Erreur getCurrentUser:', error);
+    console.error('❌ [AUTH] Erreur getCurrentUser:', error);
     return null;
   }
 }
@@ -169,30 +176,46 @@ export async function requireAuth() {
 
 /**
  * Helper: Récupérer le rôle de l'utilisateur actuel
+ *
+ * IMPORTANT: Utilise supabase.rpc() pour appeler get_user_role() SQL
+ * afin d'éviter de déclencher les RLS policies sur professeur_accounts
+ * (sinon boucle infinie: RLS appelle get_user_role() qui query professeur_accounts)
  */
 export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'parent' | null> {
+  const startTime = Date.now();
+  console.log('🔍 [AUTH] getCurrentUserRole - START');
+
   try {
     const supabase = await createClient();
+    console.log(`⏱️  [AUTH] createClient took ${Date.now() - startTime}ms`);
+
+    const authStart = Date.now();
     const { data: { user } } = await supabase.auth.getUser();
+    console.log(`⏱️  [AUTH] auth.getUser took ${Date.now() - authStart}ms`);
 
-    if (!user) return null;
-
-    const { data: account, error } = await supabase
-      .from('professeur_accounts')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('actif', true)
-      .single();
-
-    if (error) {
-      console.error('Erreur getCurrentUserRole:', error);
+    if (!user) {
+      console.log('⚠️  [AUTH] No user found');
       return null;
     }
 
-    return (account?.role as 'admin' | 'professeur' | 'parent') ?? null;
+    // Appeler directement la fonction SQL get_user_role() qui BYPASS RLS
+    console.log(`🔍 [AUTH] Calling RPC get_user_role() for user: ${user.id}`);
+    const queryStart = Date.now();
+    const { data: role, error } = await supabase.rpc('get_user_role');
+
+    console.log(`⏱️  [AUTH] RPC get_user_role() took ${Date.now() - queryStart}ms`);
+
+    if (error) {
+      console.error('❌ [AUTH] Erreur getCurrentUserRole RPC:', error);
+      return null;
+    }
+
+    const typedRole = (role as 'admin' | 'professeur' | 'parent') ?? null;
+    console.log(`✅ [AUTH] getCurrentUserRole - DONE in ${Date.now() - startTime}ms - Role:`, typedRole);
+    return typedRole;
 
   } catch (error) {
-    console.error('Erreur getCurrentUserRole:', error);
+    console.error('❌ [AUTH] Erreur getCurrentUserRole:', error);
     return null;
   }
 }

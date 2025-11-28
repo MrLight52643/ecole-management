@@ -55,39 +55,59 @@ export type Alerte = {
  * Récupère les statistiques globales du dashboard
  */
 export async function getDashboardStats(): Promise<ActionResult<DashboardStats>> {
+  const startTime = Date.now();
+  console.log('📊 [DASHBOARD] getDashboardStats - START');
+
   try {
     const supabase = await createClient();
+    console.log(`⏱️  [DASHBOARD] createClient took ${Date.now() - startTime}ms`);
+
     const aujourdhui = new Date().toISOString().split('T')[0];
 
     // Total élèves actifs
+    console.log('🔍 [DASHBOARD] Querying eleves...');
+    let queryStart = Date.now();
     const { count: totalEleves } = await supabase
       .from('eleves')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true);
+    console.log(`⏱️  [DASHBOARD] eleves query took ${Date.now() - queryStart}ms - Count: ${totalEleves}`);
 
     // Total classes actives
+    console.log('🔍 [DASHBOARD] Querying classes...');
+    queryStart = Date.now();
     const { count: totalClasses } = await supabase
       .from('classes')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true);
+    console.log(`⏱️  [DASHBOARD] classes query took ${Date.now() - queryStart}ms - Count: ${totalClasses}`);
 
     // Total professeurs actifs
+    console.log('🔍 [DASHBOARD] Querying professeurs...');
+    queryStart = Date.now();
     const { count: totalProfesseurs } = await supabase
       .from('professeurs')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true);
+    console.log(`⏱️  [DASHBOARD] professeurs query took ${Date.now() - queryStart}ms - Count: ${totalProfesseurs}`);
 
     // Inscriptions en attente
+    console.log('🔍 [DASHBOARD] Querying inscriptions...');
+    queryStart = Date.now();
     const { count: inscriptionsEnAttente } = await supabase
       .from('inscriptions')
       .select('*', { count: 'exact', head: true })
       .in('statut', ['en_attente', 'contacte', 'rdv_fixe']);
+    console.log(`⏱️  [DASHBOARD] inscriptions query took ${Date.now() - queryStart}ms - Count: ${inscriptionsEnAttente}`);
 
     // Présences aujourd'hui
+    console.log('🔍 [DASHBOARD] Querying presences...');
+    queryStart = Date.now();
     const { data: presencesData } = await supabase
       .from('presences')
       .select('statut')
       .eq('date', aujourdhui);
+    console.log(`⏱️  [DASHBOARD] presences query took ${Date.now() - queryStart}ms - Rows: ${presencesData?.length || 0}`);
 
     const presents = presencesData?.filter((p) => p.statut === 'present').length || 0;
     const absents = presencesData?.filter((p) => p.statut === 'absent').length || 0;
