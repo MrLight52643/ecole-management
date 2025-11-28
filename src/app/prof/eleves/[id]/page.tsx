@@ -10,9 +10,9 @@ import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
 export default async function ProfEleveDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const { id: eleveId } = params;
+  const { id: eleveId } = await params;
 
   // Récupérer toutes les classes du professeur
   const classesResult = await getMesClasses();

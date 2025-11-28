@@ -5,9 +5,9 @@ import AppelInterface from './appel-interface';
 export default async function AppelClassePage({
   params,
 }: {
-  params: { classeId: string };
+  params: Promise<{ classeId: string }>;
 }) {
-  const { classeId } = params;
+  const { classeId } = await params;
 
   // Récupérer les classes du professeur pour vérifier l'accès
   const classesResult = await getMesClasses();
