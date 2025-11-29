@@ -30,8 +30,8 @@ Dates:     date-fns
 ```
 ✅ Phase 0-5: MVP Admin 100% COMPLET
 ✅ Phase 6:   Interface Professeur 100% COMPLET
-✅ Phase 7:   Interface Parent 100% COMPLET ✨ NOUVEAU
-🔴 Phase 8:   API WhatsApp Business NON DÉMARRÉE
+✅ Phase 7:   Interface Parent 100% COMPLET
+✅ Phase 8:   Validation Justifications + Export + WhatsApp 100% COMPLET ✨ NOUVEAU
 ```
 
 ---
@@ -342,7 +342,7 @@ npx tsx scripts/create-parent.ts
 - Fiche détaillée: stats + historique présences
 - **Vue limitée** (pas d'édition, pas de contact parents)
 
-### 👨‍👩‍👧‍👦 PARENT ✨ NOUVEAU (Phase 7)
+### 👨‍👩‍👧‍👦 PARENT (Phase 7)
 
 ✅ **Dashboard**
 - Liste de tous les enfants inscrits
@@ -378,6 +378,41 @@ npx tsx scripts/create-parent.ts
   - Date demande / traitement
   - Note valideur (si validée)
   - Raison refus (si refusée)
+
+### 👨‍💼 ADMIN - Validation Justifications ✨ NOUVEAU (Phase 8)
+
+✅ **Page `/admin/justifications`**
+- Dashboard statistiques (en attente, validées, refusées)
+- Alertes si justifications en attente
+- Filtres : Recherche + Statut
+- Export Excel intégré
+
+✅ **Actions disponibles**
+- **Voir** : Modal détails complets (élève, parent, motif, pièces jointes)
+- **Valider** : Modal avec note valideur optionnelle
+  - Update automatique `presences.justifie = true`
+- **Refuser** : Modal avec raison refus obligatoire
+  - L'absence reste non justifiée
+
+✅ **Pièces jointes**
+- Upload parent : Images (JPG, PNG, WEBP) + PDF (max 5MB)
+- Stockage : Supabase Storage bucket `justifications`
+- Affichage Admin : Preview images + liens PDF
+
+✅ **Export Excel**
+- Bouton export disponible : Présences + Justifications
+- Formats : `.xlsx` avec colonnes optimisées
+- 4 types d'export :
+  - Présences période
+  - Statistiques élèves
+  - Justifications
+  - Rapport mensuel complet (2 feuilles)
+
+✅ **Notifications WhatsApp**
+- Templates messages prêts (5 types)
+- Liens `wa.me` pré-remplis
+- Helpers disponibles pour chaque type notification
+- Infrastructure API Business prête (à activer)
 
 ---
 
@@ -540,35 +575,39 @@ export default {
 
 ---
 
-## 🎯 PROCHAINES ÉTAPES (Phase 8)
+## 🎯 PROCHAINES ÉTAPES (Phase 9+)
 
-### Priorités
-1. **Interface Admin/Prof : Validation Justifications**
-   - Page liste justifications en attente
-   - Boutons Valider/Refuser avec modal
-   - Update `presences.justifie` automatique
+### Priorité 1 - Améliorations Phase 8
+1. **Automatisation WhatsApp**
+   - Configurer API WhatsApp Business (Twilio ou Meta)
+   - Envoi automatique après validation/refus
+   - Logs messages + retry automatique
 
-2. **Upload Pièces Jointes**
-   - Supabase Storage bucket `justifications`
-   - Upload dans `nouvelle-justification-button.tsx`
-   - Affichage images/PDF dans liste
+2. **Upload Amélioré**
+   - Preview images avant upload côté parent
+   - Compression automatique images
+   - Suppression fichiers uploadés
+   - Drag & drop
 
-3. **WhatsApp Business API**
-   - Notifications parents (absences, validations)
-   - Messages automatiques inscription
-   - Templates approuvés Meta
+3. **Export Excel Avancé**
+   - Filtres date dans UI
+   - Graphiques Excel automatiques
+   - Export PDF
 
-4. **Export Excel**
-   - Rapport mensuel présences
-   - Liste élèves avec stats
-   - Justifications période
+### Priorité 2 - Nouvelles Fonctionnalités
+1. **Interface Prof - Validation Justifications**
+   - Page `/prof/justifications` (classes affectées)
+   - Permissions validation optionnelles
 
-### Temps Estimé Phase 8
-- Validation justifications: 2-3h
-- Upload fichiers: 2-3h
-- WhatsApp API: 4-6h
-- Export Excel: 3-4h
-**Total:** ~12-16h
+2. **Notifications Multi-Canal**
+   - Email (SendGrid/Resend)
+   - SMS (Twilio)
+   - Push notifications PWA
+
+3. **Tests & QA**
+   - Tests automatisés (Jest/Playwright)
+   - CI/CD pipeline
+   - Tests E2E
 
 ---
 
@@ -588,4 +627,4 @@ export default {
 ---
 
 **Dernière mise à jour:** 29 novembre 2025
-**Version:** 1.1.0 (Phase 7 terminée)
+**Version:** 1.2.0 (Phase 8 terminée)

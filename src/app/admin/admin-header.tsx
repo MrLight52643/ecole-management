@@ -29,6 +29,7 @@ export function AdminHeader({ user }: { user: User }) {
     { href: '/admin/eleves', label: 'Élèves' },
     { href: '/admin/presences', label: 'Présences' },
     { href: '/admin/inscriptions', label: 'Inscriptions' },
+    { href: '/admin/justifications', label: 'Justifications' },
   ];
 
   return (

@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPresencesToday } from '@/lib/actions/presences';
 import { PresencesTable } from './presences-table';
+import { ExportPresencesButton } from './export-presences-button';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { CalendarDays } from 'lucide-react';
@@ -20,12 +21,18 @@ export default async function PresencesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Gestion des Présences</h2>
-        <p className="text-muted-foreground flex items-center gap-2 mt-1">
-          <CalendarDays className="h-4 w-4" />
-          {today}
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Gestion des Présences</h2>
+          <p className="text-muted-foreground flex items-center gap-2 mt-1">
+            <CalendarDays className="h-4 w-4" />
+            {today}
+          </p>
+        </div>
+        <ExportPresencesButton
+          presences={presences}
+          fileName={`presences_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
+        />
       </div>
 
       {/* Statistiques du jour */}

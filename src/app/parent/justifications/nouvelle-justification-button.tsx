@@ -21,8 +21,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { creerJustification, getPresencesEnfant } from '@/lib/actions/parent';
+import { getCurrentAccount } from '@/lib/auth/actions';
 import { useRouter } from 'next/navigation';
-import { Plus, AlertCircle } from 'lucide-react';
+import { Plus, AlertCircle, Upload, X } from 'lucide-react';
+import { uploadFile } from '@/lib/utils/upload';
 
 type Enfant = {
   id: string;
@@ -80,22 +82,28 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
     }
   };
 
-  // Upload fichiers vers Supabase Storage (OPTIONNEL - À implémenter si souhaité)
-  const uploadFichiers = async (): Promise<string[]> => {
+  // Upload fichiers vers Supabase Storage
+  const uploadFichiers = async (parentAccountId: string): Promise<string[]> => {
     if (!fichiers || fichiers.length === 0) return [];
 
-    // TODO: Implémenter upload vers Supabase Storage
-    // const supabase = createClient();
-    // const urls = [];
-    // for (const file of Array.from(fichiers)) {
-    //   const { data, error } = await supabase.storage
-    //     .from('justifications')
-    //     .upload(`${Date.now()}-${file.name}`, file);
-    //   if (data) urls.push(data.path);
-    // }
-    // return urls;
+    const urls: string[] = [];
+    const files = Array.from(fichiers);
 
-    return []; // Temporaire : retourne vide
+    for (const file of files) {
+      const result = await uploadFile(file, 'justifications', parentAccountId);
+
+      if (!result.success) {
+        console.error('Erreur upload fichier:', result.error);
+        setError(`Erreur upload ${file.name}: ${result.error}`);
+        continue;
+      }
+
+      if (result.url) {
+        urls.push(result.url);
+      }
+    }
+
+    return urls;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,8 +116,15 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
     }
 
     startTransition(async () => {
+      // Récupérer l'account ID du parent pour l'upload
+      const account = await getCurrentAccount();
+      if (!account) {
+        setError('Erreur d\'authentification');
+        return;
+      }
+
       // Upload fichiers si présents
-      const piecesJointes = await uploadFichiers();
+      const piecesJointes = await uploadFichiers(account.id);
 
       // Créer justification
       const result = await creerJustification({

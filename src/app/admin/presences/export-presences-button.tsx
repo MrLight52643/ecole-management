@@ -1,0 +1,58 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Download, Loader2 } from 'lucide-react';
+import { exportPresencesExcel } from '@/lib/utils/excel-export';
+
+type Presence = {
+  id: string;
+  date: string;
+  statut: string;
+  justifie: boolean | null;
+  eleve: { nom: string; prenom: string } | null;
+  classe: { nom: string } | null;
+};
+
+interface ExportPresencesButtonProps {
+  presences: Presence[];
+  fileName?: string;
+}
+
+export function ExportPresencesButton({ presences, fileName }: ExportPresencesButtonProps) {
+  const [loading, setLoading] = useState(false);
+
+  const handleExport = () => {
+    setLoading(true);
+
+    try {
+      exportPresencesExcel(presences, { fileName });
+    } catch (error) {
+      console.error('Erreur export:', error);
+      alert('Erreur lors de l\'export Excel');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Button
+      onClick={handleExport}
+      disabled={loading || presences.length === 0}
+      variant="outline"
+      size="sm"
+    >
+      {loading ? (
+        <>
+          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          Export en cours...
+        </>
+      ) : (
+        <>
+          <Download className="h-4 w-4 mr-2" />
+          Exporter en Excel
+        </>
+      )}
+    </Button>
+  );
+}
