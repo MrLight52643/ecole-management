@@ -15,9 +15,10 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { CheckCircle, Loader2, MessageCircle } from 'lucide-react';
+import { CheckCircle, Loader2 } from 'lucide-react';
 import { validerJustification } from '@/lib/actions/justifications';
-import { notifyJustificationValidee } from '@/lib/utils/whatsapp-notifications';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { generateJustificationValideeMessage } from '@/lib/utils/whatsapp-messages';
 
 type JustificationAvecDetails = {
   id: string;
@@ -25,7 +26,13 @@ type JustificationAvecDetails = {
   presence: {
     date: string | null;
   } | null;
-  eleve: { prenom: string; nom: string } | null;
+  eleve: {
+    prenom: string;
+    nom: string;
+    nom_tuteur?: string;
+    prenom_tuteur?: string;
+    telephone_tuteur?: string;
+  } | null;
 };
 
 interface ValiderJustificationModalProps {
@@ -38,6 +45,8 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
   const [noteValideur, setNoteValideur] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,9 +64,8 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
         return;
       }
 
-      // Succès
-      router.refresh();
-      onClose();
+      // Succès - montrer le bouton WhatsApp
+      setSuccess(true);
     } catch (err) {
       setError('Erreur lors de la validation');
     } finally {
@@ -65,27 +73,88 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
     }
   };
 
+  const handleClose = () => {
+    router.refresh();
+    onClose();
+  };
+
+  // Données pour le message WhatsApp
+  const eleveNom = `${justification.eleve?.prenom} ${justification.eleve?.nom}`;
+  const parentNom = `${justification.eleve?.prenom_tuteur || ''} ${justification.eleve?.nom_tuteur || ''}`.trim() || 'Madame, Monsieur';
+  const dateAbsence = justification.presence?.date
+    ? format(new Date(justification.presence.date), 'dd/MM/yyyy')
+    : '';
+  const phoneNumber = justification.eleve?.telephone_tuteur;
+
   return (
-    <Dialog open={true} onOpenChange={onClose}>
+    <Dialog open={true} onOpenChange={handleClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <CheckCircle className="h-5 w-5 text-green-600" />
-            <DialogTitle>Valider la Justification</DialogTitle>
+            <DialogTitle>
+              {success ? '✅ Justification Validée' : 'Valider la Justification'}
+            </DialogTitle>
           </div>
           <DialogDescription>
-            Vous êtes sur le point de valider la justification d'absence de{' '}
-            <span className="font-medium">
-              {justification.eleve?.prenom} {justification.eleve?.nom}
-            </span>
-            {' '}du{' '}
-            {justification.presence?.date
-              ? format(new Date(justification.presence.date), 'dd MMMM yyyy', { locale: fr })
-              : '-'}
+            {success ? (
+              <>
+                La justification d'absence de{' '}
+                <span className="font-medium">{eleveNom}</span> a été validée avec succès.
+              </>
+            ) : (
+              <>
+                Vous êtes sur le point de valider la justification d'absence de{' '}
+                <span className="font-medium">{eleveNom}</span>
+                {' '}du{' '}
+                {justification.presence?.date
+                  ? format(new Date(justification.presence.date), 'dd MMMM yyyy', { locale: fr })
+                  : '-'}
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {success ? (
+          /* Vue après validation avec option WhatsApp */
+          <div className="space-y-4">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+              <p className="text-sm text-green-800 font-medium mb-2">
+                ✓ Justification validée avec succès
+              </p>
+              <p className="text-sm text-green-700">
+                L'absence a été marquée comme justifiée dans le système.
+              </p>
+            </div>
+
+            {phoneNumber && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p className="text-sm text-blue-800 font-medium mb-3">
+                  💬 Informer le parent par WhatsApp
+                </p>
+                <WhatsAppButton
+                  phoneNumber={phoneNumber}
+                  message={generateJustificationValideeMessage(
+                    eleveNom,
+                    parentNom,
+                    dateAbsence,
+                    noteValideur.trim() || undefined
+                  )}
+                  variant="default"
+                  className="w-full bg-green-600 hover:bg-green-700"
+                />
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button onClick={handleClose} className="w-full">
+                Fermer
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          /* Formulaire de validation */
+          <form onSubmit={handleSubmit} className="space-y-4">
           {/* Motif de l'absence */}
           <div className="space-y-2 bg-muted p-3 rounded-lg">
             <Label className="text-sm font-medium">Motif de l'absence</Label>
@@ -153,6 +222,7 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

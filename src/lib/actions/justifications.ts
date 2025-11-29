@@ -18,12 +18,36 @@ type Presence = Tables<'presences'>;
 // Types étendus avec relations
 // =====================================================
 
-type JustificationAvecDetails = Justification & {
-  presence: (Presence & {
+type JustificationAvecDetails = {
+  id: string;
+  presence_id: string;
+  parent_account_id: string;
+  eleve_id: string;
+  motif: string;
+  pieces_jointes: any;
+  statut: string | null;
+  date_demande: string | null;
+  date_traitement: string | null;
+  valideur_id: string | null;
+  note_valideur: string | null;
+  raison_refus: string | null;
+  created_at: string;
+  updated_at: string;
+  presence: {
+    id: string;
+    date: string;
+    statut: string;
+    classe_id: string;
     classe: { nom: string } | null;
-  }) | null;
-  eleve: { prenom: string; nom: string; classe_id: string | null } | null;
-  parent: { nom: string; prenom: string } | null;
+  } | null;
+  eleve: {
+    prenom: string;
+    nom: string;
+    classe_id: string | null;
+    nom_tuteur?: string;
+    prenom_tuteur?: string;
+    telephone_tuteur?: string;
+  } | null;
 };
 
 // =====================================================
@@ -71,8 +95,7 @@ export async function getToutesJustifications(
           classe_id,
           classe:classes!classe_id (nom)
         ),
-        eleve:eleves!eleve_id (prenom, nom, classe_id),
-        parent:professeur_accounts!parent_account_id (nom, prenom)
+        eleve:eleves!eleve_id (prenom, nom, classe_id, nom_tuteur, prenom_tuteur, telephone_tuteur)
       `)
       .order('date_demande', { ascending: false });
 

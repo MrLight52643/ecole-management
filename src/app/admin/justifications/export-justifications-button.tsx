@@ -11,7 +11,6 @@ type JustificationAvecDetails = {
   statut: string | null;
   motif: string | null;
   eleve: { nom: string; prenom: string } | null;
-  parent: { nom: string; prenom: string } | null;
   presence: { date: string | null } | null;
 };
 

@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, CheckCircle, XCircle, Clock } from 'lucide-react';
 import type { Presence } from '@/lib/actions/presences';
 import { JustifierAbsenceButton } from './justifier-absence-button';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { generateAbsenceMessage, generateRetardMessage } from '@/lib/utils/whatsapp-messages';
+import { format } from 'date-fns';
 
 interface PresencesTableProps {
   presences: Presence[];
@@ -126,9 +128,43 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {presence.statut === 'absent' && !presence.justifie && (
-                      <JustifierAbsenceButton presenceId={presence.id} eleveNom={`${presence.eleve?.prenom} ${presence.eleve?.nom}`} />
-                    )}
+                    <div className="flex items-center justify-end gap-2">
+                      {/* Bouton WhatsApp pour absence */}
+                      {presence.statut === 'absent' && presence.eleve?.telephone_tuteur && (
+                        <WhatsAppButton
+                          phoneNumber={presence.eleve.telephone_tuteur}
+                          message={generateAbsenceMessage(
+                            `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                            `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                            format(new Date(presence.date), 'dd/MM/yyyy')
+                          )}
+                          variant="outline"
+                          size="sm"
+                          showText={false}
+                        />
+                      )}
+
+                      {/* Bouton WhatsApp pour retard */}
+                      {presence.statut === 'retard' && presence.eleve?.telephone_tuteur && (
+                        <WhatsAppButton
+                          phoneNumber={presence.eleve.telephone_tuteur}
+                          message={generateRetardMessage(
+                            `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                            `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                            format(new Date(presence.date), 'dd/MM/yyyy')
+                          )}
+                          variant="outline"
+                          size="sm"
+                          showText={false}
+                          className="border-orange-300 hover:bg-orange-50"
+                        />
+                      )}
+
+                      {/* Bouton Justifier (seulement pour absences non justifiées) */}
+                      {presence.statut === 'absent' && !presence.justifie && (
+                        <JustifierAbsenceButton presenceId={presence.id} eleveNom={`${presence.eleve?.prenom} ${presence.eleve?.nom}`} />
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

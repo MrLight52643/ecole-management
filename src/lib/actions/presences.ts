@@ -25,6 +25,10 @@ export type Presence = {
     id: string;
     nom: string;
     prenom: string;
+    nom_tuteur?: string;
+    prenom_tuteur?: string;
+    telephone_tuteur?: string;
+    telephone_tuteur_2?: string;
     classe?: {
       nom: string;
     };
@@ -46,6 +50,10 @@ export async function getPresencesByDate(date: string): Promise<ActionResult<Pre
           id,
           nom,
           prenom,
+          nom_tuteur,
+          prenom_tuteur,
+          telephone_tuteur,
+          telephone_tuteur_2,
           classe:classes(nom)
         )
       `)

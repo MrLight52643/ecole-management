@@ -10,8 +10,15 @@ type Presence = {
   date: string;
   statut: string;
   justifie: boolean | null;
-  eleve: { nom: string; prenom: string } | null;
-  classe: { nom: string } | null;
+  eleve?: {
+    nom: string;
+    prenom: string;
+    classe?: { nom: string };
+    nom_tuteur?: string;
+    prenom_tuteur?: string;
+    telephone_tuteur?: string;
+    telephone_tuteur_2?: string;
+  };
 };
 
 interface ExportPresencesButtonProps {

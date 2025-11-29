@@ -22,8 +22,11 @@ type PresenceAvecDetails = {
   date: string;
   statut: string;
   justifie: boolean | null;
-  eleve: { nom: string; prenom: string } | null;
-  classe: { nom: string } | null;
+  eleve?: {
+    nom: string;
+    prenom: string;
+    classe?: { nom: string };
+  };
 };
 
 type JustificationAvecDetails = {
@@ -32,7 +35,6 @@ type JustificationAvecDetails = {
   statut: string | null;
   motif: string | null;
   eleve: { nom: string; prenom: string } | null;
-  parent: { nom: string; prenom: string } | null;
   presence: { date: string | null } | null;
 };
 
@@ -55,7 +57,7 @@ export function exportPresencesExcel(
   const data = presences.map(p => ({
     'Date': p.date ? format(new Date(p.date), 'dd/MM/yyyy', { locale: fr }) : '-',
     'Élève': p.eleve ? `${p.eleve.prenom} ${p.eleve.nom}` : '-',
-    'Classe': p.classe?.nom || '-',
+    'Classe': p.eleve?.classe?.nom || '-',
     'Statut': p.statut === 'present' ? 'Présent' :
       p.statut === 'absent' ? 'Absent' :
       p.statut === 'retard' ? 'Retard' : p.statut,
@@ -157,7 +159,6 @@ export function exportJustificationsExcel(
     'Date demande': j.date_demande ?
       format(new Date(j.date_demande), 'dd/MM/yyyy HH:mm', { locale: fr }) : '-',
     'Élève': j.eleve ? `${j.eleve.prenom} ${j.eleve.nom}` : '-',
-    'Parent': j.parent ? `${j.parent.prenom} ${j.parent.nom}` : '-',
     'Date absence': j.presence?.date ?
       format(new Date(j.presence.date), 'dd/MM/yyyy', { locale: fr }) : '-',
     'Statut': j.statut === 'en_attente' ? 'En attente' :
@@ -174,7 +175,6 @@ export function exportJustificationsExcel(
   ws['!cols'] = [
     { wch: 18 }, // Date demande
     { wch: 25 }, // Élève
-    { wch: 25 }, // Parent
     { wch: 12 }, // Date absence
     { wch: 12 }, // Statut
     { wch: 50 }, // Motif
@@ -232,7 +232,7 @@ export function exportRapportMensuelExcel(
   const detailData = presences.map(p => ({
     'Date': p.date ? format(new Date(p.date), 'dd/MM/yyyy', { locale: fr }) : '-',
     'Élève': p.eleve ? `${p.eleve.prenom} ${p.eleve.nom}` : '-',
-    'Classe': p.classe?.nom || '-',
+    'Classe': p.eleve?.classe?.nom || '-',
     'Statut': p.statut === 'present' ? 'Présent' :
       p.statut === 'absent' ? 'Absent' :
       p.statut === 'retard' ? 'Retard' : p.statut,

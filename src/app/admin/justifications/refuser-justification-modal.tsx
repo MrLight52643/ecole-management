@@ -17,6 +17,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { XCircle, Loader2 } from 'lucide-react';
 import { refuserJustification } from '@/lib/actions/justifications';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { generateJustificationRefuseeMessage } from '@/lib/utils/whatsapp-messages';
 
 type JustificationAvecDetails = {
   id: string;
@@ -24,7 +26,13 @@ type JustificationAvecDetails = {
   presence: {
     date: string | null;
   } | null;
-  eleve: { prenom: string; nom: string } | null;
+  eleve: {
+    prenom: string;
+    nom: string;
+    nom_tuteur?: string;
+    prenom_tuteur?: string;
+    telephone_tuteur?: string;
+  } | null;
 };
 
 interface RefuserJustificationModalProps {
@@ -37,6 +45,7 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
   const [raisonRefus, setRaisonRefus] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,9 +66,8 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
         return;
       }
 
-      // Succès
-      router.refresh();
-      onClose();
+      // Succès - montrer le bouton WhatsApp
+      setSuccess(true);
     } catch (err) {
       setError('Erreur lors du refus');
     } finally {
@@ -67,27 +75,88 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
     }
   };
 
+  const handleClose = () => {
+    router.refresh();
+    onClose();
+  };
+
+  // Données pour le message WhatsApp
+  const eleveNom = `${justification.eleve?.prenom} ${justification.eleve?.nom}`;
+  const parentNom = `${justification.eleve?.prenom_tuteur || ''} ${justification.eleve?.nom_tuteur || ''}`.trim() || 'Madame, Monsieur';
+  const dateAbsence = justification.presence?.date
+    ? format(new Date(justification.presence.date), 'dd/MM/yyyy')
+    : '';
+  const phoneNumber = justification.eleve?.telephone_tuteur;
+
   return (
-    <Dialog open={true} onOpenChange={onClose}>
+    <Dialog open={true} onOpenChange={handleClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <XCircle className="h-5 w-5 text-red-600" />
-            <DialogTitle>Refuser la Justification</DialogTitle>
+            <DialogTitle>
+              {success ? '❌ Justification Refusée' : 'Refuser la Justification'}
+            </DialogTitle>
           </div>
           <DialogDescription>
-            Vous êtes sur le point de refuser la justification d'absence de{' '}
-            <span className="font-medium">
-              {justification.eleve?.prenom} {justification.eleve?.nom}
-            </span>
-            {' '}du{' '}
-            {justification.presence?.date
-              ? format(new Date(justification.presence.date), 'dd MMMM yyyy', { locale: fr })
-              : '-'}
+            {success ? (
+              <>
+                La justification d'absence de{' '}
+                <span className="font-medium">{eleveNom}</span> a été refusée.
+              </>
+            ) : (
+              <>
+                Vous êtes sur le point de refuser la justification d'absence de{' '}
+                <span className="font-medium">{eleveNom}</span>
+                {' '}du{' '}
+                {justification.presence?.date
+                  ? format(new Date(justification.presence.date), 'dd MMMM yyyy', { locale: fr })
+                  : '-'}
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {success ? (
+          /* Vue après refus avec option WhatsApp */
+          <div className="space-y-4">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-sm text-red-800 font-medium mb-2">
+                ✗ Justification refusée
+              </p>
+              <p className="text-sm text-red-700">
+                L'absence reste non justifiée dans le système.
+              </p>
+            </div>
+
+            {phoneNumber && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p className="text-sm text-blue-800 font-medium mb-3">
+                  💬 Informer le parent par WhatsApp
+                </p>
+                <WhatsAppButton
+                  phoneNumber={phoneNumber}
+                  message={generateJustificationRefuseeMessage(
+                    eleveNom,
+                    parentNom,
+                    dateAbsence,
+                    raisonRefus.trim()
+                  )}
+                  variant="default"
+                  className="w-full bg-red-600 hover:bg-red-700"
+                />
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button onClick={handleClose} className="w-full">
+                Fermer
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          /* Formulaire de refus */
+          <form onSubmit={handleSubmit} className="space-y-4">
           {/* Motif de l'absence */}
           <div className="space-y-2 bg-muted p-3 rounded-lg">
             <Label className="text-sm font-medium">Motif fourni par le parent</Label>
@@ -160,6 +229,7 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

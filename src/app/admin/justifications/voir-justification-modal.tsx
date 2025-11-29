@@ -27,7 +27,7 @@ type JustificationAvecDetails = {
     classe: { nom: string } | null;
   } | null;
   eleve: { prenom: string; nom: string } | null;
-  parent: { nom: string; prenom: string } | null;
+  parent?: { nom: string; prenom: string } | null;
 };
 
 interface VoirJustificationModalProps {
@@ -36,7 +36,13 @@ interface VoirJustificationModalProps {
 }
 
 export function VoirJustificationModal({ justification, onClose }: VoirJustificationModalProps) {
-  const getStatutInfo = (statut: string) => {
+  const getStatutInfo = (statut: string | null) => {
+    if (!statut) {
+      return {
+        badge: <Badge variant="outline">Inconnu</Badge>,
+        icon: <FileText className="h-5 w-5" />,
+      };
+    }
     switch (statut) {
       case 'en_attente':
         return {
@@ -190,10 +196,12 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
 
           {/* Dates */}
           <div className="space-y-2 border-t pt-4">
-            <p className="text-sm text-muted-foreground">
-              Demande créée le{' '}
-              {format(new Date(justification.date_demande), 'dd/MM/yyyy à HH:mm', { locale: fr })}
-            </p>
+            {justification.date_demande && (
+              <p className="text-sm text-muted-foreground">
+                Demande créée le{' '}
+                {format(new Date(justification.date_demande), 'dd/MM/yyyy à HH:mm', { locale: fr })}
+              </p>
+            )}
             {justification.date_traitement && (
               <p className="text-sm text-muted-foreground">
                 Traitée le{' '}

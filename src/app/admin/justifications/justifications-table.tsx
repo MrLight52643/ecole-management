@@ -49,7 +49,7 @@ type JustificationAvecDetails = {
     classe: { nom: string } | null;
   } | null;
   eleve: { prenom: string; nom: string; classe_id: string | null } | null;
-  parent: { nom: string; prenom: string } | null;
+  parent?: { nom: string; prenom: string } | null;
 };
 
 interface JustificationsTableProps {
