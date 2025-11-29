@@ -3,7 +3,7 @@
 **Document Master de Référence**
 **Date:** 2025-11-29
 **Projet:** Application de Gestion École Coranique
-**Version:** 1.3.0
+**Version:** 1.4.0
 
 > ⚠️ **IMPORTANT:** Ce document contient TOUT ce qu'un développeur doit savoir pour travailler sur ce projet. Lisez-le EN ENTIER avant de commencer.
 
@@ -43,6 +43,7 @@ Dates:     date-fns
 ### Fonctionnalités clés disponibles
 - ✅ **3 rôles complets** : Admin, Professeur, Parent
 - ✅ **CRUD élèves** : Gestion complète avec infos santé
+- ✅ **Gestion groupes** : Vue d'ensemble classes, stats, détail élèves par groupe
 - ✅ **Présences** : Appel ultra-rapide (< 30 sec), historique, stats
 - ✅ **Justifications** : Création parent, validation admin, pièces jointes
 - ✅ **Export Excel** : 4 types (présences, stats, justifications, rapport)
@@ -64,6 +65,10 @@ ecole-management/
 │   │   │   ├── layout.tsx            # ⚠️ Protected: requireRole(['admin'])
 │   │   │   ├── dashboard/            # Dashboard statistiques
 │   │   │   ├── eleves/               # CRUD élèves
+│   │   │   ├── groupes/              # ✨ Gestion groupes (classes)
+│   │   │   │   ├── page.tsx          # Liste + stats groupes
+│   │   │   │   ├── groupes-grid.tsx  # Grille affichage groupes
+│   │   │   │   └── [id]/             # Détail groupe + élèves
 │   │   │   ├── presences/            # Gestion présences
 │   │   │   └── inscriptions/         # Workflow inscriptions
 │   │   ├── prof/                     # Interface Professeur
@@ -97,6 +102,7 @@ ecole-management/
 │   │   ├── actions/                  # Server Actions
 │   │   │   ├── dashboard.ts          # Actions dashboard admin
 │   │   │   ├── eleves.ts             # CRUD élèves
+│   │   │   ├── groupes.ts            # ✨ Gestion groupes (classes)
 │   │   │   ├── presences.ts          # Gestion présences
 │   │   │   ├── inscriptions.ts       # Workflow inscriptions
 │   │   │   ├── professeur.ts         # Actions interface prof
@@ -253,9 +259,10 @@ else                        → /admin/dashboard (fallback)
 ### Protection des Routes
 ```typescript
 // middleware.ts (proxy.ts)
-- /admin/*   → requireRole(['admin'])
-- /prof/*    → requireRole(['professeur'])
-- /parent/*  → requireRole(['parent'])  // ✨ NOUVEAU
+- /admin/*            → requireRole(['admin'])
+- /admin/groupes/*    → requireRole(['admin'])  // ✨ NOUVEAU
+- /prof/*             → requireRole(['professeur'])
+- /parent/*           → requireRole(['parent'])
 ```
 
 ### Fonction Critique `getCurrentUserRole()`
@@ -329,6 +336,26 @@ npx tsx scripts/create-parent.ts
 - Import CSV (futur)
 - Infos santé (allergies, handicap)
 - Contact urgence
+
+✅ **Gestion Groupes (Classes)** ✨ NOUVEAU
+- **Vue d'ensemble:**
+  - Grille affichage tous les groupes actifs
+  - Statistiques globales (total groupes, élèves, capacité, taux remplissage)
+  - 4 cartes métriques en temps réel
+- **Informations par groupe:**
+  - Nom, niveau, description
+  - Professeur affecté
+  - Nombre d'élèves (actifs/total)
+  - Capacité maximale + % remplissage
+  - Horaires (début/fin)
+  - Jours de cours (semaine)
+  - Statut (actif/inactif)
+- **Page détail groupe:**
+  - Liste complète des élèves du groupe
+  - Tableau avec: nom, prénom, âge, sexe, formule, statut
+  - Calcul automatique de l'âge
+  - Statistiques détaillées
+  - Bouton retour navigation
 
 ✅ **Gestion Présences**
 - Vue calendrier
@@ -491,9 +518,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 **Fichiers concernés:**
 - `src/app/admin/eleves/[id]/page.tsx`
 - `src/app/admin/inscriptions/[id]/page.tsx`
+- `src/app/admin/groupes/[id]/page.tsx` ✨ NOUVEAU
 - `src/app/prof/appel/[classeId]/page.tsx`
 - `src/app/prof/eleves/[id]/page.tsx`
-- `src/app/parent/enfants/[id]/page.tsx` ✨ NOUVEAU
+- `src/app/parent/enfants/[id]/page.tsx`
 
 ### 2. **RLS Policies : Ordre Critique**
 Les policies RLS sont évaluées dans l'ordre. Si une policy trop restrictive est définie en premier, elle bloque l'accès même si une policy plus permissive existe après.
@@ -558,16 +586,16 @@ export default {
 ## 📊 STATISTIQUES PROJET
 
 ### Code
-- **Lignes totales:** ~18,000
-- **Fichiers TypeScript:** 95+
+- **Lignes totales:** ~19,000
+- **Fichiers TypeScript:** 98+
 - **Composants UI:** 20 (ShadCN)
-- **Server Actions:** 9 fichiers
+- **Server Actions:** 10 fichiers
 - **Migrations SQL:** 12
 
 ### Fonctionnalités
-- **Pages:** 22
-- **Routes protégées:** 17
-- **Composants réutilisables:** 35+
+- **Pages:** 24 (+ groupes list + detail)
+- **Routes protégées:** 19
+- **Composants réutilisables:** 37+
 - **Types messages WhatsApp:** 6
 
 ### Performance
@@ -580,14 +608,15 @@ export default {
 
 ## 🐛 BUGS CONNUS & LIMITATIONS
 
-### ✅ Fonctionnalités Complètes (Phases 0-9)
+### ✅ Fonctionnalités Complètes (Phases 0-9+)
 - ✅ **Upload pièces jointes** : Upload images/PDF pour justifications (max 5MB)
 - ✅ **Validation justifications** : Interface Admin complète avec voir/valider/refuser
 - ✅ **Export Excel** : 4 types d'export (présences, stats, justifications, rapport mensuel)
 - ✅ **Contact WhatsApp** : Boutons contextuels avec messages pré-remplis (6 types)
+- ✅ **Gestion groupes** : Vue d'ensemble classes, stats en temps réel, détail élèves par groupe
 - ✅ **Interface Parent** : Consultation présences, gestion justifications complète
 - ✅ **Interface Professeur** : Appel ultra-rapide, suivi élèves
-- ✅ **Interface Admin** : CRUD complet élèves, gestion présences, inscriptions, statistiques
+- ✅ **Interface Admin** : CRUD complet élèves, gestion groupes, présences, inscriptions, statistiques
 
 ### Bugs Résolus Récemment
 - ✅ Chargement infini admin/prof (28-nov: Fix cookies + RLS)
@@ -618,7 +647,8 @@ export default {
 - **Phase 6:** `docs/phase-6-TERMINE.md` - Interface Professeur
 - **Phase 7:** `docs/phase-7-implementation.md` - Interface Parent
 - **Phase 8:** `docs/phase-8-implementation.md` - Validation Justifications + Export
-- **Phase 9:** `docs/phase-9-whatsapp-automatisation.md` - Contact WhatsApp ✨ NOUVEAU
+- **Phase 9:** `docs/phase-9-whatsapp-automatisation.md` - Contact WhatsApp
+- **Feature Groupes:** `docs/feature-groupes.md` - Gestion Groupes (Classes) ✨ NOUVEAU
 - **Fix 28-nov:** `docs/fix-chargement-infini-28-nov-2025.md`
 
 ---
@@ -705,4 +735,4 @@ export default {
 ---
 
 **Dernière mise à jour:** 29 novembre 2025
-**Version:** 1.3.0 (Phase 9 terminée - WhatsApp automatisation)
+**Version:** 1.4.0 (Phase 9 + Gestion Groupes)

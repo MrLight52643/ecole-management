@@ -27,6 +27,7 @@ export function AdminHeader({ user }: { user: User }) {
   const navItems = [
     { href: '/admin/dashboard', label: 'Dashboard' },
     { href: '/admin/eleves', label: 'Élèves' },
+    { href: '/admin/groupes', label: 'Groupes' },
     { href: '/admin/presences', label: 'Présences' },
     { href: '/admin/inscriptions', label: 'Inscriptions' },
     { href: '/admin/justifications', label: 'Justifications' },

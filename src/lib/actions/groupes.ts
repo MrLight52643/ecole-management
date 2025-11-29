@@ -1,0 +1,307 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { getCurrentUserRole } from '@/lib/auth/actions';
+import type { Tables } from '@/types/database.types';
+
+export type ActionResult<T = unknown> = {
+  success: boolean;
+  data?: T;
+  error?: string;
+};
+
+type Classe = Tables<'classes'>;
+type Professeur = Tables<'professeurs'>;
+type Eleve = Tables<'eleves'>;
+
+// =====================================================
+// Types étendus pour la vue Groupes
+// =====================================================
+
+export type GroupeAvecDetails = {
+  id: string;
+  nom: string;
+  niveau: string | null;
+  description: string | null;
+  capacite_max: number | null;
+  horaire_debut: string | null;
+  horaire_fin: string | null;
+  jours_semaine: string[] | null;
+  actif: boolean | null;
+  created_at: string | null;
+  // Statistiques
+  total_eleves: number;
+  eleves_actifs: number;
+  // Professeur affecté
+  professeur: {
+    id: string;
+    nom: string;
+    prenom: string;
+  } | null;
+};
+
+export type GroupeDetailAvecEleves = GroupeAvecDetails & {
+  eleves: {
+    id: string;
+    nom: string;
+    prenom: string;
+    date_naissance: string | null;
+    sexe: string | null;
+    formule_inscription: string | null;
+    actif: boolean | null;
+  }[];
+};
+
+// =====================================================
+// RÉCUPÉRATION GROUPES
+// =====================================================
+
+/**
+ * Récupère tous les groupes (classes) avec leurs statistiques
+ * Accessible uniquement par les admins
+ */
+export async function getTousLesGroupes(filters?: {
+  actif?: boolean;
+  niveau?: string;
+}): Promise<ActionResult<GroupeAvecDetails[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les classes avec le compte d'élèves
+    let query = supabase
+      .from('classes')
+      .select(`
+        id,
+        nom,
+        niveau,
+        description,
+        capacite_max,
+        horaire_debut,
+        horaire_fin,
+        jours_semaine,
+        actif,
+        created_at,
+        eleves:eleves(count)
+      `)
+      .order('nom', { ascending: true });
+
+    // Appliquer les filtres
+    if (filters?.actif !== undefined) {
+      query = query.eq('actif', filters.actif);
+    }
+
+    if (filters?.niveau) {
+      query = query.eq('niveau', filters.niveau);
+    }
+
+    const { data: classes, error: classesError } = await query;
+
+    if (classesError) throw classesError;
+
+    // Pour chaque classe, récupérer le professeur affecté et compter les élèves actifs
+    const groupesAvecDetails: GroupeAvecDetails[] = await Promise.all(
+      (classes || []).map(async (classe: any) => {
+        // Récupérer le professeur affecté actif
+        const { data: affectation } = await supabase
+          .from('affectations_profs_classes')
+          .select(`
+            professeur:professeurs!professeur_id (
+              id,
+              nom,
+              prenom
+            )
+          `)
+          .eq('classe_id', classe.id)
+          .eq('actif', true)
+          .is('date_fin', null)
+          .single();
+
+        // Compter les élèves actifs
+        const { count: elevesActifs } = await supabase
+          .from('eleves')
+          .select('*', { count: 'exact', head: true })
+          .eq('classe_id', classe.id)
+          .eq('actif', true);
+
+        return {
+          id: classe.id,
+          nom: classe.nom,
+          niveau: classe.niveau,
+          description: classe.description,
+          capacite_max: classe.capacite_max,
+          horaire_debut: classe.horaire_debut,
+          horaire_fin: classe.horaire_fin,
+          jours_semaine: classe.jours_semaine,
+          actif: classe.actif,
+          created_at: classe.created_at,
+          total_eleves: classe.eleves?.[0]?.count || 0,
+          eleves_actifs: elevesActifs || 0,
+          professeur: affectation?.professeur || null,
+        };
+      })
+    );
+
+    return {
+      success: true,
+      data: groupesAvecDetails,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des groupes',
+    };
+  }
+}
+
+/**
+ * Récupère un groupe avec la liste complète de ses élèves
+ */
+export async function getGroupeAvecEleves(
+  groupeId: string
+): Promise<ActionResult<GroupeDetailAvecEleves>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer la classe
+    const { data: classe, error: classeError } = await supabase
+      .from('classes')
+      .select('*')
+      .eq('id', groupeId)
+      .single();
+
+    if (classeError) throw classeError;
+    if (!classe) {
+      return { success: false, error: 'Groupe non trouvé' };
+    }
+
+    // Récupérer le professeur affecté
+    const { data: affectation } = await supabase
+      .from('affectations_profs_classes')
+      .select(`
+        professeur:professeurs!professeur_id (
+          id,
+          nom,
+          prenom
+        )
+      `)
+      .eq('classe_id', groupeId)
+      .eq('actif', true)
+      .is('date_fin', null)
+      .single();
+
+    // Récupérer tous les élèves du groupe
+    const { data: eleves, error: elevesError } = await supabase
+      .from('eleves')
+      .select('id, nom, prenom, date_naissance, sexe, formule_inscription, actif')
+      .eq('classe_id', groupeId)
+      .order('nom', { ascending: true });
+
+    if (elevesError) throw elevesError;
+
+    // Compter les élèves actifs
+    const elevesActifs = (eleves || []).filter(e => e.actif).length;
+
+    return {
+      success: true,
+      data: {
+        id: classe.id,
+        nom: classe.nom,
+        niveau: classe.niveau,
+        description: classe.description,
+        capacite_max: classe.capacite_max,
+        horaire_debut: classe.horaire_debut,
+        horaire_fin: classe.horaire_fin,
+        jours_semaine: classe.jours_semaine,
+        actif: classe.actif,
+        created_at: classe.created_at,
+        total_eleves: (eleves || []).length,
+        eleves_actifs: elevesActifs,
+        professeur: affectation?.professeur || null,
+        eleves: eleves || [],
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération du groupe',
+    };
+  }
+}
+
+/**
+ * Récupère les statistiques globales des groupes
+ */
+export async function getStatsGroupes(): Promise<ActionResult<{
+  total_groupes: number;
+  groupes_actifs: number;
+  total_eleves: number;
+  capacite_totale: number;
+  taux_remplissage: number;
+}>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Compter tous les groupes
+    const { count: totalGroupes } = await supabase
+      .from('classes')
+      .select('*', { count: 'exact', head: true });
+
+    // Compter les groupes actifs
+    const { count: groupesActifs } = await supabase
+      .from('classes')
+      .select('*', { count: 'exact', head: true })
+      .eq('actif', true);
+
+    // Compter tous les élèves actifs
+    const { count: totalEleves } = await supabase
+      .from('eleves')
+      .select('*', { count: 'exact', head: true })
+      .eq('actif', true);
+
+    // Calculer la capacité totale
+    const { data: classes } = await supabase
+      .from('classes')
+      .select('capacite_max')
+      .eq('actif', true);
+
+    const capaciteTotale = (classes || []).reduce(
+      (sum, c) => sum + (c.capacite_max || 0),
+      0
+    );
+
+    const tauxRemplissage = capaciteTotale > 0
+      ? Math.round(((totalEleves || 0) / capaciteTotale) * 100)
+      : 0;
+
+    return {
+      success: true,
+      data: {
+        total_groupes: totalGroupes || 0,
+        groupes_actifs: groupesActifs || 0,
+        total_eleves: totalEleves || 0,
+        capacite_totale: capaciteTotale,
+        taux_remplissage: tauxRemplissage,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des statistiques',
+    };
+  }
+}
