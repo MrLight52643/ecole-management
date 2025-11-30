@@ -1,5 +1,6 @@
 import { getInscriptions } from '@/lib/actions/inscriptions';
 import { InscriptionsTable } from './inscriptions-table';
+import { CreerInscriptionModal } from './creer-inscription-modal';
 import { FileText } from 'lucide-react';
 
 export default async function InscriptionsPage() {
@@ -18,11 +19,14 @@ export default async function InscriptionsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Gestion des Inscriptions</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Gérez les demandes d&apos;inscription et validez les nouveaux élèves
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Gestion des Inscriptions</h1>
+          <p className="mt-2 text-sm text-gray-600">
+            Gérez les demandes d&apos;inscription et validez les nouveaux élèves
+          </p>
+        </div>
+        <CreerInscriptionModal />
       </div>
 
       {/* Statistiques */}

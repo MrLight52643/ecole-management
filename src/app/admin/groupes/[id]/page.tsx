@@ -3,12 +3,12 @@ import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getGroupeAvecEleves } from '@/lib/actions/groupes';
 import { Users, UserCheck, Calendar, Clock, ArrowLeft, User } from 'lucide-react';
 import Link from 'next/link';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { ModifierGroupeModal } from '../modifier-groupe-modal';
+import { SupprimerGroupeButton } from '../supprimer-groupe-button';
+import { ElevesTable } from './eleves-table';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -29,18 +29,6 @@ async function GroupeDetails({ id }: { id: string }) {
     notFound();
   }
 
-  const calculateAge = (dateNaissance: string | null) => {
-    if (!dateNaissance) return null;
-    const today = new Date();
-    const birthDate = new Date(dateNaissance);
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    return age;
-  };
-
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -57,12 +45,20 @@ async function GroupeDetails({ id }: { id: string }) {
             <p className="text-muted-foreground mt-2">{groupe.description}</p>
           )}
         </div>
-        <Link href="/admin/groupes">
-          <Button variant="outline">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Retour
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/groupes">
+            <Button variant="outline">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Retour
+            </Button>
+          </Link>
+          <ModifierGroupeModal groupe={groupe} />
+          <SupprimerGroupeButton
+            groupeId={groupe.id}
+            groupeNom={groupe.nom}
+            elevesActifs={groupe.eleves_actifs}
+          />
+        </div>
       </div>
 
       {/* Informations générales */}
@@ -159,54 +155,7 @@ async function GroupeDetails({ id }: { id: string }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {groupe.eleves.length === 0 ? (
-            <p className="text-muted-foreground text-center py-8">
-              Aucun élève inscrit dans ce groupe
-            </p>
-          ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Nom</TableHead>
-                    <TableHead>Prénom</TableHead>
-                    <TableHead>Âge</TableHead>
-                    <TableHead>Sexe</TableHead>
-                    <TableHead>Formule</TableHead>
-                    <TableHead>Statut</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {groupe.eleves.map((eleve) => (
-                    <TableRow key={eleve.id}>
-                      <TableCell className="font-medium">{eleve.nom}</TableCell>
-                      <TableCell>{eleve.prenom}</TableCell>
-                      <TableCell>
-                        {eleve.date_naissance
-                          ? `${calculateAge(eleve.date_naissance)} ans`
-                          : '-'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="capitalize">
-                          {eleve.sexe || '-'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {eleve.formule_inscription || '-'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={eleve.actif ? 'default' : 'destructive'}>
-                          {eleve.actif ? 'Actif' : 'Inactif'}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <ElevesTable eleves={groupe.eleves} />
         </CardContent>
       </Card>
     </div>

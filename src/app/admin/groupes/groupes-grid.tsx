@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Users, UserCheck, Calendar, Clock, Eye } from 'lucide-react';
 import Link from 'next/link';
 import type { GroupeAvecDetails } from '@/lib/actions/groupes';
+import { ModifierGroupeModal } from './modifier-groupe-modal';
+import { SupprimerGroupeButton } from './supprimer-groupe-button';
 
 interface GroupesGridProps {
   groupes: GroupeAvecDetails[];
@@ -93,13 +95,24 @@ export function GroupesGrid({ groupes }: GroupesGridProps) {
               </div>
             )}
 
-            {/* Bouton voir détails */}
-            <Link href={`/admin/groupes/${groupe.id}`} className="block">
-              <Button variant="outline" className="w-full">
-                <Eye className="h-4 w-4 mr-2" />
-                Voir détails
-              </Button>
-            </Link>
+            {/* Actions */}
+            <div className="flex flex-col gap-2">
+              <Link href={`/admin/groupes/${groupe.id}`} className="block">
+                <Button variant="outline" className="w-full">
+                  <Eye className="h-4 w-4 mr-2" />
+                  Voir détails
+                </Button>
+              </Link>
+
+              <div className="flex gap-2">
+                <ModifierGroupeModal groupe={groupe} />
+                <SupprimerGroupeButton
+                  groupeId={groupe.id}
+                  groupeNom={groupe.nom}
+                  elevesActifs={groupe.eleves_actifs}
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
       ))}

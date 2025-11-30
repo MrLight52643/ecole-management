@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getMesClasses, getElevesClasse, getPresencesDuJour } from '@/lib/actions/professeur';
 import AppelInterface from './appel-interface';
+import { SessionTimer } from './session-timer';
 
 export default async function AppelClassePage({
   params,
@@ -34,10 +35,21 @@ export default async function AppelClassePage({
   );
 
   return (
-    <AppelInterface
-      classe={classe}
-      eleves={eleves}
-      presencesInitiales={presencesMap}
-    />
+    <div className="space-y-6">
+      {/* Timer de session */}
+      <SessionTimer
+        classeId={classe.id}
+        classeNom={classe.nom}
+        horairePrevuDebut={classe.horaire_debut || '09:00'}
+        horairePrevuFin={classe.horaire_fin || '17:00'}
+      />
+
+      {/* Interface d'appel */}
+      <AppelInterface
+        classe={classe}
+        eleves={eleves}
+        presencesInitiales={presencesMap}
+      />
+    </div>
   );
 }

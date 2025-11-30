@@ -238,6 +238,145 @@ export async function getGroupeAvecEleves(
   }
 }
 
+// =====================================================
+// CRÉATION, MODIFICATION, SUPPRESSION GROUPES
+// =====================================================
+
+/**
+ * Créer un nouveau groupe (classe)
+ */
+export async function creerGroupe(data: {
+  nom: string;
+  niveau?: string | null;
+  description?: string | null;
+  capacite_max?: number | null;
+  horaire_debut?: string | null;
+  horaire_fin?: string | null;
+  jours_semaine?: string[] | null;
+  actif?: boolean;
+}): Promise<ActionResult<Classe>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { data: newGroupe, error } = await supabase
+      .from('classes')
+      .insert([{
+        nom: data.nom,
+        niveau: data.niveau || null,
+        description: data.description || null,
+        capacite_max: data.capacite_max || null,
+        horaire_debut: data.horaire_debut || null,
+        horaire_fin: data.horaire_fin || null,
+        jours_semaine: data.jours_semaine || null,
+        actif: data.actif !== undefined ? data.actif : true,
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: newGroupe,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la création du groupe',
+    };
+  }
+}
+
+/**
+ * Modifier un groupe existant
+ */
+export async function modifierGroupe(
+  groupeId: string,
+  data: Partial<{
+    nom: string;
+    niveau: string | null;
+    description: string | null;
+    capacite_max: number | null;
+    horaire_debut: string | null;
+    horaire_fin: string | null;
+    jours_semaine: string[] | null;
+    actif: boolean;
+  }>
+): Promise<ActionResult<Classe>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { data: updatedGroupe, error } = await supabase
+      .from('classes')
+      .update(data)
+      .eq('id', groupeId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: updatedGroupe,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification du groupe',
+    };
+  }
+}
+
+/**
+ * Supprimer un groupe (désactivation logique)
+ * Les élèves du groupe seront désaffectés (classe_id = null)
+ */
+export async function supprimerGroupe(groupeId: string): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Désaffecter tous les élèves de ce groupe (classe_id = null)
+    const { error: elevesError } = await supabase
+      .from('eleves')
+      .update({ classe_id: null })
+      .eq('classe_id', groupeId);
+
+    if (elevesError) throw elevesError;
+
+    // Désactivation logique du groupe
+    const { error } = await supabase
+      .from('classes')
+      .update({ actif: false })
+      .eq('id', groupeId);
+
+    if (error) throw error;
+
+    return {
+      success: true,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression du groupe',
+    };
+  }
+}
+
 /**
  * Récupère les statistiques globales des groupes
  */

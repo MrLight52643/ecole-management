@@ -1,9 +1,9 @@
 # 📚 README PROJET - École Management
 
 **Document Master de Référence**
-**Date:** 2025-11-29
+**Date:** 2025-11-30
 **Projet:** Application de Gestion École Coranique
-**Version:** 1.4.0
+**Version:** 1.6.0
 
 > ⚠️ **IMPORTANT:** Ce document contient TOUT ce qu'un développeur doit savoir pour travailler sur ce projet. Lisez-le EN ENTIER avant de commencer.
 
@@ -13,9 +13,9 @@
 
 ### Qu'est-ce que c'est ?
 Application web complète pour gérer une école coranique (400-500 élèves) :
-- **Admin** : Gestion élèves, classes, inscriptions, présences, statistiques
-- **Professeur** : Appel présences ultra-rapide, suivi élèves
-- **Parent** : Consultation présences enfants, justifications absences ✨ **NOUVEAU**
+- **Admin** : Gestion élèves, professeurs, classes, inscriptions, présences, statistiques, suivi heures professeurs
+- **Professeur** : Appel présences ultra-rapide, enregistrement heures arrivée/départ, suivi élèves
+- **Parent** : Consultation présences enfants, justifications absences
 
 ### Stack Technique
 ```
@@ -32,24 +32,31 @@ Dates:     date-fns
 ✅ Phase 6:   Interface Professeur               [████████████████████] 100%
 ✅ Phase 7:   Interface Parent                   [████████████████████] 100%
 ✅ Phase 8:   Validation Justifications + Export [████████████████████] 100%
-✅ Phase 9:   Contact WhatsApp (wa.me)           [████████████████████] 100% ✨ NOUVEAU
+✅ Phase 9:   Contact WhatsApp (wa.me)           [████████████████████] 100%
+✅ Phase 10:  CRUD Groupes + UX améliorée        [████████████████████] 100%
+✅ Phase 11:  CRUD Professeurs                   [████████████████████] 100% ✨ NOUVEAU
+✅ Phase 12:  Suivi Heures Professeurs           [████████████████████] 100% ✨ NOUVEAU
 
-📋 Phase 10:  Améliorations UX                   [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
-📋 Phase 11:  Interface Prof étendue             [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
-📋 Phase 12:  Automatisation notifications       [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
-📋 Phase 13:  Tests & Production                 [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
+📋 Phase 13:  Automatisation notifications       [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
+📋 Phase 14:  Tests & Production                 [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
 ```
 
 ### Fonctionnalités clés disponibles
 - ✅ **3 rôles complets** : Admin, Professeur, Parent
 - ✅ **CRUD élèves** : Gestion complète avec infos santé
+- ✅ **CRUD professeurs** : Gestion complète professeurs (nom, email, téléphone, stats) ✨ **NOUVEAU**
+- ✅ **CRUD groupes complet** : Créer, modifier, supprimer groupes avec désaffectation auto élèves
 - ✅ **Gestion groupes** : Vue d'ensemble classes, stats, détail élèves par groupe
+- ✅ **Navigation améliorée** : Clic sur élève dans groupe → fiche élève
 - ✅ **Présences** : Appel ultra-rapide (< 30 sec), historique, stats
+- ✅ **Suivi heures professeurs** : Enregistrement arrivée/départ, calcul automatique retards, stats ponctualité ✨ **NOUVEAU**
 - ✅ **Justifications** : Création parent, validation admin, pièces jointes
 - ✅ **Export Excel** : 4 types (présences, stats, justifications, rapport)
 - ✅ **Contact WhatsApp** : Boutons contextuels, 6 types messages pré-remplis
-- ✅ **Inscriptions** : Formulaire public, workflow validation
+- ✅ **Inscriptions** : Formulaire public + création directe admin
 - ✅ **Dashboard** : Statistiques temps réel pour chaque rôle
+- ✅ **Système Toast** : Notifications positionnées haut-droite (ne bloque pas modals)
+- ✅ **Modal suppression amélioré** : Interface claire avec informations détaillées ✨ **NOUVEAU**
 
 ---
 
@@ -93,9 +100,12 @@ ecole-management/
 │   │   └── layout.tsx                # Root layout
 │   │
 │   ├── components/
-│   │   └── ui/                       # ShadCN UI components (18+)
-│   │       ├── alert-dialog.tsx      # ✨ NOUVEAU
-│   │       ├── textarea.tsx          # ✨ NOUVEAU
+│   │   ├── toast-provider.tsx        # ✨ NOUVEAU - Provider global toasts
+│   │   └── ui/                       # ShadCN UI components (20+)
+│   │       ├── alert-dialog.tsx
+│   │       ├── textarea.tsx
+│   │       ├── toast.tsx             # ✨ NOUVEAU - Composant toast
+│   │       ├── inline-edit.tsx       # ✨ NOUVEAU - Édition inline
 │   │       └── ...                   # button, card, dialog, badge, etc.
 │   │
 │   ├── lib/
@@ -337,11 +347,17 @@ npx tsx scripts/create-parent.ts
 - Infos santé (allergies, handicap)
 - Contact urgence
 
-✅ **Gestion Groupes (Classes)** ✨ NOUVEAU
+✅ **Gestion Groupes (Classes)** ✨ AMÉLIORÉ Phase 10
 - **Vue d'ensemble:**
   - Grille affichage tous les groupes actifs
   - Statistiques globales (total groupes, élèves, capacité, taux remplissage)
   - 4 cartes métriques en temps réel
+  - **Bouton "Nouveau Groupe"** ✨ NOUVEAU
+- **CRUD complet groupes:**
+  - **Créer** : Modal avec formulaire complet (nom, niveau, capacité, horaires, jours)
+  - **Modifier** : Modal pré-rempli pour éditer groupe existant
+  - **Supprimer** : Désactivation logique avec désaffectation automatique des élèves
+  - Boutons Modifier/Supprimer sur chaque carte de groupe
 - **Informations par groupe:**
   - Nom, niveau, description
   - Professeur affecté
@@ -352,10 +368,11 @@ npx tsx scripts/create-parent.ts
   - Statut (actif/inactif)
 - **Page détail groupe:**
   - Liste complète des élèves du groupe
+  - **Tableau cliquable** : Clic sur élève → Fiche élève ✨ NOUVEAU
   - Tableau avec: nom, prénom, âge, sexe, formule, statut
   - Calcul automatique de l'âge
   - Statistiques détaillées
-  - Bouton retour navigation
+  - Boutons Modifier/Supprimer groupe ✨ NOUVEAU
 
 ✅ **Gestion Présences**
 - Vue calendrier
@@ -363,9 +380,13 @@ npx tsx scripts/create-parent.ts
 - Export Excel (futur)
 - Justifications absences ✨ VALIDATION
 
-✅ **Gestion Inscriptions**
+✅ **Gestion Inscriptions** ✨ AMÉLIORÉ Phase 10
 - Workflow 4 statuts: nouvelle → validée/refusée/en_attente
 - Formulaire public accessible
+- **Création directe depuis admin** : Bouton "Nouvelle Inscription" ✨ NOUVEAU
+  - Formulaire complet avec tous les champs
+  - Création inscription statut "en_attente"
+  - Gain de temps pour enregistrements manuels
 - Validation et affectation classe
 
 ### 👨‍🏫 PROFESSEUR
@@ -472,6 +493,74 @@ npx tsx scripts/create-parent.ts
 - Messages standardisés et professionnels
 - Zéro erreur de numéro ou frappe
 - 1 clic au lieu de 3 minutes par contact
+
+### 👨‍💼 ADMIN - Phase 10 : CRUD Groupes + UX Améliorée ✨ NOUVEAU (29-nov-2025)
+
+✅ **CRUD complet pour les groupes**
+- **Création de groupe:**
+  - Modal "Nouveau Groupe" depuis `/admin/groupes`
+  - Formulaire complet : nom, niveau, description, capacité max
+  - Configuration horaires (début/fin)
+  - Sélection jours de la semaine (Lun-Dim)
+  - Validation champs obligatoires
+- **Modification de groupe:**
+  - Modal "Modifier" sur chaque carte groupe
+  - Formulaire pré-rempli avec données existantes
+  - Mise à jour temps réel après sauvegarde
+- **Suppression de groupe:**
+  - Bouton "Supprimer" avec modal de confirmation
+  - **Désaffectation automatique des élèves** (classe_id → null)
+  - Avertissement visible si élèves présents
+  - Désactivation logique (actif → false)
+
+✅ **Navigation améliorée**
+- **Tableau élèves cliquable:**
+  - Clic sur ligne élève → Redirection fiche élève
+  - Effet hover pour indiquer cliquabilité
+  - Navigation fluide entre groupes et élèves
+
+✅ **Création inscription directe**
+- **Bouton "Nouvelle Inscription"** sur `/admin/inscriptions`
+- Formulaire admin complet :
+  - Infos élève (nom, prénom, date naissance, sexe, formule)
+  - Infos tuteur (nom, prénom, email, téléphones)
+  - Adresse (adresse, ville, code postal)
+  - Infos santé (allergies, handicap)
+- Création statut "en_attente" automatique
+- Gain de temps pour enregistrements manuels/téléphoniques
+
+✅ **Système de Toast amélioré**
+- **Positionnement:** Haut-droite (fixed top-4 right-4)
+- **z-index:** 50 (ne bloque jamais les modals centrés)
+- **Auto-fermeture:** 5 secondes
+- **Fermeture manuelle:** Bouton X
+- **Variants:** default (succès) et destructive (erreur)
+- **Stack vertical:** Support multi-toasts simultanés
+- **Provider global:** ToastProvider dans root layout
+
+✅ **Composant InlineEdit réutilisable**
+- **Types supportés:** text, textarea, number
+- **Interaction:** Clic pour éditer, Enter pour valider, Esc pour annuler
+- **UI:** Icône Edit2 au hover, boutons Valider/Annuler
+- **Utilisation future:** Prêt pour édition inline élèves, présences, etc.
+
+✅ **Corrections d'hydratation**
+- Fix erreur hydratation composants client
+- Pattern "mounted" pour composants client-only
+- Pas de flash de contenu non stylé
+
+**Fichiers ajoutés/modifiés (Phase 10):**
+- `src/components/ui/toast.tsx` - Composant toast
+- `src/components/ui/inline-edit.tsx` - Édition inline
+- `src/components/toast-provider.tsx` - Provider global
+- `src/hooks/use-toast.ts` - Hook toast amélioré
+- `src/app/admin/groupes/creer-groupe-modal.tsx` - Créer groupe
+- `src/app/admin/groupes/modifier-groupe-modal.tsx` - Modifier groupe
+- `src/app/admin/groupes/supprimer-groupe-button.tsx` - Supprimer groupe
+- `src/app/admin/groupes/[id]/eleves-table.tsx` - Tableau cliquable
+- `src/app/admin/inscriptions/creer-inscription-modal.tsx` - Inscription directe
+- `src/lib/actions/groupes.ts` - Actions CRUD groupes (+150 lignes)
+- `src/app/layout.tsx` - ToastProvider ajouté
 
 ---
 
@@ -654,6 +743,7 @@ export default {
 ---
 
 ## 🎯 PROCHAINES ÉTAPES (Phase 10+)
+#URGENCE++++ : créez une page dans Adwin pour pouvoir gérer les professeurs. La modification inline ne fonctionnent pas
 
 ### Phase 10 - Améliorations UX (Priorité HAUTE)
 1. **Upload amélioré pièces jointes**

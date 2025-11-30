@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getTousLesGroupes, getStatsGroupes } from '@/lib/actions/groupes';
 import { GroupesGrid } from './groupes-grid';
+import { CreerGroupeModal } from './creer-groupe-modal';
 import { Users, BookOpen, TrendingUp, Target } from 'lucide-react';
 
 export const metadata = {
@@ -109,6 +110,7 @@ export default function GroupesPage() {
             Visualisez et gérez tous les groupes d'élèves
           </p>
         </div>
+        <CreerGroupeModal />
       </div>
 
       <Suspense
