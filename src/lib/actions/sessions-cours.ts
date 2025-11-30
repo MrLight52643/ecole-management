@@ -404,3 +404,145 @@ export async function modifierSession(
     };
   }
 }
+
+/**
+ * Fermer automatiquement les sessions qui ont dépassé l'heure de fin prévue
+ * (Appelée périodiquement ou au chargement du dashboard)
+ */
+export async function fermerSessionsAutomatiquement(): Promise<ActionResult<number>> {
+  try {
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+    // Récupérer toutes les sessions en cours du professeur aujourd'hui
+    const { data: sessionsEnCours, error: fetchError } = await supabase
+      .from('sessions_cours')
+      .select('*')
+      .eq('professeur_id', account.professeur_id)
+      .eq('date', today)
+      .eq('statut', 'en_cours');
+
+    if (fetchError) {
+      return { success: false, error: fetchError.message };
+    }
+
+    if (!sessionsEnCours || sessionsEnCours.length === 0) {
+      return { success: true, data: 0, message: 'Aucune session à fermer' };
+    }
+
+    let sessionsFermees = 0;
+
+    // Pour chaque session en cours, vérifier si l'heure de fin est dépassée
+    for (const session of sessionsEnCours) {
+      const heureFin = session.heure_prevue_fin;
+
+      // Comparer les heures (format HH:MM)
+      if (currentTime >= heureFin) {
+        // Fermer la session automatiquement à l'heure de fin prévue
+        await supabase
+          .from('sessions_cours')
+          .update({
+            heure_depart: heureFin,
+            statut: 'termine',
+            notes: session.notes
+              ? `${session.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
+              : '⚠️ Session fermée automatiquement à l\'heure de fin prévue.',
+          })
+          .eq('id', session.id);
+
+        sessionsFermees++;
+      }
+    }
+
+    revalidatePath('/prof');
+
+    return {
+      success: true,
+      data: sessionsFermees,
+      message: sessionsFermees > 0
+        ? `${sessionsFermees} session(s) fermée(s) automatiquement`
+        : 'Aucune session à fermer',
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la fermeture automatique',
+    };
+  }
+}
+
+/**
+ * Récupérer les cours du jour pour le professeur avec leurs sessions
+ */
+export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
+  try {
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const today = new Date();
+    const joursSemaine = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const jourAujourdhui = joursSemaine[today.getDay()];
+    const todayStr = today.toISOString().split('T')[0];
+
+    // Récupérer les classes du professeur qui ont cours aujourd'hui
+    const { data: classes, error: classesError } = await supabase
+      .from('classes')
+      .select('id, nom, horaire_debut, horaire_fin, jours_semaine')
+      .eq('professeur_id', account.professeur_id)
+      .eq('actif', true)
+      .contains('jours_semaine', [jourAujourdhui]);
+
+    if (classesError) {
+      return { success: false, error: classesError.message };
+    }
+
+    if (!classes || classes.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Pour chaque classe, récupérer la session du jour (en cours ou terminée)
+    const coursAvecSessions = await Promise.all(
+      classes.map(async (classe) => {
+        const { data: sessions } = await supabase
+          .from('sessions_cours')
+          .select('*')
+          .eq('professeur_id', account.professeur_id)
+          .eq('classe_id', classe.id)
+          .eq('date', todayStr)
+          .neq('statut', 'annule')
+          .maybeSingle();
+
+        const sessionEnCours = sessions?.statut === 'en_cours' ? sessions : null;
+        const sessionTerminee = sessions?.statut === 'termine' ? sessions : null;
+
+        return {
+          classe,
+          sessionEnCours,
+          sessionTerminee,
+        };
+      })
+    );
+
+    return {
+      success: true,
+      data: coursAvecSessions,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des cours',
+    };
+  }
+}

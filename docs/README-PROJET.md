@@ -3,7 +3,7 @@
 **Document Master de Référence**
 **Date:** 2025-11-30
 **Projet:** Application de Gestion École Coranique
-**Version:** 1.6.0
+**Version:** 1.7.0
 
 > ⚠️ **IMPORTANT:** Ce document contient TOUT ce qu'un développeur doit savoir pour travailler sur ce projet. Lisez-le EN ENTIER avant de commencer.
 
@@ -34,8 +34,9 @@ Dates:     date-fns
 ✅ Phase 8:   Validation Justifications + Export [████████████████████] 100%
 ✅ Phase 9:   Contact WhatsApp (wa.me)           [████████████████████] 100%
 ✅ Phase 10:  CRUD Groupes + UX améliorée        [████████████████████] 100%
-✅ Phase 11:  CRUD Professeurs                   [████████████████████] 100% ✨ NOUVEAU
-✅ Phase 12:  Suivi Heures Professeurs           [████████████████████] 100% ✨ NOUVEAU
+✅ Phase 11:  CRUD Professeurs                   [████████████████████] 100%
+✅ Phase 12:  Suivi Heures Professeurs           [████████████████████] 100%
+✅ Phase 12+: Session Auto Dashboard Professeur  [████████████████████] 100% ✨ NOUVEAU
 
 📋 Phase 13:  Automatisation notifications       [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
 📋 Phase 14:  Tests & Production                 [░░░░░░░░░░░░░░░░░░░░]   0% - À FAIRE
@@ -49,7 +50,7 @@ Dates:     date-fns
 - ✅ **Gestion groupes** : Vue d'ensemble classes, stats, détail élèves par groupe
 - ✅ **Navigation améliorée** : Clic sur élève dans groupe → fiche élève
 - ✅ **Présences** : Appel ultra-rapide (< 30 sec), historique, stats
-- ✅ **Suivi heures professeurs** : Enregistrement arrivée/départ, calcul automatique retards, stats ponctualité ✨ **NOUVEAU**
+- ✅ **Suivi heures professeurs** : Session automatisée (pop-up 15min avant, activation auto ≤5min, fermeture auto à l'heure fin) ✨ **NOUVEAU**
 - ✅ **Justifications** : Création parent, validation admin, pièces jointes
 - ✅ **Export Excel** : 4 types (présences, stats, justifications, rapport)
 - ✅ **Contact WhatsApp** : Boutons contextuels, 6 types messages pré-remplis
@@ -742,10 +743,56 @@ export default {
 
 ---
 
-## 🎯 PROCHAINES ÉTAPES (Phase 10+)
-#URGENCE++++ : créez une page dans Adwin pour pouvoir gérer les professeurs. La modification inline ne fonctionnent pas
+## 🎯 PROCHAINES ÉTAPES (Phase 13+)
 
-### Phase 10 - Améliorations UX (Priorité HAUTE)
+### 🔴 PRIORITÉ MAXIMALE - Documentation
+
+**📝 URGENT : Consolidation Documentation**
+- **Action requise** : Fusionner tous les docs de phases (phase-2 à phase-12) en UN SEUL document résumé concis
+- **Objectif** : Avoir un historique complet condensé au lieu de 10+ fichiers séparés
+- **Conserver tels quels** : Docs non-phases (fix-*.md, feature-*.md, setup-*.md)
+- **Format** : Markdown concis, style bullet points, max 50 lignes par phase
+- **Localisation** : `docs/phases-historique-complet.md`
+
+Faire un système de notation, c'est-à-dire que chaque prof va avoir une certaine page où il va noter pour le cours directement l'élève. Qu'est-ce qu'il a récité et quelle est la note.
+
+Les notes sont : Assez bien. Bien. Très bien. Excellent. Et à refaire. Et les parents pourront voir directement ce que leur enfant a récité, sachant qu'il y aura un historique pour les parents, de quel jour qu'est-ce qu'il a récité, quelle a été la note, quelle a été la remarque du professeur. Sachant que c'est une récitation du Coran, donc le professeur, quand il va noter, il va directement rentrer la sourate avec de où à où il a appris, de combien de quel verset à quel vers. Il faut que le système ait une mémoire.
+
+C'est-à-dire que quand je clique, par exemple, sur la surat 10 et qu'il a fait le verset 1 à 20, et que par exemple il y a 100 versets.
+
+Il faut que quand je fais le nouveau cours, par exemple le samedi prochain, parce que chaque la récitation, c'est chaque samedi.
+
+Si samedi, je viens de me mettre la récitation, il faut que le système se souvienne et directement me mette la surat 10 à partir de 20, par exemple. Également, il y a un système de notation, c'est-à-dire par comportement. À chaque cours, le professeur va mettre une note, sachant que chaque élève aura partira avec 100 points.
+
+Il y a un barème avec, selon les différentes choses qui ont été faites, un certain nombre de points à déduire et arriver à un certain seuil.
+
+Par exemple, quand on arrive à 4 à 80 points, qu'on arrive à 60 points, quand on arrive à 40 points, il ya une punition associée. La punition peut différer. Tous les 20 points, c'est des grosses punitions. Et tout les 10 points enlevé, c'est des plus petites punitions, mais qui sont quand même douloureuses. On va dire, par exemple, Recopier cent fois quelque chose. Le barème de points à déduire, c'est selon les bêtises qui ont été faites, par exemple : le bavardage, aller aux toilettes fréquemment, se bagarrer en cours, etc. Et ce que les professeurs notent et déduisent, les parents sont notifiés, c'est-à-dire que sur l'application, sur le dashboard des parents, il y a un historique avec ce que l'enfant a fait, les points qui ont été déduits, etc. 
+
+### 🔴 URGENCE CRITIQUE - Bugs à corriger immédiatement
+
+Quand un parent justifie l'absence d'un de ses enfants, il peut faire beaucoup d'absences. Il peut justifier indéfiniment.
+
+Et le problème, c'est que lui, l'admin Il reçoit du coup plusieurs notifications pour le même élève s'il a perçu le parent a justifié plusieurs fois.
+
+Et ce qui se passe, c'est que pour la même journée, la même heure, le même motif, je peux accepter et refuser. C'est-à-dire, j'accepte à la base, et comme je reçois des plusieurs notifications, je peux refuser aussi.
+
+Donc, il faut que ça soit une fois, quand les parents justifient pour leur enfant. Une fois, il ne peut plus revenir en arrière. C'est-à-dire, qu'il ne peut plus faire une deuxième demande, à part de supprimer la première.
+
+Et comme ça, l'admin peut recevoir directement une seule demande
+
+### ✅ Bugs récemment résolus (30-nov-2025)
+
+1. **✅ RÉSOLU - Édition inline fiche élève**
+   - 13 champs éditables (tuteur, adresse, infos santé)
+   - Clic → Input/Textarea → Enter/Blur → Sauvegarde
+   - Toast confirmation + gestion erreurs
+   - Fichier : `eleve-editable-fields.tsx`
+
+2. **✅ RÉSOLU - Affectation professeur → groupe**
+   - Dropdown ajouté dans modals Créer/Modifier groupe
+   - Fonctions `affecterProfesseurClasse()` / `desaffecterProfesseurClasse()` opérationnelles
+
+### Phase 13 - Améliorations UX (Priorité HAUTE)
 1. **Upload amélioré pièces jointes**
    - Preview images avant upload
    - Compression automatique (réduire taille)
@@ -763,7 +810,7 @@ export default {
    - Export PDF rapports
    - Filtres date avancés dans UI
 
-### Phase 11 - Interface Professeur étendue (Priorité MOYENNE)
+### Phase 14 - Interface Professeur étendue (Priorité MOYENNE)
 1. **Page validation justifications professeur**
    - Route `/prof/justifications` (classes affectées uniquement)
    - Permissions configurables par Admin
@@ -774,7 +821,7 @@ export default {
    - Commentaires pour parents
    - Historique notes
 
-### Phase 12 - Automatisation & Notifications (Priorité MOYENNE)
+### Phase 15 - Automatisation & Notifications (Priorité MOYENNE)
 1. **WhatsApp Business API (envoi automatique)**
    - Configuration Twilio ou Meta Business API
    - Envoi automatique après validation/refus justifications
@@ -791,7 +838,7 @@ export default {
    - Dashboard analytics contacts
    - Export logs
 
-### Phase 13 - Tests & Production (Priorité BASSE mais CRITIQUE avant mise en prod)
+### Phase 16 - Tests & Production (Priorité BASSE mais CRITIQUE avant mise en prod)
 1. **Tests automatisés**
    - Jest : Tests unitaires (actions, utils)
    - Playwright : Tests E2E (parcours utilisateur complets)

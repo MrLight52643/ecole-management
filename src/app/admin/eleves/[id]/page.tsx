@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
 import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
+import { EleveEditableFields } from './eleve-editable-fields';
 
 export default async function EleveDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -125,114 +126,8 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
           </CardContent>
         </Card>
 
-        {/* Tuteur */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Tuteur Légal</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Nom complet</div>
-              <div className="text-base font-semibold">
-                {eleve.prenom_tuteur} {eleve.nom_tuteur}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Téléphone principal</div>
-              <div className="text-base font-mono">{eleve.telephone_tuteur}</div>
-            </div>
-
-            {eleve.telephone_tuteur_2 && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Téléphone secondaire</div>
-                <div className="text-base font-mono">{eleve.telephone_tuteur_2}</div>
-              </div>
-            )}
-
-            {eleve.email_tuteur && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Email</div>
-                <div className="text-base">{eleve.email_tuteur}</div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Adresse */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Adresse</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Adresse complète</div>
-              <div className="text-base">{eleve.adresse}</div>
-            </div>
-
-            {(eleve.code_postal || eleve.ville) && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Ville</div>
-                <div className="text-base">
-                  {eleve.code_postal && `${eleve.code_postal} `}
-                  {eleve.ville}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Situation Familiale */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Situation Familiale</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {eleve.situation_parents && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Situation des parents</div>
-                <div className="text-base">{eleve.situation_parents}</div>
-              </div>
-            )}
-
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Frères et sœurs</div>
-              <div className="text-base">
-                {eleve.nombre_freres_soeurs || 0} frère{(eleve.nombre_freres_soeurs || 0) > 1 ? 's' : ''}/sœur{(eleve.nombre_freres_soeurs || 0) > 1 ? 's' : ''}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Informations Spécifiques */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Informations Spécifiques</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Handicap / Besoins spéciaux</div>
-              <div className="text-base">{eleve.handicap || 'Aucun'}</div>
-            </div>
-
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Allergies</div>
-              <div className="text-base">{eleve.allergies || 'Aucune'}</div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className={`w-3 h-3 rounded-full ${eleve.autorisation_sortie ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-sm">Autorisation de sortie seul(e)</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className={`w-3 h-3 rounded-full ${eleve.autorisation_photo ? 'bg-green-500' : 'bg-gray-300'}`} />
-                <span className="text-sm">Autorisation de prise de photos</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Champs éditables inline */}
+        <EleveEditableFields eleve={eleve} />
       </div>
     </div>
   );

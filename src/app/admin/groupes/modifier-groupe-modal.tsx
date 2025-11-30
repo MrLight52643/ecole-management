@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Dialog,
@@ -10,14 +10,28 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Edit2 } from 'lucide-react';
 import { modifierGroupe } from '@/lib/actions/groupes';
+import { getProfesseurs } from '@/lib/actions/professeurs-admin';
 import { useToast } from '@/hooks/use-toast';
 import type { GroupeAvecDetails } from '@/lib/actions/groupes';
+
+type Professeur = {
+  id: string;
+  nom: string;
+  prenom: string;
+};
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
@@ -28,6 +42,7 @@ interface ModifierGroupeModalProps {
 export function ModifierGroupeModal({ groupe }: ModifierGroupeModalProps) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [professeurs, setProfesseurs] = useState<Professeur[]>([]);
   const router = useRouter();
   const { toast } = useToast();
 
@@ -39,7 +54,19 @@ export function ModifierGroupeModal({ groupe }: ModifierGroupeModalProps) {
     horaire_debut: groupe.horaire_debut || '',
     horaire_fin: groupe.horaire_fin || '',
     jours_semaine: groupe.jours_semaine || [],
+    professeur_id: groupe.professeur?.id || '',
   });
+
+  // Charger la liste des professeurs au montage
+  useEffect(() => {
+    const loadProfesseurs = async () => {
+      const result = await getProfesseurs();
+      if (result.success && result.data) {
+        setProfesseurs(result.data);
+      }
+    };
+    loadProfesseurs();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +81,7 @@ export function ModifierGroupeModal({ groupe }: ModifierGroupeModalProps) {
         horaire_debut: formData.horaire_debut || null,
         horaire_fin: formData.horaire_fin || null,
         jours_semaine: formData.jours_semaine.length > 0 ? formData.jours_semaine : null,
+        professeur_id: formData.professeur_id || null,
       });
 
       if (result.success) {
@@ -140,6 +168,26 @@ export function ModifierGroupeModal({ groupe }: ModifierGroupeModalProps) {
               placeholder="Description du groupe..."
               rows={3}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="professeur">Professeur affecté</Label>
+            <Select
+              value={formData.professeur_id || 'none'}
+              onValueChange={(value) => setFormData({ ...formData, professeur_id: value === 'none' ? '' : value })}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Sélectionner un professeur (optionnel)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Aucun professeur</SelectItem>
+                {professeurs.map((prof) => (
+                  <SelectItem key={prof.id} value={prof.id}>
+                    {prof.prenom} {prof.nom}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">

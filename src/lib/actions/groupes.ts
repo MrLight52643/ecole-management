@@ -254,6 +254,7 @@ export async function creerGroupe(data: {
   horaire_fin?: string | null;
   jours_semaine?: string[] | null;
   actif?: boolean;
+  professeur_id?: string | null;
 }): Promise<ActionResult<Classe>> {
   try {
     const role = await getCurrentUserRole();
@@ -279,6 +280,11 @@ export async function creerGroupe(data: {
       .single();
 
     if (error) throw error;
+
+    // Si un professeur est sélectionné, créer l'affectation
+    if (data.professeur_id && newGroupe) {
+      await affecterProfesseurClasse(newGroupe.id, data.professeur_id);
+    }
 
     return {
       success: true,
@@ -306,6 +312,7 @@ export async function modifierGroupe(
     horaire_fin: string | null;
     jours_semaine: string[] | null;
     actif: boolean;
+    professeur_id: string | null;
   }>
 ): Promise<ActionResult<Classe>> {
   try {
@@ -316,14 +323,28 @@ export async function modifierGroupe(
 
     const supabase = await createClient();
 
+    // Séparer professeur_id des autres données
+    const { professeur_id, ...classeData } = data;
+
     const { data: updatedGroupe, error } = await supabase
       .from('classes')
-      .update(data)
+      .update(classeData)
       .eq('id', groupeId)
       .select()
       .single();
 
     if (error) throw error;
+
+    // Gérer l'affectation du professeur si fournie
+    if (professeur_id !== undefined) {
+      if (professeur_id === null) {
+        // Désaffecter le professeur actuel
+        await desaffecterProfesseurClasse(groupeId);
+      } else {
+        // Affecter le nouveau professeur
+        await affecterProfesseurClasse(groupeId, professeur_id);
+      }
+    }
 
     return {
       success: true,
@@ -441,6 +462,84 @@ export async function getStatsGroupes(): Promise<ActionResult<{
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des statistiques',
+    };
+  }
+}
+
+// =====================================================
+// AFFECTATION PROFESSEURS ↔ CLASSES
+// =====================================================
+
+/**
+ * Affecter un professeur à une classe
+ * Désaffecte automatiquement l'ancien professeur si existant
+ */
+export async function affecterProfesseurClasse(
+  classeId: string,
+  professeurId: string
+): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // D'abord, désaffecter l'ancien professeur
+    await desaffecterProfesseurClasse(classeId);
+
+    // Créer la nouvelle affectation
+    const { error } = await supabase
+      .from('affectations_profs_classes')
+      .insert({
+        professeur_id: professeurId,
+        classe_id: classeId,
+        date_debut: new Date().toISOString().split('T')[0], // Date actuelle
+        actif: true,
+      });
+
+    if (error) throw error;
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de l\'affectation du professeur',
+    };
+  }
+}
+
+/**
+ * Désaffecter le professeur actuel d'une classe
+ */
+export async function desaffecterProfesseurClasse(classeId: string): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Marquer l'affectation actuelle comme terminée
+    const { error } = await supabase
+      .from('affectations_profs_classes')
+      .update({
+        actif: false,
+        date_fin: new Date().toISOString().split('T')[0], // Date actuelle
+      })
+      .eq('classe_id', classeId)
+      .eq('actif', true)
+      .is('date_fin', null);
+
+    if (error) throw error;
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la désaffectation du professeur',
     };
   }
 }
