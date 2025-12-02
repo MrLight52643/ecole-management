@@ -1,0 +1,465 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
+
+export type ActionResult<T = unknown> = {
+  success: boolean;
+  data?: T;
+  error?: string;
+};
+
+// Types pour les récitations
+export type NoteRecitation = 'a_refaire' | 'assez_bien' | 'bien' | 'tres_bien' | 'excellent';
+
+export type Recitation = {
+  id: string;
+  eleve_id: string;
+  professeur_id: string;
+  classe_id: string;
+  sourate_numero: number;
+  sourate_nom: string;
+  verset_debut: number;
+  verset_fin: number;
+  note: NoteRecitation;
+  remarque: string | null;
+  date_recitation: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RecitationAvecDetails = Recitation & {
+  eleve: { prenom: string; nom: string } | null;
+  professeur: { nom: string; prenom: string } | null;
+  classe: { nom: string } | null;
+};
+
+export type DerniereProgression = {
+  sourate_numero: number;
+  sourate_nom: string;
+  dernier_verset_fin: number;
+};
+
+// =====================================================
+// CRÉATION RÉCITATION (Professeur)
+// =====================================================
+
+/**
+ * Créer une nouvelle récitation pour un élève
+ */
+export async function creerRecitation(data: {
+  eleveId: string;
+  classeId: string;
+  sourateNumero: number;
+  sourateNom: string;
+  versetDebut: number;
+  versetFin: number;
+  note: NoteRecitation;
+  remarque?: string;
+}): Promise<ActionResult<Recitation>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier que le professeur est bien affecté à cette classe (si professeur)
+    if (role === 'professeur') {
+      const { data: affectation } = await supabase
+        .from('affectations_profs_classes')
+        .select('id')
+        .eq('professeur_id', account.professeur_id!)
+        .eq('classe_id', data.classeId)
+        .eq('actif', true)
+        .maybeSingle();
+
+      if (!affectation) {
+        return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
+      }
+    }
+
+    // Validations
+    if (data.sourateNumero < 1 || data.sourateNumero > 114) {
+      return { success: false, error: 'Numéro de sourate invalide (1-114)' };
+    }
+
+    if (data.versetDebut < 1 || data.versetFin < data.versetDebut) {
+      return { success: false, error: 'Versets invalides' };
+    }
+
+    // Créer la récitation
+    const { data: recitation, error } = await supabase
+      .from('recitations_coran')
+      .insert({
+        eleve_id: data.eleveId,
+        professeur_id: account.professeur_id!,
+        classe_id: data.classeId,
+        sourate_numero: data.sourateNumero,
+        sourate_nom: data.sourateNom,
+        verset_debut: data.versetDebut,
+        verset_fin: data.versetFin,
+        note: data.note,
+        remarque: data.remarque || null,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/prof/recitations');
+    revalidatePath(`/prof/eleves/${data.eleveId}`);
+    revalidatePath(`/parent/enfants/${data.eleveId}`);
+
+    return {
+      success: true,
+      data: recitation as Recitation,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la création',
+    };
+  }
+}
+
+// =====================================================
+// LECTURE RÉCITATIONS
+// =====================================================
+
+/**
+ * Récupérer les récitations d'un élève (Professeur ou Parent)
+ */
+export async function getRecitationsEleve(
+  eleveId: string,
+  options?: {
+    limit?: number;
+    sourateNumero?: number;
+  }
+): Promise<ActionResult<RecitationAvecDetails[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (!role) {
+      return { success: false, error: 'Rôle non défini' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier accès selon le rôle
+    if (role === 'parent') {
+      const { data: liaison } = await supabase
+        .from('parent_eleves')
+        .select('id')
+        .eq('parent_account_id', account.id)
+        .eq('eleve_id', eleveId)
+        .eq('actif', true)
+        .maybeSingle();
+
+      if (!liaison) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    } else if (role === 'professeur') {
+      // Vérifier que l'élève est dans une classe du professeur
+      const { data: affectation } = await supabase
+        .from('eleves')
+        .select('classe_id')
+        .eq('id', eleveId)
+        .single();
+
+      if (!affectation?.classe_id) {
+        return { success: false, error: 'Élève sans classe' };
+      }
+
+      const { data: profAffectation } = await supabase
+        .from('affectations_profs_classes')
+        .select('id')
+        .eq('professeur_id', account.professeur_id!)
+        .eq('classe_id', affectation.classe_id)
+        .eq('actif', true)
+        .maybeSingle();
+
+      if (!profAffectation) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    // Construire la query
+    let query = supabase
+      .from('recitations_coran')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .eq('eleve_id', eleveId)
+      .order('date_recitation', { ascending: false });
+
+    if (options?.sourateNumero) {
+      query = query.eq('sourate_numero', options.sourateNumero);
+    }
+
+    if (options?.limit) {
+      query = query.limit(options.limit);
+    }
+
+    const { data: recitations, error } = await query;
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: recitations as RecitationAvecDetails[],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+/**
+ * Récupérer les récitations d'une classe (Professeur)
+ */
+export async function getRecitationsClasse(
+  classeId: string,
+  options?: {
+    dateDebut?: string;
+    dateFin?: string;
+  }
+): Promise<ActionResult<RecitationAvecDetails[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier affectation si professeur
+    if (role === 'professeur') {
+      const { data: affectation } = await supabase
+        .from('affectations_profs_classes')
+        .select('id')
+        .eq('professeur_id', account.professeur_id!)
+        .eq('classe_id', classeId)
+        .eq('actif', true)
+        .maybeSingle();
+
+      if (!affectation) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    let query = supabase
+      .from('recitations_coran')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .eq('classe_id', classeId)
+      .order('date_recitation', { ascending: false });
+
+    if (options?.dateDebut) {
+      query = query.gte('date_recitation', options.dateDebut);
+    }
+    if (options?.dateFin) {
+      query = query.lte('date_recitation', options.dateFin);
+    }
+
+    const { data: recitations, error } = await query;
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: recitations as RecitationAvecDetails[],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+// =====================================================
+// MÉMOIRE PROGRESSION
+// =====================================================
+
+/**
+ * Récupérer la dernière progression d'un élève pour suggérer la suite
+ */
+export async function getDerniereProgression(
+  eleveId: string
+): Promise<ActionResult<DerniereProgression | null>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Appeler la fonction PostgreSQL
+    const { data, error } = await supabase
+      .rpc('get_derniere_progression_eleve', { p_eleve_id: eleveId });
+
+    if (error) throw error;
+
+    // Si aucune progression trouvée, retourner null
+    if (!data || data.length === 0) {
+      return { success: true, data: null };
+    }
+
+    return {
+      success: true,
+      data: data[0] as DerniereProgression,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+// =====================================================
+// MODIFICATION / SUPPRESSION
+// =====================================================
+
+/**
+ * Modifier une récitation existante
+ */
+export async function modifierRecitation(
+  recitationId: string,
+  data: {
+    note?: NoteRecitation;
+    remarque?: string;
+  }
+): Promise<ActionResult<Recitation>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier que la récitation appartient au professeur (si professeur)
+    if (role === 'professeur') {
+      const { data: recitation } = await supabase
+        .from('recitations_coran')
+        .select('professeur_id, eleve_id')
+        .eq('id', recitationId)
+        .single();
+
+      if (!recitation || recitation.professeur_id !== account.professeur_id) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    const updateData: any = {};
+    if (data.note) updateData.note = data.note;
+    if (data.remarque !== undefined) updateData.remarque = data.remarque;
+
+    const { data: updated, error } = await supabase
+      .from('recitations_coran')
+      .update(updateData)
+      .eq('id', recitationId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/prof/recitations');
+
+    return {
+      success: true,
+      data: updated as Recitation,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification',
+    };
+  }
+}
+
+/**
+ * Supprimer une récitation
+ */
+export async function supprimerRecitation(recitationId: string): Promise<ActionResult<void>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier appartenance si professeur
+    if (role === 'professeur') {
+      const { data: recitation } = await supabase
+        .from('recitations_coran')
+        .select('professeur_id')
+        .eq('id', recitationId)
+        .single();
+
+      if (!recitation || recitation.professeur_id !== account.professeur_id) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    const { error } = await supabase
+      .from('recitations_coran')
+      .delete()
+      .eq('id', recitationId);
+
+    if (error) throw error;
+
+    revalidatePath('/prof/recitations');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}

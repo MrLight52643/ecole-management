@@ -316,6 +316,79 @@ export async function getPresencesEnfant(
 // =====================================================
 
 /**
+ * Récupère les absences justifiables (sans justification existante)
+ */
+export async function getAbsencesJustifiables(enfantId: string): Promise<ActionResult<PresenceAvecDetails[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier accès
+    const { data: liaison } = await supabase
+      .from('parent_eleves')
+      .select('id')
+      .eq('parent_account_id', account.id)
+      .eq('eleve_id', enfantId)
+      .eq('actif', true)
+      .single();
+
+    if (!liaison) {
+      return { success: false, error: 'Accès refusé' };
+    }
+
+    // Récupérer les absences non justifiées
+    const { data: absences, error: absencesError } = await supabase
+      .from('presences')
+      .select(`
+        *,
+        classe:classe_id (nom)
+      `)
+      .eq('eleve_id', enfantId)
+      .eq('statut', 'absent')
+      .eq('justifie', false)
+      .order('date', { ascending: false });
+
+    if (absencesError) throw absencesError;
+
+    if (!absences || absences.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Récupérer les justifications existantes pour ces absences
+    const presenceIds = absences.map(a => a.id);
+    const { data: justifications, error: justifError } = await supabase
+      .from('justifications')
+      .select('presence_id')
+      .in('presence_id', presenceIds);
+
+    if (justifError) throw justifError;
+
+    // Filtrer les absences qui n'ont PAS de justification
+    const presencesAvecJustif = new Set(justifications?.map(j => j.presence_id) || []);
+    const absencesJustifiables = absences.filter(a => !presencesAvecJustif.has(a.id));
+
+    return {
+      success: true,
+      data: absencesJustifiables as PresenceAvecDetails[],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des absences',
+    };
+  }
+}
+
+/**
  * Créer une demande de justification d'absence
  */
 export async function creerJustification(data: {
@@ -368,6 +441,25 @@ export async function creerJustification(data: {
 
     if (presence.justifie) {
       return { success: false, error: 'Cette absence est déjà justifiée' };
+    }
+
+    // Vérifier qu'il n'existe pas déjà une justification pour cette présence
+    const { data: justificationExistante, error: justifError } = await supabase
+      .from('justifications')
+      .select('id, statut')
+      .eq('presence_id', data.presenceId)
+      .maybeSingle();
+
+    if (justifError) throw justifError;
+
+    if (justificationExistante) {
+      if (justificationExistante.statut === 'en_attente') {
+        return { success: false, error: 'Une demande de justification est déjà en attente pour cette absence' };
+      } else if (justificationExistante.statut === 'valide') {
+        return { success: false, error: 'Cette absence a déjà été justifiée et validée' };
+      } else if (justificationExistante.statut === 'refuse') {
+        return { success: false, error: 'Une justification pour cette absence a été refusée. Veuillez contacter l\'administration.' };
+      }
     }
 
     // Créer la justification

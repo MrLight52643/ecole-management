@@ -20,7 +20,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { creerJustification, getPresencesEnfant } from '@/lib/actions/parent';
+import { creerJustification, getAbsencesJustifiables } from '@/lib/actions/parent';
 import { getCurrentAccount } from '@/lib/auth/actions';
 import { useRouter } from 'next/navigation';
 import { Plus, AlertCircle, Upload, X } from 'lucide-react';
@@ -62,7 +62,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
     if (!value) return;
 
     setLoadingAbsences(true);
-    const result = await getPresencesEnfant(value, {});
+    const result = await getAbsencesJustifiables(value);
     setLoadingAbsences(false);
 
     if (!result.success || !result.data) {
@@ -70,14 +70,9 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
       return;
     }
 
-    // Filtrer uniquement les absences non justifiées
-    const absencesNonJustifiees = result.data.filter(
-      (p) => p.statut === 'absent' && !p.justifie
-    );
+    setAbsences(result.data);
 
-    setAbsences(absencesNonJustifiees);
-
-    if (absencesNonJustifiees.length === 0) {
+    if (result.data.length === 0) {
       setError('Aucune absence à justifier pour cet enfant');
     }
   };

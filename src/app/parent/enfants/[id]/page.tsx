@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { ArrowLeft, Calendar, TrendingUp, AlertCircle, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import RecitationsHistorique from './recitations-historique';
+import ComportementSolde from './comportement-solde';
 
 export default async function EnfantDetailPage({
   params,
@@ -310,6 +312,12 @@ export default async function EnfantDetailPage({
           </CardContent>
         </Card>
       )}
+
+      {/* Récitations du Coran */}
+      <RecitationsHistorique eleveId={id} />
+
+      {/* Points de comportement */}
+      <ComportementSolde eleveId={id} />
 
       {/* Action rapide */}
       {enfant.absences_non_justifiees > 0 && (

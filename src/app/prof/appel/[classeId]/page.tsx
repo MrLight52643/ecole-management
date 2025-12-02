@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getMesClasses, getElevesClasse, getPresencesDuJour } from '@/lib/actions/professeur';
 import AppelInterface from './appel-interface';
-import { SessionTimer } from './session-timer';
+import { HeureArriveeInput } from './heure-arrivee-input';
 
 export default async function AppelClassePage({
   params,
@@ -36,8 +36,8 @@ export default async function AppelClassePage({
 
   return (
     <div className="space-y-6">
-      {/* Timer de session */}
-      <SessionTimer
+      {/* Saisie heure d'arrivée */}
+      <HeureArriveeInput
         classeId={classe.id}
         classeNom={classe.nom}
         horairePrevuDebut={classe.horaire_debut || '09:00'}

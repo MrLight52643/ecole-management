@@ -324,8 +324,8 @@ export async function getStatsProfesseur(
 
     const { data, error } = await supabase.rpc('get_stats_sessions_professeur', {
       p_professeur_id: targetProfesseurId,
-      p_date_debut: dateDebut || null,
-      p_date_fin: dateFin || null,
+      p_date_debut: dateDebut || undefined,
+      p_date_fin: dateFin || undefined,
     });
 
     if (error) {
@@ -545,4 +545,17 @@ export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des cours',
     };
   }
+}
+
+/**
+ * Enregistrer l'heure d'arrivée du professeur (simplifié)
+ * Alias pour demarrerSession avec paramètres explicites
+ */
+export async function enregistrerHeureArrivee(params: {
+  classeId: string;
+  heureArrivee: string;
+  horairePrevuDebut: string;
+  horairePrevuFin: string;
+}): Promise<ActionResult<SessionCours>> {
+  return demarrerSession(params.classeId, params.heureArrivee);
 }

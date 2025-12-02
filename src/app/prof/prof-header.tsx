@@ -21,6 +21,8 @@ export default function ProfHeader() {
     { href: '/prof/dashboard', label: 'Dashboard' },
     { href: '/prof/appel', label: 'Faire l\'appel' },
     { href: '/prof/eleves', label: 'Mes élèves' },
+    { href: '/prof/recitations', label: 'Récitations' },
+    { href: '/prof/comportement', label: 'Comportement' },
   ];
 
   const isActive = (href: string) => {

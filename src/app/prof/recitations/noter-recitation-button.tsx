@@ -1,0 +1,409 @@
+'use client';
+
+import { useState, useEffect, useTransition } from 'react';
+import { Plus, BookOpen, AlertCircle, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { creerRecitation, getDerniereProgression, type NoteRecitation } from '@/lib/actions/recitations';
+import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
+import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
+import { useRouter } from 'next/navigation';
+
+const NOTES: { value: NoteRecitation; label: string; color: string }[] = [
+  { value: 'a_refaire', label: 'À refaire', color: 'bg-red-500 hover:bg-red-600' },
+  { value: 'assez_bien', label: 'Assez bien', color: 'bg-orange-500 hover:bg-orange-600' },
+  { value: 'bien', label: 'Bien', color: 'bg-yellow-500 hover:bg-yellow-600' },
+  { value: 'tres_bien', label: 'Très bien', color: 'bg-blue-500 hover:bg-blue-600' },
+  { value: 'excellent', label: 'Excellent', color: 'bg-green-500 hover:bg-green-600' },
+];
+
+export default function NoterRecitationButton() {
+  const [open, setOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  // Form state
+  const [classeId, setClasseId] = useState<string>('');
+  const [eleveId, setEleveId] = useState<string>('');
+  const [sourateNumero, setSourateNumero] = useState<string>('');
+  const [versetDebut, setVersetDebut] = useState<string>('');
+  const [versetFin, setVersetFin] = useState<string>('');
+  const [note, setNote] = useState<NoteRecitation>('bien');
+  const [remarque, setRemarque] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  // Data
+  const [classes, setClasses] = useState<ClasseProfesseur[]>([]);
+  const [eleves, setEleves] = useState<EleveClasse[]>([]);
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [loadingEleves, setLoadingEleves] = useState(false);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [loadingSuggestion, setLoadingSuggestion] = useState(false);
+
+  // Charger les classes du professeur au montage
+  useEffect(() => {
+    async function chargerClasses() {
+      setLoadingClasses(true);
+      const result = await getClassesProfesseur();
+      setLoadingClasses(false);
+
+      if (result.success && result.data) {
+        setClasses(result.data);
+      } else {
+        setError(result.error || 'Erreur lors du chargement des classes');
+      }
+    }
+
+    chargerClasses();
+  }, []);
+
+  // Charger élèves quand classe sélectionnée
+  const handleClasseChange = async (value: string) => {
+    setClasseId(value);
+    setEleveId('');
+    setEleves([]);
+    setSuggestion(null);
+    setError(null);
+
+    if (!value) return;
+
+    setLoadingEleves(true);
+    const result = await getElevesClasse(value);
+    setLoadingEleves(false);
+
+    if (result.success && result.data) {
+      setEleves(result.data);
+      if (result.data.length === 0) {
+        setError('Aucun élève dans cette classe');
+      }
+    } else {
+      setError(result.error || 'Erreur lors du chargement des élèves');
+    }
+  };
+
+  // Charger dernière progression quand élève sélectionné
+  const handleEleveChange = async (value: string) => {
+    setEleveId(value);
+    setSuggestion(null);
+    setVersetDebut('');
+    setVersetFin('');
+
+    if (!value) return;
+
+    setLoadingSuggestion(true);
+    const result = await getDerniereProgression(value);
+    setLoadingSuggestion(false);
+
+    if (result.success && result.data) {
+      const { sourate_numero, sourate_nom, dernier_verset_fin } = result.data;
+      const sourate = SOURATES.find(s => s.numero === sourate_numero);
+
+      if (sourate && dernier_verset_fin < sourate.nombre_versets) {
+        // Continuer la même sourate
+        setSuggestion(`Suite : ${sourate_nom}, verset ${dernier_verset_fin + 1}`);
+        setSourateNumero(sourate_numero.toString());
+        setVersetDebut((dernier_verset_fin + 1).toString());
+      } else if (sourate && sourate_numero < 114) {
+        // Sourate terminée, passer à la suivante
+        const sourateSuivante = SOURATES.find(s => s.numero === sourate_numero + 1);
+        if (sourateSuivante) {
+          setSuggestion(`Nouvelle sourate : ${sourateSuivante.nom_francais}, verset 1`);
+          setSourateNumero(sourateSuivante.numero.toString());
+          setVersetDebut('1');
+        }
+      }
+    }
+  };
+
+  // Validation et soumission
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!classeId || !eleveId || !sourateNumero || !versetDebut || !versetFin) {
+      setError('Tous les champs sont obligatoires');
+      return;
+    }
+
+    const vDebut = parseInt(versetDebut);
+    const vFin = parseInt(versetFin);
+    const sNum = parseInt(sourateNumero);
+
+    if (vDebut < 1 || vFin < vDebut) {
+      setError('Versets invalides');
+      return;
+    }
+
+    const sourate = SOURATES.find(s => s.numero === sNum);
+    if (!sourate) {
+      setError('Sourate invalide');
+      return;
+    }
+
+    if (vFin > sourate.nombre_versets) {
+      setError(`Cette sourate ne contient que ${sourate.nombre_versets} versets`);
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await creerRecitation({
+        eleveId,
+        classeId,
+        sourateNumero: sNum,
+        sourateNom: sourate.nom_francais,
+        versetDebut: vDebut,
+        versetFin: vFin,
+        note,
+        remarque: remarque.trim() || undefined,
+      });
+
+      if (!result.success) {
+        setError(result.error || 'Erreur lors de la création');
+        return;
+      }
+
+      // Succès : reset + close
+      setOpen(false);
+      resetForm();
+      router.refresh();
+    });
+  };
+
+  const resetForm = () => {
+    setClasseId('');
+    setEleveId('');
+    setSourateNumero('');
+    setVersetDebut('');
+    setVersetFin('');
+    setNote('bien');
+    setRemarque('');
+    setError(null);
+    setSuggestion(null);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => {
+      setOpen(isOpen);
+      if (!isOpen) resetForm();
+    }}>
+      <DialogTrigger asChild>
+        <Button size="lg">
+          <Plus className="h-5 w-5 mr-2" />
+          Noter une récitation
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <BookOpen className="h-6 w-6" />
+            Noter une récitation du Coran
+          </DialogTitle>
+          <DialogDescription>
+            Enregistrez la récitation d&apos;un élève avec sa progression
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Sélection Classe */}
+          <div>
+            <Label htmlFor="classe">Classe *</Label>
+            {loadingClasses ? (
+              <p className="text-sm text-gray-500 py-2">Chargement de vos classes...</p>
+            ) : classes.length === 0 ? (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                <p className="text-sm text-yellow-800">Aucune classe affectée</p>
+              </div>
+            ) : (
+              <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
+                <SelectTrigger id="classe">
+                  <SelectValue placeholder="Sélectionnez une classe" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classes.map((classe) => (
+                    <SelectItem key={classe.id} value={classe.id}>
+                      {classe.nom}
+                      {classe.niveau && ` - ${classe.niveau}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {/* Sélection Élève */}
+          {classeId && (
+            <div>
+              <Label htmlFor="eleve">Élève *</Label>
+              {loadingEleves ? (
+                <p className="text-sm text-gray-500">Chargement des élèves...</p>
+              ) : (
+                <Select value={eleveId} onValueChange={handleEleveChange} disabled={isPending}>
+                  <SelectTrigger id="eleve">
+                    <SelectValue placeholder="Sélectionnez un élève" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {eleves.map((eleve) => (
+                      <SelectItem key={eleve.id} value={eleve.id}>
+                        {eleve.prenom} {eleve.nom}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
+
+          {/* Suggestion automatique */}
+          {loadingSuggestion && (
+            <div className="bg-blue-50 border border-blue-200 rounded-md p-3 flex items-center">
+              <Sparkles className="h-5 w-5 text-blue-600 mr-2 animate-pulse" />
+              <p className="text-sm text-blue-800">Chargement de la progression...</p>
+            </div>
+          )}
+
+          {suggestion && (
+            <div className="bg-green-50 border border-green-200 rounded-md p-3 flex items-center">
+              <Sparkles className="h-5 w-5 text-green-600 mr-2" />
+              <div>
+                <p className="text-sm font-medium text-green-900">Suggestion automatique</p>
+                <p className="text-sm text-green-800">{suggestion}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Sélection Sourate */}
+          {eleveId && (
+            <div>
+              <Label htmlFor="sourate">Sourate *</Label>
+              <Select value={sourateNumero} onValueChange={setSourateNumero} disabled={isPending}>
+                <SelectTrigger id="sourate">
+                  <SelectValue placeholder="Sélectionnez une sourate" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  {SOURATES.map((sourate) => (
+                    <SelectItem key={sourate.numero} value={sourate.numero.toString()}>
+                      {sourate.numero}. {sourate.nom_arabe} - {sourate.nom_francais}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Versets */}
+          {sourateNumero && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="verset-debut">Verset début *</Label>
+                <Input
+                  id="verset-debut"
+                  type="number"
+                  min="1"
+                  max={getNombreVersets(parseInt(sourateNumero))}
+                  value={versetDebut}
+                  onChange={(e) => setVersetDebut(e.target.value)}
+                  disabled={isPending}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="verset-fin">Verset fin *</Label>
+                <Input
+                  id="verset-fin"
+                  type="number"
+                  min={versetDebut || '1'}
+                  max={getNombreVersets(parseInt(sourateNumero))}
+                  value={versetFin}
+                  onChange={(e) => setVersetFin(e.target.value)}
+                  disabled={isPending}
+                  required
+                />
+              </div>
+              <p className="col-span-2 text-xs text-gray-500">
+                Cette sourate contient {getNombreVersets(parseInt(sourateNumero))} versets
+              </p>
+            </div>
+          )}
+
+          {/* Sélection Note */}
+          {versetFin && (
+            <div>
+              <Label>Note *</Label>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+                {NOTES.map((n) => (
+                  <Button
+                    key={n.value}
+                    type="button"
+                    variant={note === n.value ? 'default' : 'outline'}
+                    className={note === n.value ? `${n.color} text-white` : ''}
+                    onClick={() => setNote(n.value)}
+                    disabled={isPending}
+                  >
+                    {n.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Remarque */}
+          <div>
+            <Label htmlFor="remarque">Remarque (optionnel)</Label>
+            <Textarea
+              id="remarque"
+              placeholder="Ex: Très bonne prononciation, à travailler le tajwid..."
+              value={remarque}
+              onChange={(e) => setRemarque(e.target.value)}
+              rows={3}
+              disabled={isPending}
+            />
+          </div>
+
+          {/* Erreur */}
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-3 flex items-start">
+              <AlertCircle className="h-5 w-5 text-red-600 mr-2 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-red-800">{error}</p>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex justify-end gap-2 pt-4 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={isPending}
+            >
+              Annuler
+            </Button>
+            <Button
+              type="submit"
+              disabled={isPending || !classeId || !eleveId || !sourateNumero || !versetDebut || !versetFin}
+            >
+              {isPending ? 'Enregistrement...' : 'Enregistrer la récitation'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

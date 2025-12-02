@@ -8,9 +8,9 @@ import {
   getStatistiquesProfesseur,
   getHistoriqueAppels,
 } from '@/lib/actions/professeur';
-import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
-import { CoursWidget } from './cours-widget';
+import { getCoursAujourdhui } from '@/lib/actions/sessions-cours';
+import { CoursNotification } from './cours-notification';
 
 export default async function ProfDashboardPage() {
   const [professeurResult, classesResult, statsResult, historiqueResult, coursResult] = await Promise.all([
@@ -21,9 +21,6 @@ export default async function ProfDashboardPage() {
     getCoursAujourdhui(),
   ]);
 
-  // Fermer automatiquement les sessions qui ont dépassé l'heure de fin
-  await fermerSessionsAutomatiquement();
-
   const professeur = professeurResult.data;
   const classes = classesResult.data || [];
   const stats = statsResult.data;
@@ -32,6 +29,9 @@ export default async function ProfDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Notification cours proche */}
+      <CoursNotification coursAujourdhui={coursAujourdhui} />
+
       {/* En-tête */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900">
@@ -41,9 +41,6 @@ export default async function ProfDashboardPage() {
           Voici un aperçu de vos classes et de votre activité
         </p>
       </div>
-
-      {/* Widget Cours du jour - NOUVEAU */}
-      {coursAujourdhui.length > 0 && <CoursWidget coursAujourdhui={coursAujourdhui} />}
 
       {/* Statistiques */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
