@@ -340,7 +340,11 @@ Qu'est-ce que c'est? C'est quand un parent prend en charge un élève, un autre 
 Il y a pareil sur la fiche élève. Prend en charge un autre élève par l'inscription. C'est une option qu'on peut choisir, et c'est l'admin qui choisit quels élèves va être rattagé à ce parent. Lui, il va recevoir un message sur son dashboard et il y'aura une section ou il pourra les attribué. Lors de la création d'une inscription par l'admin, c'est-à-dire dans son dashboard admin, il peut rajouter l'option "élèves à être pris en charge", qui sont les élèves qu'on doit prendre en charge.
 
 Quand cette option est activée dans une autre page, il y aura une liste des élèves qui doivent être pris en charge, et il pourra l'affecter à une des personnes lors de l'inscription, qui a cliqué sur le bouton "prendre en charge un élève". Il va pouvoir voir que tel parent a choisi de prendre en charge un élève, et lui, il va pouvoir affecter un élève aux parents. Egalement rajouter que dans le dashboard admin, quand l'admin va sur professeur et qu'il modifie les informations du professeur, il peut également modifier le groupe à cet endroit. Également, rajouter la possibilité de filtrer pour l'admin pour les différents endroits où on peut filtrer, par exemple, professeur, élève, etc. dans cet endroit. Rajouter un petit filtre et un petit icône de recherche. Si il n'y en a pas, et pour ce qui est du filtre, on peut filtrer partout et les items pas par groupe, parce qu'ils filtraient par tuteur, etc. Par exemple, dans l'onglet "présence/absence", on peut filtrer par les absences du jour, les présences et les retards. 
+Également sur le dashboard parents, quand il y a les élèves en dessous qui s'affiche, il y a écrit "classe non affectée", sauf que les classes sont affectées. Également, j'ai deux logos.
 
+Il y en a un qui devrait être mis à la place où il est écrit "École coranique". À la place de ça, il doit remettre ce logo là.
+
+L'autre, il devrait tout en haut dans l'onglet, quand l'onglet s'affiche, il s'affiche ici le logo. Les 2 images sont dans C:\Users\oka26\ecole-management\src\img
 
 ---
 
