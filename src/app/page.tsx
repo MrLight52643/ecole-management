@@ -6,7 +6,7 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-24">
       <div className="text-center space-y-6">
         <h1 className="text-4xl font-bold mb-4">
-          Application de Gestion École Coranique
+          Application de Gestion de la mosquée Omar
         </h1>
         <p className="text-xl text-muted-foreground">
           Système de gestion complet pour votre établissement

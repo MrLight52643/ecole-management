@@ -10,7 +10,7 @@ export default function LoginPage() {
             Connexion Admin
           </CardTitle>
           <CardDescription className="text-center">
-            Application de Gestion École Coranique
+            Application de Gestion de la mosquée Omar
           </CardDescription>
         </CardHeader>
         <CardContent>

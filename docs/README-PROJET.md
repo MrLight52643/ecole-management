@@ -344,7 +344,9 @@ Quand cette option est activée dans une autre page, il y aura une liste des él
 
 Il y en a un qui devrait être mis à la place où il est écrit "École coranique". À la place de ça, il doit remettre ce logo là.
 
-L'autre, il devrait tout en haut dans l'onglet, quand l'onglet s'affiche, il s'affiche ici le logo. Les 2 images sont dans C:\Users\oka26\ecole-management\src\img. Remplacez tous les endroits où il y a écrit "école coranique" par "Mosquée Oumar". Également "accélérer" plutôt le fait de naviguer quand on saisit une date, par exemple, dans l'inscription. 
+L'autre, il devrait tout en haut dans l'onglet, quand l'onglet s'affiche, il s'affiche ici le logo. Les 2 images sont dans C:\Users\oka26\ecole-management\src\img. Remplacez tous les endroits où il y a écrit "école coranique" par "Mosquée Oumar". Également "accélérer" plutôt le fait de naviguer quand on saisit une date, par exemple, dans l'inscription. Également, quand on a fini entièrement l'inscription, il y a le bouton en-dessous "Nouvelle inscription".
+
+Je veux que tu rajoutes un bouton à côté pour pouvoir revenir à la page initiale où il y a écrit "Connexion" et "Nouvelle inscription". 
 
 ---
 
