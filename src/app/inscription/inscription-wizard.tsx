@@ -99,7 +99,7 @@ export function InscriptionWizard() {
         </CardHeader>
         <CardContent className="text-center space-y-4">
           <p className="text-gray-700">
-            Vous serez contacté sous 48 heures par notre équipe pour confirmer l&apos;inscription
+            Vous serez bientôt contacté par notre équipe pour confirmer l&apos;inscription
             et fixer un rendez-vous.
           </p>
           <div className="pt-4">
@@ -427,7 +427,7 @@ export function InscriptionWizard() {
             <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
               <p className="text-sm text-blue-900">
                 <strong>Note :</strong> Votre inscription sera examinée par notre équipe.
-                Vous recevrez un appel dans les 48 heures pour confirmer l&apos;inscription
+                Vous serez bientôt contacté par l'équipe pédagogique pour confirmer l&apos;inscription
                 et fixer un rendez-vous.
               </p>
             </div>
