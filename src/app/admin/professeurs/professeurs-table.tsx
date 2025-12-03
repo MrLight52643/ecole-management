@@ -5,6 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Table,
   TableBody,
   TableCell,
@@ -12,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, Phone, Search } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
 import { EditProfesseurButton } from './edit-professeur-button';
 import { DeleteProfesseurButton } from './delete-professeur-button';
@@ -25,30 +32,68 @@ interface ProfesseursTableProps {
 
 export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [statutFilter, setStatutFilter] = useState<string>('all');
 
-  // Filtrer les professeurs selon la recherche
+  // Filtrer les professeurs selon tous les critères
   const filteredProfesseurs = professeurs.filter((prof) => {
     const query = searchQuery.toLowerCase();
-    return (
+    const matchesSearch =
       prof.nom.toLowerCase().includes(query) ||
       prof.prenom.toLowerCase().includes(query) ||
       prof.email.toLowerCase().includes(query) ||
-      (prof.telephone && prof.telephone.toLowerCase().includes(query))
-    );
+      (prof.telephone && prof.telephone.toLowerCase().includes(query));
+
+    const matchesStatut =
+      statutFilter === 'all' ||
+      (statutFilter === 'actif' && prof.actif) ||
+      (statutFilter === 'inactif' && !prof.actif);
+
+    return matchesSearch && matchesStatut;
   });
 
   return (
     <div className="space-y-4">
-      {/* Barre de recherche */}
-      <div className="flex items-center gap-4">
-        <Input
-          placeholder="Rechercher un professeur..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="max-w-sm"
-        />
-        <div className="text-sm text-muted-foreground">
-          {filteredProfesseurs.length} résultat{filteredProfesseurs.length > 1 ? 's' : ''}
+      {/* Barre de recherche et filtres */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Rechercher un professeur..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <div className="text-sm text-muted-foreground whitespace-nowrap">
+            {filteredProfesseurs.length} résultat{filteredProfesseurs.length > 1 ? 's' : ''}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Select value={statutFilter} onValueChange={setStatutFilter}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Tous les statuts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les statuts</SelectItem>
+              <SelectItem value="actif">Actifs uniquement</SelectItem>
+              <SelectItem value="inactif">Inactifs uniquement</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {(searchQuery || statutFilter !== 'all') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setStatutFilter('all');
+              }}
+            >
+              Réinitialiser
+            </Button>
+          )}
         </div>
       </div>
 

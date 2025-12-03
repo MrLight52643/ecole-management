@@ -194,7 +194,10 @@ export async function validerInscription(
       .select()
       .single();
 
-    if (createError) throw createError;
+    if (createError) {
+      console.error('Erreur création élève:', createError);
+      throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
+    }
 
     // 3. Mettre à jour l'inscription (statut validé + lien vers élève)
     const { error: updateError } = await supabase
@@ -206,7 +209,10 @@ export async function validerInscription(
       })
       .eq('id', inscriptionId);
 
-    if (updateError) throw updateError;
+    if (updateError) {
+      console.error('Erreur mise à jour inscription:', updateError);
+      throw new Error(`Erreur mise à jour inscription: ${updateError.message} (code: ${updateError.code})`);
+    }
 
     revalidatePath('/admin/inscriptions');
     revalidatePath('/admin/eleves');

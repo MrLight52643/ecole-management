@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { marquerPresences } from '@/lib/actions/professeur';
-import { CheckCircle, XCircle, Clock, Save, ArrowLeft } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
 import Link from 'next/link';
 
@@ -30,6 +32,7 @@ export default function AppelInterface({
   const [presences, setPresences] = useState<Map<string, StatutPresence>>(
     new Map(presencesInitiales)
   );
+  const [dureesRetard, setDureesRetard] = useState<Map<string, number>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -69,6 +72,7 @@ export default function AppelInterface({
         .map(([eleveId, statut]) => ({
           eleveId,
           statut: statut as 'present' | 'absent' | 'retard',
+          dureeRetard: statut === 'retard' ? dureesRetard.get(eleveId) : undefined,
         }));
 
       const result = await marquerPresences(classe.id, presencesArray);
@@ -269,6 +273,40 @@ export default function AppelInterface({
                       </div>
                     </Button>
                   </div>
+
+                  {/* Input durée retard */}
+                  {statut === 'retard' && (
+                    <div className="mt-3 pt-3 border-t">
+                      <Label htmlFor={`duree-${eleve.id}`} className="text-sm font-medium flex items-center gap-2 mb-2">
+                        <Timer className="h-4 w-4 text-orange-600" />
+                        Durée du retard (minutes)
+                      </Label>
+                      <Input
+                        id={`duree-${eleve.id}`}
+                        type="number"
+                        min="1"
+                        max="120"
+                        placeholder="Ex: 10"
+                        value={dureesRetard.get(eleve.id) || ''}
+                        onChange={(e) => {
+                          const value = parseInt(e.target.value);
+                          setDureesRetard((prev) => {
+                            const newMap = new Map(prev);
+                            if (value && value > 0) {
+                              newMap.set(eleve.id, value);
+                            } else {
+                              newMap.delete(eleve.id);
+                            }
+                            return newMap;
+                          });
+                        }}
+                        className="text-center text-lg font-semibold"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1 text-center">
+                        Minutes de retard enregistrées
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );

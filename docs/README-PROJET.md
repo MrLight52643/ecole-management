@@ -317,6 +317,8 @@ config({ path: resolve(__dirname, '../.env.local') });
 - ✅ **Isolation données professeurs** (02-déc: Classes/élèves hardcodés → Server Actions sécurisées) 🔒 ✨
 - ✅ Composants UI manquants (02-déc: Progress + Separator ajoutés)
 - ✅ Types TypeScript incomplets (02-déc: database.types.ts régénéré)
+- ✅ **Classe "non affectée" dashboard parent** (03-déc: Fix RLS policy + syntaxe Supabase) 🔒 ✨
+- ✅ **Calcul taux présence avec retards** (03-déc: Formule corrigée - retard = présence) ✨
 
 ### Limitations Connues (Améliorations futures)
 - ⚠️ Upload pièces jointes : Pas de preview images avant upload, pas de compression auto
@@ -325,29 +327,12 @@ config({ path: resolve(__dirname, '../.env.local') });
 - ⚠️ Notifications : Un seul canal (WhatsApp manuel), pas d'email/SMS automatiques
 - ⚠️ Tests : Pas de tests automatisés (unitaires/E2E)
 
-Urgent à corriger :
+### 📋 Tâches restantes
+**Voir le fichier détaillé :** `docs/TACHES-PRIORITE.md`
 
-Quand un élève est mis en retard, il est également compté comme une présence.
-
-L'actuellement, quand j'ai mis un retard, c'est compté comme un retard, et il n'y a pas de présence qui sont comptés.
-
-Quand je mets un retard à un élève, la présence est également comptée. Également, quand je clique sur "Voir tout" en tant que parent, quand je clique sur "Éléves" sur mes enfants, j'ai la fiche élève.
-
-Quand j'y vais dans "Absence et présence", je clique sur "Voir tout" pour les absences. J'ai une erreur 404. On avait déjà eu une erreur similaire. Également rajouté prise en charge des élèves.
-
-Qu'est-ce que c'est? C'est quand un parent prend en charge un élève, un autre élève. Cet autre élève, il est déjà rattaché à ses parents.
-
-Il y a pareil sur la fiche élève. Prend en charge un autre élève par l'inscription. C'est une option qu'on peut choisir, et c'est l'admin qui choisit quels élèves va être rattagé à ce parent. Lui, il va recevoir un message sur son dashboard et il y'aura une section ou il pourra les attribué. Lors de la création d'une inscription par l'admin, c'est-à-dire dans son dashboard admin, il peut rajouter l'option "élèves à être pris en charge", qui sont les élèves qu'on doit prendre en charge.
-
-Quand cette option est activée dans une autre page, il y aura une liste des élèves qui doivent être pris en charge, et il pourra l'affecter à une des personnes lors de l'inscription, qui a cliqué sur le bouton "prendre en charge un élève". Il va pouvoir voir que tel parent a choisi de prendre en charge un élève, et lui, il va pouvoir affecter un élève aux parents. Egalement rajouter que dans le dashboard admin, quand l'admin va sur professeur et qu'il modifie les informations du professeur, il peut également modifier le groupe à cet endroit. Également, rajouter la possibilité de filtrer pour l'admin pour les différents endroits où on peut filtrer, par exemple, professeur, élève, etc. dans cet endroit. Rajouter un petit filtre et un petit icône de recherche. Si il n'y en a pas, et pour ce qui est du filtre, on peut filtrer partout et les items pas par groupe, parce qu'ils filtraient par tuteur, etc. Par exemple, dans l'onglet "présence/absence", on peut filtrer par les absences du jour, les présences et les retards. 
-Également sur le dashboard parents, quand il y a les élèves en dessous qui s'affiche, il y a écrit "classe non affectée", sauf que les classes sont affectées. Également, j'ai deux logos.
-
-Il y en a un qui devrait être mis à la place où il est écrit "École coranique". À la place de ça, il doit remettre ce logo là.
-
-L'autre, il devrait tout en haut dans l'onglet, quand l'onglet s'affiche, il s'affiche ici le logo. Les 2 images sont dans C:\Users\oka26\ecole-management\src\img. Remplacez tous les endroits où il y a écrit "école coranique" par "Mosquée Oumar". Également "accélérer" plutôt le fait de naviguer quand on saisit une date, par exemple, dans l'inscription. Également, quand on a fini entièrement l'inscription, il y a le bouton en-dessous "Nouvelle inscription".
-
-Je veux que tu rajoutes un bouton à côté pour pouvoir revenir à la page initiale où il y a écrit "Connexion" et "Nouvelle inscription". 
-
+**Résumé :**
+- 🟡 **7 tâches MOYENNE PRIORITÉ** : Prise en charge élèves, Cycle scolaire, Affectation groupe, etc.
+- 🟢 **4 tâches BASSE PRIORITÉ** : Module photo, Compte Admin System, etc. 
 ---
 
 ## 📚 RESSOURCES UTILES
@@ -464,5 +449,5 @@ Je veux que tu rajoutes un bouton à côté pour pouvoir revenir à la page init
 
 ---
 
-**Dernière mise à jour:** 2 décembre 2025
-**Version:** 1.9.0 (Phase 13 COMPLÉTÉE : Récitations Coran + Comportement + Isolation données)
+**Dernière mise à jour:** 3 décembre 2025
+**Version:** 1.9.1 (Bug calcul retards résolu + RLS classes parents)

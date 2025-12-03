@@ -166,7 +166,10 @@ export async function creerDeduction(data: {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Erreur Supabase INSERT deductions_points:', error);
+      throw new Error(`Erreur DB: ${error.message} (code: ${error.code}, details: ${error.details || 'N/A'})`);
+    }
 
     revalidatePath('/prof/comportement');
     revalidatePath(`/parent/enfants/${data.eleveId}`);
@@ -176,6 +179,7 @@ export async function creerDeduction(data: {
       data: deduction as DeductionPoints,
     };
   } catch (error) {
+    console.error('Erreur creerDeduction:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la création',

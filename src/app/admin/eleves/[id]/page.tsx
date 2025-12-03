@@ -4,9 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
+import { getTousLesGroupes } from '@/lib/actions/groupes';
+import { createClient } from '@/lib/supabase/server';
 import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
+import { EleveClasseSelector } from './eleve-classe-selector';
+import { EleveStatutToggle } from './eleve-statut-toggle';
+import ComportementSolde from './comportement-solde';
+import { TrendingUp, CheckCircle, XCircle, Clock, Calendar } from 'lucide-react';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 
 export default async function EleveDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,6 +25,39 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   }
 
   const eleve = result.data;
+
+  // Charger toutes les classes pour le sélecteur
+  const classesResult = await getTousLesGroupes({ actif: true });
+  const classes = classesResult.success && classesResult.data ? classesResult.data : [];
+
+  // Récupérer les statistiques de présence (30 derniers jours)
+  const supabase = await createClient();
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  const { data: presences } = await supabase
+    .from('presences')
+    .select('*')
+    .eq('eleve_id', id)
+    .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
+    .order('date', { ascending: false });
+
+  // Calculer statistiques
+  const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;
+  const absents_count = presences?.filter((p) => p.statut === 'absent').length || 0;
+  const retards_count = presences?.filter((p) => p.statut === 'retard').length || 0;
+
+  const stats = {
+    // Le total = present + retard + absent (TOUS les statuts)
+    total: presents_uniquement + retards_count + absents_count,
+    // Un retard = présent, donc presents = present + retard
+    presents: presents_uniquement + retards_count,
+    absents: absents_count,
+    retards: retards_count,
+  };
+
+  const tauxPresence =
+    stats.total > 0 ? Math.round((stats.presents / stats.total) * 100) : 0;
 
   const getAgeFromBirthDate = (dateStr: string) => {
     const birthDate = new Date(dateStr);
@@ -99,15 +140,6 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
               </div>
             </div>
 
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Classe</div>
-              <div className="text-base">
-                {(eleve as any).classe?.nom || (
-                  <span className="text-muted-foreground">Non affecté</span>
-                )}
-              </div>
-            </div>
-
             {eleve.date_inscription && (
               <div>
                 <div className="text-sm font-medium text-muted-foreground">Date d'inscription</div>
@@ -116,19 +148,157 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
             )}
 
             <div>
-              <div className="text-sm font-medium text-muted-foreground">Statut</div>
-              <div className="mt-1">
+              <div className="text-sm font-medium text-muted-foreground mb-2">Statut</div>
+              <div className="flex items-center gap-3">
                 <Badge variant={eleve.actif ? 'default' : 'secondary'}>
                   {eleve.actif ? 'Actif' : 'Inactif'}
                 </Badge>
+                <EleveStatutToggle eleveId={eleve.id} actifInitial={eleve.actif ?? false} />
               </div>
             </div>
           </CardContent>
         </Card>
 
+        {/* Sélecteur de classe (modification inline) */}
+        <EleveClasseSelector
+          eleveId={eleve.id}
+          classeIdActuel={eleve.classe_id}
+          nomClasseActuel={(eleve as any).classe?.nom || null}
+          classes={classes}
+        />
+
         {/* Champs éditables inline */}
         <EleveEditableFields eleve={eleve} />
       </div>
+
+      {/* Statistiques de présence */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                Statistiques de Présence
+              </CardTitle>
+              <CardDescription>Statistiques des 30 derniers jours</CardDescription>
+            </div>
+            <Badge variant="secondary">{stats.total} cours</Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {/* Cartes statistiques */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="text-center p-4 bg-gray-50 rounded-lg">
+              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
+              <div className="text-sm text-gray-600">Total</div>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-lg">
+              <div className="text-2xl font-bold text-green-600">{stats.presents}</div>
+              <div className="text-sm text-gray-600">Présents</div>
+            </div>
+            <div className="text-center p-4 bg-red-50 rounded-lg">
+              <div className="text-2xl font-bold text-red-600">{stats.absents}</div>
+              <div className="text-sm text-gray-600">Absents</div>
+            </div>
+            <div className="text-center p-4 bg-orange-50 rounded-lg">
+              <div className="text-2xl font-bold text-orange-600">{stats.retards}</div>
+              <div className="text-sm text-gray-600">Retards</div>
+            </div>
+          </div>
+
+          {/* Taux de présence */}
+          <div className="bg-blue-50 p-4 rounded-lg">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-blue-900">
+                Taux de présence
+              </span>
+              <span className="text-2xl font-bold text-blue-600">
+                {tauxPresence}%
+              </span>
+            </div>
+            <div className="mt-2 bg-blue-200 rounded-full h-2">
+              <div
+                className="bg-blue-600 rounded-full h-2 transition-all"
+                style={{ width: `${tauxPresence}%` }}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Historique des présences */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            Historique des Présences
+          </CardTitle>
+          <CardDescription>30 derniers jours</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!presences || presences.length === 0 ? (
+            <p className="text-gray-500 text-center py-8">
+              Aucune présence enregistrée
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {presences.map((presence) => (
+                <div
+                  key={presence.id}
+                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
+                >
+                  <div className="flex items-center gap-3">
+                    {presence.statut === 'present' && (
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                    )}
+                    {presence.statut === 'absent' && (
+                      <XCircle className="h-5 w-5 text-red-600" />
+                    )}
+                    {presence.statut === 'retard' && (
+                      <Clock className="h-5 w-5 text-orange-600" />
+                    )}
+                    <div>
+                      <div className="font-medium">
+                        {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
+                      </div>
+                      {presence.justifie && presence.motif_justification && (
+                        <div className="text-xs text-gray-600">
+                          Justifié: {presence.motif_justification}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        presence.statut === 'present'
+                          ? 'default'
+                          : presence.statut === 'absent'
+                          ? 'destructive'
+                          : 'secondary'
+                      }
+                    >
+                      {presence.statut === 'present'
+                        ? 'Présent'
+                        : presence.statut === 'absent'
+                        ? 'Absent'
+                        : 'Retard'}
+                    </Badge>
+                    {presence.statut === 'retard' && presence.duree_retard && (
+                      <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
+                        {presence.duree_retard} min
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Points de comportement */}
+      <ComportementSolde eleveId={id} />
     </div>
   );
 }

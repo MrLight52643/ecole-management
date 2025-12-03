@@ -52,11 +52,17 @@ export default async function ProfEleveDetailPage({
     .order('date', { ascending: false });
 
   // Calculer statistiques
+  const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;
+  const absents_count = presences?.filter((p) => p.statut === 'absent').length || 0;
+  const retards_count = presences?.filter((p) => p.statut === 'retard').length || 0;
+
   const stats = {
-    total: presences?.length || 0,
-    presents: presences?.filter((p) => p.statut === 'present').length || 0,
-    absents: presences?.filter((p) => p.statut === 'absent').length || 0,
-    retards: presences?.filter((p) => p.statut === 'retard').length || 0,
+    // Le total = present + retard + absent (TOUS les statuts)
+    total: presents_uniquement + retards_count + absents_count,
+    // Un retard = présent, donc presents = present + retard
+    presents: presents_uniquement + retards_count,
+    absents: absents_count,
+    retards: retards_count,
   };
 
   const tauxPresence =
@@ -261,21 +267,28 @@ export default async function ProfEleveDetailPage({
                         )}
                       </div>
                     </div>
-                    <Badge
-                      variant={
-                        presence.statut === 'present'
-                          ? 'default'
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant={
+                          presence.statut === 'present'
+                            ? 'default'
+                            : presence.statut === 'absent'
+                            ? 'destructive'
+                            : 'secondary'
+                        }
+                      >
+                        {presence.statut === 'present'
+                          ? 'Présent'
                           : presence.statut === 'absent'
-                          ? 'destructive'
-                          : 'secondary'
-                      }
-                    >
-                      {presence.statut === 'present'
-                        ? 'Présent'
-                        : presence.statut === 'absent'
-                        ? 'Absent'
-                        : 'Retard'}
-                    </Badge>
+                          ? 'Absent'
+                          : 'Retard'}
+                      </Badge>
+                      {presence.statut === 'retard' && presence.duree_retard && (
+                        <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
+                          {presence.duree_retard} min
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -16,7 +16,8 @@ export default async function PresencesPage() {
   const absents = presences.filter((p) => p.statut === 'absent').length;
   const retards = presences.filter((p) => p.statut === 'retard').length;
   const total = presences.length;
-  const tauxPresence = total > 0 ? Math.round((presents / total) * 100) : 0;
+  // CORRECTION: Un retard = élève présent
+  const tauxPresence = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
 
   return (
     <div className="space-y-6">

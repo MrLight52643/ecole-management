@@ -112,8 +112,10 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
     const presents = presencesData?.filter((p) => p.statut === 'present').length || 0;
     const absents = presencesData?.filter((p) => p.statut === 'absent').length || 0;
     const retards = presencesData?.filter((p) => p.statut === 'retard').length || 0;
-    const total = presents + absents + retards;
-    const tauxPresence = total > 0 ? Math.round((presents / total) * 100) : 0;
+    // Le total des cours = present + retard + absent (TOUS les statuts)
+    const total = presents + retards + absents;
+    // Un retard = présent, donc on compte presents + retards
+    const tauxPresence = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
 
     return {
       success: true,

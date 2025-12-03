@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Calendar, User, FileText, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { Calendar, User, FileText, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
 
 type JustificationAvecDetails = {
   id: string;
@@ -150,11 +150,26 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
           </div>
 
           {/* Pièces jointes */}
-          {justification.pieces_jointes && Array.isArray(justification.pieces_jointes) && justification.pieces_jointes.length > 0 && (
+          {(() => {
+            // Parser pieces_jointes si c'est une string JSON
+            let piecesJointes: string[] = [];
+            if (justification.pieces_jointes) {
+              if (Array.isArray(justification.pieces_jointes)) {
+                piecesJointes = justification.pieces_jointes;
+              } else if (typeof justification.pieces_jointes === 'string') {
+                try {
+                  piecesJointes = JSON.parse(justification.pieces_jointes);
+                } catch (e) {
+                  console.error('Erreur parsing pieces_jointes:', e);
+                }
+              }
+            }
+
+            return piecesJointes.length > 0 ? (
             <div className="space-y-2">
-              <div className="text-sm font-medium">Pièces jointes ({justification.pieces_jointes.length})</div>
+              <div className="text-sm font-medium">Pièces jointes ({piecesJointes.length})</div>
               <div className="pl-6 space-y-2">
-                {justification.pieces_jointes.map((url: string, index: number) => {
+                {piecesJointes.map((url: string, index: number) => {
                   const fileName = url.split('/').pop() || `fichier-${index + 1}`;
                   const isImage = /\.(jpg|jpeg|png|webp|gif)$/i.test(url);
 
@@ -168,31 +183,52 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
                             className="max-w-full rounded-lg border"
                             style={{ maxHeight: '300px', objectFit: 'contain' }}
                           />
+                          <div className="flex gap-2">
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+                            >
+                              📎 Ouvrir en plein écran
+                            </a>
+                            <a
+                              href={url}
+                              download={fileName}
+                              className="text-sm text-green-600 hover:underline flex items-center gap-1"
+                            >
+                              <Download className="h-3 w-3" />
+                              Télécharger
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between">
                           <a
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sm text-blue-600 hover:underline flex items-center gap-1"
                           >
-                            📎 Ouvrir en plein écran
+                            📄 {fileName}
+                          </a>
+                          <a
+                            href={url}
+                            download={fileName}
+                            className="text-sm text-green-600 hover:underline flex items-center gap-1 ml-4"
+                          >
+                            <Download className="h-3 w-3" />
+                            Télécharger
                           </a>
                         </div>
-                      ) : (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm text-blue-600 hover:underline flex items-center gap-1"
-                        >
-                          📄 {fileName}
-                        </a>
                       )}
                     </div>
                   );
                 })}
               </div>
             </div>
-          )}
+            ) : null;
+          })()}
 
           {/* Dates */}
           <div className="space-y-2 border-t pt-4">

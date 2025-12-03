@@ -6,6 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Search } from 'lucide-react';
+import {
   Table,
   TableBody,
   TableCell,
@@ -23,16 +31,47 @@ interface ElevesTableProps {
 
 export function ElevesTable({ eleves }: ElevesTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [classeFilter, setClasseFilter] = useState<string>('all');
+  const [statutFilter, setStatutFilter] = useState<string>('all');
+  const [formuleFilter, setFormuleFilter] = useState<string>('all');
 
-  // Filtrer les élèves selon la recherche
+  // Extraire les classes uniques pour le filtre
+  const classesUniques = Array.from(
+    new Set(
+      eleves
+        .map((e) => (e as any).classe?.nom)
+        .filter(Boolean)
+    )
+  ).sort();
+
+  // Extraire les formules uniques
+  const formulesUniques = Array.from(
+    new Set(eleves.map((e) => e.formule_inscription))
+  ).sort();
+
+  // Filtrer les élèves selon tous les critères
   const filteredEleves = eleves.filter((eleve) => {
     const query = searchQuery.toLowerCase();
-    return (
+    const matchesSearch =
       eleve.nom.toLowerCase().includes(query) ||
       eleve.prenom.toLowerCase().includes(query) ||
       eleve.nom_tuteur.toLowerCase().includes(query) ||
-      eleve.prenom_tuteur.toLowerCase().includes(query)
-    );
+      eleve.prenom_tuteur.toLowerCase().includes(query);
+
+    const matchesClasse =
+      classeFilter === 'all' ||
+      (classeFilter === 'non-affecte' && !eleve.classe_id) ||
+      (eleve as any).classe?.nom === classeFilter;
+
+    const matchesStatut =
+      statutFilter === 'all' ||
+      (statutFilter === 'actif' && eleve.actif) ||
+      (statutFilter === 'inactif' && !eleve.actif);
+
+    const matchesFormule =
+      formuleFilter === 'all' || eleve.formule_inscription === formuleFilter;
+
+    return matchesSearch && matchesClasse && matchesStatut && matchesFormule;
   });
 
   const getAgeFromBirthDate = (dateStr: string) => {
@@ -63,16 +102,78 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
 
   return (
     <div className="space-y-4">
-      {/* Barre de recherche */}
-      <div className="flex items-center gap-4">
-        <Input
-          placeholder="Rechercher un élève ou tuteur..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="max-w-sm"
-        />
-        <div className="text-sm text-muted-foreground">
-          {filteredEleves.length} résultat{filteredEleves.length > 1 ? 's' : ''}
+      {/* Barre de recherche et filtres */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Rechercher un élève ou tuteur..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <div className="text-sm text-muted-foreground whitespace-nowrap">
+            {filteredEleves.length} résultat{filteredEleves.length > 1 ? 's' : ''}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Select value={classeFilter} onValueChange={setClasseFilter}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="Toutes les classes" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes les classes</SelectItem>
+              <SelectItem value="non-affecte">Non affectés</SelectItem>
+              {classesUniques.map((classe) => (
+                <SelectItem key={classe} value={classe}>
+                  {classe}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={statutFilter} onValueChange={setStatutFilter}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Tous les statuts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les statuts</SelectItem>
+              <SelectItem value="actif">Actifs uniquement</SelectItem>
+              <SelectItem value="inactif">Inactifs uniquement</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={formuleFilter} onValueChange={setFormuleFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Toutes les formules" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes les formules</SelectItem>
+              {formulesUniques.map((formule) => (
+                <SelectItem key={formule} value={formule}>
+                  {formule}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {(searchQuery || classeFilter !== 'all' || statutFilter !== 'all' || formuleFilter !== 'all') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setClasseFilter('all');
+                setStatutFilter('all');
+                setFormuleFilter('all');
+              }}
+            >
+              Réinitialiser
+            </Button>
+          )}
         </div>
       </div>
 

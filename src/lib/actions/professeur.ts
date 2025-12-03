@@ -178,7 +178,7 @@ export async function getPresencesDuJour(classeId: string): Promise<ActionResult
  */
 export async function marquerPresences(
   classeId: string,
-  presences: Array<{ eleveId: string; statut: 'present' | 'absent' | 'retard' }>
+  presences: Array<{ eleveId: string; statut: 'present' | 'absent' | 'retard'; dureeRetard?: number }>
 ): Promise<ActionResult> {
   try {
     const supabase = await createClient();
@@ -217,6 +217,7 @@ export async function marquerPresences(
           toUpdate.push({
             id: existing.id,
             statut: presence.statut,
+            duree_retard: presence.statut === 'retard' ? (presence.dureeRetard || null) : null,
           });
         }
       } else {
@@ -227,6 +228,7 @@ export async function marquerPresences(
           professeur_id: professeurId,
           date: today,
           statut: presence.statut,
+          duree_retard: presence.statut === 'retard' ? (presence.dureeRetard || null) : null,
           justifie: false,
         });
       }
@@ -250,7 +252,7 @@ export async function marquerPresences(
     for (const update of toUpdate) {
       const { error: updateError } = await supabase
         .from('presences')
-        .update({ statut: update.statut })
+        .update({ statut: update.statut, duree_retard: update.duree_retard })
         .eq('id', update.id);
 
       if (updateError) {
@@ -395,10 +397,13 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
         .eq('date', today);
 
       if (presences) {
-        presencesAujourdhui.total = presences.length;
-        presencesAujourdhui.presents = presences.filter((p) => p.statut === 'present').length;
+        const presents_uniquement = presences.filter((p) => p.statut === 'present').length;
         presencesAujourdhui.absents = presences.filter((p) => p.statut === 'absent').length;
         presencesAujourdhui.retards = presences.filter((p) => p.statut === 'retard').length;
+        // Un retard = présent, donc presents = present + retard
+        presencesAujourdhui.presents = presents_uniquement + presencesAujourdhui.retards;
+        // Le total = present + retard + absent (TOUS les statuts)
+        presencesAujourdhui.total = presents_uniquement + presencesAujourdhui.retards + presencesAujourdhui.absents;
       }
     }
 
@@ -491,9 +496,15 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
 
       const groupe = groupes.get(key);
 
-      if (presence.statut === 'present') groupe.nombrePresents++;
-      else if (presence.statut === 'absent') groupe.nombreAbsents++;
-      else if (presence.statut === 'retard') groupe.nombreRetards++;
+      if (presence.statut === 'present') {
+        groupe.nombrePresents++;
+      } else if (presence.statut === 'absent') {
+        groupe.nombreAbsents++;
+      } else if (presence.statut === 'retard') {
+        groupe.nombreRetards++;
+        // Un retard = présent
+        groupe.nombrePresents++;
+      }
     }
 
     const historique = Array.from(groupes.values())

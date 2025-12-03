@@ -133,8 +133,13 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
     const { data: enfants, error: enfantsError } = await supabase
       .from('eleves')
       .select(`
-        *,
-        classe:classe_id (nom, niveau)
+        id,
+        prenom,
+        nom,
+        date_naissance,
+        formule_inscription,
+        classe_id,
+        classes!eleves_classe_id_fkey(nom, niveau)
       `)
       .in('id', eleveIds)
       .eq('actif', true)
@@ -142,9 +147,15 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
 
     if (enfantsError) throw enfantsError;
 
+    // Transformer les données pour renommer 'classes' en 'classe'
+    const enfantsFormates = enfants?.map((e: any) => ({
+      ...e,
+      classe: e.classes || null,
+    })) || [];
+
     return {
       success: true,
-      data: enfants as EleveAvecClasse[],
+      data: enfantsFormates as EleveAvecClasse[],
     };
   } catch (error) {
     return {
@@ -189,7 +200,7 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
       .from('eleves')
       .select(`
         *,
-        classe:classe_id (nom, niveau)
+        classe:classes!eleves_classe_id_fkey(nom, niveau)
       `)
       .eq('id', enfantId)
       .single();
@@ -204,12 +215,17 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
 
     if (presencesError) throw presencesError;
 
-    const total_presences = presences?.filter(p => p.statut === 'present').length || 0;
+    const presents_uniquement = presences?.filter(p => p.statut === 'present').length || 0;
     const total_absences = presences?.filter(p => p.statut === 'absent').length || 0;
     const total_retards = presences?.filter(p => p.statut === 'retard').length || 0;
     const absences_non_justifiees = presences?.filter(p => p.statut === 'absent' && !p.justifie).length || 0;
 
-    const total_cours = presences?.length || 0;
+    // Un retard = présent, donc total_presences = present + retard
+    const total_presences = presents_uniquement + total_retards;
+
+    // Le total des cours = present + retard + absent (TOUS les statuts)
+    const total_cours = presents_uniquement + total_retards + total_absences;
+
     const taux_presence = total_cours > 0
       ? Math.round((total_presences / total_cours) * 100)
       : 0;

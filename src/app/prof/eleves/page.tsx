@@ -2,8 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
-import { Users, Eye } from 'lucide-react';
+import { Users, Eye, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Image from 'next/image';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -98,7 +99,7 @@ export default async function ProfElevesPage() {
                             Formule
                           </th>
                           <th className="text-left py-3 px-4 font-medium text-gray-600">
-                            Sexe
+                            Téléphone
                           </th>
                           <th className="text-right py-3 px-4 font-medium text-gray-600">
                             Actions
@@ -127,9 +128,31 @@ export default async function ProfElevesPage() {
                               </Badge>
                             </td>
                             <td className="py-3 px-4">
-                              <span className="text-gray-600">
-                                {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
-                              </span>
+                              {eleve.telephone_tuteur ? (
+                                <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-1 text-sm font-mono text-gray-700">
+                                    <Phone className="h-3.5 w-3.5 text-gray-500" />
+                                    {eleve.telephone_tuteur}
+                                  </div>
+                                  <a
+                                    href={`https://wa.me/${eleve.telephone_tuteur.replace(/\s+/g, '')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center justify-center hover:opacity-80 transition-opacity"
+                                    title="Contacter sur WhatsApp"
+                                  >
+                                    <Image
+                                      src="/whatsapp-icon.svg"
+                                      alt="WhatsApp"
+                                      width={24}
+                                      height={24}
+                                      className="hover:scale-110 transition-transform"
+                                    />
+                                  </a>
+                                </div>
+                              ) : (
+                                <span className="text-gray-400 text-sm">Non renseigné</span>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-right">
                               <Link href={`/prof/eleves/${eleve.id}`}>

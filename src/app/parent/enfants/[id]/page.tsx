@@ -125,7 +125,9 @@ export default async function EnfantDetailPage({
           <CardContent>
             <div className="text-2xl font-bold">{enfant.taux_presence}%</div>
             <p className="text-xs text-muted-foreground">
-              Sur {enfant.total_presences + enfant.total_absences + enfant.total_retards} cours
+              {/* total_presences inclut déjà les retards (present + retard) */}
+              {/* Donc total = (present + retard) + absent = total_presences + total_absences */}
+              Sur {enfant.total_presences + enfant.total_absences} cours
             </p>
           </CardContent>
         </Card>
@@ -250,6 +252,11 @@ export default async function EnfantDetailPage({
                     {presence.statut === 'absent' && (
                       <Badge variant={presence.justifie ? 'outline' : 'destructive'} className="text-xs">
                         {presence.justifie ? '✓ Justifié' : '✗ Non justifié'}
+                      </Badge>
+                    )}
+                    {presence.statut === 'retard' && presence.duree_retard && (
+                      <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
+                        {presence.duree_retard} min
                       </Badge>
                     )}
                   </div>

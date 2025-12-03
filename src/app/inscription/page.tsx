@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { InscriptionWizard } from './inscription-wizard';
 
 export default function InscriptionPage() {
@@ -6,8 +7,18 @@ export default function InscriptionPage() {
       <div className="mx-auto max-w-3xl">
         {/* Header */}
         <div className="text-center mb-8">
+          <div className="flex justify-center mb-6">
+            <Image
+              src="/logo.png"
+              alt="Logo"
+              width={150}
+              height={150}
+              priority
+              className="object-contain"
+            />
+          </div>
           <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            🕌 Inscription Mosquée Omar
+            Inscription
           </h1>
           <p className="text-lg text-gray-600">
             Remplissez le formulaire ci-dessous pour inscrire votre enfant
