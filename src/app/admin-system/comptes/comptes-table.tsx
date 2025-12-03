@@ -32,7 +32,7 @@ interface ComptesTableProps {
 }
 
 export default function ComptesTable({ accounts: initialAccounts }: ComptesTableProps) {
-  const [accounts, setAccounts] = useState(initialAccounts)
+  const [accounts, setAccounts] = useState<AccountWithDetails[]>(initialAccounts)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [accountToDelete, setAccountToDelete] = useState<string | null>(null)
   const [loading, setLoading] = useState<string | null>(null)

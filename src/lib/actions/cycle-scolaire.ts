@@ -224,7 +224,7 @@ export async function reactiverAncienEleve(
     // Appeler la fonction PostgreSQL
     const { data, error } = await supabase.rpc('reactiver_ancien_eleve', {
       p_eleve_id: eleveId,
-      p_note: note || null,
+      p_note: note || undefined,
     });
 
     if (error) throw error;
@@ -336,3 +336,196 @@ export async function getAnciensEleves(): Promise<ActionResult<EleveAvecClasse[]
 // Les fonctions utilitaires isPeriodeReinscription() et isFinCycle()
 // ont été déplacées vers src/lib/utils/cycle-scolaire-helpers.ts
 // pour éviter l'erreur "Server Actions must be async functions"
+
+// =====================================================
+// CONTRÔLE MANUEL - NOUVELLES FONCTIONS
+// =====================================================
+
+/**
+ * Récupérer tous les paramètres système
+ */
+export async function getParametresSysteme(): Promise<ActionResult<any[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('parametres_systeme')
+      .select('*')
+      .order('cle');
+
+    if (error) throw error;
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+/**
+ * Toggle la période d'inscription (activer/désactiver)
+ */
+export async function togglePeriodeInscription(): Promise<ActionResult<boolean>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer la valeur actuelle
+    const { data: currentParam } = await supabase
+      .from('parametres_systeme')
+      .select('valeur')
+      .eq('cle', 'periode_inscription_active')
+      .single();
+
+    const currentValue = currentParam?.valeur === 'true';
+    const newValue = !currentValue;
+
+    // Mettre à jour
+    const { error } = await supabase
+      .from('parametres_systeme')
+      .update({ valeur: newValue ? 'true' : 'false', updated_at: new Date().toISOString() })
+      .eq('cle', 'periode_inscription_active');
+
+    if (error) throw error;
+
+    // Enregistrer dans l'historique
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from('historique_actions_admin')
+        .insert({
+          admin_user_id: user.id,
+          action_type: 'toggle_periode_inscription',
+          action_cible: 'periode_inscription_active',
+          details: { nouvelle_valeur: newValue },
+        });
+    }
+
+    revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/eleves');
+
+    return { success: true, data: newValue };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors du toggle',
+    };
+  }
+}
+
+/**
+ * Marquer/démarquer manuellement la réinscription d'un élève
+ */
+export async function toggleReinscriptionEleve(
+  eleveId: string,
+  reinscrit: boolean,
+  note?: string
+): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from('eleves')
+      .update({
+        reinscrit_annee_suivante: reinscrit,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', eleveId);
+
+    if (error) throw error;
+
+    // Enregistrer dans l'historique
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from('historique_actions_admin')
+        .insert({
+          admin_user_id: user.id,
+          action_type: 'toggle_reinscription_manuel',
+          action_cible: eleveId,
+          details: { reinscrit, note: note || null },
+        });
+    }
+
+    revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/eleves');
+    revalidatePath(`/admin/eleves/${eleveId}`);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification',
+    };
+  }
+}
+
+/**
+ * Archiver manuellement un élève (passer en ancien_eleve)
+ */
+export async function archiverEleveManuel(
+  eleveId: string,
+  note?: string
+): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from('eleves')
+      .update({
+        statut_eleve: 'ancien_eleve',
+        actif: false,
+        date_changement_statut: new Date().toISOString(),
+        note_changement_statut: note || 'Archivage manuel par admin',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', eleveId);
+
+    if (error) throw error;
+
+    // Enregistrer dans l'historique
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from('historique_actions_admin')
+        .insert({
+          admin_user_id: user.id,
+          action_type: 'archiver_eleve_manuel',
+          action_cible: eleveId,
+          details: { note: note || null },
+        });
+    }
+
+    revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/eleves');
+    revalidatePath(`/admin/eleves/${eleveId}`);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de l\'archivage',
+    };
+  }
+}

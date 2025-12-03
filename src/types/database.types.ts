@@ -511,6 +511,66 @@ export type Database = {
           },
         ]
       }
+      historique_actions_admin: {
+        Row: {
+          action_cible: string | null
+          action_type: string
+          admin_user_id: string
+          created_at: string | null
+          details: Json | null
+          id: string
+        }
+        Insert: {
+          action_cible?: string | null
+          action_type: string
+          admin_user_id: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+        }
+        Update: {
+          action_cible?: string | null
+          action_type?: string
+          admin_user_id?: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+        }
+        Relationships: []
+      }
+      parametres_systeme: {
+        Row: {
+          cle: string
+          created_at: string | null
+          description: string | null
+          id: string
+          modifiable_par_admin: boolean | null
+          type_donnee: string | null
+          updated_at: string | null
+          valeur: string
+        }
+        Insert: {
+          cle: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          modifiable_par_admin?: boolean | null
+          type_donnee?: string | null
+          updated_at?: string | null
+          valeur: string
+        }
+        Update: {
+          cle?: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          modifiable_par_admin?: boolean | null
+          type_donnee?: string | null
+          updated_at?: string | null
+          valeur?: string
+        }
+        Relationships: []
+      }
       parent_eleves: {
         Row: {
           actif: boolean | null
@@ -1129,13 +1189,25 @@ export type Database = {
         Args: { p_classe_id: string }
         Returns: boolean
       }
+      get_parametre_systeme: {
+        Args: { p_cle: string }
+        Returns: string
+      }
+      is_periode_inscription_active: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       reactiver_ancien_eleve: {
-        Args: { p_eleve_id: string }
-        Returns: undefined
+        Args: { p_eleve_id: string; p_note?: string }
+        Returns: boolean
       }
       reinitialiser_reinscriptions: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      update_parametre_systeme: {
+        Args: { p_admin_user_id?: string; p_cle: string; p_valeur: string }
+        Returns: boolean
       }
     }
     Enums: {

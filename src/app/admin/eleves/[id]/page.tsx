@@ -13,6 +13,7 @@ import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveStatutToggle } from './eleve-statut-toggle';
 import { EleveReinscriptionToggle } from './eleve-reinscription-toggle';
+import { EleveActionsManuellesClient } from './eleve-actions-manuelles';
 import ComportementSolde from './comportement-solde';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User } from 'lucide-react';
 import { format } from 'date-fns';
@@ -197,6 +198,15 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
           statutEleve={eleve.statut_eleve ?? 'actif'}
         />
       </div>
+
+      {/* Actions Manuelles Admin */}
+      <EleveActionsManuellesClient
+        eleveId={eleve.id}
+        statutEleve={eleve.statut_eleve ?? 'actif'}
+        reinscrit={eleve.reinscrit_annee_suivante ?? false}
+        nom={eleve.nom}
+        prenom={eleve.prenom}
+      />
 
       {/* Statistiques de présence */}
       <Card>

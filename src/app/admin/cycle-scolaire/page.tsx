@@ -1,26 +1,34 @@
 import {
   getStatsCycleScolaire,
   getElevesAReincrire,
-  getAnciensEleves
+  getAnciensEleves,
+  getParametresSysteme,
 } from '@/lib/actions/cycle-scolaire';
 import { isPeriodeReinscription, isFinCycle } from '@/lib/utils/cycle-scolaire-helpers';
 import { ElevesReincriptionTable } from './eleves-reinscription-table';
 import { AnciensElevesTable } from './anciens-eleves-table';
 import { ActionsCycleScolaire } from './actions-cycle-scolaire';
+import { ControleManuelPanel } from './controle-manuel-panel';
 import { Calendar, Users, UserCheck, UserX, AlertCircle, TrendingUp } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default async function CycleScolairePage() {
-  const [statsResult, elevesResult, anciensResult] = await Promise.all([
+  const [statsResult, elevesResult, anciensResult, parametresResult] = await Promise.all([
     getStatsCycleScolaire(),
     getElevesAReincrire(),
     getAnciensEleves(),
+    getParametresSysteme(),
   ]);
 
   const stats = statsResult.success ? statsResult.data : null;
   const eleves = elevesResult.success ? elevesResult.data || [] : [];
   const anciens = anciensResult.success ? anciensResult.data || [] : [];
+  const parametres = parametresResult.success ? parametresResult.data || [] : [];
+
+  // Récupérer le statut de la période d'inscription
+  const periodeParam = parametres.find((p: any) => p.cle === 'periode_inscription_active');
+  const periodeInscriptionActive = periodeParam?.valeur === 'true';
 
   const periodeReinscription = isPeriodeReinscription();
   const finCycle = isFinCycle();
@@ -35,8 +43,11 @@ export default async function CycleScolairePage() {
         </p>
       </div>
 
+      {/* Panneau de contrôle manuel */}
+      <ControleManuelPanel periodeInscriptionActive={periodeInscriptionActive} />
+
       {/* Alertes période */}
-      {periodeReinscription && (
+      {periodeReinscription && !periodeInscriptionActive && (
         <Alert className="border-blue-200 bg-blue-50">
           <Calendar className="h-4 w-4 text-blue-600" />
           <AlertTitle className="text-blue-900">Période de réinscription active</AlertTitle>
