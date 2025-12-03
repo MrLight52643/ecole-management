@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -120,9 +121,12 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
               filteredProfesseurs.map((prof) => (
                 <TableRow key={prof.id}>
                   <TableCell className="font-medium">
-                    <div className="font-semibold">
+                    <Link
+                      href={`/admin/professeurs/${prof.id}`}
+                      className="font-semibold hover:underline text-blue-600"
+                    >
                       {prof.prenom} {prof.nom}
-                    </div>
+                    </Link>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2 text-sm">

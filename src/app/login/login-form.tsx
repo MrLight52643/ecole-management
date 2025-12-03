@@ -38,7 +38,10 @@ export function LoginForm() {
         // Déterminer l'URL de redirection selon le rôle
         let redirectUrl = '/admin/dashboard';
 
-        if (role === 'admin') {
+        if (role === 'admin_system') {
+          console.log('🔀 [LOGIN FORM] Redirecting to /admin-system');
+          redirectUrl = '/admin-system';
+        } else if (role === 'admin') {
           console.log('🔀 [LOGIN FORM] Redirecting to /admin/dashboard');
           redirectUrl = '/admin/dashboard';
         } else if (role === 'professeur') {

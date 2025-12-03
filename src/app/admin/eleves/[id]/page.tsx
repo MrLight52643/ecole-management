@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,8 +12,9 @@ import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveStatutToggle } from './eleve-statut-toggle';
+import { EleveReinscriptionToggle } from './eleve-reinscription-toggle';
 import ComportementSolde from './comportement-solde';
-import { TrendingUp, CheckCircle, XCircle, Clock, Calendar } from 'lucide-react';
+import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
@@ -82,18 +84,36 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/eleves">← Retour</Link>
-            </Button>
-            <h2 className="text-3xl font-bold tracking-tight">
-              {eleve.prenom} {eleve.nom}
-            </h2>
+        <div className="flex items-center gap-4">
+          {/* Photo élève */}
+          <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
+            {eleve.photo_url ? (
+              <Image
+                src={eleve.photo_url}
+                alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
+                fill
+                className="object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gray-100">
+                <User className="h-12 w-12 text-gray-400" />
+              </div>
+            )}
           </div>
-          <p className="text-muted-foreground">
-            {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
-          </p>
+
+          <div className="space-y-1">
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/admin/eleves">← Retour</Link>
+              </Button>
+              <h2 className="text-3xl font-bold tracking-tight">
+                {eleve.prenom} {eleve.nom}
+              </h2>
+            </div>
+            <p className="text-muted-foreground">
+              {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <EditEleveButton eleve={eleve} />
@@ -169,6 +189,13 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
 
         {/* Champs éditables inline */}
         <EleveEditableFields eleve={eleve} />
+
+        {/* Composant de gestion de la réinscription */}
+        <EleveReinscriptionToggle
+          eleveId={eleve.id}
+          reinscritAnneeSuivante={eleve.reinscrit_annee_suivante ?? false}
+          statutEleve={eleve.statut_eleve ?? 'actif'}
+        />
       </div>
 
       {/* Statistiques de présence */}

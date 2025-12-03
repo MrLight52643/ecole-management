@@ -1,0 +1,206 @@
+'use client'
+
+import { useState } from 'react'
+import { AccountWithDetails } from '@/lib/actions/admin-system'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Edit, Trash2, Shield, UserX, UserCheck } from 'lucide-react'
+import Link from 'next/link'
+import { changeUserRole, toggleAccountStatus, deleteAccount } from '@/lib/actions/admin-system'
+import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+
+interface ComptesTableProps {
+  accounts: AccountWithDetails[]
+}
+
+export default function ComptesTable({ accounts: initialAccounts }: ComptesTableProps) {
+  const [accounts, setAccounts] = useState(initialAccounts)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [accountToDelete, setAccountToDelete] = useState<string | null>(null)
+  const [loading, setLoading] = useState<string | null>(null)
+
+  const handleToggleStatus = async (accountId: string, currentStatus: boolean) => {
+    setLoading(accountId)
+    const result = await toggleAccountStatus(accountId, !currentStatus)
+
+    if (result.success) {
+      setAccounts(
+        accounts.map((acc) =>
+          acc.id === accountId ? { ...acc, actif: !currentStatus } : acc
+        )
+      )
+      toast.success(`Compte ${!currentStatus ? 'activé' : 'désactivé'} avec succès`)
+    } else {
+      toast.error(result.error || 'Erreur lors de la modification du statut')
+    }
+    setLoading(null)
+  }
+
+  const handleDelete = async () => {
+    if (!accountToDelete) return
+
+    setLoading(accountToDelete)
+    const result = await deleteAccount(accountToDelete)
+
+    if (result.success) {
+      setAccounts(accounts.filter((acc) => acc.id !== accountToDelete))
+      toast.success('Compte supprimé avec succès')
+    } else {
+      toast.error(result.error || 'Erreur lors de la suppression')
+    }
+
+    setDeleteDialogOpen(false)
+    setAccountToDelete(null)
+    setLoading(null)
+  }
+
+  const getRoleBadge = (role: string) => {
+    const colors: Record<string, string> = {
+      admin: 'bg-blue-100 text-blue-700',
+      professeur: 'bg-green-100 text-green-700',
+      parent: 'bg-orange-100 text-orange-700',
+      admin_system: 'bg-purple-100 text-purple-700',
+    }
+
+    const labels: Record<string, string> = {
+      admin: 'Admin',
+      professeur: 'Professeur',
+      parent: 'Parent',
+      admin_system: 'Super Admin',
+    }
+
+    return (
+      <Badge className={colors[role] || 'bg-gray-100 text-gray-700'}>{labels[role] || role}</Badge>
+    )
+  }
+
+  return (
+    <>
+      <div className="bg-white rounded-lg shadow">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>ID</TableHead>
+              <TableHead>Rôle</TableHead>
+              <TableHead>Nom</TableHead>
+              <TableHead>Statut</TableHead>
+              <TableHead>Date création</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {accounts.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-gray-500 py-8">
+                  Aucun compte trouvé
+                </TableCell>
+              </TableRow>
+            ) : (
+              accounts.map((account) => (
+                <TableRow key={account.id}>
+                  <TableCell className="font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
+                  <TableCell>{getRoleBadge(account.role)}</TableCell>
+                  <TableCell>
+                    {account.professeur ? (
+                      <div>
+                        <div className="font-medium">
+                          {account.professeur.prenom} {account.professeur.nom}
+                        </div>
+                        <div className="text-sm text-gray-500">{account.professeur.email}</div>
+                      </div>
+                    ) : (
+                      <span className="text-gray-400 italic">Non renseigné</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {account.actif ? (
+                      <Badge className="bg-green-100 text-green-700">Actif</Badge>
+                    ) : (
+                      <Badge className="bg-red-100 text-red-700">Inactif</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-sm text-gray-500">
+                    {new Date(account.created_at || '').toLocaleDateString('fr-FR')}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleToggleStatus(account.id, account.actif || false)}
+                        disabled={loading === account.id}
+                        title={account.actif ? 'Désactiver' : 'Activer'}
+                      >
+                        {account.actif ? (
+                          <UserX className="h-4 w-4 text-red-600" />
+                        ) : (
+                          <UserCheck className="h-4 w-4 text-green-600" />
+                        )}
+                      </Button>
+                      <Link href={`/admin-system/comptes/${account.id}`}>
+                        <Button variant="ghost" size="sm" title="Modifier">
+                          <Edit className="h-4 w-4 text-blue-600" />
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setAccountToDelete(account.id)
+                          setDeleteDialogOpen(true)
+                        }}
+                        disabled={loading === account.id}
+                        title="Supprimer"
+                      >
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
+            <AlertDialogDescription>
+              Êtes-vous sûr de vouloir supprimer ce compte ? Cette action est irréversible et
+              supprimera toutes les données associées.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}

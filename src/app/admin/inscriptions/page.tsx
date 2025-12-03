@@ -1,11 +1,17 @@
 import { getInscriptions } from '@/lib/actions/inscriptions';
+import { getTousLesGroupes } from '@/lib/actions/groupes';
 import { InscriptionsTable } from './inscriptions-table';
 import { CreerInscriptionModal } from './creer-inscription-modal';
 import { FileText } from 'lucide-react';
 
 export default async function InscriptionsPage() {
-  const result = await getInscriptions();
+  const [result, classesResult] = await Promise.all([
+    getInscriptions(),
+    getTousLesGroupes({ actif: true }),
+  ]);
+
   const inscriptions = result.success ? result.data || [] : [];
+  const classes = classesResult.success && classesResult.data ? classesResult.data : [];
 
   // Statistiques par statut
   const stats = {
@@ -26,7 +32,7 @@ export default async function InscriptionsPage() {
             Gérez les demandes d&apos;inscription et validez les nouveaux élèves
           </p>
         </div>
-        <CreerInscriptionModal />
+        <CreerInscriptionModal classes={classes} />
       </div>
 
       {/* Statistiques */}

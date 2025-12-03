@@ -209,12 +209,14 @@ export type Database = {
         Row: {
           actif: boolean | null
           adresse: string
+          adulte_arabe: string | null
           allergies: string | null
           autorisation_photo: boolean | null
           autorisation_sortie: boolean | null
           classe_id: string | null
           code_postal: string | null
           created_at: string | null
+          date_changement_statut: string | null
           date_inscription: string | null
           date_naissance: string
           email_tuteur: string | null
@@ -225,10 +227,14 @@ export type Database = {
           nom: string
           nom_tuteur: string
           nombre_freres_soeurs: number | null
+          photo_url: string | null
           prenom: string
           prenom_tuteur: string
+          reinscrit_annee_suivante: boolean | null
           sexe: string | null
           situation_parents: string | null
+          statut_eleve: "actif" | "ancien_eleve" | null
+          telephone_maman: string | null
           telephone_tuteur: string
           telephone_tuteur_2: string | null
           updated_at: string | null
@@ -237,12 +243,14 @@ export type Database = {
         Insert: {
           actif?: boolean | null
           adresse: string
+          adulte_arabe?: string | null
           allergies?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           classe_id?: string | null
           code_postal?: string | null
           created_at?: string | null
+          date_changement_statut?: string | null
           date_inscription?: string | null
           date_naissance: string
           email_tuteur?: string | null
@@ -253,10 +261,14 @@ export type Database = {
           nom: string
           nom_tuteur: string
           nombre_freres_soeurs?: number | null
+          photo_url?: string | null
           prenom: string
           prenom_tuteur: string
+          reinscrit_annee_suivante?: boolean | null
           sexe?: string | null
           situation_parents?: string | null
+          statut_eleve?: "actif" | "ancien_eleve" | null
+          telephone_maman?: string | null
           telephone_tuteur: string
           telephone_tuteur_2?: string | null
           updated_at?: string | null
@@ -265,12 +277,14 @@ export type Database = {
         Update: {
           actif?: boolean | null
           adresse?: string
+          adulte_arabe?: string | null
           allergies?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           classe_id?: string | null
           code_postal?: string | null
           created_at?: string | null
+          date_changement_statut?: string | null
           date_inscription?: string | null
           date_naissance?: string
           email_tuteur?: string | null
@@ -281,10 +295,14 @@ export type Database = {
           nom?: string
           nom_tuteur?: string
           nombre_freres_soeurs?: number | null
+          photo_url?: string | null
           prenom?: string
           prenom_tuteur?: string
+          reinscrit_annee_suivante?: boolean | null
           sexe?: string | null
           situation_parents?: string | null
+          statut_eleve?: "actif" | "ancien_eleve" | null
+          telephone_maman?: string | null
           telephone_tuteur?: string
           telephone_tuteur_2?: string | null
           updated_at?: string | null
@@ -303,9 +321,11 @@ export type Database = {
       inscriptions: {
         Row: {
           adresse: string
+          adulte_arabe: string | null
           allergies: string | null
           autorisation_photo: boolean | null
           autorisation_sortie: boolean | null
+          classe_id: string | null
           code_postal: string | null
           created_at: string | null
           date_naissance: string
@@ -320,12 +340,14 @@ export type Database = {
           nom_tuteur: string
           nombre_freres_soeurs: number | null
           notes_admin: string | null
+          photo_url: string | null
           prenom: string
           prenom_tuteur: string
           raison_refus: string | null
           sexe: string | null
           situation_parents: string | null
           statut: string | null
+          telephone_maman: string | null
           telephone_tuteur: string
           telephone_tuteur_2: string | null
           updated_at: string | null
@@ -333,9 +355,11 @@ export type Database = {
         }
         Insert: {
           adresse: string
+          adulte_arabe?: string | null
           allergies?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
+          classe_id?: string | null
           code_postal?: string | null
           created_at?: string | null
           date_naissance: string
@@ -350,12 +374,14 @@ export type Database = {
           nom_tuteur: string
           nombre_freres_soeurs?: number | null
           notes_admin?: string | null
+          photo_url?: string | null
           prenom: string
           prenom_tuteur: string
           raison_refus?: string | null
           sexe?: string | null
           situation_parents?: string | null
           statut?: string | null
+          telephone_maman?: string | null
           telephone_tuteur: string
           telephone_tuteur_2?: string | null
           updated_at?: string | null
@@ -363,9 +389,11 @@ export type Database = {
         }
         Update: {
           adresse?: string
+          adulte_arabe?: string | null
           allergies?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
+          classe_id?: string | null
           code_postal?: string | null
           created_at?: string | null
           date_naissance?: string
@@ -380,12 +408,14 @@ export type Database = {
           nom_tuteur?: string
           nombre_freres_soeurs?: number | null
           notes_admin?: string | null
+          photo_url?: string | null
           prenom?: string
           prenom_tuteur?: string
           raison_refus?: string | null
           sexe?: string | null
           situation_parents?: string | null
           statut?: string | null
+          telephone_maman?: string | null
           telephone_tuteur?: string
           telephone_tuteur_2?: string | null
           updated_at?: string | null
@@ -583,6 +613,7 @@ export type Database = {
           created_at: string | null
           date: string
           date_justification: string | null
+          duree_retard: number | null
           eleve_id: string
           id: string
           justifie: boolean | null
@@ -597,6 +628,7 @@ export type Database = {
           created_at?: string | null
           date?: string
           date_justification?: string | null
+          duree_retard?: number | null
           eleve_id: string
           id?: string
           justifie?: boolean | null
@@ -611,6 +643,7 @@ export type Database = {
           created_at?: string | null
           date?: string
           date_justification?: string | null
+          duree_retard?: number | null
           eleve_id?: string
           id?: string
           justifie?: boolean | null
@@ -644,31 +677,113 @@ export type Database = {
           },
         ]
       }
+      prises_en_charge: {
+        Row: {
+          id: string
+          eleve_id: string
+          parent_responsable_id: string
+          parent_biologique_id: string | null
+          statut: "en_attente" | "accepte" | "refuse" | "termine"
+          date_demande: string
+          date_reponse: string | null
+          date_fin: string | null
+          notes: string | null
+          note_admin: string | null
+          note_parent: string | null
+          actif: boolean | null
+          created_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id?: string
+          eleve_id: string
+          parent_responsable_id: string
+          parent_biologique_id?: string | null
+          statut?: "en_attente" | "accepte" | "refuse" | "termine"
+          date_demande?: string
+          date_reponse?: string | null
+          date_fin?: string | null
+          notes?: string | null
+          note_admin?: string | null
+          note_parent?: string | null
+          actif?: boolean | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          eleve_id?: string
+          parent_responsable_id?: string
+          parent_biologique_id?: string | null
+          statut?: "en_attente" | "accepte" | "refuse" | "termine"
+          date_demande?: string
+          date_reponse?: string | null
+          date_fin?: string | null
+          notes?: string | null
+          note_admin?: string | null
+          note_parent?: string | null
+          actif?: boolean | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prises_en_charge_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_responsable_id_fkey"
+            columns: ["parent_responsable_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_biologique_id_fkey"
+            columns: ["parent_biologique_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       professeur_accounts: {
         Row: {
+          accepte_prise_en_charge: boolean | null
+          active_role: string | null
           actif: boolean | null
           created_at: string | null
           id: string
           professeur_id: string | null
           role: string
+          roles: string[] | null
           updated_at: string | null
           user_id: string
         }
         Insert: {
+          accepte_prise_en_charge?: boolean | null
+          active_role?: string | null
           actif?: boolean | null
           created_at?: string | null
           id?: string
           professeur_id?: string | null
           role?: string
+          roles?: string[] | null
           updated_at?: string | null
           user_id: string
         }
         Update: {
+          accepte_prise_en_charge?: boolean | null
+          active_role?: string | null
           actif?: boolean | null
           created_at?: string | null
           id?: string
           professeur_id?: string | null
           role?: string
+          roles?: string[] | null
           updated_at?: string | null
           user_id?: string
         }
@@ -960,6 +1075,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      archiver_eleves_non_reinscrits: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       calculer_solde_eleve: {
         Args: { p_date_debut_annee?: string; p_eleve_id: string }
         Returns: number
@@ -1000,10 +1119,23 @@ export type Database = {
           total_sessions: number
         }[]
       }
+      get_active_role: { Args: Record<PropertyKey, never>; Returns: string }
       get_user_role: { Args: Record<PropertyKey, never>; Returns: string }
+      get_user_roles: { Args: Record<PropertyKey, never>; Returns: string[] }
+      is_admin_system: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_active_role: { Args: { new_active_role: string }; Returns: boolean }
+      user_has_role: { Args: { required_role: string }; Returns: boolean }
       professeur_a_acces_classe: {
         Args: { p_classe_id: string }
         Returns: boolean
+      }
+      reactiver_ancien_eleve: {
+        Args: { p_eleve_id: string }
+        Returns: undefined
+      }
+      reinitialiser_reinscriptions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
     }
     Enums: {

@@ -181,7 +181,7 @@ export async function requireAuth() {
  * afin d'éviter de déclencher les RLS policies sur professeur_accounts
  * (sinon boucle infinie: RLS appelle get_user_role() qui query professeur_accounts)
  */
-export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'parent' | null> {
+export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'parent' | 'admin_system' | null> {
   const startTime = Date.now();
   console.log('🔍 [AUTH] getCurrentUserRole - START');
 
@@ -210,7 +210,7 @@ export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'pa
       return null;
     }
 
-    const typedRole = (role as 'admin' | 'professeur' | 'parent') ?? null;
+    const typedRole = (role as 'admin' | 'professeur' | 'parent' | 'admin_system') ?? null;
     console.log(`✅ [AUTH] getCurrentUserRole - DONE in ${Date.now() - startTime}ms - Role:`, typedRole);
     return typedRole;
 
@@ -223,7 +223,7 @@ export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'pa
 /**
  * Helper: Vérifier et exiger un rôle spécifique
  */
-export async function requireRole(allowedRoles: Array<'admin' | 'professeur' | 'parent'>): Promise<'admin' | 'professeur' | 'parent'> {
+export async function requireRole(allowedRoles: Array<'admin' | 'professeur' | 'parent' | 'admin_system'>): Promise<'admin' | 'professeur' | 'parent' | 'admin_system'> {
   const role = await getCurrentUserRole();
 
   if (!role || !allowedRoles.includes(role)) {
@@ -242,6 +242,7 @@ export type ProfesseurAccount = {
   professeur_id: string;
   role: string;
   actif: boolean;
+  accepte_prise_en_charge?: boolean | null;
   created_at: string;
   updated_at: string;
   professeur: {

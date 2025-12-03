@@ -34,6 +34,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
   const [classeFilter, setClasseFilter] = useState<string>('all');
   const [statutFilter, setStatutFilter] = useState<string>('all');
   const [formuleFilter, setFormuleFilter] = useState<string>('all');
+  const [statutEleveFilter, setStatutEleveFilter] = useState<string>('actif'); // Par défaut: actifs uniquement
 
   // Extraire les classes uniques pour le filtre
   const classesUniques = Array.from(
@@ -71,7 +72,12 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
     const matchesFormule =
       formuleFilter === 'all' || eleve.formule_inscription === formuleFilter;
 
-    return matchesSearch && matchesClasse && matchesStatut && matchesFormule;
+    const matchesStatutEleve =
+      statutEleveFilter === 'all' ||
+      (statutEleveFilter === 'actif' && ((eleve as any).statut_eleve === 'actif' || !(eleve as any).statut_eleve)) ||
+      (statutEleveFilter === 'ancien_eleve' && (eleve as any).statut_eleve === 'ancien_eleve');
+
+    return matchesSearch && matchesClasse && matchesStatut && matchesFormule && matchesStatutEleve;
   });
 
   const getAgeFromBirthDate = (dateStr: string) => {
@@ -160,7 +166,18 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
             </SelectContent>
           </Select>
 
-          {(searchQuery || classeFilter !== 'all' || statutFilter !== 'all' || formuleFilter !== 'all') && (
+          <Select value={statutEleveFilter} onValueChange={setStatutEleveFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Statut élève" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous</SelectItem>
+              <SelectItem value="actif">Élèves actifs</SelectItem>
+              <SelectItem value="ancien_eleve">Anciens élèves</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {(searchQuery || classeFilter !== 'all' || statutFilter !== 'all' || formuleFilter !== 'all' || statutEleveFilter !== 'actif') && (
             <Button
               variant="ghost"
               size="sm"
@@ -169,6 +186,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                 setClasseFilter('all');
                 setStatutFilter('all');
                 setFormuleFilter('all');
+                setStatutEleveFilter('actif');
               }}
             >
               Réinitialiser

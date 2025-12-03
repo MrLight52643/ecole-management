@@ -36,6 +36,10 @@ export const eleveSchema = z.object({
   telephone_tuteur: z.string()
     .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
 
+  telephone_maman: z.string()
+    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)')
+    .min(1, 'Le numéro de téléphone de la maman est obligatoire'),
+
   telephone_tuteur_2: z.string().regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide').nullable().or(z.literal('')),
 
   email_tuteur: z.string().email('Email invalide').nullable().or(z.literal('')),
@@ -47,6 +51,11 @@ export const eleveSchema = z.object({
   code_postal: z.string().regex(/^\d{5}$/, 'Code postal invalide (5 chiffres)').nullable().or(z.literal('')),
 
   ville: z.string().min(2, 'La ville doit contenir au moins 2 caractères').max(100, 'La ville ne peut pas dépasser 100 caractères').nullable().or(z.literal('')),
+
+  adulte_arabe: z.string()
+    .min(2, 'Le nom doit contenir au moins 2 caractères')
+    .max(200, 'Le nom ne peut pas dépasser 200 caractères')
+    .nullable().or(z.literal('')),
 
   // Situation familiale
   situation_parents: z.enum(['Mariés', 'Divorcés', 'Veuf/Veuve', 'Autre'], { message: 'Veuillez sélectionner une situation' }).nullable(),
@@ -105,6 +114,7 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   email_tuteur: null,
   code_postal: null,
   ville: null,
+  adulte_arabe: null,
   situation_parents: null,
   handicap: null,
   allergies: null,

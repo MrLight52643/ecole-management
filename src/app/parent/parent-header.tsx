@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/lib/auth/actions';
+import RoleSwitcher from '@/components/role-switcher';
 import { useTransition } from 'react';
 
 export default function ParentHeader() {
@@ -63,6 +64,9 @@ export default function ParentHeader() {
 
           {/* Actions */}
           <div className="flex items-center space-x-4">
+            <div className="w-48 hidden sm:block">
+              <RoleSwitcher />
+            </div>
             <span className="text-sm text-gray-600 hidden sm:inline">
               Parent
             </span>

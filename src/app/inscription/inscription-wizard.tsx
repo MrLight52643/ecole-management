@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,7 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { eleveSchema, type EleveFormData, eleveDefaultValues } from '@/lib/validations/eleve';
 import { createInscription } from '@/lib/actions/inscriptions';
-import { CheckCircle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { CheckCircle, ChevronLeft, ChevronRight, Loader2, Home } from 'lucide-react';
+import { UploadPhotoEleve } from '@/components/upload-photo-eleve';
 
 const STEPS = [
   { id: 1, title: 'Identité de l\'élève', description: 'Informations personnelles' },
@@ -23,6 +25,7 @@ export function InscriptionWizard() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [photoUrl, setPhotoUrl] = useState<string>('');
 
   const {
     register,
@@ -48,8 +51,10 @@ export function InscriptionWizard() {
         nom_tuteur: data.nom_tuteur,
         prenom_tuteur: data.prenom_tuteur,
         telephone_tuteur: data.telephone_tuteur,
+        telephone_maman: data.telephone_maman,
         telephone_tuteur_2: data.telephone_tuteur_2 || null,
         email_tuteur: data.email_tuteur || null,
+        adulte_arabe: data.adulte_arabe || null,
         adresse: data.adresse,
         code_postal: data.code_postal || null,
         ville: data.ville || null,
@@ -63,6 +68,8 @@ export function InscriptionWizard() {
         autorisation_photo: data.autorisation_photo,
         // Inscription
         formule_inscription: data.formule_inscription,
+        // Photo
+        photo_url: photoUrl || null,
       });
 
       if (result.success) {
@@ -102,8 +109,14 @@ export function InscriptionWizard() {
             Vous serez bientôt contacté par notre équipe pour confirmer l&apos;inscription
             et fixer un rendez-vous.
           </p>
-          <div className="pt-4">
-            <Button onClick={() => window.location.reload()} variant="outline">
+          <div className="pt-4 flex gap-3 justify-center">
+            <Button asChild variant="outline">
+              <Link href="/">
+                <Home className="mr-2 h-4 w-4" />
+                Retour à l&apos;accueil
+              </Link>
+            </Button>
+            <Button onClick={() => window.location.reload()}>
               Nouvelle inscription
             </Button>
           </div>
@@ -175,7 +188,15 @@ export function InscriptionWizard() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="date_naissance">Date de naissance *</Label>
-                <Input id="date_naissance" type="date" {...register('date_naissance')} />
+                <Input
+                  id="date_naissance"
+                  type="date"
+                  {...register('date_naissance')}
+                  min="2000-01-01"
+                  max={new Date().toISOString().split('T')[0]}
+                  className="cursor-pointer"
+                />
+                <p className="text-xs text-muted-foreground">Cliquez pour ouvrir le calendrier</p>
                 {errors.date_naissance && (
                   <p className="text-sm text-red-600">{errors.date_naissance.message}</p>
                 )}
@@ -204,6 +225,14 @@ export function InscriptionWizard() {
               {errors.sexe && (
                 <p className="text-sm text-red-600">{errors.sexe.message}</p>
               )}
+            </div>
+
+            {/* Module Upload Photo */}
+            <div className="pt-4 border-t">
+              <UploadPhotoEleve
+                onPhotoUploaded={(url) => setPhotoUrl(url)}
+                initialPhotoUrl={photoUrl}
+              />
             </div>
           </CardContent>
         </Card>
@@ -250,6 +279,21 @@ export function InscriptionWizard() {
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="telephone_maman">Téléphone maman *</Label>
+                <Input
+                  id="telephone_maman"
+                  type="tel"
+                  placeholder="0612345678"
+                  {...register('telephone_maman')}
+                />
+                {errors.telephone_maman && (
+                  <p className="text-sm text-red-600">{errors.telephone_maman.message}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label htmlFor="telephone_tuteur_2">Téléphone secondaire</Label>
                 <Input
                   id="telephone_tuteur_2"
@@ -257,6 +301,18 @@ export function InscriptionWizard() {
                   placeholder="0612345678"
                   {...register('telephone_tuteur_2')}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="adulte_arabe">Adulte accompagnateur arabophone</Label>
+                <Input
+                  id="adulte_arabe"
+                  placeholder="Nom et prénom"
+                  {...register('adulte_arabe')}
+                />
+                {errors.adulte_arabe && (
+                  <p className="text-sm text-red-600">{errors.adulte_arabe.message}</p>
+                )}
               </div>
             </div>
 

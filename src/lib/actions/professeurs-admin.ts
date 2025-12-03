@@ -321,3 +321,192 @@ export async function getStatistiquesProfesseurs(): Promise<ActionResult<{
     };
   }
 }
+
+/**
+ * Ajouter une affectation de classe à un professeur
+ */
+export async function ajouterAffectationProfesseur(
+  professeurId: string,
+  classeId: string,
+  dateDebut?: string
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+
+    // Vérifier si le professeur existe et est actif
+    const { data: professeur } = await supabase
+      .from('professeurs')
+      .select('id, actif')
+      .eq('id', professeurId)
+      .single();
+
+    if (!professeur) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    if (!professeur.actif) {
+      return { success: false, error: 'Le professeur doit être actif pour recevoir une affectation' };
+    }
+
+    // Vérifier si la classe existe et est active
+    const { data: classe } = await supabase
+      .from('classes')
+      .select('id, actif, nom')
+      .eq('id', classeId)
+      .single();
+
+    if (!classe) {
+      return { success: false, error: 'Classe non trouvée' };
+    }
+
+    if (!classe.actif) {
+      return { success: false, error: 'La classe doit être active pour recevoir une affectation' };
+    }
+
+    // Vérifier qu'il n'existe pas déjà une affectation active
+    const { data: existingAffectation } = await supabase
+      .from('affectations_profs_classes')
+      .select('id')
+      .eq('professeur_id', professeurId)
+      .eq('classe_id', classeId)
+      .eq('actif', true)
+      .is('date_fin', null)
+      .single();
+
+    if (existingAffectation) {
+      return {
+        success: false,
+        error: `Le professeur est déjà affecté à la classe ${classe.nom}`
+      };
+    }
+
+    // Créer l'affectation
+    const insertData: TablesInsert<'affectations_profs_classes'> = {
+      professeur_id: professeurId,
+      classe_id: classeId,
+      date_debut: dateDebut || new Date().toISOString().split('T')[0],
+      actif: true,
+    };
+
+    const { error } = await supabase
+      .from('affectations_profs_classes')
+      .insert(insertData);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath(`/admin/professeurs/${professeurId}`);
+    revalidatePath('/admin/professeurs');
+
+    return {
+      success: true,
+      message: `Professeur affecté à la classe ${classe.nom} avec succès`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de l'ajout de l'affectation",
+    };
+  }
+}
+
+/**
+ * Terminer une affectation de classe d'un professeur
+ */
+export async function terminerAffectationProfesseur(
+  affectationId: string,
+  dateFin?: string
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'affectation pour validation
+    const { data: affectation } = await supabase
+      .from('affectations_profs_classes')
+      .select('*, classe:classes(nom)')
+      .eq('id', affectationId)
+      .single();
+
+    if (!affectation) {
+      return { success: false, error: 'Affectation non trouvée' };
+    }
+
+    if (!affectation.actif || affectation.date_fin) {
+      return { success: false, error: 'Cette affectation est déjà terminée' };
+    }
+
+    // Terminer l'affectation
+    const updateData: TablesUpdate<'affectations_profs_classes'> = {
+      date_fin: dateFin || new Date().toISOString().split('T')[0],
+      actif: false,
+    };
+
+    const { error } = await supabase
+      .from('affectations_profs_classes')
+      .update(updateData)
+      .eq('id', affectationId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath(`/admin/professeurs/${affectation.professeur_id}`);
+    revalidatePath('/admin/professeurs');
+
+    return {
+      success: true,
+      message: `Affectation à la classe ${(affectation.classe as any).nom} terminée avec succès`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de la fin de l'affectation",
+    };
+  }
+}
+
+/**
+ * Supprimer une affectation de classe d'un professeur
+ */
+export async function supprimerAffectationProfesseur(
+  affectationId: string
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'affectation pour obtenir le professeur_id
+    const { data: affectation } = await supabase
+      .from('affectations_profs_classes')
+      .select('professeur_id, classe:classes(nom)')
+      .eq('id', affectationId)
+      .single();
+
+    if (!affectation) {
+      return { success: false, error: 'Affectation non trouvée' };
+    }
+
+    // Supprimer l'affectation
+    const { error } = await supabase
+      .from('affectations_profs_classes')
+      .delete()
+      .eq('id', affectationId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath(`/admin/professeurs/${affectation.professeur_id}`);
+    revalidatePath('/admin/professeurs');
+
+    return {
+      success: true,
+      message: `Affectation à la classe ${(affectation.classe as any).nom} supprimée avec succès`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de la suppression de l'affectation",
+    };
+  }
+}

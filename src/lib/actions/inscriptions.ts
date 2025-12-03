@@ -171,8 +171,10 @@ export async function validerInscription(
       nom_tuteur: inscription.nom_tuteur,
       prenom_tuteur: inscription.prenom_tuteur,
       telephone_tuteur: inscription.telephone_tuteur,
+      telephone_maman: inscription.telephone_maman,
       telephone_tuteur_2: inscription.telephone_tuteur_2,
       email_tuteur: inscription.email_tuteur,
+      adulte_arabe: inscription.adulte_arabe,
       adresse: inscription.adresse,
       code_postal: inscription.code_postal,
       ville: inscription.ville,
@@ -183,7 +185,8 @@ export async function validerInscription(
       autorisation_sortie: inscription.autorisation_sortie,
       autorisation_photo: inscription.autorisation_photo,
       formule_inscription: inscription.formule_inscription,
-      classe_id: null, // À affecter plus tard par l'admin
+      classe_id: inscription.classe_id || null, // Utilise la classe si assignée lors de l'inscription
+      photo_url: inscription.photo_url || null, // Copie la photo uploadée lors de l'inscription
       actif: true,
       date_inscription: new Date().toISOString().split('T')[0],
     };

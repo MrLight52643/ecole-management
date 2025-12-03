@@ -1,0 +1,259 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { X, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
+import { terminerPriseEnCharge } from '@/lib/actions/prises-en-charge';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+type PriseEnChargeAvecDetails = {
+  id: string;
+  eleve_id: string;
+  parent_responsable_id: string;
+  parent_biologique_id: string | null;
+  statut: "en_attente" | "accepte" | "refuse" | "termine";
+  date_demande: string;
+  date_reponse: string | null;
+  date_fin: string | null;
+  notes: string | null;
+  note_admin: string | null;
+  note_parent: string | null;
+  actif: boolean | null;
+  created_at: string | null;
+  updated_at: string | null;
+  eleve: {
+    id: string;
+    nom: string;
+    prenom: string;
+    date_naissance: string;
+    formule_inscription: string;
+    classe_id: string | null;
+    classe: { nom: string; niveau: string | null } | null;
+  };
+};
+
+type Props = {
+  prisesEnCharge: PriseEnChargeAvecDetails[];
+};
+
+export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
+  const router = useRouter();
+  const [filtreStatut, setFiltreStatut] = useState<string>('tous');
+  const [recherche, setRecherche] = useState('');
+  const [priseEnChargeATerminer, setPriseEnChargeATerminer] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Filtrage
+  const prisesFiltrees = prisesEnCharge.filter((pc) => {
+    // Filtre par statut
+    if (filtreStatut !== 'tous' && pc.statut !== filtreStatut) {
+      return false;
+    }
+
+    // Recherche par nom élève
+    if (recherche) {
+      const searchLower = recherche.toLowerCase();
+      const nomComplet = `${pc.eleve.prenom} ${pc.eleve.nom}`.toLowerCase();
+      if (!nomComplet.includes(searchLower)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  const handleTerminer = async () => {
+    if (!priseEnChargeATerminer) return;
+
+    setLoading(true);
+    try {
+      const result = await terminerPriseEnCharge(priseEnChargeATerminer);
+      if (result.success) {
+        toast.success('Prise en charge terminée avec succès');
+        router.refresh();
+      } else {
+        toast.error(result.error || 'Erreur lors de la fin de la prise en charge');
+      }
+    } catch (error) {
+      toast.error('Erreur lors de la fin de la prise en charge');
+    } finally {
+      setLoading(false);
+      setPriseEnChargeATerminer(null);
+    }
+  };
+
+  const getStatutBadge = (statut: string) => {
+    switch (statut) {
+      case 'en_attente':
+        return <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-700">En attente</Badge>;
+      case 'accepte':
+        return <Badge variant="outline" className="border-green-300 bg-green-50 text-green-700">Acceptée</Badge>;
+      case 'refuse':
+        return <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">Refusée</Badge>;
+      case 'termine':
+        return <Badge variant="outline" className="border-gray-300 bg-gray-50 text-gray-700">Terminée</Badge>;
+      default:
+        return <Badge variant="outline">{statut}</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Filtres */}
+      <div className="flex flex-col gap-4 rounded-lg border bg-white p-4 sm:flex-row">
+        <div className="flex-1">
+          <input
+            type="text"
+            placeholder="Rechercher un élève..."
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant={filtreStatut === 'tous' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setFiltreStatut('tous')}
+          >
+            Tous
+          </Button>
+          <Button
+            variant={filtreStatut === 'en_attente' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setFiltreStatut('en_attente')}
+          >
+            En attente
+          </Button>
+          <Button
+            variant={filtreStatut === 'accepte' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setFiltreStatut('accepte')}
+          >
+            Acceptées
+          </Button>
+          <Button
+            variant={filtreStatut === 'refuse' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setFiltreStatut('refuse')}
+          >
+            Refusées
+          </Button>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="rounded-lg border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Élève</TableHead>
+              <TableHead>Classe</TableHead>
+              <TableHead>Formule</TableHead>
+              <TableHead>Statut</TableHead>
+              <TableHead>Date demande</TableHead>
+              <TableHead>Date réponse</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {prisesFiltrees.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center text-gray-500">
+                  Aucune prise en charge trouvée
+                </TableCell>
+              </TableRow>
+            ) : (
+              prisesFiltrees.map((pc) => (
+                <TableRow key={pc.id}>
+                  <TableCell className="font-medium">
+                    {pc.eleve.prenom} {pc.eleve.nom}
+                  </TableCell>
+                  <TableCell>
+                    {pc.eleve.classe?.nom || (
+                      <span className="text-sm text-gray-400">Non affecté</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm">{pc.eleve.formule_inscription}</span>
+                  </TableCell>
+                  <TableCell>{getStatutBadge(pc.statut)}</TableCell>
+                  <TableCell>
+                    {format(new Date(pc.date_demande), 'dd MMM yyyy', { locale: fr })}
+                  </TableCell>
+                  <TableCell>
+                    {pc.date_reponse ? (
+                      format(new Date(pc.date_reponse), 'dd MMM yyyy', { locale: fr })
+                    ) : (
+                      <span className="text-sm text-gray-400">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => router.push(`/admin/eleves/${pc.eleve_id}`)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      {pc.statut === 'accepte' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setPriseEnChargeATerminer(pc.id)}
+                        >
+                          <X className="h-4 w-4 text-red-600" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Dialog de confirmation */}
+      <AlertDialog open={!!priseEnChargeATerminer} onOpenChange={(open) => !open && setPriseEnChargeATerminer(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Terminer la prise en charge</AlertDialogTitle>
+            <AlertDialogDescription>
+              Êtes-vous sûr de vouloir terminer cette prise en charge ? Cette action ne peut pas être annulée.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={handleTerminer} disabled={loading}>
+              {loading ? 'Traitement...' : 'Terminer'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

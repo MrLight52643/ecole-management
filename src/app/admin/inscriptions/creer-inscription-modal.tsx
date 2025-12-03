@@ -17,8 +17,25 @@ import { Textarea } from '@/components/ui/textarea';
 import { Plus } from 'lucide-react';
 import { createInscription } from '@/lib/actions/inscriptions';
 import { useToast } from '@/hooks/use-toast';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
-export function CreerInscriptionModal() {
+type Classe = {
+  id: string;
+  nom: string;
+  niveau: string | null;
+};
+
+type Props = {
+  classes?: Classe[];
+};
+
+export function CreerInscriptionModal({ classes = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -40,6 +57,7 @@ export function CreerInscriptionModal() {
     formule_inscription: '',
     allergies: '',
     handicap: '',
+    classe_id: '',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -71,6 +89,7 @@ export function CreerInscriptionModal() {
           formule_inscription: '',
           allergies: '',
           handicap: '',
+          classe_id: '',
         });
         router.refresh();
       } else {
@@ -177,6 +196,31 @@ export function CreerInscriptionModal() {
                   placeholder="Ex: 2 jours/semaine"
                   required
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="classe_id">
+                  Classe / Groupe (optionnel)
+                </Label>
+                <Select
+                  value={formData.classe_id}
+                  onValueChange={(value) => setFormData({ ...formData, classe_id: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Aucune classe assignée" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Aucune classe</SelectItem>
+                    {classes.map((classe) => (
+                      <SelectItem key={classe.id} value={classe.id}>
+                        {classe.nom} {classe.niveau && `(${classe.niveau})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-500">
+                  Vous pouvez assigner directement l'élève à une classe lors de la validation
+                </p>
               </div>
             </div>
 

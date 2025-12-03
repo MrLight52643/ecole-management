@@ -6,6 +6,7 @@ import { useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { logout } from '@/lib/auth/actions';
+import RoleSwitcher from '@/components/role-switcher';
 import type { User } from '@supabase/supabase-js';
 
 export function AdminHeader({ user }: { user: User }) {
@@ -28,6 +29,7 @@ export function AdminHeader({ user }: { user: User }) {
     { href: '/admin/dashboard', label: 'Dashboard' },
     { href: '/admin/eleves', label: 'Élèves' },
     { href: '/admin/professeurs', label: 'Professeurs' },
+    { href: '/admin/parents', label: 'Parents' },
     { href: '/admin/groupes', label: 'Groupes' },
     { href: '/admin/presences', label: 'Présences' },
     { href: '/admin/heures-professeurs', label: 'Heures Prof' },
@@ -64,6 +66,10 @@ export function AdminHeader({ user }: { user: User }) {
           </div>
 
           <div className="flex items-center space-x-4">
+            <div className="w-48">
+              <RoleSwitcher />
+            </div>
+
             <div className="text-right">
               <p className="text-sm font-medium">{user.email}</p>
               <p className="text-xs text-muted-foreground">Admin</p>
