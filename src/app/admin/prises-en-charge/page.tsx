@@ -1,23 +1,23 @@
-import { getAllPrisesEnCharge, getParentsDisponibles } from '@/lib/actions/prises-en-charge';
+import { getAllPrisesEnCharge, getParentsDisponibles, getElevesNecessitantPriseEnCharge } from '@/lib/actions/prises-en-charge';
 import { PrisesEnChargeTable } from './prises-en-charge-table';
-import { AssignerPriseEnChargeModal } from './assigner-prise-en-charge-modal';
-import { Users, UserCheck, UserX, Clock } from 'lucide-react';
+import { ElevesNecessitantPriseEnChargeTable } from './eleves-necessitant-prise-en-charge-table';
+import { Users, UserCheck, Clock, AlertCircle } from 'lucide-react';
 
 export default async function PrisesEnChargePage() {
-  const [prisesEnChargeResult, parentsResult] = await Promise.all([
+  const [prisesEnChargeResult, parentsResult, elevesResult] = await Promise.all([
     getAllPrisesEnCharge(),
     getParentsDisponibles(),
+    getElevesNecessitantPriseEnCharge(),
   ]);
 
   const prisesEnCharge = prisesEnChargeResult.success ? prisesEnChargeResult.data || [] : [];
   const parentsDisponibles = parentsResult.success ? parentsResult.data || [] : [];
+  const elevesNecessitantPriseEnCharge = elevesResult.success ? elevesResult.data || [] : [];
 
-  // Statistiques par statut
+  // Statistiques
   const stats = {
-    enAttente: prisesEnCharge.filter((p) => p.statut === 'en_attente').length,
+    elevesNecessitant: elevesNecessitantPriseEnCharge.filter(e => !e.a_prise_en_charge_active).length,
     accepte: prisesEnCharge.filter((p) => p.statut === 'accepte').length,
-    refuse: prisesEnCharge.filter((p) => p.statut === 'refuse').length,
-    termine: prisesEnCharge.filter((p) => p.statut === 'termine').length,
   };
 
   return (
@@ -27,72 +27,75 @@ export default async function PrisesEnChargePage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Prises en charge d&apos;élèves</h1>
           <p className="mt-2 text-sm text-gray-600">
-            Assignez des élèves à des parents volontaires pour prise en charge
+            Assignez des élèves nécessitant une prise en charge à des parents volontaires
           </p>
         </div>
-        <AssignerPriseEnChargeModal parentsDisponibles={parentsDisponibles} />
       </div>
 
-      {/* Info parents disponibles */}
-      <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-        <div className="flex items-center gap-3">
-          <Users className="h-6 w-6 text-blue-600" />
-          <div>
-            <p className="text-sm font-medium text-blue-900">
-              {parentsDisponibles.length} parent{parentsDisponibles.length > 1 ? 's' : ''} disponible{parentsDisponibles.length > 1 ? 's' : ''}
-            </p>
-            <p className="text-xs text-blue-700">
-              Parent{parentsDisponibles.length > 1 ? 's' : ''} ayant accepté de prendre en charge des élèves
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Statistiques */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
-          <div className="flex items-center justify-between">
-            <Clock className="h-8 w-8 text-orange-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-orange-900">{stats.enAttente}</p>
-              <p className="text-xs text-orange-700">En attente</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4">
-          <div className="flex items-center justify-between">
-            <UserCheck className="h-8 w-8 text-green-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-green-900">{stats.accepte}</p>
-              <p className="text-xs text-green-700">Acceptée</p>
+      {/* Info importante */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <div className="flex items-center gap-3">
+            <Users className="h-6 w-6 text-blue-600" />
+            <div>
+              <p className="text-sm font-medium text-blue-900">
+                {parentsDisponibles.length} parent{parentsDisponibles.length > 1 ? 's' : ''} volontaire{parentsDisponibles.length > 1 ? 's' : ''}
+              </p>
+              <p className="text-xs text-blue-700">
+                Acceptant de prendre en charge des élèves
+              </p>
             </div>
           </div>
         </div>
 
         <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-          <div className="flex items-center justify-between">
-            <UserX className="h-8 w-8 text-red-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-red-900">{stats.refuse}</p>
-              <p className="text-xs text-red-700">Refusée</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <div className="flex items-center justify-between">
-            <Users className="h-8 w-8 text-gray-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-gray-900">{stats.termine}</p>
-              <p className="text-xs text-gray-700">Terminée</p>
+          <div className="flex items-center gap-3">
+            <AlertCircle className="h-6 w-6 text-red-600" />
+            <div>
+              <p className="text-sm font-medium text-red-900">
+                {stats.elevesNecessitant} élève{stats.elevesNecessitant > 1 ? 's' : ''} à assigner
+              </p>
+              <p className="text-xs text-red-700">
+                Marqué{stats.elevesNecessitant > 1 ? 's' : ''} comme nécessitant une prise en charge
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Table */}
-      <PrisesEnChargeTable prisesEnCharge={prisesEnCharge} />
+      {/* Statistiques */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+          <div className="flex items-center justify-between">
+            <UserCheck className="h-8 w-8 text-green-600" />
+            <div className="text-right">
+              <p className="text-2xl font-bold text-green-900">{stats.accepte}</p>
+              <p className="text-xs text-green-700">Prises en charge actives</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Table des élèves nécessitant une prise en charge */}
+      {elevesNecessitantPriseEnCharge.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Élèves à assigner à un parent volontaire
+          </h2>
+          <ElevesNecessitantPriseEnChargeTable
+            eleves={elevesNecessitantPriseEnCharge}
+            parentsDisponibles={parentsDisponibles}
+          />
+        </div>
+      )}
+
+      {/* Table des prises en charge existantes */}
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold text-gray-900">
+          Prises en charge en cours
+        </h2>
+        <PrisesEnChargeTable prisesEnCharge={prisesEnCharge} />
+      </div>
     </div>
   );
 }

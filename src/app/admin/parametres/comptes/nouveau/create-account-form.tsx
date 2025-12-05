@@ -44,7 +44,7 @@ export default function CreateAccountForm() {
 
     if (result.success) {
       toast.success('Compte créé avec succès')
-      router.push('/admin-system/comptes')
+      router.push('/admin/parametres/comptes')
     } else {
       toast.error(result.error || 'Erreur lors de la création du compte')
     }
@@ -107,7 +107,6 @@ export default function CreateAccountForm() {
                 <SelectItem value="parent">Parent</SelectItem>
                 <SelectItem value="professeur">Professeur</SelectItem>
                 <SelectItem value="admin">Administrateur</SelectItem>
-                <SelectItem value="admin_system">Super Administrateur</SelectItem>
               </SelectContent>
             </Select>
           </div>

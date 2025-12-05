@@ -44,12 +44,14 @@ export default async function ProfEleveDetailPage({
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const { data: presences } = await supabase
+  const { data: presencesData } = await supabase
     .from('presences')
     .select('*')
     .eq('eleve_id', eleveId)
     .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
     .order('date', { ascending: false });
+
+  const presences = presencesData as Array<{ statut: string; [key: string]: any }> | null;
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;

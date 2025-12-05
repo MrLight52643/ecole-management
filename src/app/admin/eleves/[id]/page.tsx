@@ -12,8 +12,8 @@ import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveStatutToggle } from './eleve-statut-toggle';
-import { EleveReinscriptionToggle } from './eleve-reinscription-toggle';
-import { EleveActionsManuellesClient } from './eleve-actions-manuelles';
+import { EleveArchiveButton } from './eleve-archive-button';
+import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
 import ComportementSolde from './comportement-solde';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User } from 'lucide-react';
 import { format } from 'date-fns';
@@ -38,12 +38,14 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const { data: presences } = await supabase
+  const { data: presencesData } = await supabase
     .from('presences')
     .select('*')
     .eq('eleve_id', id)
     .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
     .order('date', { ascending: false });
+
+  const presences = presencesData as Array<{ statut: string; [key: string]: any }> | null;
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;
@@ -110,6 +112,11 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
               <h2 className="text-3xl font-bold tracking-tight">
                 {eleve.prenom} {eleve.nom}
               </h2>
+              {eleve.besoin_prise_en_charge && (
+                <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">
+                  Non pris en charge
+                </Badge>
+              )}
             </div>
             <p className="text-muted-foreground">
               {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
@@ -177,6 +184,14 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
                 <EleveStatutToggle eleveId={eleve.id} actifInitial={eleve.actif ?? false} />
               </div>
             </div>
+
+            <div className="border-t pt-4">
+              <ElevePriseEnChargeToggle
+                eleveId={eleve.id}
+                besoinPriseEnCharge={eleve.besoin_prise_en_charge || false}
+                eleveNom={`${eleve.prenom} ${eleve.nom}`}
+              />
+            </div>
           </CardContent>
         </Card>
 
@@ -190,22 +205,13 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
 
         {/* Champs éditables inline */}
         <EleveEditableFields eleve={eleve} />
-
-        {/* Composant de gestion de la réinscription */}
-        <EleveReinscriptionToggle
-          eleveId={eleve.id}
-          reinscritAnneeSuivante={eleve.reinscrit_annee_suivante ?? false}
-          statutEleve={eleve.statut_eleve ?? 'actif'}
-        />
       </div>
 
-      {/* Actions Manuelles Admin */}
-      <EleveActionsManuellesClient
+      {/* Bouton d'archivage manuel */}
+      <EleveArchiveButton
         eleveId={eleve.id}
-        statutEleve={eleve.statut_eleve ?? 'actif'}
-        reinscrit={eleve.reinscrit_annee_suivante ?? false}
-        nom={eleve.nom}
-        prenom={eleve.prenom}
+        eleveNom={`${eleve.prenom} ${eleve.nom}`}
+        actif={eleve.actif ?? true}
       />
 
       {/* Statistiques de présence */}

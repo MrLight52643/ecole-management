@@ -23,10 +23,7 @@ type PriseEnChargeAvecDetails = PriseEnCharge & {
   eleve: Pick<Eleve, 'id' | 'nom' | 'prenom' | 'date_naissance' | 'formule_inscription' | 'classe_id'> & {
     classe: { nom: string; niveau: string | null } | null;
   };
-  parent_responsable?: {
-    id: string;
-    role: string;
-  };
+  parent_eleve?: Pick<Eleve, 'id' | 'nom' | 'prenom'> | null;
 };
 
 type ParentDisponible = {
@@ -44,9 +41,12 @@ type ParentDisponible = {
 // =====================================================
 
 /**
- * Récupérer tous les parents qui acceptent de prendre en charge des élèves
+ * Marquer un élève comme ayant besoin d'une prise en charge
  */
-export async function getParentsDisponibles(): Promise<ActionResult<ParentDisponible[]>> {
+export async function marquerBesoinPriseEnCharge(
+  eleveId: string,
+  besoin: boolean
+): Promise<ActionResult<void>> {
   try {
     const role = await getCurrentUserRole();
     if (role !== 'admin') {
@@ -55,36 +55,138 @@ export async function getParentsDisponibles(): Promise<ActionResult<ParentDispon
 
     const supabase = await createClient();
 
-    // Récupérer les parents disponibles avec leur email de auth.users
-    const { data: parents, error } = await supabase
-      .from('professeur_accounts')
-      .select(`
-        id,
-        user_id,
-        accepte_prise_en_charge
-      `)
-      .eq('role', 'parent')
-      .eq('accepte_prise_en_charge', true)
-      .eq('actif', true);
+    const { error } = await (supabase
+      .from('eleves') as any)
+      .update({ besoin_prise_en_charge: besoin })
+      .eq('id', eleveId);
 
     if (error) throw error;
 
-    if (!parents || parents.length === 0) {
+    revalidatePath('/admin/eleves');
+    revalidatePath(`/admin/eleves/${eleveId}`);
+    revalidatePath('/admin/prises-en-charge');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la mise à jour',
+    };
+  }
+}
+
+/**
+ * Récupérer les élèves marqués comme ayant besoin d'une prise en charge
+ */
+export async function getElevesNecessitantPriseEnCharge(): Promise<ActionResult<Array<{
+  id: string;
+  nom: string;
+  prenom: string;
+  date_naissance: string;
+  formule_inscription: string;
+  classe_id: string | null;
+  classe: { nom: string; niveau: string | null } | null;
+  a_prise_en_charge_active: boolean;
+}>>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer uniquement les élèves marqués comme ayant besoin d'une prise en charge
+    // Note: besoin_prise_en_charge est automatiquement mis à false lors de l'assignation
+    const { data: eleves, error: elevesError } = await supabase
+      .from('eleves')
+      .select(`
+        id,
+        nom,
+        prenom,
+        date_naissance,
+        formule_inscription,
+        classe_id,
+        classe:classes!eleves_classe_id_fkey (nom, niveau)
+      `)
+      .eq('actif', true)
+      .eq('besoin_prise_en_charge', true);
+
+    if (elevesError) throw elevesError;
+    if (!eleves) return { success: true, data: [] };
+
+    // Ajouter le flag a_prise_en_charge_active (toujours false car besoin_prise_en_charge = true)
+    const elevesAvecStatut = eleves.map((eleve: any) => ({
+      ...eleve,
+      a_prise_en_charge_active: false, // Toujours false car si assigné, besoin_prise_en_charge serait false
+    }));
+
+    return {
+      success: true,
+      data: elevesAvecStatut,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des élèves',
+    };
+  }
+}
+
+/**
+ * Récupérer tous les parents volontaires (depuis les inscriptions validées)
+ */
+export async function getParentsDisponibles(): Promise<ActionResult<Array<{
+  inscription_id: string;
+  eleve_id: string;
+  nom: string;
+  prenom: string;
+  email: string;
+  telephone: string;
+  nombre_prises_en_charge: number;
+}>>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les inscriptions validées dont les tuteurs acceptent de prendre en charge
+    const { data: inscriptions, error } = await supabase
+      .from('inscriptions')
+      .select('id, eleve_id, nom_tuteur, prenom_tuteur, email_tuteur, telephone_tuteur')
+      .eq('statut', 'valide')
+      .eq('accepte_prise_en_charge', true)
+      .not('eleve_id', 'is', null);
+
+    if (error) throw error;
+
+    if (!inscriptions || inscriptions.length === 0) {
       return { success: true, data: [] };
     }
 
-    // Pour chaque parent, compter le nombre de prises en charge actives
+    // Pour chaque parent, compter les prises en charge actives
     const parentsAvecStats = await Promise.all(
-      parents.map(async (parent) => {
+      inscriptions.map(async (inscription: any) => {
+        // Compter les prises en charge actives via parent_eleve_id (simplified system)
         const { count } = await supabase
           .from('prises_en_charge')
           .select('id', { count: 'exact', head: true })
-          .eq('parent_responsable_id', parent.id)
+          .eq('parent_eleve_id', inscription.eleve_id)
           .in('statut', ['en_attente', 'accepte']);
 
+        const nombrePrisesEnCharge = count || 0;
+
         return {
-          ...parent,
-          nombre_prises_en_charge: count || 0,
+          inscription_id: inscription.id,
+          eleve_id: inscription.eleve_id,
+          nom: inscription.nom_tuteur,
+          prenom: inscription.prenom_tuteur,
+          email: inscription.email_tuteur || '',
+          telephone: inscription.telephone_tuteur,
+          nombre_prises_en_charge: nombrePrisesEnCharge,
         };
       })
     );
@@ -102,11 +204,12 @@ export async function getParentsDisponibles(): Promise<ActionResult<ParentDispon
 }
 
 /**
- * Assigner un élève à un parent pour prise en charge (ADMIN uniquement)
+ * Assigner un élève nécessitant une prise en charge à un parent volontaire (ADMIN uniquement)
+ * Version simplifiée : on enregistre juste l'élève du parent volontaire (prise en charge financière)
  */
 export async function assignerPriseEnCharge(data: {
   eleveId: string;
-  parentResponsableId: string;
+  parentEleveId: string; // ID de l'élève dont le parent est volontaire
   noteAdmin?: string;
 }): Promise<ActionResult<PriseEnCharge>> {
   try {
@@ -117,65 +220,93 @@ export async function assignerPriseEnCharge(data: {
 
     const supabase = await createClient();
 
-    // Vérifier que l'élève existe
+    // Vérifier que l'élève à prendre en charge existe et besoin prise en charge
     const { data: eleve, error: eleveError } = await supabase
       .from('eleves')
-      .select('id')
+      .select('id, nom, prenom, besoin_prise_en_charge')
       .eq('id', data.eleveId)
       .single();
 
-    if (eleveError || !eleve) {
+    const eleveData = eleve as any;
+    if (eleveError || !eleveData) {
       return { success: false, error: 'Élève non trouvé' };
     }
 
-    // Vérifier que le parent existe et accepte les prises en charge
-    const { data: parent, error: parentError } = await supabase
-      .from('professeur_accounts')
-      .select('id, accepte_prise_en_charge')
-      .eq('id', data.parentResponsableId)
-      .eq('role', 'parent')
+    if (!eleveData.besoin_prise_en_charge) {
+      return { success: false, error: 'Cet élève n\'est pas marqué comme nécessitant une prise en charge' };
+    }
+
+    // Vérifier que l'élève du parent volontaire existe
+    const { data: parentEleve, error: parentEleveError } = await supabase
+      .from('eleves')
+      .select('id, nom, prenom')
+      .eq('id', data.parentEleveId)
       .single();
 
-    if (parentError || !parent) {
-      return { success: false, error: 'Parent non trouvé' };
+    if (parentEleveError || !parentEleve) {
+      return { success: false, error: 'Élève du parent volontaire non trouvé' };
     }
 
-    if (!parent.accepte_prise_en_charge) {
-      return { success: false, error: 'Ce parent n\'accepte pas de prendre en charge des élèves' };
+    // Vérifier que l'inscription du parent accepte les prises en charge
+    const { data: inscription, error: inscriptionError } = await supabase
+      .from('inscriptions')
+      .select('id, accepte_prise_en_charge')
+      .eq('eleve_id', data.parentEleveId)
+      .eq('statut', 'valide')
+      .single();
+
+    const inscriptionData = inscription as any;
+    if (inscriptionError || !inscriptionData || !inscriptionData.accepte_prise_en_charge) {
+      return { success: false, error: 'Ce parent n\'a pas accepté de prendre en charge des élèves' };
     }
 
-    // Vérifier qu'il n'y a pas déjà une prise en charge active pour cet élève et ce parent
+    // Vérifier qu'il n'y a pas déjà une prise en charge active pour cet élève
     const { data: existante, error: existanteError } = await supabase
       .from('prises_en_charge')
       .select('id, statut')
       .eq('eleve_id', data.eleveId)
-      .eq('parent_responsable_id', data.parentResponsableId)
       .in('statut', ['en_attente', 'accepte'])
       .maybeSingle();
 
     if (existanteError) throw existanteError;
 
-    if (existante) {
+    const existanteData = existante as any;
+    if (existanteData) {
       return {
         success: false,
-        error: `Une prise en charge ${existante.statut === 'en_attente' ? 'en attente' : 'active'} existe déjà pour cet élève et ce parent`,
+        error: `Une prise en charge ${existanteData.statut === 'en_attente' ? 'en attente' : 'active'} existe déjà pour cet élève`,
       };
     }
 
-    // Créer la prise en charge
-    const { data: priseEnCharge, error: createError } = await supabase
-      .from('prises_en_charge')
+    // Créer la prise en charge (simplified - just record the parent's child ID)
+    const { data: priseEnCharge, error: createError } = await (supabase
+      .from('prises_en_charge') as any)
       .insert({
         eleve_id: data.eleveId,
-        parent_responsable_id: data.parentResponsableId,
-        statut: 'en_attente',
+        parent_eleve_id: data.parentEleveId,
+        statut: 'accepte', // Directement accepté car c'est l'admin qui assigne
         note_admin: data.noteAdmin || null,
         actif: true,
+        date_reponse: new Date().toISOString(),
       })
       .select()
       .single();
 
-    if (createError) throw createError;
+    if (createError) {
+      console.error('Erreur création prise en charge:', createError);
+      throw createError;
+    }
+
+    // Marquer automatiquement l'élève comme pris en charge (besoin_prise_en_charge = false)
+    const { error: updateEleveError } = await (supabase
+      .from('eleves') as any)
+      .update({ besoin_prise_en_charge: false })
+      .eq('id', data.eleveId);
+
+    if (updateEleveError) {
+      console.error('Erreur mise à jour élève:', updateEleveError);
+      // Ne pas bloquer l'opération si cette mise à jour échoue
+    }
 
     revalidatePath('/admin/prises-en-charge');
     revalidatePath(`/admin/eleves/${data.eleveId}`);
@@ -185,6 +316,7 @@ export async function assignerPriseEnCharge(data: {
       data: priseEnCharge,
     };
   } catch (error) {
+    console.error('Erreur assignerPriseEnCharge:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de l\'assignation',
@@ -193,7 +325,8 @@ export async function assignerPriseEnCharge(data: {
 }
 
 /**
- * Terminer une prise en charge (ADMIN uniquement)
+ * Supprimer une prise en charge (ADMIN uniquement)
+ * Note: On supprime complètement, pas d'historique
  */
 export async function terminerPriseEnCharge(
   priseEnChargeId: string,
@@ -207,25 +340,45 @@ export async function terminerPriseEnCharge(
 
     const supabase = await createClient();
 
+    // Récupérer l'élève concerné avant de supprimer la prise en charge
+    const { data: priseEnCharge, error: fetchError } = await supabase
+      .from('prises_en_charge')
+      .select('eleve_id')
+      .eq('id', priseEnChargeId)
+      .single();
+
+    const priseData = priseEnCharge as any;
+    if (fetchError || !priseData) {
+      return { success: false, error: 'Prise en charge non trouvée' };
+    }
+
+    // Supprimer complètement la prise en charge (pas d'historique)
     const { error } = await supabase
       .from('prises_en_charge')
-      .update({
-        statut: 'termine',
-        date_fin: new Date().toISOString(),
-        note_admin: noteAdmin || null,
-        actif: false,
-      })
+      .delete()
       .eq('id', priseEnChargeId);
 
     if (error) throw error;
 
+    // Remettre l'élève en état "besoin_prise_en_charge = true" pour pouvoir le réassigner
+    const { error: updateEleveError } = await (supabase
+      .from('eleves') as any)
+      .update({ besoin_prise_en_charge: true })
+      .eq('id', priseData.eleve_id);
+
+    if (updateEleveError) {
+      console.error('Erreur mise à jour élève:', updateEleveError);
+      // Ne pas bloquer l'opération si cette mise à jour échoue
+    }
+
     revalidatePath('/admin/prises-en-charge');
+    revalidatePath(`/admin/eleves/${priseData.eleve_id}`);
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la fin de la prise en charge',
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression de la prise en charge',
     };
   }
 }
@@ -255,9 +408,10 @@ export async function getAllPrisesEnCharge(): Promise<ActionResult<PriseEnCharge
           classe_id,
           classe:classes!eleves_classe_id_fkey (nom, niveau)
         ),
-        parent_responsable:professeur_accounts!parent_responsable_id (
+        parent_eleve:eleves!parent_eleve_id (
           id,
-          role
+          nom,
+          prenom
         )
       `)
       .order('date_demande', { ascending: false });
@@ -297,8 +451,8 @@ export async function updateAcceptePriseEnCharge(accepte: boolean): Promise<Acti
 
     const supabase = await createClient();
 
-    const { error } = await supabase
-      .from('professeur_accounts')
+    const { error } = await (supabase
+      .from('professeur_accounts') as any)
       .update({ accepte_prise_en_charge: accepte })
       .eq('id', account.id);
 
@@ -393,21 +547,22 @@ export async function repondrePriseEnCharge(
       .eq('id', priseEnChargeId)
       .single();
 
-    if (checkError || !priseEnCharge) {
+    const priseData2 = priseEnCharge as any;
+    if (checkError || !priseData2) {
       return { success: false, error: 'Prise en charge non trouvée' };
     }
 
-    if (priseEnCharge.parent_responsable_id !== account.id) {
+    if (priseData2.parent_responsable_id !== account.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (priseEnCharge.statut !== 'en_attente') {
+    if (priseData2.statut !== 'en_attente') {
       return { success: false, error: 'Vous avez déjà répondu à cette demande' };
     }
 
     // Mettre à jour le statut
-    const { error: updateError } = await supabase
-      .from('prises_en_charge')
+    const { error: updateError } = await (supabase
+      .from('prises_en_charge') as any)
       .update({
         statut: accepte ? 'accepte' : 'refuse',
         date_reponse: new Date().toISOString(),
@@ -465,7 +620,7 @@ export async function getEnfantsPrisEnCharge(): Promise<ActionResult<Array<{
       return { success: true, data: [] };
     }
 
-    const eleveIds = liaisons.map(l => l.eleve_id);
+    const eleveIds = liaisons.map((l: any) => l.eleve_id);
 
     // Vérifier si ces enfants ont des prises en charge actives
     const { data: prisesEnCharge, error: prisesError } = await supabase

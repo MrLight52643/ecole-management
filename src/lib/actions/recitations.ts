@@ -96,8 +96,8 @@ export async function creerRecitation(data: {
     }
 
     // Créer la récitation
-    const { data: recitation, error } = await supabase
-      .from('recitations_coran')
+    const { data: recitation, error } = await (supabase
+      .from('recitations_coran') as any)
       .insert({
         eleve_id: data.eleveId,
         professeur_id: account.professeur_id!,
@@ -178,7 +178,8 @@ export async function getRecitationsEleve(
         .eq('id', eleveId)
         .single();
 
-      if (!affectation?.classe_id) {
+      const affData = affectation as any;
+      if (!affData?.classe_id) {
         return { success: false, error: 'Élève sans classe' };
       }
 
@@ -186,7 +187,7 @@ export async function getRecitationsEleve(
         .from('affectations_profs_classes')
         .select('id')
         .eq('professeur_id', account.professeur_id!)
-        .eq('classe_id', affectation.classe_id)
+        .eq('classe_id', affData.classe_id)
         .eq('actif', true)
         .maybeSingle();
 
@@ -327,7 +328,7 @@ export async function getDerniereProgression(
     const supabase = await createClient();
 
     // Appeler la fonction PostgreSQL
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .rpc('get_derniere_progression_eleve', { p_eleve_id: eleveId });
 
     if (error) throw error;
@@ -384,7 +385,8 @@ export async function modifierRecitation(
         .eq('id', recitationId)
         .single();
 
-      if (!recitation || recitation.professeur_id !== account.professeur_id) {
+      const recData = recitation as any;
+      if (!recData || recData.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }
@@ -393,8 +395,8 @@ export async function modifierRecitation(
     if (data.note) updateData.note = data.note;
     if (data.remarque !== undefined) updateData.remarque = data.remarque;
 
-    const { data: updated, error } = await supabase
-      .from('recitations_coran')
+    const { data: updated, error } = await (supabase
+      .from('recitations_coran') as any)
       .update(updateData)
       .eq('id', recitationId)
       .select()
@@ -441,7 +443,8 @@ export async function supprimerRecitation(recitationId: string): Promise<ActionR
         .eq('id', recitationId)
         .single();
 
-      if (!recitation || recitation.professeur_id !== account.professeur_id) {
+      const recData2 = recitation as any;
+      if (!recData2 || recData2.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }

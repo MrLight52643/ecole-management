@@ -66,11 +66,12 @@ export async function demarrerSession(
       .eq('id', classeId)
       .single();
 
-    if (classeError || !classe) {
+    const classeData = classe as any;
+    if (classeError || !classeData) {
       return { success: false, error: 'Classe non trouvée' };
     }
 
-    if (!classe.horaire_debut || !classe.horaire_fin) {
+    if (!classeData.horaire_debut || !classeData.horaire_fin) {
       return { success: false, error: 'Horaires de la classe non définis' };
     }
 
@@ -91,15 +92,15 @@ export async function demarrerSession(
     }
 
     // Créer la session
-    const { data: session, error: insertError } = await supabase
-      .from('sessions_cours')
+    const { data: session, error: insertError } = await (supabase
+      .from('sessions_cours') as any)
       .insert({
         professeur_id: account.professeur_id,
         classe_id: classeId,
         date: today,
         heure_arrivee: heureArrivee,
-        heure_prevue_debut: classe.horaire_debut,
-        heure_prevue_fin: classe.horaire_fin,
+        heure_prevue_debut: classeData.horaire_debut,
+        heure_prevue_fin: classeData.horaire_fin,
         statut: 'en_cours',
       })
       .select()
@@ -134,8 +135,8 @@ export async function terminerSession(
   try {
     const supabase = await createClient();
 
-    const { data: session, error: updateError } = await supabase
-      .from('sessions_cours')
+    const { data: session, error: updateError } = await (supabase
+      .from('sessions_cours') as any)
       .update({
         heure_depart: heureDepart,
         statut: 'termine',
@@ -322,7 +323,7 @@ export async function getStatsProfesseur(
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    const { data, error } = await supabase.rpc('get_stats_sessions_professeur', {
+    const { data, error } = await (supabase as any).rpc('get_stats_sessions_professeur', {
       p_professeur_id: targetProfesseurId,
       p_date_debut: dateDebut || undefined,
       p_date_fin: dateFin || undefined,
@@ -378,8 +379,8 @@ export async function modifierSession(
   try {
     const supabase = await createClient();
 
-    const { data: session, error: updateError } = await supabase
-      .from('sessions_cours')
+    const { data: session, error: updateError } = await (supabase
+      .from('sessions_cours') as any)
       .update(data)
       .eq('id', sessionId)
       .select()
@@ -442,21 +443,22 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
 
     // Pour chaque session en cours, vérifier si l'heure de fin est dépassée
     for (const session of sessionsEnCours) {
-      const heureFin = session.heure_prevue_fin;
+      const sess = session as any;
+      const heureFin = sess.heure_prevue_fin;
 
       // Comparer les heures (format HH:MM)
       if (currentTime >= heureFin) {
         // Fermer la session automatiquement à l'heure de fin prévue
-        await supabase
-          .from('sessions_cours')
+        await (supabase
+          .from('sessions_cours') as any)
           .update({
             heure_depart: heureFin,
             statut: 'termine',
-            notes: session.notes
-              ? `${session.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
+            notes: sess.notes
+              ? `${sess.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
               : '⚠️ Session fermée automatiquement à l\'heure de fin prévue.',
           })
-          .eq('id', session.id);
+          .eq('id', sess.id);
 
         sessionsFermees++;
       }
@@ -514,7 +516,7 @@ export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
 
     // Pour chaque classe, récupérer la session du jour (en cours ou terminée)
     const coursAvecSessions = await Promise.all(
-      classes.map(async (classe) => {
+      classes.map(async (classe: any) => {
         const { data: sessions } = await supabase
           .from('sessions_cours')
           .select('*')
@@ -524,8 +526,9 @@ export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
           .neq('statut', 'annule')
           .maybeSingle();
 
-        const sessionEnCours = sessions?.statut === 'en_cours' ? sessions : null;
-        const sessionTerminee = sessions?.statut === 'termine' ? sessions : null;
+        const sessionData = sessions as any;
+        const sessionEnCours = sessionData?.statut === 'en_cours' ? sessionData : null;
+        const sessionTerminee = sessionData?.statut === 'termine' ? sessionData : null;
 
         return {
           classe,

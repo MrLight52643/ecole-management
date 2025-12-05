@@ -16,11 +16,13 @@ export default async function ComportementStats() {
   const weekAgoStr = weekAgo.toISOString().split('T')[0];
 
   // Récupérer les classes du professeur
-  const { data: classes } = await supabase
+  const { data: classesData } = await supabase
     .from('affectations_profs_classes')
     .select('classe_id')
     .eq('professeur_id', account.professeur_id)
     .eq('actif', true);
+
+  const classes = classesData as Array<{ classe_id: string }> | null;
 
   if (!classes || classes.length === 0) {
     return (
@@ -65,11 +67,13 @@ export default async function ComportementStats() {
   const classeIds = classes.map(c => c.classe_id);
 
   // Récupérer les élèves des classes
-  const { data: eleves } = await supabase
+  const { data: elevesData } = await supabase
     .from('eleves')
     .select('id')
     .in('classe_id', classeIds)
     .eq('actif', true);
+
+  const eleves = elevesData as Array<{ id: string }> | null;
 
   if (!eleves || eleves.length === 0) {
     return (

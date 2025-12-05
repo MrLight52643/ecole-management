@@ -24,7 +24,7 @@ export default async function ComptesPage() {
           <h1 className="text-3xl font-bold text-gray-900">Gestion des Comptes</h1>
           <p className="text-gray-600 mt-2">Créer et gérer tous les comptes utilisateurs</p>
         </div>
-        <Link href="/admin-system/comptes/nouveau">
+        <Link href="/admin/parametres/comptes/nouveau">
           <Button className="bg-red-600 hover:bg-red-700">
             <Plus className="mr-2 h-4 w-4" />
             Nouveau Compte

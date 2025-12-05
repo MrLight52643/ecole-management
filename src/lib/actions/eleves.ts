@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { eleveSchema, type EleveFormData } from '@/lib/validations/eleve';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -21,7 +22,10 @@ export async function getEleves(): Promise<ActionResult<Eleve[]>> {
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
       .from('eleves')
       .select(`
         *,
@@ -30,6 +34,13 @@ export async function getEleves(): Promise<ActionResult<Eleve[]>> {
       .eq('actif', true)
       .order('nom', { ascending: true })
       .order('prenom', { ascending: true });
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return { success: false, error: error.message };
@@ -51,19 +62,28 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
   try {
     const supabase = await createClient();
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
     // Vérifier l'utilisateur connecté
     const { data: { user } } = await supabase.auth.getUser();
     console.log('[getEleveById] User:', user?.email || 'Non connecté');
     console.log('[getEleveById] ID recherché:', id);
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('eleves')
       .select(`
         *,
         classe:classes(id, nom, niveau)
       `)
-      .eq('id', id)
-      .single();
+      .eq('id', id);
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query.single();
 
     console.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
 
@@ -90,11 +110,17 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
  * Créer un nouvel élève
  */
 export async function createEleve(formData: EleveFormData): Promise<ActionResult<Eleve>> {
+  console.log('📝 [createEleve] START with data:', formData);
   try {
     // Valider les données
     const validatedData = eleveSchema.parse(formData);
+    console.log('✅ [createEleve] Data validated');
 
     const supabase = await createClient();
+
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+    console.log('🔐 [createEleve] Organisation ID:', orgId);
 
     // Préparer les données pour l'insertion
     const insertData: TablesInsert<'eleves'> = {
@@ -106,6 +132,7 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       nom_tuteur: validatedData.nom_tuteur,
       prenom_tuteur: validatedData.prenom_tuteur,
       telephone_tuteur: validatedData.telephone_tuteur,
+      telephone_maman: validatedData.telephone_maman,
       telephone_tuteur_2: validatedData.telephone_tuteur_2 || null,
       email_tuteur: validatedData.email_tuteur || null,
       adresse: validatedData.adresse,
@@ -117,20 +144,30 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       allergies: validatedData.allergies || null,
       autorisation_sortie: validatedData.autorisation_sortie,
       autorisation_photo: validatedData.autorisation_photo,
+      besoin_prise_en_charge: validatedData.besoin_prise_en_charge,
       formule_inscription: validatedData.formule_inscription,
       classe_id: validatedData.classe_id,
       actif: validatedData.actif,
+      organisation_id: orgId || undefined,
     };
+
+    console.log('💾 [createEleve] Inserting data:', insertData);
 
     const { data, error } = await supabase
       .from('eleves')
+      // @ts-expect-error - Types générés Supabase incomplets
       .insert(insertData)
       .select()
       .single();
 
+    console.log('📊 [createEleve] Insert result:', { hasData: !!data, error });
+
     if (error) {
+      console.error('❌ [createEleve] Database error:', error);
       return { success: false, error: error.message };
     }
+
+    console.log('✅ [createEleve] Élève créé avec succès:', data.id);
 
     revalidatePath('/admin/eleves');
 
@@ -154,6 +191,22 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
   try {
     const supabase = await createClient();
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'élève appartient à la même organisation
+    if (orgId) {
+      const { data: eleve } = await supabase
+        .from('eleves')
+        .select('organisation_id')
+        .eq('id', id)
+        .single();
+
+      if (eleve?.organisation_id !== orgId) {
+        return { success: false, error: 'Élève d\'une autre organisation' };
+      }
+    }
+
     // Préparer les données pour la mise à jour
     const updateData: TablesUpdate<'eleves'> = {
       ...formData,
@@ -169,6 +222,7 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
 
     const { data, error } = await supabase
       .from('eleves')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update(updateData)
       .eq('id', id)
       .select()
@@ -203,6 +257,7 @@ export async function deleteEleve(id: string): Promise<ActionResult> {
 
     const { error } = await supabase
       .from('eleves')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: false })
       .eq('id', id);
 
@@ -231,7 +286,10 @@ export async function searchEleves(query: string): Promise<ActionResult<Eleve[]>
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let q = supabase
       .from('eleves')
       .select(`
         *,
@@ -240,6 +298,13 @@ export async function searchEleves(query: string): Promise<ActionResult<Eleve[]>
       .eq('actif', true)
       .or(`nom.ilike.%${query}%,prenom.ilike.%${query}%,nom_tuteur.ilike.%${query}%,prenom_tuteur.ilike.%${query}%`)
       .order('nom', { ascending: true });
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      q = q.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await q;
 
     if (error) {
       return { success: false, error: error.message };
@@ -261,11 +326,21 @@ export async function getClasses() {
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
       .from('classes')
       .select('id, nom, niveau')
       .eq('actif', true)
       .order('nom', { ascending: true });
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return { success: false, error: error.message };
@@ -279,3 +354,59 @@ export async function getClasses() {
     };
   }
 }
+
+
+/**
+ * Archiver un élève (le marquer comme inactif)
+ */
+export async function archiverEleve(eleveId: string): Promise<ActionResult<void>> {
+  try {
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from("eleves")
+      // @ts-expect-error - Types générés Supabase incomplets
+      .update({ actif: false })
+      .eq("id", eleveId);
+
+    if (error) throw error;
+
+    revalidatePath("/admin/eleves");
+    revalidatePath(`/admin/eleves/${eleveId}`);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de l'archivage",
+    };
+  }
+}
+
+/**
+ * Désarchiver un élève (le rendre actif à nouveau)
+ */
+export async function desarchiverEleve(eleveId: string): Promise<ActionResult<void>> {
+  try {
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from("eleves")
+      // @ts-expect-error - Types générés Supabase incomplets
+      .update({ actif: true })
+      .eq("id", eleveId);
+
+    if (error) throw error;
+
+    revalidatePath("/admin/eleves");
+    revalidatePath(`/admin/eleves/${eleveId}`);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors du désarchivage",
+    };
+  }
+}
+

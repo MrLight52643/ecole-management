@@ -83,7 +83,7 @@ export default async function AppelPage() {
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-gray-400" />
                       <div className="flex flex-wrap gap-1">
-                        {classe.jours_semaine.map((jour) => (
+                        {classe.jours_semaine.map((jour: string) => (
                           <Badge key={jour} variant="outline" className="text-xs">
                             {jour}
                           </Badge>

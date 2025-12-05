@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerClient()
 
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const {
       data: { user },
     } = await supabase.auth.getUser()
@@ -28,16 +28,26 @@ export async function POST(request: NextRequest) {
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
-      .select('role')
+      .select('role, roles, active_role, organisation_id')
       .eq('user_id', user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
+    const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+
+    const isAdminSystem =
+      currentAccount?.role === 'admin' ||
+      currentAccount?.roles?.includes('admin') ||
+      currentAccount?.active_role === 'admin'
+
+    if (!isAdminSystem) {
       return NextResponse.json(
-        { success: false, error: 'Accès réservé aux admin_system' },
+        { success: false, error: 'Accès réservé aux admin' },
         { status: 403 }
       )
     }
+
+    // Récupérer l'organisation du SuperAdmin connecté
+    const organisationId = currentAccount?.organisation_id
 
     // Récupérer les données du body
     const body = await request.json()
@@ -58,7 +68,7 @@ export async function POST(request: NextRequest) {
     // Créer un professeur si le rôle est professeur
     let professeurId: string | null = null
     if (role === 'professeur' && prenom && nom) {
-      const { data: professeur, error: profError } = await supabase
+      const { data: professeur, error: profError } = await supabaseAdmin
         .from('professeurs')
         .insert({
           nom,
@@ -66,7 +76,8 @@ export async function POST(request: NextRequest) {
           email,
           telephone: telephone || null,
           actif: true,
-        })
+          organisation_id: organisationId, // Assigner l'organisation du SuperAdmin
+        } as any)
         .select()
         .single()
 
@@ -77,18 +88,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: profError.message }, { status: 400 })
       }
 
-      professeurId = professeur.id
+      professeurId = (professeur as { id: string })?.id || null
     }
 
     // Créer le compte professeur_accounts
-    const { data: account, error: accountError } = await supabase
+    const { data: account, error: accountError } = await supabaseAdmin
       .from('professeur_accounts')
       .insert({
         user_id: newUser.user.id,
         role,
         professeur_id: professeurId,
         actif: true,
-      })
+        organisation_id: organisationId, // Assigner l'organisation du SuperAdmin
+      } as any)
       .select()
       .single()
 
@@ -102,7 +114,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: accountError.message }, { status: 400 })
     }
 
-    return NextResponse.json({ success: true, accountId: account.id })
+    return NextResponse.json({ success: true, accountId: (account as { id: string })?.id })
   } catch (error: any) {
     console.error('[create-user] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })

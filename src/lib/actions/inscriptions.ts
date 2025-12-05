@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -21,10 +22,20 @@ export async function getInscriptions(): Promise<ActionResult<Inscription[]>> {
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
       .from('inscriptions')
       .select('*')
       .order('created_at', { ascending: false });
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
 
@@ -47,11 +58,20 @@ export async function getInscriptionById(
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
       .from('inscriptions')
       .select('*')
-      .eq('id', id)
-      .single();
+      .eq('id', id);
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query.single();
 
     if (error) throw error;
 
@@ -113,6 +133,22 @@ export async function updateInscriptionStatut(
   try {
     const supabase = await createClient();
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'inscription appartient à la même organisation
+    if (orgId) {
+      const { data: inscription } = await supabase
+        .from('inscriptions')
+        .select('organisation_id')
+        .eq('id', id)
+        .single();
+
+      if (inscription?.organisation_id !== orgId) {
+        return { success: false, error: 'Inscription d\'une autre organisation' };
+      }
+    }
+
     const updateData: InscriptionUpdate = {
       statut,
       updated_at: new Date().toISOString(),
@@ -124,6 +160,7 @@ export async function updateInscriptionStatut(
 
     const { data, error } = await supabase
       .from('inscriptions')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update(updateData)
       .eq('id', id)
       .select()
@@ -152,47 +189,60 @@ export async function validerInscription(
   try {
     const supabase = await createClient();
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
     // 1. Récupérer l'inscription
-    const { data: inscription, error: fetchError } = await supabase
+    let query = supabase
       .from('inscriptions')
       .select('*')
-      .eq('id', inscriptionId)
-      .single();
+      .eq('id', inscriptionId);
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data: inscription, error: fetchError } = await query.single();
 
     if (fetchError) throw fetchError;
 
+    // Note: On garde juste l'information accepte_prise_en_charge dans l'inscription
+    // L'admin créera manuellement les comptes parents si nécessaire
+
     // 2. Créer l'élève
+    const inscriptionData = inscription as any;
     const eleveData: TablesInsert<'eleves'> = {
-      nom: inscription.nom,
-      prenom: inscription.prenom,
-      date_naissance: inscription.date_naissance,
-      lieu_naissance: inscription.lieu_naissance,
-      sexe: inscription.sexe,
-      nom_tuteur: inscription.nom_tuteur,
-      prenom_tuteur: inscription.prenom_tuteur,
-      telephone_tuteur: inscription.telephone_tuteur,
-      telephone_maman: inscription.telephone_maman,
-      telephone_tuteur_2: inscription.telephone_tuteur_2,
-      email_tuteur: inscription.email_tuteur,
-      adulte_arabe: inscription.adulte_arabe,
-      adresse: inscription.adresse,
-      code_postal: inscription.code_postal,
-      ville: inscription.ville,
-      situation_parents: inscription.situation_parents,
-      nombre_freres_soeurs: inscription.nombre_freres_soeurs,
-      handicap: inscription.handicap,
-      allergies: inscription.allergies,
-      autorisation_sortie: inscription.autorisation_sortie,
-      autorisation_photo: inscription.autorisation_photo,
-      formule_inscription: inscription.formule_inscription,
-      classe_id: inscription.classe_id || null, // Utilise la classe si assignée lors de l'inscription
-      photo_url: inscription.photo_url || null, // Copie la photo uploadée lors de l'inscription
+      nom: inscriptionData.nom,
+      prenom: inscriptionData.prenom,
+      date_naissance: inscriptionData.date_naissance,
+      lieu_naissance: inscriptionData.lieu_naissance,
+      sexe: inscriptionData.sexe,
+      nom_tuteur: inscriptionData.nom_tuteur,
+      prenom_tuteur: inscriptionData.prenom_tuteur,
+      telephone_tuteur: inscriptionData.telephone_tuteur,
+      telephone_tuteur_2: inscriptionData.telephone_tuteur_2,
+      email_tuteur: inscriptionData.email_tuteur,
+      adresse: inscriptionData.adresse,
+      code_postal: inscriptionData.code_postal,
+      ville: inscriptionData.ville,
+      situation_parents: inscriptionData.situation_parents,
+      nombre_freres_soeurs: inscriptionData.nombre_freres_soeurs,
+      handicap: inscriptionData.handicap,
+      allergies: inscriptionData.allergies,
+      autorisation_sortie: inscriptionData.autorisation_sortie,
+      autorisation_photo: inscriptionData.autorisation_photo,
+      formule_inscription: inscriptionData.formule_inscription,
+      classe_id: inscriptionData.classe_id || null, // Utilise la classe si assignée lors de l'inscription
+      photo_url: inscriptionData.photo_url || null, // Copie la photo uploadée lors de l'inscription
+      organisation_id: orgId || undefined,
       actif: true,
       date_inscription: new Date().toISOString().split('T')[0],
     };
 
     const { data: eleve, error: createError } = await supabase
       .from('eleves')
+      // @ts-expect-error - Types générés Supabase incomplets
       .insert(eleveData)
       .select()
       .single();
@@ -205,9 +255,10 @@ export async function validerInscription(
     // 3. Mettre à jour l'inscription (statut validé + lien vers élève)
     const { error: updateError } = await supabase
       .from('inscriptions')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'valide',
-        eleve_id: eleve.id,
+        eleve_id: (eleve as any).id,
         updated_at: new Date().toISOString(),
       })
       .eq('id', inscriptionId);
@@ -219,6 +270,8 @@ export async function validerInscription(
 
     revalidatePath('/admin/inscriptions');
     revalidatePath('/admin/eleves');
+    revalidatePath('/admin/prises-en-charge');
+    revalidatePath('/admin/parents');
 
     return { success: true, data: eleve };
   } catch (error) {
@@ -240,8 +293,25 @@ export async function refuserInscription(
   try {
     const supabase = await createClient();
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'inscription appartient à la même organisation
+    if (orgId) {
+      const { data: inscription } = await supabase
+        .from('inscriptions')
+        .select('organisation_id')
+        .eq('id', inscriptionId)
+        .single();
+
+      if (inscription?.organisation_id !== orgId) {
+        return { success: false, error: 'Inscription d\'une autre organisation' };
+      }
+    }
+
     const { error } = await supabase
       .from('inscriptions')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'refuse',
         raison_refus: raison,

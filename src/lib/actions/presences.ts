@@ -104,17 +104,18 @@ export async function marquerPresence(
       .eq('date', datePresence)
       .single();
 
-    if (existing) {
+    const existingData = existing as any;
+    if (existingData) {
       // Mettre à jour
-      const { error } = await supabase
-        .from('presences')
+      const { error } = await (supabase
+        .from('presences') as any)
         .update({ statut, updated_at: new Date().toISOString() })
-        .eq('id', existing.id);
+        .eq('id', existingData.id);
 
       if (error) throw error;
     } else {
       // Créer
-      const { error } = await supabase.from('presences').insert({
+      const { error } = await (supabase.from('presences') as any).insert({
         eleve_id: eleveId,
         classe_id: classeId,
         date: datePresence,
@@ -150,8 +151,8 @@ export async function justifierAbsence(
   try {
     const supabase = await createClient();
 
-    const { error } = await supabase
-      .from('presences')
+    const { error } = await (supabase
+      .from('presences') as any)
       .update({
         justifie: true,
         motif_justification: motif,

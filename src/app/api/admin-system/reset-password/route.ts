@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerClient()
 
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const {
       data: { user },
     } = await supabase.auth.getUser()
@@ -32,9 +32,11 @@ export async function POST(request: NextRequest) {
       .eq('user_id', user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
+    const currentAccount = accountData as { role: string } | null;
+
+    if (currentAccount?.role !== 'admin') {
       return NextResponse.json(
-        { success: false, error: 'Accès réservé aux admin_system' },
+        { success: false, error: 'Accès réservé aux admin' },
         { status: 403 }
       )
     }

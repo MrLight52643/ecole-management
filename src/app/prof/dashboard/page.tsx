@@ -148,7 +148,7 @@ export default async function ProfDashboardPage() {
                       <div className="flex items-start text-sm">
                         <span className="text-gray-600 w-20">Jours:</span>
                         <div className="flex flex-wrap gap-1">
-                          {classe.jours_semaine.map((jour) => (
+                          {classe.jours_semaine.map((jour: string) => (
                             <Badge key={jour} variant="outline" className="text-xs">
                               {jour}
                             </Badge>

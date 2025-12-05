@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
 
-export default function Home() {
+export default async function Home() {
+  const inscriptionsActives = await isInscriptionsActives();
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24">
       <div className="text-center space-y-6">
@@ -29,11 +32,13 @@ export default function Home() {
               Se connecter
             </Button>
           </Link>
-          <Link href="/inscription">
-            <Button size="lg" variant="outline">
-              Nouvelle inscription
-            </Button>
-          </Link>
+          {inscriptionsActives && (
+            <Link href="/inscription">
+              <Button size="lg" variant="outline">
+                Nouvelle inscription
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     </main>

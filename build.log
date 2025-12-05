@@ -1,0 +1,23 @@
+
+> ecole-management@1.0.0 build
+> next build
+
+   ▲ Next.js 16.0.7 (Turbopack)
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 30.7s
+   Running TypeScript ...
+Failed to compile.
+
+./src/lib/actions/professeurs-admin.ts:502:42
+Type error: Cannot find name 'affectData'.
+
+[0m [90m 500 |[39m     }
+ [90m 501 |[39m
+[31m[1m>[22m[39m[90m 502 |[39m     revalidatePath([32m`/admin/professeurs/${affectData.professeur_id}`[39m)[33m;[39m
+ [90m     |[39m                                          [31m[1m^[22m[39m
+ [90m 503 |[39m     revalidatePath([32m'/admin/professeurs'[39m)[33m;[39m
+ [90m 504 |[39m
+ [90m 505 |[39m     [36mreturn[39m {[0m
+Next.js build worker exited with code: 1 and signal: null

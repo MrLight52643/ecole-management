@@ -4,25 +4,34 @@ Application web complète de gestion scolaire pour établissement d'enseignement
 
 ## 🎯 Fonctionnalités Principales
 
-### Phase 1 - MVP Admin
+### Phase 1 - MVP Admin ✅
 - ✅ Gestion complète des élèves (CRUD avec édition inline)
 - ✅ Gestion des classes et groupes (9 groupes)
 - ✅ Gestion des professeurs et affectations
 - ✅ Dashboard statistiques temps réel
 - ✅ Suivi présences/absences/retards
 - ✅ Formulaire inscription en ligne
-- ✅ Intégration WhatsApp
+- ✅ Système d'archivage élèves (actif/inactif)
+- ✅ Contrôle ouverture/fermeture des inscriptions
+- ✅ Page dédiée archives avec recherche et désarchivage
 
-### Phase 2 - Interface Professeur (À venir)
-- Appel rapide en classe
-- Messages automatiques parents
-- Système de points comportementaux
-- Notes et commentaires élèves
+### Phase 2 - Interface Professeur ✅
+- ✅ Appel rapide en classe
+- ✅ Système de points comportementaux avec barème
+- ✅ Déductions de points et punitions automatiques
+- ✅ Suivi des heures de cours
+- ✅ Gestion des présences par classe
 
-### Phase 3 - Interface Parent (À venir)
-- Fiche de suivi enfant
-- Justification absences
-- Notifications temps réel
+### Phase 3 - Interface Parent ✅
+- ✅ Fiche de suivi enfant
+- ✅ Justification absences en ligne avec pièces jointes
+- ✅ Système de prises en charge financière
+- ✅ Validation des demandes par l'admin
+
+### Mises à jour récentes (Décembre 2024)
+- ✅ **Réinitialisation mensuelle automatique du comportement** : Les points de comportement se réinitialisent à 0 automatiquement chaque mois via trigger SQL
+- ✅ **Système d'archives simplifié** : Suppression du système de réinscription manuel, archivage/désarchivage simple par l'admin
+- ✅ **Contrôle des inscriptions** : Interface admin pour activer/désactiver les inscriptions avec visibilité conditionnelle du bouton sur la page d'accueil
 
 ## 🛠️ Stack Technique
 

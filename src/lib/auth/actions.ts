@@ -14,15 +14,22 @@ export type AuthActionResult = {
  * Action: Se connecter avec email/password
  */
 export async function login(email: string, password: string): Promise<AuthActionResult> {
-  try {
-    const supabase = await createClient();
+  console.log('🔐 [SERVER LOGIN] START - Email:', email);
 
+  try {
+    console.log('🔐 [SERVER LOGIN] Creating Supabase client...');
+    const supabase = await createClient();
+    console.log('🔐 [SERVER LOGIN] Supabase client created');
+
+    console.log('🔐 [SERVER LOGIN] Calling signInWithPassword...');
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
+    console.log('🔐 [SERVER LOGIN] SignIn response:', { hasData: !!data, hasError: !!error });
 
     if (error) {
+      console.error('❌ [SERVER LOGIN] Supabase error:', error);
       return {
         success: false,
         error: error.message,
@@ -30,19 +37,26 @@ export async function login(email: string, password: string): Promise<AuthAction
     }
 
     if (!data.user) {
+      console.error('❌ [SERVER LOGIN] No user in response');
       return {
         success: false,
         error: 'Aucun utilisateur trouvé',
       };
     }
 
+    console.log('✅ [SERVER LOGIN] User authenticated:', data.user.id);
+    console.log('🔐 [SERVER LOGIN] Revalidating paths...');
     revalidatePath('/', 'layout');
+    console.log('✅ [SERVER LOGIN] SUCCESS - Returning success result');
+
     return {
       success: true,
       message: 'Connexion réussie',
     };
 
   } catch (error) {
+    console.error('❌ [SERVER LOGIN] EXCEPTION:', error);
+    console.error('❌ [SERVER LOGIN] Stack:', error instanceof Error ? error.stack : 'No stack');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur de connexion',

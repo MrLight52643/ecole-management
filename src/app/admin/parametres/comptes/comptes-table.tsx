@@ -12,9 +12,9 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Edit, Trash2, Shield, UserX, UserCheck } from 'lucide-react'
+import { Edit, Trash2, UserX, UserCheck } from 'lucide-react'
 import Link from 'next/link'
-import { changeUserRole, toggleAccountStatus, deleteAccount } from '@/lib/actions/admin-system'
+import { toggleAccountStatus, deleteAccount } from '@/lib/actions/admin-system'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -77,14 +77,12 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
       admin: 'bg-blue-100 text-blue-700',
       professeur: 'bg-green-100 text-green-700',
       parent: 'bg-orange-100 text-orange-700',
-      admin_system: 'bg-purple-100 text-purple-700',
     }
 
     const labels: Record<string, string> = {
       admin: 'Admin',
       professeur: 'Professeur',
       parent: 'Parent',
-      admin_system: 'Super Admin',
     }
 
     return (
@@ -114,7 +112,13 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                 </TableCell>
               </TableRow>
             ) : (
-              accounts.map((account) => (
+              accounts.map((account) => {
+                if (!account.id) {
+                  console.error('[ComptesTable] Compte sans ID:', account)
+                  return null
+                }
+                console.log('[ComptesTable] Account ID:', account.id)
+                return (
                 <TableRow key={account.id}>
                   <TableCell className="font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
                   <TableCell>{getRoleBadge(account.role)}</TableCell>
@@ -155,7 +159,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                           <UserCheck className="h-4 w-4 text-green-600" />
                         )}
                       </Button>
-                      <Link href={`/admin-system/comptes/${account.id}`}>
+                      <Link href={`/admin/parametres/comptes/${account.id}`}>
                         <Button variant="ghost" size="sm" title="Modifier">
                           <Edit className="h-4 w-4 text-blue-600" />
                         </Button>
@@ -175,7 +179,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                     </div>
                   </TableCell>
                 </TableRow>
-              ))
+              )})
             )}
           </TableBody>
         </Table>

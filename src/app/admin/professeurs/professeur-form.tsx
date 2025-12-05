@@ -44,9 +44,6 @@ export function ProfesseurForm({ professeur, onSuccess }: ProfesseurFormProps) {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = "L'email n'est pas valide";
     }
-    if (formData.telephone && !/^\d{10}$/.test(formData.telephone.replace(/\s/g, ''))) {
-      newErrors.telephone = 'Le téléphone doit contenir 10 chiffres';
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;

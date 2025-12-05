@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { EleveForm } from './eleve-form';
 
 export function CreateEleveButton() {
@@ -18,6 +18,7 @@ export function CreateEleveButton() {
       <DialogContent className="max-w-5xl max-h-[85vh] overflow-hidden flex flex-col">
         <DialogHeader className="pb-4 border-b">
           <DialogTitle className="text-2xl">Nouvel Élève</DialogTitle>
+          <DialogDescription>Remplissez les informations pour créer un nouvel élève</DialogDescription>
         </DialogHeader>
         <div className="overflow-y-auto flex-1 pr-2">
           <EleveForm onSuccess={() => setOpen(false)} />

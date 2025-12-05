@@ -1,6 +1,7 @@
 # Brainstorming Session Results
 
 **Session Date:** 2025-11-25
+**Last Update:** 2025-12-04
 **Facilitator:** Business Analyst Mary 📊
 **Participant:** Utilisateur
 
@@ -22,6 +23,82 @@
 - Flow progressif (exploration large → convergence ciblée)
 
 **Total Ideas Generated:** 60+ fonctionnalités identifiées et catégorisées
+
+## État d'avancement (Mise à jour 2025-12-04)
+
+### ✅ Fonctionnalités Complétées
+
+1. **Gestion Élèves & Classes (Fondation)** ✅
+   - CRUD complet élèves avec tous les champs
+   - Gestion des 9 groupes/classes
+   - Affectation professeurs
+   - Édition inline des données
+   - Photos élèves avec stockage Supabase
+
+2. **Dashboard Admin & Suivi Présences** ✅
+   - Dashboard avec statistiques temps réel
+   - Gestion complète des présences
+   - Système de justifications d'absences
+   - Suivi des heures professeurs
+
+3. **Authentification & Sécurité** ✅
+   - Système de connexion avec rôles (Admin/Prof/Parent)
+   - Row Level Security (RLS) Supabase
+   - Gestion des permissions par rôle
+   - Switch de rôle pour utilisateurs multi-rôles
+
+4. **Interface Professeur** ✅ (Phase 2 complétée avant prévu)
+   - Appel rapide des présences
+   - Gestion des retards
+   - Système de points comportementaux
+   - Déductions et barème de comportement
+
+5. **Système de Prises en Charge** ✅
+   - Demandes de prise en charge financière
+   - Validation admin
+   - Suivi par les parents
+
+6. **Nouvelles Fonctionnalités (Décembre 2024)**
+
+   **a) Contrôle des Inscriptions** ✅
+   - Admin peut activer/désactiver les inscriptions depuis `/admin/parametres`
+   - Bouton "Nouvelle inscription" apparaît/disparaît sur la page d'accueil selon le statut
+   - Protection de la page d'inscription quand fermée
+   - Message explicatif pour les utilisateurs quand les inscriptions sont fermées
+
+   **b) Système d'Archives Élèves** ✅
+   - Suppression du système de réinscription manuel
+   - Les élèves restent actifs par défaut
+   - Archivage manuel par l'admin (actif: true/false)
+   - Page dédiée `/admin/archives` pour consulter les élèves archivés
+   - Fonction de désarchivage pour réactiver un élève
+   - Toutes les données historiques sont préservées (comportement, apprentissage, etc.)
+
+   **c) Réinitialisation Mensuelle du Comportement** ✅
+   - Réinitialisation automatique des points de comportement chaque mois
+   - Migration SQL avec trigger automatique
+   - Champ `comportement_dernier_reset_mois` pour tracker le dernier reset
+   - Fonction manuelle admin pour forcer un reset si nécessaire
+   - Le solde passe à 0 automatiquement au changement de mois
+
+### 🚧 En Cours
+
+1. **Corrections techniques après implémentation archives** 🔧
+   - Régénération des types TypeScript depuis la base de données
+   - Correction des erreurs de build liées aux types
+   - Le champ `besoin_prise_en_charge` manquant dans les types
+   - Mise à jour du fichier `database.types.ts`
+   - État : En cours de résolution
+
+### 📋 À Venir
+
+1. **Export Données Global** - Priorité moyenne
+2. **API WhatsApp Messages Automatiques** - Phase 3
+3. **Campagnes Relance Automatisées** - Phase 3
+4. **Système Récompenses Positif** - Phase 3
+5. **Archivage automatique en Juillet** - Mentionné mais pas encore spécifié
+   - Archivage automatique de tous les élèves en juillet
+   - Système de nouvelle année scolaire
 
 ### Key Themes Identified:
 - **Centralisation & Automatisation** : Remplacer papier + Excel multiples par système unique

@@ -37,20 +37,21 @@ export async function getAllParents(): Promise<{
     // Pour chaque compte, récupérer l'email depuis auth.users
     const parentsWithDetails = await Promise.all(
       accounts.map(async (account) => {
+        const acc = account as any;
         // Récupérer l'email depuis auth
         const { data: { user }, error: userError } = await supabase.auth.admin.getUserById(
-          account.user_id
+          acc.user_id
         )
 
         // Récupérer le nombre d'enfants affectés
         const { count: nombreEnfants } = await supabase
           .from('parent_eleves')
           .select('*', { count: 'exact', head: true })
-          .eq('parent_account_id', account.id)
+          .eq('parent_account_id', acc.id)
           .eq('actif', true)
 
         return {
-          ...account,
+          ...acc,
           email: user?.email || 'Email non disponible',
           nombre_enfants: nombreEnfants || 0,
         }
@@ -87,9 +88,10 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       return { success: false, error: accountError.message }
     }
 
+    const acc = account as any;
     // Récupérer l'email
     const { data: { user }, error: userError } = await supabase.auth.admin.getUserById(
-      account.user_id
+      acc.user_id
     )
 
     // Récupérer les enfants affectés
@@ -125,7 +127,7 @@ export async function getParentDetails(parentAccountId: string): Promise<{
     return {
       success: true,
       parent: {
-        ...account,
+        ...acc,
         email: user?.email || 'Email non disponible',
         enfants: enfants || [],
       },
@@ -158,7 +160,8 @@ export async function updateParentEmail(
       .eq('user_id', user.id)
       .single()
 
-    if (account?.role !== 'admin' && !account?.role?.includes('admin')) {
+    const acc1 = account as any;
+    if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
       return { success: false, error: 'Permission refusée' }
     }
 
@@ -169,13 +172,14 @@ export async function updateParentEmail(
       .eq('id', parentAccountId)
       .single()
 
-    if (!parentAccount) {
+    const parentAcc = parentAccount as any;
+    if (!parentAcc) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
     // Mettre à jour l'email via l'API Admin
     const { error: updateError } = await supabase.auth.admin.updateUserById(
-      parentAccount.user_id,
+      parentAcc.user_id,
       { email: newEmail }
     )
 
@@ -185,8 +189,8 @@ export async function updateParentEmail(
     }
 
     // Mettre à jour updated_at dans professeur_accounts
-    await supabase
-      .from('professeur_accounts')
+    await (supabase
+      .from('professeur_accounts') as any)
       .update({ updated_at: new Date().toISOString() })
       .eq('id', parentAccountId)
 
@@ -222,7 +226,8 @@ export async function resetParentPassword(
       .eq('user_id', user.id)
       .single()
 
-    if (account?.role !== 'admin' && !account?.role?.includes('admin')) {
+    const acc1 = account as any;
+    if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
       return { success: false, error: 'Permission refusée' }
     }
 
@@ -233,13 +238,14 @@ export async function resetParentPassword(
       .eq('id', parentAccountId)
       .single()
 
-    if (!parentAccount) {
+    const parentAcc2 = parentAccount as any;
+    if (!parentAcc2) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
     // Mettre à jour le mot de passe via l'API Admin
     const { error: updateError } = await supabase.auth.admin.updateUserById(
-      parentAccount.user_id,
+      parentAcc2.user_id,
       { password: newPassword }
     )
 
@@ -284,8 +290,8 @@ export async function addEnfantToParent(
     }
 
     // Ajouter la relation
-    const { error: insertError } = await supabase
-      .from('parent_eleves')
+    const { error: insertError } = await (supabase
+      .from('parent_eleves') as any)
       .insert({
         parent_account_id: parentAccountId,
         eleve_id: eleveId,
@@ -319,8 +325,8 @@ export async function removeEnfantFromParent(
     const supabase = await createClient()
 
     // Désactiver la relation au lieu de la supprimer
-    const { error: updateError } = await supabase
-      .from('parent_eleves')
+    const { error: updateError } = await (supabase
+      .from('parent_eleves') as any)
       .update({ actif: false })
       .eq('id', relationId)
 
@@ -351,8 +357,8 @@ export async function updateParentEleveRelation(
   try {
     const supabase = await createClient()
 
-    const { error: updateError } = await supabase
-      .from('parent_eleves')
+    const { error: updateError } = await (supabase
+      .from('parent_eleves') as any)
       .update(data)
       .eq('id', relationId)
 
@@ -386,15 +392,16 @@ export async function toggleParentStatus(
       .eq('id', parentAccountId)
       .single()
 
-    if (!account) {
+    const acc3 = account as any;
+    if (!acc3) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
-    const newStatus = !account.actif
+    const newStatus = !acc3.actif
 
     // Mettre à jour le statut
-    const { error: updateError } = await supabase
-      .from('professeur_accounts')
+    const { error: updateError } = await (supabase
+      .from('professeur_accounts') as any)
       .update({ actif: newStatus, updated_at: new Date().toISOString() })
       .eq('id', parentAccountId)
 

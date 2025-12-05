@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { InscriptionActions } from '../inscription-actions';
 
 const STATUT_COLORS = {
@@ -80,6 +81,16 @@ export default async function InscriptionDetailPage({
               Retour
             </Button>
           </Link>
+          {inscription.photo_url && (
+            <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
+              <Image
+                src={inscription.photo_url}
+                alt={`Photo de ${inscription.prenom} ${inscription.nom}`}
+                fill
+                className="object-cover"
+              />
+            </div>
+          )}
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
               {inscription.prenom} {inscription.nom}
@@ -264,7 +275,7 @@ export default async function InscriptionDetailPage({
                 {inscription.allergies || 'Aucune'}
               </dd>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div
                   className={`h-3 w-3 rounded-full ${
@@ -280,6 +291,14 @@ export default async function InscriptionDetailPage({
                   }`}
                 />
                 <span className="text-sm text-gray-700">Autorisation de photos</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div
+                  className={`h-3 w-3 rounded-full ${
+                    inscription.accepte_prise_en_charge ? 'bg-blue-500' : 'bg-gray-300'
+                  }`}
+                />
+                <span className="text-sm text-gray-700">Accepte de prendre en charge un élève</span>
               </div>
             </div>
           </CardContent>

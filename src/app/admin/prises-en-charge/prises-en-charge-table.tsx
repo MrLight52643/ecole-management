@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { X, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
+import { X, CheckCircle, Clock, Eye } from 'lucide-react';
 import { terminerPriseEnCharge } from '@/lib/actions/prises-en-charge';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -31,9 +31,10 @@ import {
 type PriseEnChargeAvecDetails = {
   id: string;
   eleve_id: string;
-  parent_responsable_id: string;
+  parent_responsable_id: string | null;
+  parent_eleve_id: string | null;
   parent_biologique_id: string | null;
-  statut: "en_attente" | "accepte" | "refuse" | "termine";
+  statut: "en_attente" | "accepte" | "termine";
   date_demande: string;
   date_reponse: string | null;
   date_fin: string | null;
@@ -52,6 +53,11 @@ type PriseEnChargeAvecDetails = {
     classe_id: string | null;
     classe: { nom: string; niveau: string | null } | null;
   };
+  parent_eleve?: {
+    id: string;
+    nom: string;
+    prenom: string;
+  } | null;
 };
 
 type Props = {
@@ -91,13 +97,13 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
     try {
       const result = await terminerPriseEnCharge(priseEnChargeATerminer);
       if (result.success) {
-        toast.success('Prise en charge terminée avec succès');
+        toast.success('Prise en charge supprimée avec succès');
         router.refresh();
       } else {
-        toast.error(result.error || 'Erreur lors de la fin de la prise en charge');
+        toast.error(result.error || 'Erreur lors de la suppression de la prise en charge');
       }
     } catch (error) {
-      toast.error('Erreur lors de la fin de la prise en charge');
+      toast.error('Erreur lors de la suppression de la prise en charge');
     } finally {
       setLoading(false);
       setPriseEnChargeATerminer(null);
@@ -109,9 +115,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
       case 'en_attente':
         return <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-700">En attente</Badge>;
       case 'accepte':
-        return <Badge variant="outline" className="border-green-300 bg-green-50 text-green-700">Acceptée</Badge>;
-      case 'refuse':
-        return <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">Refusée</Badge>;
+        return <Badge variant="outline" className="border-green-300 bg-green-50 text-green-700">Prise en charge</Badge>;
       case 'termine':
         return <Badge variant="outline" className="border-gray-300 bg-gray-50 text-gray-700">Terminée</Badge>;
       default:
@@ -141,25 +145,11 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
             Tous
           </Button>
           <Button
-            variant={filtreStatut === 'en_attente' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFiltreStatut('en_attente')}
-          >
-            En attente
-          </Button>
-          <Button
             variant={filtreStatut === 'accepte' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setFiltreStatut('accepte')}
           >
-            Acceptées
-          </Button>
-          <Button
-            variant={filtreStatut === 'refuse' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setFiltreStatut('refuse')}
-          >
-            Refusées
+            Actives
           </Button>
         </div>
       </div>
@@ -172,6 +162,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
               <TableHead>Élève</TableHead>
               <TableHead>Classe</TableHead>
               <TableHead>Formule</TableHead>
+              <TableHead>Parent volontaire</TableHead>
               <TableHead>Statut</TableHead>
               <TableHead>Date demande</TableHead>
               <TableHead>Date réponse</TableHead>
@@ -181,7 +172,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
           <TableBody>
             {prisesFiltrees.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-500">
+                <TableCell colSpan={8} className="text-center text-gray-500">
                   Aucune prise en charge trouvée
                 </TableCell>
               </TableRow>
@@ -198,6 +189,15 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
                   </TableCell>
                   <TableCell>
                     <span className="text-sm">{pc.eleve.formule_inscription}</span>
+                  </TableCell>
+                  <TableCell>
+                    {pc.parent_eleve ? (
+                      <span className="text-sm font-medium">
+                        Parent de {pc.parent_eleve.prenom} {pc.parent_eleve.nom}
+                      </span>
+                    ) : (
+                      <span className="text-sm text-gray-400">Non spécifié</span>
+                    )}
                   </TableCell>
                   <TableCell>{getStatutBadge(pc.statut)}</TableCell>
                   <TableCell>
@@ -241,15 +241,15 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
       <AlertDialog open={!!priseEnChargeATerminer} onOpenChange={(open) => !open && setPriseEnChargeATerminer(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Terminer la prise en charge</AlertDialogTitle>
+            <AlertDialogTitle>Supprimer la prise en charge</AlertDialogTitle>
             <AlertDialogDescription>
-              Êtes-vous sûr de vouloir terminer cette prise en charge ? Cette action ne peut pas être annulée.
+              Êtes-vous sûr de vouloir supprimer cette prise en charge ? L'élève sera remis dans la liste des élèves à assigner. Cette action ne peut pas être annulée.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction onClick={handleTerminer} disabled={loading}>
-              {loading ? 'Traitement...' : 'Terminer'}
+              {loading ? 'Suppression...' : 'Supprimer'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -102,8 +102,8 @@ export async function createProfesseur(formData: {
       actif: true,
     };
 
-    const { data, error } = await supabase
-      .from('professeurs')
+    const { data, error } = await (supabase
+      .from('professeurs') as any)
       .insert(insertData)
       .select()
       .single();
@@ -163,8 +163,8 @@ export async function updateProfesseur(
       updated_at: new Date().toISOString(),
     };
 
-    const { data, error } = await supabase
-      .from('professeurs')
+    const { data, error } = await (supabase
+      .from('professeurs') as any)
       .update(updateData)
       .eq('id', id)
       .select()
@@ -212,8 +212,8 @@ export async function deleteProfesseur(id: string): Promise<ActionResult> {
     }
 
     // Désactivation logique
-    const { error } = await supabase
-      .from('professeurs')
+    const { error } = await (supabase
+      .from('professeurs') as any)
       .update({ actif: false, updated_at: new Date().toISOString() })
       .eq('id', id);
 
@@ -303,7 +303,7 @@ export async function getStatistiquesProfesseurs(): Promise<ActionResult<{
       .eq('actif', true)
       .is('date_fin', null);
 
-    const avecClasses = new Set(affectations?.map(a => a.professeur_id) || []).size;
+    const avecClasses = new Set(affectations?.map((a: any) => a.professeur_id) || []).size;
 
     return {
       success: true,
@@ -340,11 +340,12 @@ export async function ajouterAffectationProfesseur(
       .eq('id', professeurId)
       .single();
 
-    if (!professeur) {
+    const profData = professeur as any;
+    if (!profData) {
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    if (!professeur.actif) {
+    if (!profData.actif) {
       return { success: false, error: 'Le professeur doit être actif pour recevoir une affectation' };
     }
 
@@ -355,11 +356,12 @@ export async function ajouterAffectationProfesseur(
       .eq('id', classeId)
       .single();
 
-    if (!classe) {
+    const classeData = classe as any;
+    if (!classeData) {
       return { success: false, error: 'Classe non trouvée' };
     }
 
-    if (!classe.actif) {
+    if (!classeData.actif) {
       return { success: false, error: 'La classe doit être active pour recevoir une affectation' };
     }
 
@@ -376,7 +378,7 @@ export async function ajouterAffectationProfesseur(
     if (existingAffectation) {
       return {
         success: false,
-        error: `Le professeur est déjà affecté à la classe ${classe.nom}`
+        error: `Le professeur est déjà affecté à la classe ${classeData.nom}`
       };
     }
 
@@ -388,8 +390,8 @@ export async function ajouterAffectationProfesseur(
       actif: true,
     };
 
-    const { error } = await supabase
-      .from('affectations_profs_classes')
+    const { error } = await (supabase
+      .from('affectations_profs_classes') as any)
       .insert(insertData);
 
     if (error) {
@@ -401,7 +403,7 @@ export async function ajouterAffectationProfesseur(
 
     return {
       success: true,
-      message: `Professeur affecté à la classe ${classe.nom} avec succès`,
+      message: `Professeur affecté à la classe ${classeData.nom} avec succès`,
     };
   } catch (error) {
     return {
@@ -428,11 +430,12 @@ export async function terminerAffectationProfesseur(
       .eq('id', affectationId)
       .single();
 
-    if (!affectation) {
+    const affectData = affectation as any;
+    if (!affectData) {
       return { success: false, error: 'Affectation non trouvée' };
     }
 
-    if (!affectation.actif || affectation.date_fin) {
+    if (!affectData.actif || affectData.date_fin) {
       return { success: false, error: 'Cette affectation est déjà terminée' };
     }
 
@@ -442,8 +445,8 @@ export async function terminerAffectationProfesseur(
       actif: false,
     };
 
-    const { error } = await supabase
-      .from('affectations_profs_classes')
+    const { error } = await (supabase
+      .from('affectations_profs_classes') as any)
       .update(updateData)
       .eq('id', affectationId);
 
@@ -451,12 +454,12 @@ export async function terminerAffectationProfesseur(
       return { success: false, error: error.message };
     }
 
-    revalidatePath(`/admin/professeurs/${affectation.professeur_id}`);
+    revalidatePath(`/admin/professeurs/${affectData.professeur_id}`);
     revalidatePath('/admin/professeurs');
 
     return {
       success: true,
-      message: `Affectation à la classe ${(affectation.classe as any).nom} terminée avec succès`,
+      message: `Affectation à la classe ${(affectData.classe as any).nom} terminée avec succès`,
     };
   } catch (error) {
     return {
@@ -482,7 +485,8 @@ export async function supprimerAffectationProfesseur(
       .eq('id', affectationId)
       .single();
 
-    if (!affectation) {
+    const affData = affectation as any;
+    if (!affData) {
       return { success: false, error: 'Affectation non trouvée' };
     }
 
@@ -496,12 +500,12 @@ export async function supprimerAffectationProfesseur(
       return { success: false, error: error.message };
     }
 
-    revalidatePath(`/admin/professeurs/${affectation.professeur_id}`);
+    revalidatePath(`/admin/professeurs/${affData.professeur_id}`);
     revalidatePath('/admin/professeurs');
 
     return {
       success: true,
-      message: `Affectation à la classe ${(affectation.classe as any).nom} supprimée avec succès`,
+      message: `Affectation à la classe ${(affData.classe as any).nom} supprimée avec succès`,
     };
   } catch (error) {
     return {

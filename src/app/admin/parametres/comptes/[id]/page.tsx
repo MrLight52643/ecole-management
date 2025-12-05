@@ -1,0 +1,135 @@
+import { getAccountById } from '@/lib/actions/admin-system'
+import { notFound } from 'next/navigation'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ArrowLeft } from 'lucide-react'
+import Link from 'next/link'
+
+export default async function CompteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const { data: account, error } = await getAccountById(id)
+
+  if (error || !account) {
+    notFound()
+  }
+
+  const getRoleBadge = (role: string) => {
+    const colors: Record<string, string> = {
+      admin: 'bg-blue-100 text-blue-700',
+      professeur: 'bg-green-100 text-green-700',
+      parent: 'bg-orange-100 text-orange-700',
+    }
+
+    const labels: Record<string, string> = {
+      admin: 'Admin',
+      professeur: 'Professeur',
+      parent: 'Parent',
+    }
+
+    return (
+      <Badge className={colors[role] || 'bg-gray-100 text-gray-700'}>
+        {labels[role] || role}
+      </Badge>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Link href="/admin/parametres/comptes">
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Retour
+          </Button>
+        </Link>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Détails du Compte</h1>
+          <p className="text-gray-600 mt-2">
+            Informations complètes du compte utilisateur
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-6">
+        {/* Informations générales */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Informations Générales</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-gray-500">ID du compte</p>
+                <p className="font-mono text-sm">{account.id}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Rôle</p>
+                <div className="mt-1">{getRoleBadge(account.role)}</div>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Statut</p>
+                <div className="mt-1">
+                  {account.actif ? (
+                    <Badge className="bg-green-100 text-green-700">Actif</Badge>
+                  ) : (
+                    <Badge className="bg-red-100 text-red-700">Inactif</Badge>
+                  )}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Date de création</p>
+                <p className="text-sm">
+                  {new Date(account.created_at || '').toLocaleDateString('fr-FR')}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Informations professeur */}
+        {account.professeur && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Informations Professeur</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-gray-500">Nom complet</p>
+                  <p className="font-medium">
+                    {account.professeur.prenom} {account.professeur.nom}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-500">Email</p>
+                  <p className="text-sm">{account.professeur.email}</p>
+                </div>
+                {account.professeur.telephone && (
+                  <div>
+                    <p className="text-sm text-gray-500">Téléphone</p>
+                    <p className="text-sm">{account.professeur.telephone}</p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Actions */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Actions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              <Link href="/admin/parametres/permissions">
+                <Button variant="outline">Gérer les permissions</Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}

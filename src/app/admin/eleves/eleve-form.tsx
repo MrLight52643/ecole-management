@@ -34,12 +34,31 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   } = useForm<EleveFormData>({
     resolver: zodResolver(eleveSchema),
     defaultValues: eleve ? {
-      ...eleve,
+      nom: eleve.nom,
+      prenom: eleve.prenom,
+      date_naissance: eleve.date_naissance,
+      lieu_naissance: eleve.lieu_naissance,
+      sexe: eleve.sexe as 'M' | 'F',
+      nom_tuteur: eleve.nom_tuteur,
+      prenom_tuteur: eleve.prenom_tuteur,
+      telephone_tuteur: eleve.telephone_tuteur,
+      telephone_maman: eleve.telephone_maman || '',
+      telephone_tuteur_2: eleve.telephone_tuteur_2,
+      email_tuteur: eleve.email_tuteur,
+      adresse: eleve.adresse,
+      code_postal: eleve.code_postal,
+      ville: eleve.ville,
+      situation_parents: eleve.situation_parents as 'Mariés' | 'Divorcés' | 'Veuf/Veuve' | 'Autre' | null,
       nombre_freres_soeurs: eleve.nombre_freres_soeurs ?? 0,
+      handicap: eleve.handicap,
+      allergies: eleve.allergies,
       autorisation_sortie: eleve.autorisation_sortie ?? false,
       autorisation_photo: eleve.autorisation_photo ?? false,
+      besoin_prise_en_charge: eleve.besoin_prise_en_charge ?? false,
+      formule_inscription: eleve.formule_inscription as 'Coran Homme' | 'Coran Femme' | 'Coran Enfant' | 'Arabe',
+      classe_id: eleve.classe_id,
       actif: eleve.actif ?? true,
-    } as EleveFormData : eleveDefaultValues,
+    } : eleveDefaultValues,
   });
 
   // Charger les classes
@@ -52,24 +71,42 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   }, []);
 
   const onSubmit = (data: EleveFormData) => {
+    console.log('🎯 [EleveForm] onSubmit called with data:', data);
     setError(null);
 
     startTransition(async () => {
+      console.log('🚀 [EleveForm] Starting transition...');
       const result = eleve
         ? await updateEleve(eleve.id, data)
         : await createEleve(data);
 
+      console.log('📋 [EleveForm] Result:', result);
+
       if (result.success) {
+        console.log('✅ [EleveForm] Success, refreshing...');
         router.refresh();
         onSuccess?.();
       } else {
+        console.error('❌ [EleveForm] Error:', result.error);
         setError(result.error || 'Une erreur est survenue');
       }
     });
   };
 
+  const onError = (errors: any) => {
+    console.error('❌ [EleveForm] Validation errors:', errors);
+
+    // Extraire les messages d'erreurs
+    const errorMessages = Object.entries(errors)
+      .map(([field, err]: [string, any]) => `${field}: ${err.message}`)
+      .join('\n');
+
+    console.error('❌ [EleveForm] Error messages:\n', errorMessages);
+    setError(`Erreurs de validation:\n${errorMessages}`);
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 py-4">
+    <form onSubmit={handleSubmit(onSubmit, onError)} className="space-y-6 py-4">
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-md text-sm">
           {error}
@@ -109,7 +146,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           <div className="space-y-2">
             <Label htmlFor="sexe">Sexe *</Label>
             <Select
-              value={watch('sexe') || undefined}
+              value={watch('sexe') || ''}
               onValueChange={(value) => setValue('sexe', value as 'M' | 'F')}
               disabled={isPending}
             >
@@ -144,7 +181,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="telephone_tuteur">Téléphone Principal *</Label>
             <Input id="telephone_tuteur" type="tel" {...register('telephone_tuteur')} disabled={isPending} placeholder="+33612345678" />
@@ -152,8 +189,16 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="telephone_maman">Téléphone Maman *</Label>
+            <Input id="telephone_maman" type="tel" {...register('telephone_maman')} disabled={isPending} placeholder="+33612345678" />
+            {errors.telephone_maman && <p className="text-sm text-red-600">{errors.telephone_maman.message}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
             <Label htmlFor="telephone_tuteur_2">Téléphone Secondaire</Label>
-            <Input id="telephone_tuteur_2" type="tel" {...register('telephone_tuteur_2')} disabled={isPending} />
+            <Input id="telephone_tuteur_2" type="tel" {...register('telephone_tuteur_2')} disabled={isPending} placeholder="+33612345678" />
           </div>
 
           <div className="space-y-2">
@@ -189,7 +234,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           <div className="space-y-2">
             <Label htmlFor="situation_parents">Situation des Parents</Label>
             <Select
-              value={watch('situation_parents') || undefined}
+              value={watch('situation_parents') || ''}
               onValueChange={(value) => setValue('situation_parents', value as any)}
               disabled={isPending}
             >
@@ -267,7 +312,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           <div className="space-y-2">
             <Label htmlFor="formule_inscription">Formule d'Inscription *</Label>
             <Select
-              value={watch('formule_inscription') || undefined}
+              value={watch('formule_inscription') || ''}
               onValueChange={(value) => setValue('formule_inscription', value as any)}
               disabled={isPending}
             >
@@ -287,7 +332,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           <div className="space-y-2">
             <Label htmlFor="classe_id">Classe Affectée</Label>
             <Select
-              value={watch('classe_id') || undefined}
+              value={watch('classe_id') || ''}
               onValueChange={(value) => setValue('classe_id', value === 'none' ? null : value)}
               disabled={isPending}
             >

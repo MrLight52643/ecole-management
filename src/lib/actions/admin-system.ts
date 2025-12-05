@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { Tables, TablesInsert } from '@/types/database.types'
+import { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
 
 type ProfesseurAccount = Tables<'professeur_accounts'>
 type Professeur = Tables<'professeurs'>
@@ -20,10 +20,11 @@ export type CreateAccountData = {
 // Types pour la réponse
 export type AccountWithDetails = ProfesseurAccount & {
   professeur?: Professeur | null
+  auth_email?: string | null
 }
 
 /**
- * Récupère tous les comptes utilisateurs (admin_system uniquement)
+ * Récupère tous les comptes utilisateurs (admin uniquement)
  */
 export async function getAllAccounts(): Promise<{
   success: boolean
@@ -33,7 +34,7 @@ export async function getAllAccounts(): Promise<{
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -41,19 +42,36 @@ export async function getAllAccounts(): Promise<{
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
-      .select('*')
+      .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+
+    const isAdminSystem =
+      account?.role === 'admin' ||
+      account?.roles?.includes('admin') ||
+      account?.active_role === 'admin'
+
+    if (!isAdminSystem) {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    // Récupérer tous les comptes avec leurs détails professeur si applicable
-    const { data: accounts, error } = await supabase
+    // Récupérer l'organisation du SuperAdmin connecté
+    const currentOrgId = account?.organisation_id
+
+    // Récupérer tous les comptes de la même organisation
+    // Si organisation_id est NULL, le SuperAdmin voit TOUS les comptes (super-super-admin)
+    let query = supabase
       .from('professeur_accounts')
       .select('*, professeur:professeurs(*)')
       .order('created_at', { ascending: false })
+
+    if (currentOrgId) {
+      query = query.eq('organisation_id', currentOrgId)
+    }
+
+    const { data: accounts, error } = await query
 
     if (error) throw error
 
@@ -65,7 +83,7 @@ export async function getAllAccounts(): Promise<{
 }
 
 /**
- * Crée un nouveau compte utilisateur (admin_system uniquement)
+ * Crée un nouveau compte utilisateur (admin uniquement)
  */
 export async function createAccount(
   data: CreateAccountData
@@ -73,7 +91,7 @@ export async function createAccount(
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -81,12 +99,19 @@ export async function createAccount(
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
-      .select('*')
+      .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+
+    const isAdminSystem =
+      account?.role === 'admin' ||
+      account?.roles?.includes('admin') ||
+      account?.active_role === 'admin'
+
+    if (!isAdminSystem) {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
     // Créer l'utilisateur Supabase Auth (nécessite service role)
@@ -112,16 +137,16 @@ export async function createAccount(
 }
 
 /**
- * Change le rôle d'un utilisateur (admin_system uniquement)
+ * Change le rôle d'un utilisateur (admin uniquement)
  */
 export async function changeUserRole(
   accountId: string,
-  newRole: 'admin' | 'professeur' | 'parent' | 'admin_system'
+  newRole: 'admin' | 'professeur' | 'parent' | 'admin'
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -133,19 +158,36 @@ export async function changeUserRole(
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
+
+    if (account?.role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
     // Empêcher de modifier son propre compte
-    if (accountId === accountData.id) {
+    if (accountId === account.id) {
       return { success: false, error: 'Impossible de modifier votre propre rôle' }
+    }
+
+    // Vérifier que le compte à modifier appartient à la même organisation
+    const { data: targetAccountData } = await supabase
+      .from('professeur_accounts')
+      .select('organisation_id')
+      .eq('id', accountId)
+      .single()
+
+    const targetAccount = targetAccountData as { organisation_id?: string | null } | null
+
+    // Si le SuperAdmin a une organisation, vérifier que le compte cible est dans la même org
+    if (account.organisation_id && targetAccount?.organisation_id !== account.organisation_id) {
+      return { success: false, error: 'Impossible de modifier un compte d\'une autre organisation' }
     }
 
     // Mettre à jour le rôle
     const { error } = await supabase
       .from('professeur_accounts')
-      .update({ role: newRole, updated_at: new Date().toISOString() })
+      // @ts-expect-error - TypeScript infère 'never' mais Supabase accepte string pour role
+      .update({ role: newRole })
       .eq('id', accountId)
 
     if (error) throw error
@@ -159,7 +201,7 @@ export async function changeUserRole(
 }
 
 /**
- * Réinitialise le mot de passe d'un utilisateur (admin_system uniquement)
+ * Réinitialise le mot de passe d'un utilisateur (admin uniquement)
  */
 export async function resetUserPassword(
   userId: string,
@@ -168,7 +210,7 @@ export async function resetUserPassword(
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -176,12 +218,19 @@ export async function resetUserPassword(
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
-      .select('*')
+      .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+
+    const isAdminSystem =
+      account?.role === 'admin' ||
+      account?.roles?.includes('admin') ||
+      account?.active_role === 'admin'
+
+    if (!isAdminSystem) {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
     // Réinitialiser le mot de passe (nécessite service role)
@@ -205,7 +254,7 @@ export async function resetUserPassword(
 }
 
 /**
- * Désactive/réactive un compte utilisateur (admin_system uniquement)
+ * Désactive/réactive un compte utilisateur (admin uniquement)
  */
 export async function toggleAccountStatus(
   accountId: string,
@@ -214,7 +263,7 @@ export async function toggleAccountStatus(
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -226,18 +275,32 @@ export async function toggleAccountStatus(
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
+
+    if (account?.role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
     // Empêcher de désactiver son propre compte
-    if (accountId === accountData.id && !actif) {
+    if (accountId === account.id && !actif) {
       return { success: false, error: 'Impossible de désactiver votre propre compte' }
     }
 
-    // Mettre à jour le statut
-    const { error } = await supabase
+    // Vérifier que le compte appartient à la même organisation
+    const { data: targetAccountData } = await supabase
       .from('professeur_accounts')
+      .select('organisation_id')
+      .eq('id', accountId)
+      .single()
+
+    const targetAccount = targetAccountData as { organisation_id?: string | null } | null
+
+    if (account.organisation_id && targetAccount?.organisation_id !== account.organisation_id) {
+      return { success: false, error: 'Impossible de modifier un compte d\'une autre organisation' }
+    }
+
+    // Mettre à jour le statut
+    const { error } = await (supabase.from('professeur_accounts') as any)
       .update({ actif, updated_at: new Date().toISOString() })
       .eq('id', accountId)
 
@@ -252,7 +315,7 @@ export async function toggleAccountStatus(
 }
 
 /**
- * Supprime définitivement un compte utilisateur (admin_system uniquement)
+ * Supprime définitivement un compte utilisateur (admin uniquement)
  */
 export async function deleteAccount(
   accountId: string
@@ -260,7 +323,7 @@ export async function deleteAccount(
   const supabase = await createClient()
 
   try {
-    // Vérifier que l'utilisateur est admin_system
+    // Vérifier que l'utilisateur est admin
     const { data: currentUser } = await supabase.auth.getUser()
     if (!currentUser.user) {
       return { success: false, error: 'Non authentifié' }
@@ -272,24 +335,33 @@ export async function deleteAccount(
       .eq('user_id', currentUser.user.id)
       .single()
 
-    if (accountData?.role !== 'admin_system') {
-      return { success: false, error: 'Accès réservé aux admin_system' }
+    const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
+
+    if (account?.role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux admin' }
     }
 
     // Empêcher de supprimer son propre compte
-    if (accountId === accountData.id) {
+    if (accountId === account.id) {
       return { success: false, error: 'Impossible de supprimer votre propre compte' }
     }
 
     // Récupérer l'user_id du compte à supprimer
-    const { data: targetAccount } = await supabase
+    const { data: targetAccountData } = await supabase
       .from('professeur_accounts')
-      .select('user_id')
+      .select('user_id, organisation_id')
       .eq('id', accountId)
       .single()
 
+    const targetAccount = targetAccountData as { user_id: string; organisation_id?: string | null } | null
+
     if (!targetAccount) {
       return { success: false, error: 'Compte introuvable' }
+    }
+
+    // Vérifier que le compte appartient à la même organisation
+    if (account.organisation_id && targetAccount.organisation_id !== account.organisation_id) {
+      return { success: false, error: 'Impossible de supprimer un compte d\'une autre organisation' }
     }
 
     // Supprimer l'utilisateur (nécessite service role)
@@ -310,5 +382,109 @@ export async function deleteAccount(
   } catch (error: any) {
     console.error('[deleteAccount] Erreur:', error)
     return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Récupérer un compte par son ID (admin uniquement)
+ */
+export async function getAccountById(accountId: string): Promise<{
+  success: boolean
+  data?: AccountWithDetails
+  error?: string
+}> {
+  console.log('[getAccountById] Called with accountId:', accountId, 'type:', typeof accountId)
+
+  if (!accountId || accountId === 'undefined') {
+    console.error('[getAccountById] Invalid accountId received')
+    return { success: false, error: 'ID de compte invalide' }
+  }
+
+  const supabase = await createClient()
+
+  try {
+    // Vérifier que l'utilisateur est admin
+    const { data: currentUser } = await supabase.auth.getUser()
+    if (!currentUser.user) {
+      return { success: false, error: 'Non authentifié' }
+    }
+
+    const { data: accountData } = await supabase
+      .from('professeur_accounts')
+      .select('role, roles, active_role, organisation_id')
+      .eq('user_id', currentUser.user.id)
+      .single()
+
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null
+
+    // Vérifier si admin via role OU roles array OU active_role
+    const isAdminSystem =
+      account?.role === 'admin' ||
+      account?.roles?.includes('admin') ||
+      account?.active_role === 'admin'
+
+    if (!isAdminSystem) {
+      console.error('[getAccountById] Accès refusé - rôle:', account?.role, 'roles:', account?.roles, 'active_role:', account?.active_role)
+      return { success: false, error: 'Accès réservé aux admin' }
+    }
+
+    // Récupérer l'organisation du SuperAdmin connecté
+    const currentOrgId = account?.organisation_id
+
+    // Récupérer le compte demandé avec filtre organisation
+    let query = supabase
+      .from('professeur_accounts')
+      .select('*, professeur:professeurs(*)')
+      .eq('id', accountId)
+
+    // Si le SuperAdmin a une organisation, filtrer par celle-ci
+    if (currentOrgId) {
+      query = query.eq('organisation_id', currentOrgId)
+    }
+
+    const { data, error } = await query.maybeSingle()
+
+    if (error) {
+      console.error('[getAccountById] Erreur Supabase:', JSON.stringify(error, null, 2))
+      throw error
+    }
+    if (!data) {
+      return { success: false, error: 'Compte non trouvé' }
+    }
+
+    // Récupérer l'email de connexion depuis auth.users avec service role
+    let authEmail = null
+    try {
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+      if (serviceRoleKey) {
+        const { createClient: createAdminClient } = await import('@supabase/supabase-js')
+        const adminClient = createAdminClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          serviceRoleKey,
+          {
+            auth: {
+              autoRefreshToken: false,
+              persistSession: false,
+            },
+          }
+        )
+
+        const { data: userData } = await adminClient.auth.admin.getUserById(data.user_id)
+        authEmail = userData?.user?.email || null
+      }
+    } catch (err) {
+      console.error('[getAccountById] Erreur récupération email auth:', err)
+    }
+
+    return {
+      success: true,
+      data: {
+        ...data,
+        auth_email: authEmail
+      } as AccountWithDetails
+    }
+  } catch (error: any) {
+    console.error('[getAccountById] Erreur complète:', error)
+    return { success: false, error: error.message || 'Erreur lors de la récupération du compte' }
   }
 }

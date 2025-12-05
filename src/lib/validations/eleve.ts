@@ -52,11 +52,6 @@ export const eleveSchema = z.object({
 
   ville: z.string().min(2, 'La ville doit contenir au moins 2 caractères').max(100, 'La ville ne peut pas dépasser 100 caractères').nullable().or(z.literal('')),
 
-  adulte_arabe: z.string()
-    .min(2, 'Le nom doit contenir au moins 2 caractères')
-    .max(200, 'Le nom ne peut pas dépasser 200 caractères')
-    .nullable().or(z.literal('')),
-
   // Situation familiale
   situation_parents: z.enum(['Mariés', 'Divorcés', 'Veuf/Veuve', 'Autre'], { message: 'Veuillez sélectionner une situation' }).nullable(),
 
@@ -73,6 +68,8 @@ export const eleveSchema = z.object({
   autorisation_sortie: z.boolean(),
 
   autorisation_photo: z.boolean(),
+
+  besoin_prise_en_charge: z.boolean(),
 
   // Formule inscription
   formule_inscription: z.enum(['Coran Homme', 'Coran Femme', 'Coran Enfant', 'Arabe'], { message: 'Veuillez sélectionner une formule' }),
@@ -107,6 +104,7 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   nombre_freres_soeurs: 0,
   autorisation_sortie: false,
   autorisation_photo: false,
+  besoin_prise_en_charge: false,
   actif: true,
   classe_id: null,
   lieu_naissance: null,
@@ -114,7 +112,6 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   email_tuteur: null,
   code_postal: null,
   ville: null,
-  adulte_arabe: null,
   situation_parents: null,
   handicap: null,
   allergies: null,

@@ -24,11 +24,13 @@ export default async function RecitationsStats() {
   const monthAgoStr = monthAgo.toISOString().split('T')[0];
 
   // Récupérer les classes du professeur
-  const { data: classes } = await supabase
+  const { data: classesData } = await supabase
     .from('affectations_profs_classes')
     .select('classe_id')
     .eq('professeur_id', account.professeur_id)
     .eq('actif', true);
+
+  const classes = classesData as Array<{ classe_id: string }> | null;
 
   if (!classes || classes.length === 0) {
     return (

@@ -141,7 +141,7 @@ export async function getTousLesGroupes(filters?: {
           created_at: classe.created_at,
           total_eleves: classe.eleves?.[0]?.count || 0,
           eleves_actifs: elevesActifs || 0,
-          professeur: affectation?.professeur || null,
+          professeur: (affectation as any)?.professeur || null,
         };
       })
     );
@@ -209,24 +209,24 @@ export async function getGroupeAvecEleves(
     if (elevesError) throw elevesError;
 
     // Compter les élèves actifs
-    const elevesActifs = (eleves || []).filter(e => e.actif).length;
+    const elevesActifs = (eleves || []).filter((e: any) => e.actif).length;
 
     return {
       success: true,
       data: {
-        id: classe.id,
-        nom: classe.nom,
-        niveau: classe.niveau,
-        description: classe.description,
-        capacite_max: classe.capacite_max,
-        horaire_debut: classe.horaire_debut,
-        horaire_fin: classe.horaire_fin,
-        jours_semaine: classe.jours_semaine,
-        actif: classe.actif,
-        created_at: classe.created_at,
+        id: (classe as any).id,
+        nom: (classe as any).nom,
+        niveau: (classe as any).niveau,
+        description: (classe as any).description,
+        capacite_max: (classe as any).capacite_max,
+        horaire_debut: (classe as any).horaire_debut,
+        horaire_fin: (classe as any).horaire_fin,
+        jours_semaine: (classe as any).jours_semaine,
+        actif: (classe as any).actif,
+        created_at: (classe as any).created_at,
         total_eleves: (eleves || []).length,
         eleves_actifs: elevesActifs,
-        professeur: affectation?.professeur || null,
+        professeur: (affectation as any)?.professeur || null,
         eleves: eleves || [],
       },
     };
@@ -266,6 +266,7 @@ export async function creerGroupe(data: {
 
     const { data: newGroupe, error } = await supabase
       .from('classes')
+      // @ts-expect-error - Types générés Supabase incomplets
       .insert([{
         nom: data.nom,
         niveau: data.niveau || null,
@@ -283,7 +284,7 @@ export async function creerGroupe(data: {
 
     // Si un professeur est sélectionné, créer l'affectation
     if (data.professeur_id && newGroupe) {
-      await affecterProfesseurClasse(newGroupe.id, data.professeur_id);
+      await affecterProfesseurClasse((newGroupe as any).id, data.professeur_id);
     }
 
     return {
@@ -328,6 +329,7 @@ export async function modifierGroupe(
 
     const { data: updatedGroupe, error } = await supabase
       .from('classes')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update(classeData)
       .eq('id', groupeId)
       .select()
@@ -374,6 +376,7 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     // Désaffecter tous les élèves de ce groupe (classe_id = null)
     const { error: elevesError } = await supabase
       .from('eleves')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({ classe_id: null })
       .eq('classe_id', groupeId);
 
@@ -382,6 +385,7 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     // Désactivation logique du groupe
     const { error } = await supabase
       .from('classes')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: false })
       .eq('id', groupeId);
 
@@ -440,7 +444,7 @@ export async function getStatsGroupes(): Promise<ActionResult<{
       .eq('actif', true);
 
     const capaciteTotale = (classes || []).reduce(
-      (sum, c) => sum + (c.capacite_max || 0),
+      (sum, c: any) => sum + (c.capacite_max || 0),
       0
     );
 
@@ -492,6 +496,7 @@ export async function affecterProfesseurClasse(
     // Créer la nouvelle affectation
     const { error } = await supabase
       .from('affectations_profs_classes')
+      // @ts-expect-error - Types générés Supabase incomplets
       .insert({
         professeur_id: professeurId,
         classe_id: classeId,
@@ -525,6 +530,7 @@ export async function desaffecterProfesseurClasse(classeId: string): Promise<Act
     // Marquer l'affectation actuelle comme terminée
     const { error } = await supabase
       .from('affectations_profs_classes')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         actif: false,
         date_fin: new Date().toISOString().split('T')[0], // Date actuelle

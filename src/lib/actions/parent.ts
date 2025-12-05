@@ -74,7 +74,7 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<number>> 
       return { success: true, data: 0 };
     }
 
-    const eleveIds = liaisons.map(l => l.eleve_id);
+    const eleveIds = liaisons.map((l: any) => l.eleve_id);
 
     // Compter absences non justifiées
     const { data: presences, error: presencesError } = await supabase
@@ -127,7 +127,7 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
       return { success: true, data: [] };
     }
 
-    const eleveIds = liaisons.map(l => l.eleve_id);
+    const eleveIds = liaisons.map((l: any) => l.eleve_id);
 
     // Récupérer les détails des enfants avec leur classe
     const { data: enfants, error: enfantsError } = await supabase
@@ -215,10 +215,10 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
 
     if (presencesError) throw presencesError;
 
-    const presents_uniquement = presences?.filter(p => p.statut === 'present').length || 0;
-    const total_absences = presences?.filter(p => p.statut === 'absent').length || 0;
-    const total_retards = presences?.filter(p => p.statut === 'retard').length || 0;
-    const absences_non_justifiees = presences?.filter(p => p.statut === 'absent' && !p.justifie).length || 0;
+    const presents_uniquement = presences?.filter((p: any) => p.statut === 'present').length || 0;
+    const total_absences = presences?.filter((p: any) => p.statut === 'absent').length || 0;
+    const total_retards = presences?.filter((p: any) => p.statut === 'retard').length || 0;
+    const absences_non_justifiees = presences?.filter((p: any) => p.statut === 'absent' && !p.justifie).length || 0;
 
     // Un retard = présent, donc total_presences = present + retard
     const total_presences = presents_uniquement + total_retards;
@@ -380,7 +380,7 @@ export async function getAbsencesJustifiables(enfantId: string): Promise<ActionR
     }
 
     // Récupérer les justifications existantes pour ces absences
-    const presenceIds = absences.map(a => a.id);
+    const presenceIds = absences.map((a: any) => a.id);
     const { data: justifications, error: justifError } = await supabase
       .from('justifications')
       .select('presence_id')
@@ -389,8 +389,8 @@ export async function getAbsencesJustifiables(enfantId: string): Promise<ActionR
     if (justifError) throw justifError;
 
     // Filtrer les absences qui n'ont PAS de justification
-    const presencesAvecJustif = new Set(justifications?.map(j => j.presence_id) || []);
-    const absencesJustifiables = absences.filter(a => !presencesAvecJustif.has(a.id));
+    const presencesAvecJustif = new Set(justifications?.map((j: any) => j.presence_id) || []);
+    const absencesJustifiables = absences.filter((a: any) => !presencesAvecJustif.has(a.id));
 
     return {
       success: true,
@@ -451,11 +451,13 @@ export async function creerJustification(data: {
       return { success: false, error: 'Présence non trouvée' };
     }
 
-    if (presence.statut !== 'absent') {
+    const presenceData = presence as any;
+
+    if (presenceData.statut !== 'absent') {
       return { success: false, error: 'Seules les absences peuvent être justifiées' };
     }
 
-    if (presence.justifie) {
+    if (presenceData.justifie) {
       return { success: false, error: 'Cette absence est déjà justifiée' };
     }
 
@@ -469,11 +471,12 @@ export async function creerJustification(data: {
     if (justifError) throw justifError;
 
     if (justificationExistante) {
-      if (justificationExistante.statut === 'en_attente') {
+      const justifData = justificationExistante as any;
+      if (justifData.statut === 'en_attente') {
         return { success: false, error: 'Une demande de justification est déjà en attente pour cette absence' };
-      } else if (justificationExistante.statut === 'valide') {
+      } else if (justifData.statut === 'valide') {
         return { success: false, error: 'Cette absence a déjà été justifiée et validée' };
-      } else if (justificationExistante.statut === 'refuse') {
+      } else if (justifData.statut === 'refuse') {
         return { success: false, error: 'Une justification pour cette absence a été refusée. Veuillez contacter l\'administration.' };
       }
     }
@@ -481,6 +484,7 @@ export async function creerJustification(data: {
     // Créer la justification
     const { data: justification, error: justificationError } = await supabase
       .from('justifications')
+      // @ts-expect-error - Types générés Supabase incomplets
       .insert({
         presence_id: data.presenceId,
         eleve_id: data.eleveId,
@@ -661,11 +665,12 @@ export async function modifierJustification(
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    if (justification.parent_account_id !== account.id) {
+    const justifData = justification as any;
+    if (justifData.parent_account_id !== account.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (justification.statut !== 'en_attente') {
+    if (justifData.statut !== 'en_attente') {
       return { success: false, error: 'Seules les justifications en attente peuvent être modifiées' };
     }
 
@@ -676,8 +681,8 @@ export async function modifierJustification(
       updateData.pieces_jointes = JSON.stringify(data.piecesJointes);
     }
 
-    const { data: updated, error: updateError } = await supabase
-      .from('justifications')
+    const { data: updated, error: updateError } = await (supabase
+      .from('justifications') as any)
       .update(updateData)
       .eq('id', justificationId)
       .select()
@@ -686,7 +691,7 @@ export async function modifierJustification(
     if (updateError) throw updateError;
 
     revalidatePath('/parent/justifications');
-    revalidatePath(`/parent/enfants/${justification.eleve_id}`);
+    revalidatePath(`/parent/enfants/${justifData.eleve_id}`);
 
     return {
       success: true,
@@ -728,24 +733,25 @@ export async function supprimerJustification(justificationId: string): Promise<A
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    if (justification.parent_account_id !== account.id) {
+    const justifData2 = justification as any;
+    if (justifData2.parent_account_id !== account.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (justification.statut !== 'en_attente') {
+    if (justifData2.statut !== 'en_attente') {
       return { success: false, error: 'Seules les justifications en attente peuvent être supprimées' };
     }
 
     // Supprimer
-    const { error: deleteError } = await supabase
-      .from('justifications')
+    const { error: deleteError } = await (supabase
+      .from('justifications') as any)
       .delete()
       .eq('id', justificationId);
 
     if (deleteError) throw deleteError;
 
     revalidatePath('/parent/justifications');
-    revalidatePath(`/parent/enfants/${justification.eleve_id}`);
+    revalidatePath(`/parent/enfants/${justifData2.eleve_id}`);
 
     return { success: true };
   } catch (error) {

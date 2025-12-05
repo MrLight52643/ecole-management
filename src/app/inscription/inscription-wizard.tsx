@@ -66,6 +66,7 @@ export function InscriptionWizard() {
         allergies: data.allergies || null,
         autorisation_sortie: data.autorisation_sortie,
         autorisation_photo: data.autorisation_photo,
+        accepte_prise_en_charge: data.accepte_prise_en_charge,
         // Inscription
         formule_inscription: data.formule_inscription,
         // Photo
@@ -444,6 +445,18 @@ export function InscriptionWizard() {
                 />
                 <Label htmlFor="autorisation_photo" className="font-normal cursor-pointer">
                   J&apos;autorise la prise de photos de mon enfant pour les activités de l&apos;école
+                </Label>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="accepte_prise_en_charge"
+                  className="h-4 w-4 rounded border-gray-300"
+                  {...register('accepte_prise_en_charge')}
+                />
+                <Label htmlFor="accepte_prise_en_charge" className="font-normal cursor-pointer">
+                  J&apos;accepte de prendre en charge un élève si besoin
                 </Label>
               </div>
             </div>

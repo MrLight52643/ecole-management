@@ -147,9 +147,9 @@ export async function getStatsJustifications(): Promise<ActionResult<{
     if (error) throw error;
 
     const stats = {
-      en_attente: data?.filter(j => j.statut === 'en_attente').length || 0,
-      validees: data?.filter(j => j.statut === 'valide').length || 0,
-      refusees: data?.filter(j => j.statut === 'refuse').length || 0,
+      en_attente: data?.filter((j: any) => j.statut === 'en_attente').length || 0,
+      validees: data?.filter((j: any) => j.statut === 'valide').length || 0,
+      refusees: data?.filter((j: any) => j.statut === 'refuse').length || 0,
       total: data?.length || 0,
     };
 
@@ -199,7 +199,9 @@ export async function validerJustification(
 
     if (fetchError) throw fetchError;
 
-    if (justification.statut !== 'en_attente') {
+    const justifData = justification as any;
+
+    if (justifData.statut !== 'en_attente') {
       return {
         success: false,
         error: 'Cette justification a déjà été traitée',
@@ -209,6 +211,7 @@ export async function validerJustification(
     // Update justification
     const { data: updatedJustification, error: updateError } = await supabase
       .from('justifications')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'valide',
         date_traitement: new Date().toISOString(),
@@ -225,8 +228,9 @@ export async function validerJustification(
     // Update presence.justifie = true
     const { error: presenceError } = await supabase
       .from('presences')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({ justifie: true })
-      .eq('id', justification.presence_id);
+      .eq('id', justifData.presence_id);
 
     if (presenceError) throw presenceError;
 
@@ -280,7 +284,7 @@ export async function refuserJustification(
 
     if (fetchError) throw fetchError;
 
-    if (justification.statut !== 'en_attente') {
+    if ((justification as any).statut !== 'en_attente') {
       return {
         success: false,
         error: 'Cette justification a déjà été traitée',
@@ -290,6 +294,7 @@ export async function refuserJustification(
     // Update justification
     const { data: updatedJustification, error: updateError } = await supabase
       .from('justifications')
+      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'refuse',
         date_traitement: new Date().toISOString(),
