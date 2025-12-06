@@ -50,6 +50,7 @@ export function CreerGroupeModal() {
     horaire_fin: '',
     jours_semaine: [] as string[],
     professeur_id: '',
+    horaires_par_jour: {} as Record<string, { debut: string; fin: string }>,
   });
 
   // Charger la liste des professeurs au montage
@@ -77,6 +78,7 @@ export function CreerGroupeModal() {
         horaire_fin: formData.horaire_fin || null,
         jours_semaine: formData.jours_semaine.length > 0 ? formData.jours_semaine : null,
         professeur_id: formData.professeur_id || null,
+        horaires_par_jour: Object.keys(formData.horaires_par_jour).length > 0 ? formData.horaires_par_jour : null,
       });
 
       if (result.success) {
@@ -94,6 +96,7 @@ export function CreerGroupeModal() {
           horaire_fin: '',
           jours_semaine: [],
           professeur_id: '',
+          horaires_par_jour: {},
         });
         router.refresh();
       } else {
@@ -115,11 +118,39 @@ export function CreerGroupeModal() {
   };
 
   const toggleJour = (jour: string) => {
+    setFormData((prev) => {
+      const isSelected = prev.jours_semaine.includes(jour);
+      const newJours = isSelected
+        ? prev.jours_semaine.filter((j) => j !== jour)
+        : [...prev.jours_semaine, jour];
+
+      const newHoraires = { ...prev.horaires_par_jour };
+      if (!isSelected) {
+        // Ajouter horaires par défaut pour le nouveau jour
+        newHoraires[jour] = { debut: '', fin: '' };
+      } else {
+        // Retirer les horaires du jour décoché
+        delete newHoraires[jour];
+      }
+
+      return {
+        ...prev,
+        jours_semaine: newJours,
+        horaires_par_jour: newHoraires,
+      };
+    });
+  };
+
+  const updateHoraire = (jour: string, type: 'debut' | 'fin', value: string) => {
     setFormData((prev) => ({
       ...prev,
-      jours_semaine: prev.jours_semaine.includes(jour)
-        ? prev.jours_semaine.filter((j) => j !== jour)
-        : [...prev.jours_semaine, jour],
+      horaires_par_jour: {
+        ...prev.horaires_par_jour,
+        [jour]: {
+          ...prev.horaires_par_jour[jour],
+          [type]: value,
+        },
+      },
     }));
   };
 
@@ -229,20 +260,44 @@ export function CreerGroupeModal() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Jours de la semaine</Label>
-            <div className="flex flex-wrap gap-2">
-              {JOURS_SEMAINE.map((jour) => (
-                <Button
-                  key={jour}
-                  type="button"
-                  variant={formData.jours_semaine.includes(jour) ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => toggleJour(jour)}
-                >
-                  {jour.substring(0, 3)}
-                </Button>
-              ))}
+          <div className="space-y-4">
+            <Label>Jours de la semaine et horaires</Label>
+            <div className="space-y-3">
+              {JOURS_SEMAINE.map((jour) => {
+                const isSelected = formData.jours_semaine.includes(jour);
+                return (
+                  <div key={jour} className="flex items-center gap-3 p-3 border rounded-lg">
+                    <Button
+                      type="button"
+                      variant={isSelected ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => toggleJour(jour)}
+                      className="w-24"
+                    >
+                      {jour}
+                    </Button>
+                    {isSelected && (
+                      <div className="flex gap-2 items-center">
+                        <Input
+                          type="time"
+                          value={formData.horaires_par_jour[jour]?.debut || ''}
+                          onChange={(e) => updateHoraire(jour, 'debut', e.target.value)}
+                          className="w-32"
+                          placeholder="Début"
+                        />
+                        <span className="text-gray-500">→</span>
+                        <Input
+                          type="time"
+                          value={formData.horaires_par_jour[jour]?.fin || ''}
+                          onChange={(e) => updateHoraire(jour, 'fin', e.target.value)}
+                          className="w-32"
+                          placeholder="Fin"
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 

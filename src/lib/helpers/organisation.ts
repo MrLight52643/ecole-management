@@ -50,3 +50,46 @@ export async function isAdmin(): Promise<boolean> {
     accountData.active_role === 'admin'
   )
 }
+
+/**
+ * Récupère le type d'organisation de l'utilisateur connecté
+ * Retourne 'coran' si l'organisation contient 'Coran', 'arabe' si contient 'Arabe', null sinon
+ */
+export async function getCurrentUserOrganisationType(): Promise<'coran' | 'arabe' | null> {
+  const supabase = await createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return null
+  }
+
+  const { data: accountData } = await supabase
+    .from('professeur_accounts')
+    .select('organisation_id')
+    .eq('user_id', user.id)
+    .single()
+
+  if (!accountData?.organisation_id) {
+    return null
+  }
+
+  const { data: orgData } = await supabase
+    .from('organisations')
+    .select('nom')
+    .eq('id', accountData.organisation_id)
+    .single()
+
+  if (!orgData?.nom) {
+    return null
+  }
+
+  const nomLower = orgData.nom.toLowerCase()
+  if (nomLower.includes('qoran') || nomLower.includes('coran')) {
+    return 'coran'
+  }
+  if (nomLower.includes('arabe')) {
+    return 'arabe'
+  }
+
+  return null
+}

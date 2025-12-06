@@ -1,13 +1,15 @@
 import { getInscriptions } from '@/lib/actions/inscriptions';
 import { getTousLesGroupes } from '@/lib/actions/groupes';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { InscriptionsTable } from './inscriptions-table';
 import { CreerInscriptionModal } from './creer-inscription-modal';
 import { FileText } from 'lucide-react';
 
 export default async function InscriptionsPage() {
-  const [result, classesResult] = await Promise.all([
+  const [result, classesResult, organisationType] = await Promise.all([
     getInscriptions(),
     getTousLesGroupes({ actif: true }),
+    getCurrentUserOrganisationType(),
   ]);
 
   const inscriptions = result.success ? result.data || [] : [];
@@ -32,7 +34,7 @@ export default async function InscriptionsPage() {
             Gérez les demandes d&apos;inscription et validez les nouveaux élèves
           </p>
         </div>
-        <CreerInscriptionModal classes={classes} />
+        <CreerInscriptionModal classes={classes} organisationType={organisationType} />
       </div>
 
       {/* Statistiques */}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Dialog,
@@ -33,9 +33,10 @@ type Classe = {
 
 type Props = {
   classes?: Classe[];
+  organisationType?: 'coran' | 'arabe' | null;
 };
 
-export function CreerInscriptionModal({ classes = [] }: Props) {
+export function CreerInscriptionModal({ classes = [], organisationType = null }: Props) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -45,11 +46,12 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
     nom: '',
     prenom: '',
     date_naissance: '',
-    sexe: 'garcon' as 'garcon' | 'fille',
+    sexe: 'M' as 'M' | 'F',
     nom_tuteur: '',
     prenom_tuteur: '',
     email_tuteur: '',
     telephone_tuteur: '',
+    telephone_maman: '',
     telephone_tuteur_2: '',
     adresse: '',
     ville: '',
@@ -59,6 +61,27 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
     handicap: '',
     classe_id: '',
   });
+
+  // Filtrer les formules selon le type d'organisation
+  const getFormules = () => {
+    if (organisationType === 'coran') {
+      return [
+        { value: 'Coran Homme', label: 'Coran Homme' },
+        { value: 'Coran Femme', label: 'Coran Femme' },
+        { value: 'Coran Enfant', label: 'Coran Enfant' },
+      ];
+    }
+    if (organisationType === 'arabe') {
+      return [{ value: 'Arabe', label: 'Arabe' }];
+    }
+    // Par défaut, afficher toutes les formules
+    return [
+      { value: 'Coran Homme', label: 'Coran Homme' },
+      { value: 'Coran Femme', label: 'Coran Femme' },
+      { value: 'Coran Enfant', label: 'Coran Enfant' },
+      { value: 'Arabe', label: 'Arabe' },
+    ];
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,11 +100,12 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
           nom: '',
           prenom: '',
           date_naissance: '',
-          sexe: 'garcon',
+          sexe: 'M',
           nom_tuteur: '',
           prenom_tuteur: '',
           email_tuteur: '',
           telephone_tuteur: '',
+          telephone_maman: '',
           telephone_tuteur_2: '',
           adresse: '',
           ville: '',
@@ -175,13 +199,13 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
                   id="sexe"
                   value={formData.sexe}
                   onChange={(e) =>
-                    setFormData({ ...formData, sexe: e.target.value as 'garcon' | 'fille' })
+                    setFormData({ ...formData, sexe: e.target.value as 'M' | 'F' })
                   }
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                   required
                 >
-                  <option value="garcon">Garçon</option>
-                  <option value="fille">Fille</option>
+                  <option value="M">Garçon</option>
+                  <option value="F">Fille</option>
                 </select>
               </div>
 
@@ -189,13 +213,22 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
                 <Label htmlFor="formule_inscription">
                   Formule souhaitée <span className="text-red-500">*</span>
                 </Label>
-                <Input
-                  id="formule_inscription"
+                <Select
                   value={formData.formule_inscription}
-                  onChange={(e) => setFormData({ ...formData, formule_inscription: e.target.value })}
-                  placeholder="Ex: 2 jours/semaine"
+                  onValueChange={(value) => setFormData({ ...formData, formule_inscription: value })}
                   required
-                />
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sélectionner une formule" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getFormules().map((formule) => (
+                      <SelectItem key={formule.value} value={formule.value}>
+                        {formule.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">
@@ -203,14 +236,14 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
                   Classe / Groupe (optionnel)
                 </Label>
                 <Select
-                  value={formData.classe_id}
-                  onValueChange={(value) => setFormData({ ...formData, classe_id: value })}
+                  value={formData.classe_id || 'none'}
+                  onValueChange={(value) => setFormData({ ...formData, classe_id: value === 'none' ? '' : value })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Aucune classe assignée" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Aucune classe</SelectItem>
+                    <SelectItem value="none">Aucune classe</SelectItem>
                     {classes.map((classe) => (
                       <SelectItem key={classe.id} value={classe.id}>
                         {classe.nom} {classe.niveau && `(${classe.niveau})`}
@@ -289,19 +322,34 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
 
               <div className="space-y-2">
                 <Label htmlFor="telephone_tuteur">
-                  Téléphone principal <span className="text-red-500">*</span>
+                  Téléphone Principal <span className="text-red-500">*</span>
                 </Label>
                 <Input
                   id="telephone_tuteur"
                   type="tel"
                   value={formData.telephone_tuteur}
                   onChange={(e) => setFormData({ ...formData, telephone_tuteur: e.target.value })}
+                  placeholder="+33612345678"
                   required
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="telephone_tuteur_2">Téléphone secondaire</Label>
+                <Label htmlFor="telephone_maman">
+                  Téléphone Maman <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="telephone_maman"
+                  type="tel"
+                  value={formData.telephone_maman}
+                  onChange={(e) => setFormData({ ...formData, telephone_maman: e.target.value })}
+                  placeholder="+33612345678"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="telephone_tuteur_2">Téléphone Secondaire</Label>
                 <Input
                   id="telephone_tuteur_2"
                   type="tel"
@@ -309,6 +357,7 @@ export function CreerInscriptionModal({ classes = [] }: Props) {
                   onChange={(e) =>
                     setFormData({ ...formData, telephone_tuteur_2: e.target.value })
                   }
+                  placeholder="+33612345678"
                 />
               </div>
             </div>

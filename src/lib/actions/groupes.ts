@@ -107,7 +107,7 @@ export async function getTousLesGroupes(filters?: {
     const groupesAvecDetails: GroupeAvecDetails[] = await Promise.all(
       (classes || []).map(async (classe: any) => {
         // Récupérer le professeur affecté actif
-        const { data: affectation } = await supabase
+        const { data: affectation, error: affectationError } = await supabase
           .from('affectations_profs_classes')
           .select(`
             professeur:professeurs!professeur_id (
@@ -119,7 +119,9 @@ export async function getTousLesGroupes(filters?: {
           .eq('classe_id', classe.id)
           .eq('actif', true)
           .is('date_fin', null)
-          .single();
+          .maybeSingle();
+
+        console.log('[getTousLesGroupes] Affectation pour classe', classe.id, ':', { affectation, error: affectationError });
 
         // Compter les élèves actifs
         const { count: elevesActifs } = await supabase
@@ -253,6 +255,7 @@ export async function creerGroupe(data: {
   horaire_debut?: string | null;
   horaire_fin?: string | null;
   jours_semaine?: string[] | null;
+  horaires_par_jour?: Record<string, { debut: string; fin: string }> | null;
   actif?: boolean;
   professeur_id?: string | null;
 }): Promise<ActionResult<Classe>> {
@@ -275,6 +278,7 @@ export async function creerGroupe(data: {
         horaire_debut: data.horaire_debut || null,
         horaire_fin: data.horaire_fin || null,
         jours_semaine: data.jours_semaine || null,
+        horaires_par_jour: data.horaires_par_jour || null,
         actif: data.actif !== undefined ? data.actif : true,
       }])
       .select()
@@ -312,6 +316,7 @@ export async function modifierGroupe(
     horaire_debut: string | null;
     horaire_fin: string | null;
     jours_semaine: string[] | null;
+    horaires_par_jour: Record<string, { debut: string; fin: string }> | null;
     actif: boolean;
     professeur_id: string | null;
   }>
@@ -339,13 +344,27 @@ export async function modifierGroupe(
 
     // Gérer l'affectation du professeur si fournie
     if (professeur_id !== undefined) {
+      // Vérifier si le professeur est déjà affecté
+      const { data: affectationActuelle } = await supabase
+        .from('affectations_profs_classes')
+        .select('professeur_id')
+        .eq('classe_id', groupeId)
+        .eq('actif', true)
+        .is('date_fin', null)
+        .maybeSingle();
+
+      const profActuelId = (affectationActuelle as any)?.professeur_id;
+
       if (professeur_id === null) {
         // Désaffecter le professeur actuel
-        await desaffecterProfesseurClasse(groupeId);
-      } else {
-        // Affecter le nouveau professeur
+        if (profActuelId) {
+          await desaffecterProfesseurClasse(groupeId);
+        }
+      } else if (professeur_id !== profActuelId) {
+        // Affecter le nouveau professeur seulement si différent
         await affecterProfesseurClasse(groupeId, professeur_id);
       }
+      // Si professeur_id === profActuelId, ne rien faire (déjà affecté)
     }
 
     return {

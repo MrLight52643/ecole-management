@@ -26,7 +26,9 @@ import {
   validerInscription,
   refuserInscription,
 } from '@/lib/actions/inscriptions';
+import { sendRendezVousEmail } from '@/lib/actions/emails';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
 type Inscription = Tables<'inscriptions'>;
 
@@ -51,33 +53,50 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
       if (result.success) {
         setShowContactDialog(false);
         setNotes('');
+        toast.success('Inscription marquée comme contactée');
         router.refresh();
       } else {
-        alert(result.error);
+        toast.error(result.error || 'Erreur lors de la mise à jour du statut');
       }
     });
   };
 
   const handleFixerRdv = () => {
     if (!dateRdv) {
-      alert('Veuillez sélectionner une date et heure');
+      toast.error('Veuillez sélectionner une date et heure');
       return;
     }
 
     startTransition(async () => {
+      // 1. Mettre à jour le statut de l'inscription
       const result = await updateInscriptionStatut(
         inscription.id,
         'rdv_fixe',
         notes,
         dateRdv
       );
+
       if (result.success) {
+        // 2. Envoyer l'email de notification
+        const emailResult = await sendRendezVousEmail({
+          inscription,
+          dateRendezVous: dateRdv,
+          notes: notes || undefined,
+        });
+
         setShowRdvDialog(false);
         setDateRdv('');
         setNotes('');
         router.refresh();
+
+        // Afficher le résultat de l'envoi d'email
+        if (emailResult.success) {
+          toast.success('Rendez-vous fixé et email envoyé avec succès !');
+        } else {
+          toast.warning(`Rendez-vous fixé mais erreur email : ${emailResult.error}`);
+        }
       } else {
-        alert(result.error);
+        toast.error(result.error || 'Erreur lors de la fixation du rendez-vous');
       }
     });
   };
@@ -87,17 +106,17 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
       const result = await validerInscription(inscription.id);
       if (result.success) {
         setShowValidDialog(false);
-        alert('Inscription validée ! L\'élève a été créé avec succès.');
-        router.push('/admin/eleves');
+        toast.success('Inscription validée ! L\'élève a été créé avec succès.');
+        router.refresh();
       } else {
-        alert(result.error);
+        toast.error(result.error || 'Erreur lors de la validation de l\'inscription');
       }
     });
   };
 
   const handleRefuser = () => {
     if (!raisonRefus.trim()) {
-      alert('Veuillez indiquer la raison du refus');
+      toast.error('Veuillez indiquer la raison du refus');
       return;
     }
 
@@ -106,9 +125,10 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
       if (result.success) {
         setShowRefuseDialog(false);
         setRaisonRefus('');
+        toast.success('Inscription refusée avec succès');
         router.refresh();
       } else {
-        alert(result.error);
+        toast.error(result.error || 'Erreur lors du refus de l\'inscription');
       }
     });
   };
