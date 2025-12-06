@@ -1,5 +1,5 @@
 import { requireRole } from '@/lib/auth/actions';
-import ProfHeader from './prof-header';
+import ProfSidebar from './prof-sidebar';
 
 export default async function ProfLayout({
   children,
@@ -10,10 +10,12 @@ export default async function ProfLayout({
   await requireRole(['professeur']);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <ProfHeader />
-      <main className="container mx-auto px-4 py-6">
-        {children}
+    <div className="flex h-screen bg-gray-50">
+      <ProfSidebar />
+      <main className="flex-1 overflow-y-auto">
+        <div className="container mx-auto py-6 px-4 max-w-7xl">
+          {children}
+        </div>
       </main>
     </div>
   );

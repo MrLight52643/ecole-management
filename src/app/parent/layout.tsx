@@ -1,5 +1,5 @@
 import { requireRole } from '@/lib/auth/actions';
-import ParentHeader from './parent-header';
+import ParentSidebar from './parent-sidebar';
 
 export default async function ParentLayout({
   children,
@@ -10,10 +10,12 @@ export default async function ParentLayout({
   await requireRole(['parent']);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <ParentHeader />
-      <main className="container mx-auto px-4 py-6">
-        {children}
+    <div className="flex h-screen bg-gray-50">
+      <ParentSidebar />
+      <main className="flex-1 overflow-y-auto">
+        <div className="container mx-auto py-6 px-4 max-w-7xl">
+          {children}
+        </div>
       </main>
     </div>
   );

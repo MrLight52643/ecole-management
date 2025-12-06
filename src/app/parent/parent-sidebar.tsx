@@ -1,0 +1,159 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
+import { useTransition, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { logout } from '@/lib/auth/actions';
+import RoleSwitcher from '@/components/role-switcher';
+import {
+  LayoutDashboard,
+  Users,
+  FileText,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+}
+
+export default function ParentSidebar() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isPending, startTransition] = useTransition();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const handleLogout = () => {
+    startTransition(async () => {
+      await logout();
+      router.push('/login');
+      router.refresh();
+    });
+  };
+
+  const navItems: NavItem[] = [
+    { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
+    { href: '/parent/justifications', label: 'Justifications', icon: FileText },
+  ];
+
+  const isActive = (href: string) => {
+    if (href === '/parent/dashboard') {
+      return pathname === href;
+    }
+    return pathname.startsWith(href);
+  };
+
+  return (
+    <div
+      className={cn(
+        'flex flex-col h-screen bg-white border-r border-gray-200 transition-all duration-300',
+        isCollapsed ? 'w-20' : 'w-64'
+      )}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200">
+        {!isCollapsed && (
+          <Link href="/parent/dashboard" className="flex items-center space-x-2">
+            <span className="text-2xl">👨‍👩‍👧‍👦</span>
+            <h1 className="text-lg font-bold text-gray-900">Espace Parent</h1>
+          </Link>
+        )}
+        {isCollapsed && (
+          <Link href="/parent/dashboard" className="flex items-center justify-center w-full">
+            <span className="text-2xl">👨‍👩‍👧‍👦</span>
+          </Link>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className={cn('p-1', isCollapsed && 'absolute right-2')}
+        >
+          {isCollapsed ? (
+            <ChevronRight className="h-4 w-4" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto py-4">
+        <div className="space-y-1 px-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-purple-50 text-purple-700'
+                    : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900',
+                  isCollapsed && 'justify-center'
+                )}
+                title={isCollapsed ? item.label : undefined}
+              >
+                <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-purple-700')} />
+                {!isCollapsed && <span>{item.label}</span>}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Footer */}
+      <div className="border-t border-gray-200">
+        {/* Role Switcher */}
+        {!isCollapsed && (
+          <div className="px-3 py-3">
+            <RoleSwitcher />
+          </div>
+        )}
+
+        {/* User Info */}
+        <div className={cn('px-3 py-3 border-t border-gray-200', isCollapsed && 'text-center')}>
+          {!isCollapsed ? (
+            <>
+              <p className="text-sm font-medium text-gray-900">Parent</p>
+              <p className="text-xs text-gray-500">Espace Famille</p>
+            </>
+          ) : (
+            <div className="flex justify-center">
+              <div className="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center">
+                <span className="text-sm font-medium text-purple-700">P</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Logout Button */}
+        <div className="px-3 py-3 border-t border-gray-200">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            disabled={isPending}
+            className={cn(
+              'w-full justify-start text-gray-700 hover:bg-gray-100 hover:text-gray-900',
+              isCollapsed && 'justify-center px-2'
+            )}
+            title={isCollapsed ? 'Se déconnecter' : undefined}
+          >
+            <LogOut className="h-5 w-5 flex-shrink-0" />
+            {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

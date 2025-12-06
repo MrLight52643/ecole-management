@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
-import { AdminHeader } from './admin-header';
+import { AdminSidebar } from './admin-sidebar';
 
 export default async function AdminLayout({
   children,
@@ -30,10 +30,12 @@ export default async function AdminLayout({
   console.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <AdminHeader user={user} />
-      <main className="container mx-auto py-6 px-4">
-        {children}
+    <div className="flex h-screen bg-gray-50">
+      <AdminSidebar user={user} />
+      <main className="flex-1 overflow-y-auto">
+        <div className="container mx-auto py-6 px-4 max-w-7xl">
+          {children}
+        </div>
       </main>
     </div>
   );
