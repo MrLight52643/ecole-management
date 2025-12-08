@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -95,6 +96,9 @@ export async function creerRecitation(data: {
       return { success: false, error: 'Versets invalides' };
     }
 
+    // Récupérer l'organisation
+    const organisationId = await getCurrentUserOrganisationId();
+
     // Créer la récitation
     const { data: recitation, error } = await (supabase
       .from('recitations_coran') as any)
@@ -108,6 +112,7 @@ export async function creerRecitation(data: {
         verset_fin: data.versetFin,
         note: data.note,
         remarque: data.remarque || null,
+        organisation_id: organisationId || undefined,
       })
       .select()
       .single();

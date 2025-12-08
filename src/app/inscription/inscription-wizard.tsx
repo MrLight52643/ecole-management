@@ -506,15 +506,24 @@ export function InscriptionWizard() {
 
       {/* Navigation Buttons */}
       <div className="mt-8 flex items-center justify-between">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={prevStep}
-          disabled={currentStep === 1 || isPending}
-        >
-          <ChevronLeft className="mr-2 h-4 w-4" />
-          Précédent
-        </Button>
+        {currentStep === 1 ? (
+          <Link href="/">
+            <Button type="button" variant="outline" disabled={isPending}>
+              <Home className="mr-2 h-4 w-4" />
+              Retour à l'accueil
+            </Button>
+          </Link>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={prevStep}
+            disabled={isPending}
+          >
+            <ChevronLeft className="mr-2 h-4 w-4" />
+            Précédent
+          </Button>
+        )}
 
         {currentStep < STEPS.length ? (
           <Button type="button" onClick={nextStep}>

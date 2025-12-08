@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -91,8 +92,11 @@ export async function demarrerSession(
       return { success: false, error: 'Une session est déjà en cours pour cette classe aujourd\'hui' };
     }
 
+    // Récupérer l'organisation
+    const organisationId = await getCurrentUserOrganisationId();
+
     // Créer la session
-    const { data: session, error: insertError } = await (supabase
+    const { data: session, error: insertError} = await (supabase
       .from('sessions_cours') as any)
       .insert({
         professeur_id: account.professeur_id,
@@ -102,6 +106,7 @@ export async function demarrerSession(
         heure_prevue_debut: classeData.horaire_debut,
         heure_prevue_fin: classeData.horaire_fin,
         statut: 'en_cours',
+        organisation_id: organisationId || undefined,
       })
       .select()
       .single();

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -278,6 +279,9 @@ export async function assignerPriseEnCharge(data: {
       };
     }
 
+    // Récupérer l'organisation
+    const organisationId = await getCurrentUserOrganisationId();
+
     // Créer la prise en charge (simplified - just record the parent's child ID)
     const { data: priseEnCharge, error: createError } = await (supabase
       .from('prises_en_charge') as any)
@@ -288,6 +292,7 @@ export async function assignerPriseEnCharge(data: {
         note_admin: data.noteAdmin || null,
         actif: true,
         date_reponse: new Date().toISOString(),
+        organisation_id: organisationId || undefined,
       })
       .select()
       .single();

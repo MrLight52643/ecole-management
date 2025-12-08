@@ -4,6 +4,15 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { generateTemporaryPassword } from '@/lib/utils/password';
+import { sendParentCredentials } from '@/lib/email/send-credentials';
+import { sendEmail } from '@/lib/email/send-email';
+import {
+  confirmationInscriptionTemplate,
+  inscriptionContacteeTemplate,
+  rendezVousFixeTemplate,
+  inscriptionRefuseeTemplate,
+} from '@/lib/email/templates';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -94,10 +103,36 @@ export async function createInscription(
   try {
     const supabase = await createClient();
 
+    // Déterminer l'organisation selon la formule
+    let organisationId: string | null = null;
+
+    // Récupérer les organisations
+    const { data: organisations } = await supabase
+      .from('organisations')
+      .select('id, nom');
+
+    if (organisations && organisations.length > 0) {
+      const formule = formData.formule_inscription?.toLowerCase() || '';
+
+      // Si formule contient "arabe" → Filière Arabe
+      if (formule.includes('arabe')) {
+        const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
+        organisationId = orgArabe?.id || null;
+      }
+      // Sinon (Qoran, homme, femme, enfant) → Filière Qoran
+      else {
+        const orgQoran = organisations.find(o =>
+          o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
+        );
+        organisationId = orgQoran?.id || null;
+      }
+    }
+
     // Toujours créer avec statut "en_attente"
     const dataToInsert: InscriptionInsert = {
       ...formData,
       statut: 'en_attente',
+      organisation_id: organisationId || undefined,
     };
 
     const { data, error } = await supabase
@@ -107,6 +142,25 @@ export async function createInscription(
       .single();
 
     if (error) throw error;
+
+    // Envoyer email de confirmation de réception
+    if (formData.email_tuteur) {
+      try {
+        await sendEmail({
+          to: formData.email_tuteur,
+          subject: 'Confirmation de réception de votre inscription',
+          html: confirmationInscriptionTemplate({
+            parentName: `${formData.prenom_tuteur} ${formData.nom_tuteur}`,
+            studentName: `${formData.prenom} ${formData.nom}`,
+            formule: formData.formule_inscription || 'Non spécifiée',
+          }),
+        });
+        console.log('✅ Email de confirmation envoyé');
+      } catch (emailError) {
+        console.error('❌ Erreur envoi email confirmation:', emailError);
+        // Ne pas bloquer la création même si l'email échoue
+      }
+    }
 
     revalidatePath('/admin/inscriptions');
 
@@ -168,6 +222,49 @@ export async function updateInscriptionStatut(
 
     if (error) throw error;
 
+    // Envoyer email selon le nouveau statut
+    const inscriptionData = data as any;
+    if (inscriptionData?.email_tuteur) {
+      try {
+        const parentName = `${inscriptionData.prenom_tuteur} ${inscriptionData.nom_tuteur}`;
+        const studentName = `${inscriptionData.prenom} ${inscriptionData.nom}`;
+
+        switch (statut) {
+          case 'contacte':
+            await sendEmail({
+              to: inscriptionData.email_tuteur,
+              subject: 'Votre inscription est en cours de traitement',
+              html: inscriptionContacteeTemplate({
+                parentName,
+                studentName,
+                notes,
+              }),
+            });
+            console.log('✅ Email "contacté" envoyé');
+            break;
+
+          case 'rdv_fixe':
+            if (dateRdv) {
+              await sendEmail({
+                to: inscriptionData.email_tuteur,
+                subject: 'Votre rendez-vous est confirmé',
+                html: rendezVousFixeTemplate({
+                  parentName,
+                  studentName,
+                  dateRdv,
+                  notes,
+                }),
+              });
+              console.log('✅ Email "rendez-vous fixé" envoyé');
+            }
+            break;
+        }
+      } catch (emailError) {
+        console.error('❌ Erreur envoi email changement statut:', emailError);
+        // Ne pas bloquer si l'email échoue
+      }
+    }
+
     revalidatePath('/admin/inscriptions');
 
     return { success: true, data };
@@ -207,11 +304,88 @@ export async function validerInscription(
 
     if (fetchError) throw fetchError;
 
-    // Note: On garde juste l'information accepte_prise_en_charge dans l'inscription
-    // L'admin créera manuellement les comptes parents si nécessaire
-
-    // 2. Créer l'élève
+    // 2. Créer automatiquement le compte parent si email fourni
     const inscriptionData = inscription as any;
+    let parentAccountId: string | null = null;
+
+    if (inscriptionData.email_tuteur) {
+      try {
+        // Vérifier si un compte existe déjà avec cet email
+        const { data: existingUser } = await supabase.auth.admin.listUsers();
+        const userExists = existingUser?.users?.some(
+          (u) => u.email === inscriptionData.email_tuteur
+        );
+
+        if (!userExists) {
+          // Générer mot de passe temporaire
+          const tempPassword = generateTemporaryPassword();
+
+          // Créer le compte Supabase Auth
+          const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+            email: inscriptionData.email_tuteur,
+            password: tempPassword,
+            email_confirm: true, // Auto-confirmer l'email
+          });
+
+          if (authError) {
+            console.error('Erreur création compte Auth:', authError);
+            throw new Error(`Erreur création compte: ${authError.message}`);
+          }
+
+          if (!authData.user) {
+            throw new Error('Compte créé mais utilisateur non retourné');
+          }
+
+          parentAccountId = authData.user.id;
+
+          // Créer l'entrée parent_accounts
+          const { error: parentAccountError } = await (supabase
+            .from('parent_accounts') as any)
+            .insert({
+              id: authData.user.id,
+              nom: inscriptionData.nom_tuteur,
+              prenom: inscriptionData.prenom_tuteur,
+              email: inscriptionData.email_tuteur,
+              telephone: inscriptionData.telephone_tuteur,
+              adresse: inscriptionData.adresse,
+              ville: inscriptionData.ville,
+              code_postal: inscriptionData.code_postal,
+              actif: true,
+              organisation_id: orgId || undefined,
+            });
+
+          if (parentAccountError) {
+            console.error('Erreur création parent_accounts:', parentAccountError);
+            // Supprimer le compte Auth créé
+            await supabase.auth.admin.deleteUser(authData.user.id);
+            throw new Error(`Erreur création parent: ${parentAccountError.message}`);
+          }
+
+          // Envoyer l'email avec les identifiants
+          const parentName = `${inscriptionData.prenom_tuteur} ${inscriptionData.nom_tuteur}`;
+          await sendParentCredentials(
+            inscriptionData.email_tuteur,
+            tempPassword,
+            parentName
+          );
+
+          console.log(`✅ Compte parent créé pour ${inscriptionData.email_tuteur}`);
+        } else {
+          // Si le compte existe, récupérer son ID
+          const existingParent = existingUser?.users?.find(
+            (u) => u.email === inscriptionData.email_tuteur
+          );
+          parentAccountId = existingParent?.id || null;
+          console.log(`ℹ️ Compte parent existe déjà pour ${inscriptionData.email_tuteur}`);
+        }
+      } catch (error) {
+        console.error('Erreur lors de la création du compte parent:', error);
+        // Ne pas bloquer la validation si la création du compte échoue
+        // L'admin pourra le créer manuellement
+      }
+    }
+
+    // 3. Créer l'élève
     const eleveData: TablesInsert<'eleves'> = {
       nom: inscriptionData.nom,
       prenom: inscriptionData.prenom,
@@ -252,13 +426,38 @@ export async function validerInscription(
       throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
     }
 
-    // 3. Mettre à jour l'inscription (statut validé + lien vers élève)
+    // 4. Créer la liaison parent-élève si un compte parent a été créé
+    if (parentAccountId) {
+      try {
+        const { error: liaisonError } = await (supabase
+          .from('parent_eleves') as any)
+          .insert({
+            parent_account_id: parentAccountId,
+            eleve_id: (eleve as any).id,
+            lien_parente: 'Tuteur légal',
+            actif: true,
+            organisation_id: orgId || undefined,
+          });
+
+        if (liaisonError) {
+          console.error('Erreur création liaison parent-élève:', liaisonError);
+          // Ne pas bloquer si la liaison échoue
+        } else {
+          console.log(`✅ Liaison parent-élève créée`);
+        }
+      } catch (error) {
+        console.error('Erreur lors de la création de la liaison:', error);
+      }
+    }
+
+    // 5. Mettre à jour l'inscription (statut validé + lien vers élève + organisation)
     const { error: updateError } = await supabase
       .from('inscriptions')
       // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'valide',
         eleve_id: (eleve as any).id,
+        organisation_id: orgId || undefined,
         updated_at: new Date().toISOString(),
       })
       .eq('id', inscriptionId);
@@ -309,6 +508,13 @@ export async function refuserInscription(
       }
     }
 
+    // Récupérer les infos de l'inscription avant de la mettre à jour
+    const { data: inscriptionInfo } = await supabase
+      .from('inscriptions')
+      .select('*')
+      .eq('id', inscriptionId)
+      .single();
+
     const { error } = await supabase
       .from('inscriptions')
       // @ts-expect-error - Types générés Supabase incomplets
@@ -320,6 +526,26 @@ export async function refuserInscription(
       .eq('id', inscriptionId);
 
     if (error) throw error;
+
+    // Envoyer email de refus
+    const inscData = inscriptionInfo as any;
+    if (inscData?.email_tuteur) {
+      try {
+        await sendEmail({
+          to: inscData.email_tuteur,
+          subject: 'Réponse à votre demande d\'inscription',
+          html: inscriptionRefuseeTemplate({
+            parentName: `${inscData.prenom_tuteur} ${inscData.nom_tuteur}`,
+            studentName: `${inscData.prenom} ${inscData.nom}`,
+            raison,
+          }),
+        });
+        console.log('✅ Email de refus envoyé');
+      } catch (emailError) {
+        console.error('❌ Erreur envoi email refus:', emailError);
+        // Ne pas bloquer si l'email échoue
+      }
+    }
 
     revalidatePath('/admin/inscriptions');
 

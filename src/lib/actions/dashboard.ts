@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
 
 export type ActionResult<T = unknown> = {
@@ -60,43 +61,52 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
 
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
     console.log(`⏱️  [DASHBOARD] createClient took ${Date.now() - startTime}ms`);
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const aujourdhui = new Date().toISOString().split('T')[0];
 
-    // Total élèves actifs
+    // Total élèves actifs (filtrés par organisation)
     console.log('🔍 [DASHBOARD] Querying eleves...');
     let queryStart = Date.now();
     const { count: totalEleves } = await supabase
       .from('eleves')
       .select('*', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
     console.log(`⏱️  [DASHBOARD] eleves query took ${Date.now() - queryStart}ms - Count: ${totalEleves}`);
 
-    // Total classes actives
+    // Total classes actives (filtrées par organisation)
     console.log('🔍 [DASHBOARD] Querying classes...');
     queryStart = Date.now();
     const { count: totalClasses } = await supabase
       .from('classes')
       .select('*', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
     console.log(`⏱️  [DASHBOARD] classes query took ${Date.now() - queryStart}ms - Count: ${totalClasses}`);
 
-    // Total professeurs actifs
+    // Total professeurs actifs (filtrés par organisation)
     console.log('🔍 [DASHBOARD] Querying professeurs...');
     queryStart = Date.now();
     const { count: totalProfesseurs } = await supabase
       .from('professeurs')
       .select('*', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
     console.log(`⏱️  [DASHBOARD] professeurs query took ${Date.now() - queryStart}ms - Count: ${totalProfesseurs}`);
 
-    // Inscriptions en attente
+    // Inscriptions en attente (filtrées par organisation)
     console.log('🔍 [DASHBOARD] Querying inscriptions...');
     queryStart = Date.now();
     const { count: inscriptionsEnAttente } = await supabase
       .from('inscriptions')
       .select('*', { count: 'exact', head: true })
+      .eq('organisation_id', organisationId)
       .in('statut', ['en_attente', 'contacte', 'rdv_fixe']);
     console.log(`⏱️  [DASHBOARD] inscriptions query took ${Date.now() - queryStart}ms - Count: ${inscriptionsEnAttente}`);
 
@@ -149,30 +159,24 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
   console.log('📊 [getPresencesEvolution] START');
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier l'utilisateur actuel
-    const { data: { user } } = await supabase.auth.getUser();
-    console.log('👤 [getPresencesEvolution] User ID:', user?.id);
-
-    // Vérifier le compte
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('id, role, active_role, organisation_id')
-      .eq('user_id', user?.id)
-      .single();
-    console.log('🔐 [getPresencesEvolution] Account:', account);
-    console.log('❌ [getPresencesEvolution] Account Error:', accountError);
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
     const dateFin = format(new Date(), 'yyyy-MM-dd');
 
     console.log('📅 [getPresencesEvolution] Date range:', { dateDebut, dateFin });
 
+    // Filtrer les présences via JOIN avec élèves pour isoler par organisation
     const { data, error } = await supabase
       .from('presences')
-      .select('date, statut')
+      .select('date, statut, eleve:eleves!inner(organisation_id)')
       .gte('date', dateDebut)
       .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId)
       .order('date', { ascending: true });
 
     console.log('📊 [getPresencesEvolution] Query result:', { rowCount: data?.length, error });
@@ -225,34 +229,29 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
   console.log('📊 [getAbsencesParClasse] START');
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier l'utilisateur actuel
-    const { data: { user } } = await supabase.auth.getUser();
-    console.log('👤 [getAbsencesParClasse] User ID:', user?.id);
-
-    // Vérifier le compte
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('id, role, active_role, organisation_id')
-      .eq('user_id', user?.id)
-      .single();
-    console.log('🔐 [getAbsencesParClasse] Account:', account);
-    console.log('❌ [getAbsencesParClasse] Account Error:', accountError);
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = format(endOfMonth(new Date()), 'yyyy-MM-dd');
 
     console.log('📅 [getAbsencesParClasse] Date range:', { dateDebut, dateFin });
 
+    // Filtrer via JOIN avec élèves pour isoler par organisation
     const { data, error } = await supabase
       .from('presences')
       .select(`
         statut,
-        classe:classes(nom)
+        classe:classes(nom),
+        eleve:eleves!inner(organisation_id)
       `)
       .eq('statut', 'absent')
       .gte('date', dateDebut)
-      .lte('date', dateFin);
+      .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId);
 
     console.log('📊 [getAbsencesParClasse] Query result:', { rowCount: data?.length, error });
 
@@ -294,24 +293,17 @@ export async function getRepartitionFormules(): Promise<ActionResult<Repartition
   console.log('📊 [getRepartitionFormules] START');
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier l'utilisateur actuel
-    const { data: { user } } = await supabase.auth.getUser();
-    console.log('👤 [getRepartitionFormules] User ID:', user?.id);
-
-    // Vérifier le compte
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('id, role, active_role, organisation_id')
-      .eq('user_id', user?.id)
-      .single();
-    console.log('🔐 [getRepartitionFormules] Account:', account);
-    console.log('❌ [getRepartitionFormules] Account Error:', accountError);
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const { data, error } = await supabase
       .from('eleves')
       .select('formule_inscription')
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
 
     console.log('📊 [getRepartitionFormules] Query result:', { rowCount: data?.length, error });
 
@@ -352,21 +344,28 @@ export async function getRepartitionFormules(): Promise<ActionResult<Repartition
 export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
     const alertes: Alerte[] = [];
     const dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = format(new Date(), 'yyyy-MM-dd');
 
-    // 1. Absences répétées (> 3 absences ce mois)
+    // 1. Absences répétées (> 3 absences ce mois) - filtré par organisation
     const { data: absencesData } = await supabase
       .from('presences')
       .select(`
         eleve_id,
-        eleve:eleves(nom, prenom)
+        eleve:eleves!inner(nom, prenom, organisation_id)
       `)
       .eq('statut', 'absent')
       .eq('justifie', false)
       .gte('date', dateDebut)
-      .lte('date', dateFin);
+      .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId);
 
     // Grouper par élève
     const absencesParEleve: Record<string, { count: number; nom: string; prenom: string }> = {};
@@ -398,10 +397,11 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
       }
     });
 
-    // 2. Inscriptions en attente
+    // 2. Inscriptions en attente (filtré par organisation)
     const { data: inscriptionsData, count: inscriptionsCount } = await supabase
       .from('inscriptions')
       .select('id, nom, prenom, created_at', { count: 'exact' })
+      .eq('organisation_id', organisationId)
       .in('statut', ['en_attente', 'contacte']);
 
     if (inscriptionsCount && inscriptionsCount > 0) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -14,16 +15,22 @@ export type ActionResult<T = unknown> = {
 type Professeur = Tables<'professeurs'>;
 
 /**
- * Récupérer tous les professeurs actifs
+ * Récupérer tous les professeurs actifs (filtrés par organisation)
  */
 export async function getProfesseurs(): Promise<ActionResult<Professeur[]>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const { data, error } = await supabase
       .from('professeurs')
       .select('*')
       .eq('actif', true)
+      .eq('organisation_id', organisationId)
       .order('nom', { ascending: true })
       .order('prenom', { ascending: true });
 
@@ -41,16 +48,22 @@ export async function getProfesseurs(): Promise<ActionResult<Professeur[]>> {
 }
 
 /**
- * Récupérer un professeur par ID
+ * Récupérer un professeur par ID (vérifie l'organisation)
  */
 export async function getProfesseurById(id: string): Promise<ActionResult<Professeur>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const { data, error } = await supabase
       .from('professeurs')
       .select('*')
       .eq('id', id)
+      .eq('organisation_id', organisationId)
       .single();
 
     if (error) {
@@ -71,7 +84,7 @@ export async function getProfesseurById(id: string): Promise<ActionResult<Profes
 }
 
 /**
- * Créer un nouveau professeur
+ * Créer un nouveau professeur (dans l'organisation de l'admin)
  */
 export async function createProfesseur(formData: {
   nom: string;
@@ -81,16 +94,22 @@ export async function createProfesseur(formData: {
 }): Promise<ActionResult<Professeur>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier si l'email existe déjà
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Vérifier si l'email existe déjà DANS CETTE ORGANISATION
     const { data: existing } = await supabase
       .from('professeurs')
       .select('id')
       .eq('email', formData.email)
-      .single();
+      .eq('organisation_id', organisationId)
+      .maybeSingle();
 
     if (existing) {
-      return { success: false, error: 'Un professeur avec cet email existe déjà' };
+      return { success: false, error: 'Un professeur avec cet email existe déjà dans votre organisation' };
     }
 
     // Préparer les données pour l'insertion
@@ -99,6 +118,7 @@ export async function createProfesseur(formData: {
       prenom: formData.prenom,
       email: formData.email,
       telephone: formData.telephone || null,
+      organisation_id: organisationId,
       actif: true,
     };
 
@@ -128,7 +148,7 @@ export async function createProfesseur(formData: {
 }
 
 /**
- * Mettre à jour un professeur existant
+ * Mettre à jour un professeur existant (vérifie l'organisation)
  */
 export async function updateProfesseur(
   id: string,
@@ -141,17 +161,23 @@ export async function updateProfesseur(
 ): Promise<ActionResult<Professeur>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier si l'email existe déjà pour un autre professeur
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Vérifier si l'email existe déjà pour un autre professeur DANS CETTE ORGANISATION
     const { data: existing } = await supabase
       .from('professeurs')
       .select('id')
       .eq('email', formData.email)
+      .eq('organisation_id', organisationId)
       .neq('id', id)
-      .single();
+      .maybeSingle();
 
     if (existing) {
-      return { success: false, error: 'Un autre professeur avec cet email existe déjà' };
+      return { success: false, error: 'Un autre professeur avec cet email existe déjà dans votre organisation' };
     }
 
     // Préparer les données pour la mise à jour
@@ -167,6 +193,7 @@ export async function updateProfesseur(
       .from('professeurs') as any)
       .update(updateData)
       .eq('id', id)
+      .eq('organisation_id', organisationId)
       .select()
       .single();
 
@@ -211,11 +238,18 @@ export async function deleteProfesseur(id: string): Promise<ActionResult> {
       };
     }
 
-    // Désactivation logique
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Désactivation logique (vérifie l'organisation)
     const { error } = await (supabase
       .from('professeurs') as any)
       .update({ actif: false, updated_at: new Date().toISOString() })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('organisation_id', organisationId);
 
     if (error) {
       return { success: false, error: error.message };
@@ -284,24 +318,32 @@ export async function getStatistiquesProfesseurs(): Promise<ActionResult<{
 }>> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Total professeurs
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Total professeurs (filtré par organisation)
     const { count: total } = await supabase
       .from('professeurs')
-      .select('id', { count: 'exact', head: true });
+      .select('id', { count: 'exact', head: true })
+      .eq('organisation_id', organisationId);
 
-    // Professeurs actifs
+    // Professeurs actifs (filtré par organisation)
     const { count: actifs } = await supabase
       .from('professeurs')
       .select('id', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
 
-    // Professeurs avec affectations actives
+    // Professeurs avec affectations actives (filtrés via JOIN avec professeurs)
     const { data: affectations } = await supabase
       .from('affectations_profs_classes')
-      .select('professeur_id')
+      .select('professeur_id, professeur:professeurs!inner(organisation_id)')
       .eq('actif', true)
-      .is('date_fin', null);
+      .is('date_fin', null)
+      .eq('professeur.organisation_id', organisationId);
 
     const avecClasses = new Set(affectations?.map((a: any) => a.professeur_id) || []).size;
 
@@ -332,12 +374,18 @@ export async function ajouterAffectationProfesseur(
 ): Promise<ActionResult> {
   try {
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Vérifier si le professeur existe et est actif
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Vérifier si le professeur existe et est actif (vérifie l'organisation)
     const { data: professeur } = await supabase
       .from('professeurs')
       .select('id, actif')
       .eq('id', professeurId)
+      .eq('organisation_id', organisationId)
       .single();
 
     const profData = professeur as any;
@@ -349,11 +397,12 @@ export async function ajouterAffectationProfesseur(
       return { success: false, error: 'Le professeur doit être actif pour recevoir une affectation' };
     }
 
-    // Vérifier si la classe existe et est active
+    // Vérifier si la classe existe et est active (vérifie l'organisation)
     const { data: classe } = await supabase
       .from('classes')
       .select('id, actif, nom')
       .eq('id', classeId)
+      .eq('organisation_id', organisationId)
       .single();
 
     const classeData = classe as any;
@@ -388,6 +437,7 @@ export async function ajouterAffectationProfesseur(
       classe_id: classeId,
       date_debut: dateDebut || new Date().toISOString().split('T')[0],
       actif: true,
+      organisation_id: organisationId,
     };
 
     const { error } = await (supabase

@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -115,12 +116,14 @@ export async function marquerPresence(
       if (error) throw error;
     } else {
       // Créer
+      const organisationId = await getCurrentUserOrganisationId();
       const { error } = await (supabase.from('presences') as any).insert({
         eleve_id: eleveId,
         classe_id: classeId,
         date: datePresence,
         statut,
         justifie: false,
+        organisation_id: organisationId || undefined,
       });
 
       if (error) throw error;

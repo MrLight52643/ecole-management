@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -277,6 +278,9 @@ export async function creerDeduction(data: {
 
     const profAccount = profAccountData as { professeur_id: string | null } | null
 
+    // Récupérer l'organisation
+    const organisationId = await getCurrentUserOrganisationId();
+
     // Créer la déduction
     const { error } = await (supabase.from('deductions_points') as any).insert({
       eleve_id: data.eleveId,
@@ -287,6 +291,7 @@ export async function creerDeduction(data: {
       points_deduits: data.pointsDeduits,
       remarque: data.remarque || null,
       date_deduction: new Date().toISOString().split('T')[0],
+      organisation_id: organisationId || undefined,
     });
 
     if (error) throw error;

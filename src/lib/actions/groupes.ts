@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -57,7 +58,7 @@ export type GroupeDetailAvecEleves = GroupeAvecDetails & {
 // =====================================================
 
 /**
- * Récupère tous les groupes (classes) avec leurs statistiques
+ * Récupère tous les groupes (classes) avec leurs statistiques (filtrés par organisation)
  * Accessible uniquement par les admins
  */
 export async function getTousLesGroupes(filters?: {
@@ -71,8 +72,13 @@ export async function getTousLesGroupes(filters?: {
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Récupérer les classes avec le compte d'élèves
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Récupérer les classes avec le compte d'élèves (filtrées par organisation)
     let query = supabase
       .from('classes')
       .select(`
@@ -88,6 +94,7 @@ export async function getTousLesGroupes(filters?: {
         created_at,
         eleves:eleves(count)
       `)
+      .eq('organisation_id', organisationId)
       .order('nom', { ascending: true });
 
     // Appliquer les filtres
@@ -106,29 +113,30 @@ export async function getTousLesGroupes(filters?: {
     // Pour chaque classe, récupérer le professeur affecté et compter les élèves actifs
     const groupesAvecDetails: GroupeAvecDetails[] = await Promise.all(
       (classes || []).map(async (classe: any) => {
-        // Récupérer le professeur affecté actif
+        // Récupérer le professeur affecté actif (filtré par organisation)
         const { data: affectation, error: affectationError } = await supabase
           .from('affectations_profs_classes')
           .select(`
-            professeur:professeurs!professeur_id (
+            professeur:professeurs!professeur_id!inner (
               id,
               nom,
-              prenom
+              prenom,
+              organisation_id
             )
           `)
           .eq('classe_id', classe.id)
           .eq('actif', true)
           .is('date_fin', null)
+          .eq('professeur.organisation_id', organisationId)
           .maybeSingle();
 
-        console.log('[getTousLesGroupes] Affectation pour classe', classe.id, ':', { affectation, error: affectationError });
-
-        // Compter les élèves actifs
+        // Compter les élèves actifs (filtré par organisation)
         const { count: elevesActifs } = await supabase
           .from('eleves')
           .select('*', { count: 'exact', head: true })
           .eq('classe_id', classe.id)
-          .eq('actif', true);
+          .eq('actif', true)
+          .eq('organisation_id', organisationId);
 
         return {
           id: classe.id,
@@ -173,12 +181,18 @@ export async function getGroupeAvecEleves(
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Récupérer la classe
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Récupérer la classe (vérifie l'organisation)
     const { data: classe, error: classeError } = await supabase
       .from('classes')
       .select('*')
       .eq('id', groupeId)
+      .eq('organisation_id', organisationId)
       .single();
 
     if (classeError) throw classeError;
@@ -266,6 +280,11 @@ export async function creerGroupe(data: {
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     const { data: newGroupe, error } = await supabase
       .from('classes')
@@ -280,6 +299,7 @@ export async function creerGroupe(data: {
         jours_semaine: data.jours_semaine || null,
         horaires_par_jour: data.horaires_par_jour || null,
         actif: data.actif !== undefined ? data.actif : true,
+        organisation_id: organisationId,
       }])
       .select()
       .single();
@@ -328,6 +348,11 @@ export async function modifierGroupe(
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     // Séparer professeur_id des autres données
     const { professeur_id, ...classeData } = data;
@@ -337,6 +362,7 @@ export async function modifierGroupe(
       // @ts-expect-error - Types générés Supabase incomplets
       .update(classeData)
       .eq('id', groupeId)
+      .eq('organisation_id', organisationId)
       .select()
       .single();
 
@@ -391,6 +417,11 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
 
     // Désaffecter tous les élèves de ce groupe (classe_id = null)
     const { error: elevesError } = await supabase
@@ -401,12 +432,13 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
 
     if (elevesError) throw elevesError;
 
-    // Désactivation logique du groupe
+    // Désactivation logique du groupe (vérifie l'organisation)
     const { error } = await supabase
       .from('classes')
       // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: false })
-      .eq('id', groupeId);
+      .eq('id', groupeId)
+      .eq('organisation_id', organisationId);
 
     if (error) throw error;
 
@@ -438,29 +470,38 @@ export async function getStatsGroupes(): Promise<ActionResult<{
     }
 
     const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Compter tous les groupes
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Compter tous les groupes (filtré par organisation)
     const { count: totalGroupes } = await supabase
       .from('classes')
-      .select('*', { count: 'exact', head: true });
+      .select('*', { count: 'exact', head: true })
+      .eq('organisation_id', organisationId);
 
-    // Compter les groupes actifs
+    // Compter les groupes actifs (filtré par organisation)
     const { count: groupesActifs } = await supabase
       .from('classes')
       .select('*', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
 
-    // Compter tous les élèves actifs
+    // Compter tous les élèves actifs (filtré par organisation)
     const { count: totalEleves } = await supabase
       .from('eleves')
       .select('*', { count: 'exact', head: true })
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
 
-    // Calculer la capacité totale
+    // Calculer la capacité totale (filtré par organisation)
     const { data: classes } = await supabase
       .from('classes')
       .select('capacite_max')
-      .eq('actif', true);
+      .eq('actif', true)
+      .eq('organisation_id', organisationId);
 
     const capaciteTotale = (classes || []).reduce(
       (sum, c: any) => sum + (c.capacite_max || 0),

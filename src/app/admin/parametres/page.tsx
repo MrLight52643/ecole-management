@@ -1,6 +1,7 @@
 import { getAllParametres } from '@/lib/actions/parametres-systeme';
 import { getAllAccounts } from '@/lib/actions/admin-system';
 import { InscriptionsToggle } from './inscriptions-toggle';
+import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import { Settings, Users, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -152,6 +153,9 @@ export default async function ParametresPage() {
           </div>
         </div>
       </div>
+
+      {/* Section Changement de mot de passe */}
+      <ChangePasswordForm />
     </div>
   );
 }
