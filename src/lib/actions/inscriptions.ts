@@ -133,6 +133,7 @@ export async function createInscription(
       ...formData,
       statut: 'en_attente',
       organisation_id: organisationId || undefined,
+      type_inscrit: 'enfant', // Marquer comme inscription enfant
     };
 
     const { data, error } = await supabase
@@ -559,3 +560,134 @@ export async function refuserInscription(
   }
 }
 
+/**
+ * Crée une nouvelle inscription adulte (formulaire public)
+ * Adapté pour les adultes sans les champs tuteur/famille
+ */
+export async function createInscriptionAdulte(
+  formData: {
+    nom: string;
+    prenom: string;
+    date_naissance: string;
+    lieu_naissance: string | null;
+    sexe: 'M' | 'F';
+    telephone_principal: string;
+    email: string;
+    adresse: string;
+    code_postal: string | null;
+    ville: string | null;
+    situation_personnelle: string | null;
+    handicap: string | null;
+    allergies: string | null;
+    autorisation_photo: boolean;
+    besoin_prise_en_charge: boolean;
+    accepte_prise_en_charge: boolean;
+    formule_inscription: string;
+    photo_url: string | null;
+  }
+): Promise<ActionResult<Inscription>> {
+  try {
+    const supabase = await createClient();
+
+    // Déterminer l'organisation selon la formule
+    let organisationId: string | null = null;
+
+    const { data: organisations } = await supabase
+      .from('organisations')
+      .select('id, nom');
+
+    if (organisations && organisations.length > 0) {
+      const formule = formData.formule_inscription?.toLowerCase() || '';
+
+      if (formule.includes('arabe')) {
+        const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
+        organisationId = orgArabe?.id || null;
+      } else {
+        const orgQoran = organisations.find(o =>
+          o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
+        );
+        organisationId = orgQoran?.id || null;
+      }
+    }
+
+    // Mapper les champs adulte vers les champs BDD
+    const dataToInsert: InscriptionInsert = {
+      // Identité
+      nom: formData.nom,
+      prenom: formData.prenom,
+      date_naissance: formData.date_naissance,
+      lieu_naissance: formData.lieu_naissance,
+      sexe: formData.sexe,
+
+      // Coordonnées (mappées vers champs tuteur)
+      telephone_tuteur: formData.telephone_principal,
+      email_tuteur: formData.email,
+      adresse: formData.adresse,
+      code_postal: formData.code_postal,
+      ville: formData.ville,
+
+      // Situation personnelle (mappée vers situation_parents)
+      situation_parents: formData.situation_personnelle,
+
+      // Champs tuteur/famille = NULL pour adultes
+      nom_tuteur: formData.nom, // Même nom que l'adulte pour cohérence
+      prenom_tuteur: formData.prenom, // Même prénom
+      telephone_maman: formData.telephone_principal, // Même tél pour cohérence
+      telephone_tuteur_2: null,
+      nombre_freres_soeurs: 0,
+      autorisation_sortie: false, // N/A pour adultes
+
+      // Informations spécifiques
+      handicap: formData.handicap,
+      allergies: formData.allergies,
+      autorisation_photo: formData.autorisation_photo,
+      besoin_prise_en_charge: formData.besoin_prise_en_charge,
+      accepte_prise_en_charge: formData.accepte_prise_en_charge,
+
+      // Formule et photo
+      formule_inscription: formData.formule_inscription,
+      photo_url: formData.photo_url,
+
+      // Métadonnées
+      statut: 'en_attente',
+      organisation_id: organisationId || undefined,
+      type_inscrit: 'adulte', // ← IMPORTANT : Marquer comme inscription adulte
+    };
+
+    const { data, error } = await supabase
+      .from('inscriptions')
+      .insert(dataToInsert)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Envoyer email de confirmation (avec le nom/prénom de l'adulte lui-même)
+    if (formData.email) {
+      try {
+        await sendEmail({
+          to: formData.email,
+          subject: 'Confirmation de réception de votre inscription',
+          html: confirmationInscriptionTemplate({
+            parentName: `${formData.prenom} ${formData.nom}`,
+            studentName: `${formData.prenom} ${formData.nom}`, // Même personne
+            formule: formData.formule_inscription || 'Non spécifiée',
+          }),
+        });
+        console.log('✅ Email de confirmation envoyé (adulte)');
+      } catch (emailError) {
+        console.error('❌ Erreur envoi email confirmation:', emailError);
+      }
+    }
+
+    revalidatePath('/admin/inscriptions');
+
+    return { success: true, data };
+  } catch (error) {
+    console.error('Erreur createInscriptionAdulte:', error);
+    return {
+      success: false,
+      error: "Erreur lors de l'enregistrement de l'inscription adulte",
+    };
+  }
+}

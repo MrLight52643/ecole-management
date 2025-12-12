@@ -1,18 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
-
-// Service role client pour admin operations
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-)
+import { createAdminClient } from '@/lib/supabase/admin'
+import { generateSecurePassword } from '@/lib/utils/password'
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,24 +17,40 @@ export async function POST(request: NextRequest) {
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
-      .select('role')
+      .select('role, roles, active_role')
       .eq('user_id', user.id)
       .single()
 
-    const currentAccount = accountData as { role: string } | null;
+    const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
 
-    if (currentAccount?.role !== 'admin') {
+    const isAdmin =
+      currentAccount?.role === 'admin' ||
+      currentAccount?.roles?.includes('admin') ||
+      currentAccount?.active_role === 'admin';
+
+    if (!isAdmin) {
       return NextResponse.json(
-        { success: false, error: 'Accès réservé aux admin' },
+        { success: false, error: 'Accès réservé aux administrateurs' },
         { status: 403 }
       )
     }
 
     // Récupérer les données du body
     const body = await request.json()
-    const { userId, newPassword } = body
+    const { userId } = body
 
-    // Réinitialiser le mot de passe avec le service role
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, error: 'userId requis' },
+        { status: 400 }
+      )
+    }
+
+    // Générer un nouveau mot de passe aléatoire sécurisé
+    const newPassword = generateSecurePassword()
+
+    // Réinitialiser le mot de passe avec le client admin
+    const supabaseAdmin = createAdminClient()
     const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
       password: newPassword,
     })
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })
     }
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({ success: true, newPassword })
   } catch (error: any) {
     console.error('[reset-password] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })

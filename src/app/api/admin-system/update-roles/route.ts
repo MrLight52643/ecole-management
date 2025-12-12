@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import type { UserRole } from '@/lib/utils/role-utils';
+import { syncRoleEntities } from '@/lib/helpers/role-sync';
 
 export async function POST(request: Request) {
   try {
@@ -10,10 +11,19 @@ export async function POST(request: Request) {
 
     const { accountId, roles } = body;
 
-    if (!accountId || !Array.isArray(roles) || roles.length === 0) {
+    if (!accountId || !Array.isArray(roles)) {
       console.error('❌ [UPDATE-ROLES] Validation failed:', { accountId, roles, isArray: Array.isArray(roles) });
       return NextResponse.json(
-        { success: false, error: 'accountId et roles (array non-vide) requis' },
+        { success: false, error: 'accountId et roles (array) requis' },
+        { status: 400 }
+      );
+    }
+
+    // PROTECTION CRITIQUE : ne jamais permettre un tableau vide (sauf suppression volontaire)
+    if (roles.length === 0) {
+      console.error('⚠️ [UPDATE-ROLES] Tentative de suppression complète du compte détectée');
+      return NextResponse.json(
+        { success: false, error: 'Impossible de supprimer tous les rôles. Utilisez la fonction de suppression de compte.' },
         { status: 400 }
       );
     }
@@ -67,14 +77,20 @@ export async function POST(request: Request) {
 
     console.log('✅ [UPDATE-ROLES] User is admin');
 
-    // Récupérer le compte cible pour vérifier l'active_role actuel
-    const { data: targetAccount } = await supabase
+    // Récupérer le compte cible pour vérifier l'active_role actuel, l'organisation ET les rôles actuels
+    const { data: targetAccount, error: targetError } = await supabase
       .from('professeur_accounts')
-      .select('active_role')
+      .select('active_role, organisation_id, user_id, roles')
       .eq('id', accountId)
       .single();
 
-    const targetAccountData = targetAccount as { active_role?: string | null } | null;
+    console.log('🔧 [UPDATE-ROLES] Target account:', targetAccount, 'error:', targetError);
+
+    const targetAccountData = targetAccount as { active_role?: string | null; organisation_id?: string | null; user_id?: string | null; roles?: string[] | null } | null;
+
+    // Sauvegarder les anciens rôles AVANT mise à jour
+    const oldRoles = (targetAccountData?.roles || []) as UserRole[];
+    console.log('🔧 [UPDATE-ROLES] Old roles before update:', oldRoles);
 
     // Déterminer le active_role:
     // - Si l'active_role actuel est dans les nouveaux rôles, le garder
@@ -106,8 +122,23 @@ export async function POST(request: Request) {
       );
     }
 
+    // Synchroniser les entités liées (professeurs, parent_eleves)
+    console.log('🔧 [UPDATE-ROLES] Syncing role entities with old roles:', oldRoles, 'new roles:', roles);
+    const syncResult = await syncRoleEntities(accountId, roles, targetAccountData?.organisation_id || account!.organisation_id!, oldRoles);
+
+    if (!syncResult.success) {
+      console.error('⚠️ [UPDATE-ROLES] Sync warning:', syncResult.error);
+      // Ne pas bloquer - continuer même si la sync échoue
+    } else {
+      console.log('✅ [UPDATE-ROLES] Entities synced successfully', syncResult.actions);
+    }
+
     console.log('✅ [UPDATE-ROLES] SUCCESS');
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({
+      success: true,
+      data,
+      syncActions: syncResult.actions
+    });
   } catch (error: any) {
     console.error('[update-roles] Erreur:', error);
     return NextResponse.json(

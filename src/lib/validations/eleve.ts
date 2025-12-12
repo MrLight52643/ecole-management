@@ -71,8 +71,24 @@ export const eleveSchema = z.object({
 
   besoin_prise_en_charge: z.boolean(),
 
+  accepte_prise_en_charge: z.boolean(),
+
+  accepte_reglement: z.boolean().refine((val) => val === true, {
+    message: 'Vous devez accepter le règlement intérieur',
+  }),
+
+  // Photo élève
+  photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')),
+
   // Formule inscription
-  formule_inscription: z.enum(['Coran Homme', 'Coran Femme', 'Coran Enfant', 'Arabe'], { message: 'Veuillez sélectionner une formule' }),
+  formule_inscription: z.enum([
+    'Coran Homme',
+    'Coran Enfant',
+    'Coran Femme Semaine',
+    'Coran Femme Weekend',
+    'Arabe Enfant',
+    'Arabe Adulte'
+  ], { message: 'Veuillez sélectionner une formule' }),
 
   // Affectation classe
   classe_id: z.string().uuid('ID de classe invalide').nullable(),
@@ -105,6 +121,8 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   autorisation_sortie: false,
   autorisation_photo: false,
   besoin_prise_en_charge: false,
+  accepte_prise_en_charge: false,
+  accepte_reglement: false,
   actif: true,
   classe_id: null,
   lieu_naissance: null,
@@ -115,4 +133,5 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   situation_parents: null,
   handicap: null,
   allergies: null,
+  photo_url: null,
 };

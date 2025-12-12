@@ -33,7 +33,7 @@ interface NavItem {
   icon: React.ElementType;
 }
 
-export function AdminSidebar({ user }: { user: User }) {
+export function AdminSidebar({ user, organisationType }: { user: User; organisationType: 'coran' | 'arabe' | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -50,12 +50,15 @@ export function AdminSidebar({ user }: { user: User }) {
     });
   };
 
+  // Déterminer le label pour les groupes/classes selon l'organisation
+  const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
+
   const navItems: NavItem[] = [
     { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/admin/eleves', label: 'Élèves', icon: Users },
     { href: '/admin/professeurs', label: 'Professeurs', icon: GraduationCap },
     { href: '/admin/parents', label: 'Parents', icon: UsersRound },
-    { href: '/admin/groupes', label: 'Groupes', icon: UserCheck },
+    { href: '/admin/groupes', label: groupesLabel, icon: UserCheck },
     { href: '/admin/presences', label: 'Présences', icon: ClipboardCheck },
     { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
     { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
@@ -81,7 +84,7 @@ export function AdminSidebar({ user }: { user: User }) {
         {!isCollapsed && (
           <Link href="/admin/dashboard" className="flex items-center space-x-2">
             <span className="text-2xl">🕌</span>
-            <h1 className="text-lg font-bold text-gray-900">École Coranique</h1>
+            <h1 className="text-lg font-bold text-gray-900">Mosquée Omar</h1>
           </Link>
         )}
         {isCollapsed && (

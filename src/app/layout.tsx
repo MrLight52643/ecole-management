@@ -6,7 +6,7 @@ import { ToastProvider } from "@/components/toast-provider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Gestion École Coranique",
+  title: "Mosquée Omar",
   description: "Application de gestion scolaire complète",
   icons: {
     icon: '/favicon.png',

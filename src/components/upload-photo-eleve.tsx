@@ -7,6 +7,7 @@ import { Camera, X, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import Image from 'next/image';
+import { getProxiedImageUrl } from '@/lib/utils/image';
 
 type Props = {
   onPhotoUploaded: (url: string) => void;
@@ -91,14 +92,14 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
   return (
     <div className="space-y-3">
       <Label htmlFor="photo-upload" className="text-sm font-medium">
-        Photo de l'élève (optionnel)
+        Photo de l'élève (Obligatoire)
       </Label>
 
       {photoUrl ? (
         <div className="relative inline-block">
           <div className="relative h-40 w-40 overflow-hidden rounded-lg border-2 border-gray-200">
             <Image
-              src={photoUrl}
+              src={getProxiedImageUrl(photoUrl)}
               alt="Photo de l'élève"
               fill
               className="object-cover"

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { AdminSidebar } from './admin-sidebar';
 
 export default async function AdminLayout({
@@ -27,11 +28,14 @@ export default async function AdminLayout({
   await requireRole(['admin']);
   console.log(`⏱️  [ADMIN LAYOUT] requireRole took ${Date.now() - roleStart}ms`);
 
+  // Récupérer le type d'organisation
+  const organisationType = await getCurrentUserOrganisationType();
+
   console.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
     <div className="flex h-screen bg-gray-50">
-      <AdminSidebar user={user} />
+      <AdminSidebar user={user} organisationType={organisationType} />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto py-6 px-4 max-w-7xl">
           {children}

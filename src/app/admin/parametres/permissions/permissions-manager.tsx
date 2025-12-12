@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
-import { Shield, User, Loader2 } from 'lucide-react'
+import { Shield, User, Loader2, Eye } from 'lucide-react'
 import type { UserRole } from '@/lib/utils/role-utils'
+import AccountDetailsDialog from './account-details-dialog'
 
 interface PermissionsManagerProps {
   accounts: AccountWithDetails[]
@@ -25,6 +26,8 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
   const [accounts, setAccounts] = useState(initialAccounts)
   const [editingAccount, setEditingAccount] = useState<string | null>(null)
   const [selectedRoles, setSelectedRoles] = useState<Record<string, UserRole[]>>({})
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false)
+  const [selectedAccount, setSelectedAccount] = useState<AccountWithDetails | null>(null)
 
   const toggleRole = (accountId: string, role: UserRole) => {
     setSelectedRoles((prev) => {
@@ -69,14 +72,54 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
       console.log('🔧 [PERMISSIONS] Response data:', result);
 
       if (result.success) {
-        toast.success('Rôles modifiés avec succès');
-        setAccounts(
-          accounts.map((acc) =>
-            acc.id === accountId
-              ? { ...acc, role: roles[0], roles: roles as any }
-              : acc
-          )
-        );
+        // Construire le message de notification selon les actions
+        const actions = result.syncActions;
+        let message = 'Rôles modifiés avec succès';
+
+        if (actions) {
+          const messages = [];
+
+          if (actions.accountDeleted) {
+            message = '⚠️ Compte supprimé complètement (aucun rôle restant)';
+          } else {
+            if (actions.added && actions.added.length > 0) {
+              messages.push(`✅ Rôle(s) ajouté(s): ${actions.added.join(', ')}`);
+            }
+            if (actions.removed && actions.removed.length > 0) {
+              messages.push(`❌ Rôle(s) retiré(s): ${actions.removed.join(', ')}`);
+            }
+            if (actions.professeurCreated) {
+              messages.push('👨‍🏫 Compte professeur créé');
+            }
+            if (actions.professeurDeactivated) {
+              messages.push('👨‍🏫 Compte professeur désactivé');
+            }
+            if (actions.parentLinksDeactivated) {
+              messages.push('👨‍👩‍👧 Liens parent-élèves désactivés');
+            }
+
+            if (messages.length > 0) {
+              message = messages.join(' • ');
+            }
+          }
+        }
+
+        toast.success(message, { duration: 5000 });
+
+        if (actions?.accountDeleted) {
+          // Supprimer le compte de la liste
+          setAccounts(accounts.filter((acc) => acc.id !== accountId));
+        } else {
+          // Mettre à jour le compte
+          setAccounts(
+            accounts.map((acc) =>
+              acc.id === accountId
+                ? { ...acc, role: roles[0], roles: roles as any }
+                : acc
+            )
+          );
+        }
+
         setSelectedRoles((prev) => {
           const newState = { ...prev };
           delete newState[accountId];
@@ -162,15 +205,30 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
                   <Label className="text-sm font-medium text-gray-700">
                     Rôles du compte
                   </Label>
-                  {!isEditing && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedRoles({ ...selectedRoles, [account.id]: accountRoles })}
-                    >
-                      Modifier
-                    </Button>
-                  )}
+                  <div className="flex gap-2">
+                    {!isEditing && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedAccount(account);
+                            setDetailsDialogOpen(true);
+                          }}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          Voir détails
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSelectedRoles({ ...selectedRoles, [account.id]: accountRoles })}
+                        >
+                          Modifier
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {!isEditing ? (
@@ -249,6 +307,15 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
           </Card>
         );
       })}
+
+      <AccountDetailsDialog
+        open={detailsDialogOpen}
+        onClose={() => {
+          setDetailsDialogOpen(false);
+          setSelectedAccount(null);
+        }}
+        account={selectedAccount}
+      />
     </div>
   )
 }

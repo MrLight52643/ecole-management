@@ -1,112 +1,168 @@
-# Application de Gestion École Coranique
+# 🕌 Mosquée Omar - Gestion École Coranique
 
-Application web complète de gestion scolaire pour établissement d'enseignement coranique.
+Application web de gestion multi-organisations pour établissements d'enseignement coranique.
 
-## 🎯 Fonctionnalités Principales
+## ⚡ Installation Rapide
 
-### Phase 1 - MVP Admin ✅
-- ✅ Gestion complète des élèves (CRUD avec édition inline)
-- ✅ Gestion des classes et groupes (9 groupes)
-- ✅ Gestion des professeurs et affectations
-- ✅ Dashboard statistiques temps réel
-- ✅ Suivi présences/absences/retards
-- ✅ Formulaire inscription en ligne
-- ✅ Système d'archivage élèves (actif/inactif)
-- ✅ Contrôle ouverture/fermeture des inscriptions
-- ✅ Page dédiée archives avec recherche et désarchivage
-
-### Phase 2 - Interface Professeur ✅
-- ✅ Appel rapide en classe
-- ✅ Système de points comportementaux avec barème
-- ✅ Déductions de points et punitions automatiques
-- ✅ Suivi des heures de cours
-- ✅ Gestion des présences par classe
-
-### Phase 3 - Interface Parent ✅
-- ✅ Fiche de suivi enfant
-- ✅ Justification absences en ligne avec pièces jointes
-- ✅ Système de prises en charge financière
-- ✅ Validation des demandes par l'admin
-
-### Mises à jour récentes (Décembre 2024)
-- ✅ **Réinitialisation mensuelle automatique du comportement** : Les points de comportement se réinitialisent à 0 automatiquement chaque mois via trigger SQL
-- ✅ **Système d'archives simplifié** : Suppression du système de réinscription manuel, archivage/désarchivage simple par l'admin
-- ✅ **Contrôle des inscriptions** : Interface admin pour activer/désactiver les inscriptions avec visibilité conditionnelle du bouton sur la page d'accueil
-
-## 🛠️ Stack Technique
-
-- **Framework**: Next.js 14 (App Router)
-- **Langage**: TypeScript
-- **Styling**: TailwindCSS + ShadcN UI
-- **Base de données**: Supabase (PostgreSQL)
-- **Authentification**: Supabase Auth
-- **Intégrations**: WhatsApp Business API
-
-## 📦 Installation
-
-1. Cloner le repository
-2. Installer les dépendances:
 ```bash
 npm install
-```
-
-3. Configurer les variables d'environnement:
-```bash
-cp .env.local.example .env.local
-```
-
-4. Remplir les variables Supabase dans `.env.local`:
-- `NEXT_PUBLIC_SUPABASE_URL`: URL de votre projet Supabase
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Clé anonyme Supabase
-- `SUPABASE_SERVICE_ROLE_KEY`: Clé service role (pour opérations admin)
-
-## 🚀 Développement
-
-Lancer le serveur de développement:
-```bash
 npm run dev
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000) dans votre navigateur.
+Ouvrir [http://localhost:3004](http://localhost:3004)
 
-## 📁 Structure du Projet
+## 🔧 Configuration
+
+### Variables d'environnement (`.env.local`)
+
+```env
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=votre_cle_anon
+SUPABASE_SERVICE_ROLE_KEY=votre_cle_service_role
+
+# Application
+NEXT_PUBLIC_APP_URL=http://localhost:3004
+
+# Email (Resend)
+RESEND_API_KEY=re_votre_cle_api
+RESEND_FROM_EMAIL=onboarding@resend.dev
+RESEND_FROM_NAME=Mosquée-Omar
+```
+
+### Obtenir clé Resend
+1. Créer compte sur https://resend.com (gratuit 3000 emails/mois)
+2. Aller sur https://resend.com/api-keys
+3. Créer une clé API
+4. Copier dans `.env.local`
+
+## ✅ Fonctionnalités Complètes
+
+### 👨‍💼 Interface Admin
+- ✅ Gestion élèves (CRUD, édition inline, archives)
+- ✅ Gestion classes et professeurs
+- ✅ Dashboard statistiques temps réel
+- ✅ Suivi présences/absences/retards
+- ✅ Gestion inscriptions (validation, refus, RDV)
+- ✅ Système multi-organisations (isolation données)
+- ✅ Gestion comptes utilisateurs (multi-rôles)
+- ✅ Contrôle ouverture/fermeture inscriptions
+- ✅ Paramètres système
+
+### 👨‍🏫 Interface Professeur
+- ✅ Appel rapide en classe
+- ✅ Suivi présences élèves
+- ✅ Système points comportement (barème personnalisable)
+- ✅ Déductions points et punitions auto
+- ✅ Suivi récitations Coran (progression élève)
+- ✅ Gestion sessions cours (horaires, retards)
+
+### 👨‍👩‍👧 Interface Parent
+- ✅ Fiche suivi enfant (présences, comportement, récitations)
+- ✅ Justification absences en ligne (upload pièces jointes)
+- ✅ Demandes prises en charge financière
+- ✅ Changement mot de passe
+
+### 📧 Emails Automatiques (Resend)
+- ✅ Confirmation réception inscription (public)
+- ✅ Notification statut "contacté"
+- ✅ Rendez-vous fixé (avec date/heure)
+- ✅ Inscription refusée (avec raison)
+- ✅ Inscription validée + identifiants parent
+- ✅ Notification changement mot de passe
+
+### 🎯 Système Multi-Organisation
+- ✅ Isolation complète des données par organisation
+- ✅ Filière Arabe / Filière Qoran
+- ✅ Auto-affectation selon formule inscription
+- ✅ Comptes parents créés automatiquement
+- ✅ Mot de passe temporaire envoyé par email
+
+## 🛠️ Technologies
+
+- **Next.js 15** (App Router) + TypeScript
+- **Supabase** (PostgreSQL + Auth + Storage)
+- **TailwindCSS** + ShadcN UI
+- **React Hook Form** + Zod
+- **Resend** (emails transactionnels)
+
+## 📁 Structure
 
 ```
-ecole-management/
-├── src/
-│   ├── app/                 # Pages Next.js (App Router)
-│   ├── components/          # Composants React réutilisables
-│   │   └── ui/             # Composants UI (ShadcN)
-│   ├── lib/                # Utilitaires et helpers
-│   │   └── supabase/       # Configuration Supabase
-│   └── types/              # Types TypeScript
-├── public/                 # Fichiers statiques
-└── ...config files
+src/
+├── app/                    # Pages (routes Next.js)
+│   ├── admin/             # Interface administrateur
+│   ├── prof/              # Interface professeur
+│   ├── parent/            # Interface parent
+│   └── inscription/       # Formulaire public
+├── components/            # Composants réutilisables
+│   └── ui/               # Composants ShadcN
+├── lib/
+│   ├── actions/          # Server Actions
+│   ├── email/            # Templates et envoi emails
+│   ├── supabase/         # Config Supabase
+│   └── validations/      # Schémas Zod
+└── types/                # Types TypeScript générés
 ```
 
-## 🔒 Sécurité
+## 🚀 Scripts
 
-- Authentification sécurisée via Supabase Auth
-- Row Level Security (RLS) sur toutes les tables
-- Protection des routes via middleware
-- Validation des données côté serveur et client
-- Variables d'environnement pour les secrets
+```bash
+npm run dev      # Développement (port 3004)
+npm run build    # Build production
+npm start        # Serveur production
+npm run lint     # Vérification code
+```
 
-## 📝 Scripts Disponibles
+## 🔐 Sécurité
 
-- `npm run dev` - Démarre le serveur de développement
-- `npm run build` - Compile l'application pour production
-- `npm start` - Démarre le serveur de production
-- `npm run lint` - Vérifie le code avec ESLint
+- ✅ Authentification Supabase Auth
+- ✅ Row Level Security (RLS) sur toutes les tables
+- ✅ Middleware protection des routes
+- ✅ Validation serveur + client (Zod)
+- ✅ Isolation multi-organisation
 
-## 🎨 Customisation
+## 🗂️ Base de Données
 
-Le projet utilise TailwindCSS avec des variables CSS personnalisables dans `src/app/globals.css`.
+### Tables principales
+- `organisations` - Filières (Arabe/Qoran)
+- `eleves` - Élèves avec photo
+- `classes` - Classes et groupes
+- `professeurs` - Professeurs
+- `affectations_profs_classes` - Liens prof-classe
+- `presences` - Présences/absences/retards
+- `recitations_coran` - Suivi récitations
+- `deductions_points` - Comportement
+- `punitions` - Punitions automatiques
+- `inscriptions` - Demandes inscription
+- `parent_accounts` - Comptes parents
+- `parent_eleves` - Liens parent-enfant
+- `prises_en_charge` - Demandes aide financière
+- `justifications` - Justificatifs absence
 
-## 📞 Support
+### Triggers automatiques
+- Réinitialisation mensuelle comportement
+- Création automatique solde points élève
+- Génération punitions selon seuils
 
-Pour toute question ou problème, consultez la documentation du projet dans `/docs/brainstorming-session-results.md`.
+## 🎨 Personnalisation
+
+Couleurs et thème dans `src/app/globals.css`.
+
+## ⚠️ À Faire / Bugs Connus
+
+Aucun bug connu actuellement.
+
+## 📞 Comptes de Test
+
+**Admin Filière Arabe:**
+- Email: `admin@arabe.test`
+- MDP: Configurer lors du premier lancement
+
+**Admin Filière Qoran:**
+- Email: `admin@qoran.test`
+- MDP: Configurer lors du premier lancement
 
 ---
 
-Développé avec ❤️ pour la gestion moderne des établissements d'enseignement coranique
+💙 Développé pour Mosquée Omar

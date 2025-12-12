@@ -171,6 +171,7 @@ export type Database = {
       }
       deductions_points: {
         Row: {
+          annee_scolaire: string | null
           bareme_id: string | null
           classe_id: string
           created_at: string | null
@@ -185,6 +186,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          annee_scolaire?: string | null
           bareme_id?: string | null
           classe_id: string
           created_at?: string | null
@@ -199,6 +201,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          annee_scolaire?: string | null
           bareme_id?: string | null
           classe_id?: string
           created_at?: string | null
@@ -269,6 +272,8 @@ export type Database = {
           actif: boolean | null
           adresse: string
           allergies: string | null
+          annee_scolaire: string | null
+          archived: boolean | null
           autorisation_photo: boolean | null
           autorisation_sortie: boolean | null
           besoin_prise_en_charge: boolean
@@ -306,6 +311,8 @@ export type Database = {
           actif?: boolean | null
           adresse: string
           allergies?: string | null
+          annee_scolaire?: string | null
+          archived?: boolean | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
@@ -343,6 +350,8 @@ export type Database = {
           actif?: boolean | null
           adresse?: string
           allergies?: string | null
+          annee_scolaire?: string | null
+          archived?: boolean | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
@@ -454,6 +463,7 @@ export type Database = {
           telephone_maman: string
           telephone_tuteur: string
           telephone_tuteur_2: string | null
+          type_inscrit: string | null
           updated_at: string | null
           ville: string | null
         }
@@ -490,6 +500,7 @@ export type Database = {
           telephone_maman: string
           telephone_tuteur: string
           telephone_tuteur_2?: string | null
+          type_inscrit?: string | null
           updated_at?: string | null
           ville?: string | null
         }
@@ -526,6 +537,7 @@ export type Database = {
           telephone_maman?: string
           telephone_tuteur?: string
           telephone_tuteur_2?: string | null
+          type_inscrit?: string | null
           updated_at?: string | null
           ville?: string | null
         }
@@ -676,6 +688,7 @@ export type Database = {
           created_at: string | null
           description: string | null
           id: string
+          inscriptions_ouvertes: boolean | null
           nom: string
           updated_at: string | null
         }
@@ -683,6 +696,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          inscriptions_ouvertes?: boolean | null
           nom: string
           updated_at?: string | null
         }
@@ -690,6 +704,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          inscriptions_ouvertes?: boolean | null
           nom?: string
           updated_at?: string | null
         }
@@ -864,6 +879,7 @@ export type Database = {
       }
       presences: {
         Row: {
+          annee_scolaire: string | null
           classe_id: string
           created_at: string | null
           date: string
@@ -880,6 +896,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          annee_scolaire?: string | null
           classe_id: string
           created_at?: string | null
           date?: string
@@ -896,6 +913,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          annee_scolaire?: string | null
           classe_id?: string
           created_at?: string | null
           date?: string
@@ -1167,6 +1185,7 @@ export type Database = {
       }
       punitions: {
         Row: {
+          annee_scolaire: string | null
           created_at: string | null
           date_execution: string | null
           date_punition: string
@@ -1182,6 +1201,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          annee_scolaire?: string | null
           created_at?: string | null
           date_execution?: string | null
           date_punition?: string
@@ -1197,6 +1217,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          annee_scolaire?: string | null
           created_at?: string | null
           date_execution?: string | null
           date_punition?: string
@@ -1251,6 +1272,7 @@ export type Database = {
       }
       recitations_coran: {
         Row: {
+          annee_scolaire: string | null
           classe_id: string
           created_at: string | null
           date_recitation: string
@@ -1267,6 +1289,7 @@ export type Database = {
           verset_fin: number
         }
         Insert: {
+          annee_scolaire?: string | null
           classe_id: string
           created_at?: string | null
           date_recitation?: string
@@ -1283,6 +1306,7 @@ export type Database = {
           verset_fin: number
         }
         Update: {
+          annee_scolaire?: string | null
           classe_id?: string
           created_at?: string | null
           date_recitation?: string

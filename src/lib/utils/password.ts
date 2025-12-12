@@ -27,3 +27,8 @@ export function generateTemporaryPassword(): string {
     .sort(() => Math.random() - 0.5)
     .join('');
 }
+
+/**
+ * Alias pour compatibilité
+ */
+export const generateSecurePassword = generateTemporaryPassword;

@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import { createClient as createServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
+import { updateAccountEmail } from '@/lib/helpers/account-management';
 
 export async function POST(request: Request) {
   try {
-    const { userId, email } = await request.json();
+    const { userId, oldEmail, newEmail } = await request.json();
 
-    if (!userId || !email) {
+    if (!userId || !newEmail) {
       return NextResponse.json(
-        { success: false, error: 'userId et email requis' },
+        { success: false, error: 'userId et newEmail requis' },
         { status: 400 }
       );
     }
@@ -44,55 +44,37 @@ export async function POST(request: Request) {
       );
     }
 
-    // Utiliser service_role pour modifier l'email
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, error: 'SERVICE_ROLE_KEY manquante' },
-        { status: 500 }
-      );
+    // Récupérer l'ancien email si pas fourni
+    let emailToUpdate = oldEmail;
+    if (!emailToUpdate) {
+      const { data: userRoles } = await supabase
+        .from('user_roles')
+        .select('email')
+        .eq('user_id', userId)
+        .limit(1)
+        .single();
+
+      emailToUpdate = (userRoles as any)?.email;
     }
 
-    const adminClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
-      }
-    );
-
-    // Mettre à jour l'email dans auth.users
-    const { data, error } = await adminClient.auth.admin.updateUserById(userId, {
-      email,
-    });
-
-    if (error) {
+    if (!emailToUpdate) {
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: 'Impossible de trouver l\'ancien email' },
         { status: 400 }
       );
     }
 
-    // Mettre à jour l'email dans la table professeurs si existe
-    const { data: profAccount } = await supabase
-      .from('professeur_accounts')
-      .select('professeur_id')
-      .eq('user_id', userId)
-      .single();
+    // Utiliser la fonction centralisée pour mettre à jour l'email partout
+    const result = await updateAccountEmail(userId, emailToUpdate, newEmail);
 
-    const profData = profAccount as { professeur_id: string | null } | null;
-
-    if (profData?.professeur_id) {
-      await (supabase
-        .from('professeurs') as any)
-        .update({ email, updated_at: new Date().toISOString() })
-        .eq('id', profData.professeur_id);
+    if (!result.success) {
+      return NextResponse.json(
+        { success: false, error: result.error },
+        { status: 400 }
+      );
     }
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('[update-email] Erreur:', error);
     return NextResponse.json(

@@ -13,9 +13,12 @@ import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveStatutToggle } from './eleve-statut-toggle';
 import { EleveArchiveButton } from './eleve-archive-button';
+import { getProxiedImageUrl } from '@/lib/utils/image';
+import { ImageModal } from '@/components/image-modal';
 import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
+import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
 import ComportementSolde from './comportement-solde';
-import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User } from 'lucide-react';
+import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
@@ -89,20 +92,27 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           {/* Photo élève */}
-          <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
-            {eleve.photo_url ? (
-              <Image
-                src={eleve.photo_url}
-                alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
-                fill
-                className="object-cover"
-              />
-            ) : (
+          {eleve.photo_url ? (
+            <ImageModal
+              src={getProxiedImageUrl(eleve.photo_url)}
+              alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
+            >
+              <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200 hover:border-blue-500 transition-colors">
+                <Image
+                  src={getProxiedImageUrl(eleve.photo_url)}
+                  alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
+                  fill
+                  className="object-cover"
+                />
+              </div>
+            </ImageModal>
+          ) : (
+            <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
               <div className="flex h-full w-full items-center justify-center bg-gray-100">
                 <User className="h-12 w-12 text-gray-400" />
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="space-y-1">
             <div className="flex items-center gap-4">
@@ -185,11 +195,16 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
               </div>
             </div>
 
-            <div className="border-t pt-4">
+            <div className="border-t pt-4 space-y-3">
               <ElevePriseEnChargeToggle
                 eleveId={eleve.id}
                 besoinPriseEnCharge={eleve.besoin_prise_en_charge || false}
                 eleveNom={`${eleve.prenom} ${eleve.nom}`}
+              />
+
+              <EleveAutorisationSortieToggle
+                eleveId={eleve.id}
+                autorisationSortie={eleve.autorisation_sortie || false}
               />
             </div>
           </CardContent>
@@ -342,6 +357,34 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
 
       {/* Points de comportement */}
       <ComportementSolde eleveId={id} />
+
+      {/* Section Archivage */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Archive className="h-5 w-5" />
+            Archivage
+          </CardTitle>
+          <CardDescription>
+            Consultez les données archivées des années précédentes
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Cet élève possède des données archivées des années scolaires précédentes.
+              Vous pouvez consulter l'historique complet de ses présences, récitations,
+              et comportement année par année.
+            </p>
+            <Link href={`/admin/archives?eleve=${id}`}>
+              <Button variant="outline" className="w-full">
+                <Archive className="mr-2 h-4 w-4" />
+                Voir toutes les archives de cet élève
+              </Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

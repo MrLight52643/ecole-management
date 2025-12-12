@@ -50,20 +50,24 @@ export async function getParametreSysteme(cle: string): Promise<ActionResult<Par
 
 /**
  * Vérifier si les inscriptions sont actives (fonction publique)
+ * Vérifie si au moins une organisation a les inscriptions ouvertes
  */
 export async function isInscriptionsActives(): Promise<boolean> {
   try {
     const supabase = await createClient();
 
     const { data, error } = await supabase
-      .from('parametres_systeme')
-      .select('valeur')
-      .eq('cle', 'periode_inscription_active')
-      .single();
+      .from('organisations')
+      .select('inscriptions_ouvertes')
+      .eq('inscriptions_ouvertes', true)
+      .limit(1);
 
-    if (error || !data) return false;
+    if (error) {
+      console.error('Erreur vérification inscriptions actives:', error);
+      return false;
+    }
 
-    return (data as { valeur: string }).valeur === 'true';
+    return data && data.length > 0;
   } catch (error) {
     console.error('Erreur vérification inscriptions actives:', error);
     return false;

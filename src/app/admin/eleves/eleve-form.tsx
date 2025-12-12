@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PhotoUpload } from '@/components/ui/photo-upload';
 import { eleveSchema, eleveDefaultValues, type EleveFormData } from '@/lib/validations/eleve';
 import { createEleve, updateEleve, getClasses } from '@/lib/actions/eleves';
 import type { Tables } from '@/types/database.types';
@@ -55,10 +56,16 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       autorisation_sortie: eleve.autorisation_sortie ?? false,
       autorisation_photo: eleve.autorisation_photo ?? false,
       besoin_prise_en_charge: eleve.besoin_prise_en_charge ?? false,
-      formule_inscription: eleve.formule_inscription as 'Coran Homme' | 'Coran Femme' | 'Coran Enfant' | 'Arabe',
+      formule_inscription: eleve.formule_inscription as 'Coran Homme' | 'Coran Enfant' | 'Coran Femme Semaine' | 'Coran Femme Weekend' | 'Arabe Enfant' | 'Arabe Adulte',
       classe_id: eleve.classe_id,
       actif: eleve.actif ?? true,
-    } : eleveDefaultValues,
+      accepte_reglement: true, // Toujours true dans l'interface admin
+      accepte_prise_en_charge: eleve.accepte_prise_en_charge ?? false,
+      photo_url: eleve.photo_url || null,
+    } : {
+      ...eleveDefaultValues,
+      accepte_reglement: true, // Toujours true dans l'interface admin
+    },
   });
 
   // Charger les classes
@@ -161,6 +168,12 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
             {errors.sexe && <p className="text-sm text-red-600">{errors.sexe.message}</p>}
           </div>
         </div>
+
+        <PhotoUpload
+          value={watch('photo_url')}
+          onChange={(url) => setValue('photo_url', url)}
+          disabled={isPending}
+        />
       </div>
 
       {/* Tuteur Légal */}
@@ -321,9 +334,11 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Coran Homme">Coran Homme</SelectItem>
-                <SelectItem value="Coran Femme">Coran Femme</SelectItem>
                 <SelectItem value="Coran Enfant">Coran Enfant</SelectItem>
-                <SelectItem value="Arabe">Arabe</SelectItem>
+                <SelectItem value="Coran Femme Semaine">Coran Femme Semaine</SelectItem>
+                <SelectItem value="Coran Femme Weekend">Coran Femme Weekend</SelectItem>
+                <SelectItem value="Arabe Enfant">Arabe Enfant</SelectItem>
+                <SelectItem value="Arabe Adulte">Arabe Adulte</SelectItem>
               </SelectContent>
             </Select>
             {errors.formule_inscription && <p className="text-sm text-red-600">{errors.formule_inscription.message}</p>}

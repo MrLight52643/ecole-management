@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -132,12 +133,32 @@ export async function createProfesseur(formData: {
       return { success: false, error: error.message };
     }
 
+    // Créer ou lier le compte auth
+    const accountResult = await createOrLinkProfesseurAccount(
+      formData.email,
+      organisationId,
+      {
+        nom: formData.nom,
+        prenom: formData.prenom,
+      }
+    );
+
+    if (!accountResult.success) {
+      // Rollback: supprimer le professeur créé
+      await (supabase.from('professeurs') as any).delete().eq('id', data.id);
+      return { success: false, error: accountResult.error };
+    }
+
     revalidatePath('/admin/professeurs');
+
+    const message = accountResult.isNewAccount
+      ? `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Un email avec les identifiants a été envoyé à ${formData.email}.`
+      : `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Le compte existant a été lié.`;
 
     return {
       success: true,
       data: data as Professeur,
-      message: `Professeur ${formData.prenom} ${formData.nom} créé avec succès`,
+      message,
     };
   } catch (error) {
     if (error instanceof Error) {
@@ -166,6 +187,16 @@ export async function updateProfesseur(
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
+
+    // Récupérer l'ancien email du professeur
+    const { data: currentProf } = await supabase
+      .from('professeurs')
+      .select('email')
+      .eq('id', id)
+      .eq('organisation_id', organisationId)
+      .single();
+
+    const oldEmail = (currentProf as any)?.email;
 
     // Vérifier si l'email existe déjà pour un autre professeur DANS CETTE ORGANISATION
     const { data: existing } = await supabase
@@ -199,6 +230,20 @@ export async function updateProfesseur(
 
     if (error) {
       return { success: false, error: error.message };
+    }
+
+    // Si l'email a changé, synchroniser le compte auth
+    if (oldEmail && oldEmail !== formData.email) {
+      const { data: userRole } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('email', oldEmail)
+        .eq('role', 'professeur')
+        .maybeSingle();
+
+      if (userRole) {
+        await updateAccountEmail((userRole as any).user_id, oldEmail, formData.email);
+      }
     }
 
     revalidatePath('/admin/professeurs');

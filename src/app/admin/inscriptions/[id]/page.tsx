@@ -8,6 +8,7 @@ import { ArrowLeft, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { InscriptionActions } from '../inscription-actions';
+import { getProxiedImageUrl } from '@/lib/utils/image';
 
 const STATUT_COLORS = {
   en_attente: 'bg-orange-100 text-orange-800 border-orange-300',
@@ -84,7 +85,7 @@ export default async function InscriptionDetailPage({
           {inscription.photo_url && (
             <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
               <Image
-                src={inscription.photo_url}
+                src={getProxiedImageUrl(inscription.photo_url)}
                 alt={`Photo de ${inscription.prenom} ${inscription.nom}`}
                 fill
                 className="object-cover"

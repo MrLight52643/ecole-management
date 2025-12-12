@@ -1,10 +1,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { InscriptionWizard } from './inscription-wizard';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
 import { Button } from '@/components/ui/button';
 import { AlertCircle } from 'lucide-react';
+import { ChoixFormule } from './choix-formule';
 
 export default async function InscriptionPage() {
   const inscriptionsActives = await isInscriptionsActives();
@@ -43,9 +42,9 @@ export default async function InscriptionPage() {
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-6xl">
         {/* Header */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-12">
           <div className="flex justify-center mb-6">
             <Image
               src="/logo.png"
@@ -56,19 +55,23 @@ export default async function InscriptionPage() {
               className="object-contain"
             />
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
+          <h1 className="text-4xl font-bold text-gray-900 mb-4">
             Inscription
           </h1>
-          <p className="text-lg text-gray-600">
-            Remplissez le formulaire ci-dessous pour inscrire votre enfant
-          </p>
-          <p className="text-sm text-gray-500 mt-2">
-            Tous les champs marqués d&apos;un astérisque (*) sont obligatoires
+          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+            Choisissez le type d'inscription qui vous correspond
           </p>
         </div>
 
-        {/* Wizard */}
-        <InscriptionWizard />
+        {/* Choix du type d'inscription */}
+        <ChoixFormule />
+
+        {/* Note importante */}
+        <div className="mt-12 text-center">
+          <p className="text-sm text-gray-500">
+            Tous les champs marqués d'un astérisque (*) sont obligatoires
+          </p>
+        </div>
       </div>
     </main>
   );
