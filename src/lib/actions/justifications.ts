@@ -211,7 +211,6 @@ export async function validerJustification(
     // Update justification
     const { data: updatedJustification, error: updateError } = await supabase
       .from('justifications')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'valide',
         date_traitement: new Date().toISOString(),
@@ -228,7 +227,6 @@ export async function validerJustification(
     // Update presence.justifie = true
     const { error: presenceError } = await supabase
       .from('presences')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({ justifie: true })
       .eq('id', justifData.presence_id);
 
@@ -294,7 +292,6 @@ export async function refuserJustification(
     // Update justification
     const { data: updatedJustification, error: updateError } = await supabase
       .from('justifications')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'refuse',
         date_traitement: new Date().toISOString(),

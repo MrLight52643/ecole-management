@@ -91,42 +91,58 @@ export async function getEleveArchiveDetails(eleveId: string) {
     if (eleveError) throw eleveError;
 
     // Récupérer les présences archivées
-    const { data: presences, error: presencesError } = await supabase
+    let presencesQuery = supabase
       .from('presences')
       .select('*')
-      .eq('eleve_id', eleveId)
-      .eq('annee_scolaire', eleve.annee_scolaire)
-      .order('date', { ascending: false });
+      .eq('eleve_id', eleveId);
+
+    if (eleve.annee_scolaire) {
+      presencesQuery = presencesQuery.eq('annee_scolaire', eleve.annee_scolaire);
+    }
+
+    const { data: presences, error: presencesError } = await presencesQuery.order('date', { ascending: false });
 
     if (presencesError) throw presencesError;
 
     // Récupérer les récitations archivées
-    const { data: recitations, error: recitationsError } = await supabase
+    let recitationsQuery = supabase
       .from('recitations_coran')
       .select('*')
-      .eq('eleve_id', eleveId)
-      .eq('annee_scolaire', eleve.annee_scolaire)
-      .order('date_recitation', { ascending: false });
+      .eq('eleve_id', eleveId);
+
+    if (eleve.annee_scolaire) {
+      recitationsQuery = recitationsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+    }
+
+    const { data: recitations, error: recitationsError } = await recitationsQuery.order('date_recitation', { ascending: false });
 
     if (recitationsError) throw recitationsError;
 
     // Récupérer les déductions de points archivées
-    const { data: deductions, error: deductionsError } = await supabase
+    let deductionsQuery = supabase
       .from('deductions_points')
       .select('*')
-      .eq('eleve_id', eleveId)
-      .eq('annee_scolaire', eleve.annee_scolaire)
-      .order('date', { ascending: false });
+      .eq('eleve_id', eleveId);
+
+    if (eleve.annee_scolaire) {
+      deductionsQuery = deductionsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+    }
+
+    const { data: deductions, error: deductionsError } = await deductionsQuery.order('date', { ascending: false });
 
     if (deductionsError) throw deductionsError;
 
     // Récupérer les punitions archivées
-    const { data: punitions, error: punitionsError } = await supabase
+    let punitionsQuery = supabase
       .from('punitions')
       .select('*')
-      .eq('eleve_id', eleveId)
-      .eq('annee_scolaire', eleve.annee_scolaire)
-      .order('date_creation', { ascending: false });
+      .eq('eleve_id', eleveId);
+
+    if (eleve.annee_scolaire) {
+      punitionsQuery = punitionsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+    }
+
+    const { data: punitions, error: punitionsError } = await punitionsQuery.order('date_creation', { ascending: false });
 
     if (punitionsError) throw punitionsError;
 

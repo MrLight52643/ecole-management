@@ -77,7 +77,6 @@ export async function switchActiveRole(
     }
 
     // Appeler la fonction SQL set_active_role()
-    // @ts-expect-error - Les types RPC générés automatiquement sont parfois incomplets
     const { data, error } = await supabase.rpc('set_active_role', {
       new_active_role: newRole,
     })

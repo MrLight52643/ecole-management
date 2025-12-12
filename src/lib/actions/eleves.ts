@@ -432,7 +432,6 @@ export async function archiverEleve(eleveId: string): Promise<ActionResult<void>
 
     const { error } = await supabase
       .from("eleves")
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: false })
       .eq("id", eleveId);
 
@@ -459,7 +458,6 @@ export async function desarchiverEleve(eleveId: string): Promise<ActionResult<vo
 
     const { error } = await supabase
       .from("eleves")
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: true })
       .eq("id", eleveId);
 
@@ -572,7 +570,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
     await supabase.from('punitions').delete().eq('eleve_id', eleveId);
 
     // 5. Soldes comportement
-    await supabase.from('soldes_comportement_eleves').delete().eq('eleve_id', eleveId);
+    await supabase.from('solde_points_eleves').delete().eq('eleve_id', eleveId);
 
     // 6. Justifications
     await supabase.from('justifications').delete().eq('eleve_id', eleveId);
@@ -584,7 +582,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
     await supabase.from('parent_eleves').delete().eq('eleve_id', eleveId);
 
     // 9. Archives élèves (si table existe)
-    await supabase.from('eleves_archives').delete().eq('eleve_id', eleveId);
+    await (supabase as any).from('eleves_archives').delete().eq('eleve_id', eleveId);
 
     // 10. Enfin, supprimer l'élève lui-même
     const { error: deleteError } = await supabase

@@ -215,7 +215,6 @@ export async function updateInscriptionStatut(
 
     const { data, error } = await supabase
       .from('inscriptions')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update(updateData)
       .eq('id', id)
       .select()
@@ -340,8 +339,8 @@ export async function validerInscription(
           parentAccountId = authData.user.id;
 
           // Créer l'entrée parent_accounts
-          const { error: parentAccountError } = await (supabase
-            .from('parent_accounts') as any)
+          const { error: parentAccountError } = await (supabase as any)
+            .from('parent_accounts')
             .insert({
               id: authData.user.id,
               nom: inscriptionData.nom_tuteur,
@@ -417,7 +416,6 @@ export async function validerInscription(
 
     const { data: eleve, error: createError } = await supabase
       .from('eleves')
-      // @ts-expect-error - Types générés Supabase incomplets
       .insert(eleveData)
       .select()
       .single();
@@ -454,7 +452,6 @@ export async function validerInscription(
     // 5. Mettre à jour l'inscription (statut validé + lien vers élève + organisation)
     const { error: updateError } = await supabase
       .from('inscriptions')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'valide',
         eleve_id: (eleve as any).id,
@@ -518,7 +515,6 @@ export async function refuserInscription(
 
     const { error } = await supabase
       .from('inscriptions')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         statut: 'refuse',
         raison_refus: raison,
@@ -641,7 +637,6 @@ export async function createInscriptionAdulte(
       handicap: formData.handicap,
       allergies: formData.allergies,
       autorisation_photo: formData.autorisation_photo,
-      besoin_prise_en_charge: formData.besoin_prise_en_charge,
       accepte_prise_en_charge: formData.accepte_prise_en_charge,
 
       // Formule et photo

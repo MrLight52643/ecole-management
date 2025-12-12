@@ -161,9 +161,12 @@ export async function archiverElevesNonReinscrits(): Promise<ActionResult<{
     revalidatePath('/admin/cycle-scolaire');
     revalidatePath('/admin/eleves');
 
+    // La fonction retourne un tableau, extraire le premier résultat
+    const result = data?.[0] || { nb_archivages: 0, eleves_archives: null };
+
     return {
       success: true,
-      data: { nb_archivages: data || 0, eleves_archives: null },
+      data: { nb_archivages: result.nb_archivages, eleves_archives: result.eleves_archives },
     };
   } catch (error) {
     return {
@@ -221,7 +224,6 @@ export async function reactiverAncienEleve(
     const supabase = await createClient();
 
     // Appeler la fonction PostgreSQL
-    // @ts-expect-error - Les types RPC générés automatiquement sont parfois incomplets
     const { data, error } = await supabase.rpc('reactiver_ancien_eleve', {
       p_eleve_id: eleveId,
       p_note: note || undefined,
@@ -394,7 +396,6 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
     // Mettre à jour
     const { error } = await supabase
       .from('parametres_systeme')
-      // @ts-expect-error - Table parametres_systeme non définie dans database.types.ts
       .update({ valeur: newValue ? 'true' : 'false', updated_at: new Date().toISOString() })
       .eq('cle', 'periode_inscription_active');
 
@@ -405,7 +406,6 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
     if (user) {
       await supabase
         .from('historique_actions_admin')
-        // @ts-expect-error - Table historique_actions_admin non définie dans database.types.ts
         .insert({
           admin_user_id: user.id,
           action_type: 'toggle_periode_inscription',
@@ -444,7 +444,6 @@ export async function toggleReinscriptionEleve(
 
     const { error } = await supabase
       .from('eleves')
-      // @ts-expect-error - Champ reinscrit_annee_suivante non défini dans database.types.ts
       .update({
         reinscrit_annee_suivante: reinscrit,
         updated_at: new Date().toISOString(),
@@ -458,7 +457,6 @@ export async function toggleReinscriptionEleve(
     if (user) {
       await supabase
         .from('historique_actions_admin')
-        // @ts-expect-error - Table historique_actions_admin non définie dans database.types.ts
         .insert({
           admin_user_id: user.id,
           action_type: 'toggle_reinscription_manuel',
@@ -497,7 +495,6 @@ export async function archiverEleveManuel(
 
     const { error } = await supabase
       .from('eleves')
-      // @ts-expect-error - Champs non définis dans database.types.ts
       .update({
         statut_eleve: 'ancien_eleve',
         actif: false,
@@ -514,7 +511,6 @@ export async function archiverEleveManuel(
     if (user) {
       await supabase
         .from('historique_actions_admin')
-        // @ts-expect-error - Table historique_actions_admin non définie dans database.types.ts
         .insert({
           admin_user_id: user.id,
           action_type: 'archiver_eleve_manuel',

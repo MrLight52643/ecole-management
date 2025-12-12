@@ -484,7 +484,6 @@ export async function creerJustification(data: {
     // Créer la justification
     const { data: justification, error: justificationError } = await supabase
       .from('justifications')
-      // @ts-expect-error - Types générés Supabase incomplets
       .insert({
         presence_id: data.presenceId,
         eleve_id: data.eleveId,

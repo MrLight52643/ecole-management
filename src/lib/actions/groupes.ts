@@ -288,7 +288,6 @@ export async function creerGroupe(data: {
 
     const { data: newGroupe, error } = await supabase
       .from('classes')
-      // @ts-expect-error - Types générés Supabase incomplets
       .insert([{
         nom: data.nom,
         niveau: data.niveau || null,
@@ -359,7 +358,6 @@ export async function modifierGroupe(
 
     const { data: updatedGroupe, error } = await supabase
       .from('classes')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update(classeData)
       .eq('id', groupeId)
       .eq('organisation_id', organisationId)
@@ -426,7 +424,6 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     // Désaffecter tous les élèves de ce groupe (classe_id = null)
     const { error: elevesError } = await supabase
       .from('eleves')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({ classe_id: null })
       .eq('classe_id', groupeId);
 
@@ -435,7 +432,6 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     // Désactivation logique du groupe (vérifie l'organisation)
     const { error } = await supabase
       .from('classes')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({ actif: false })
       .eq('id', groupeId)
       .eq('organisation_id', organisationId);
@@ -556,7 +552,6 @@ export async function affecterProfesseurClasse(
     // Créer la nouvelle affectation
     const { error } = await supabase
       .from('affectations_profs_classes')
-      // @ts-expect-error - Types générés Supabase incomplets
       .insert({
         professeur_id: professeurId,
         classe_id: classeId,
@@ -590,7 +585,6 @@ export async function desaffecterProfesseurClasse(classeId: string): Promise<Act
     // Marquer l'affectation actuelle comme terminée
     const { error } = await supabase
       .from('affectations_profs_classes')
-      // @ts-expect-error - Types générés Supabase incomplets
       .update({
         actif: false,
         date_fin: new Date().toISOString().split('T')[0], // Date actuelle

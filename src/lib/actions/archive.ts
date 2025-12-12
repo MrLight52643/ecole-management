@@ -82,19 +82,20 @@ export async function toggleInscriptionsOuvertes(
             nom: eleve.nom,
             prenom: eleve.prenom,
             date_naissance: eleve.date_naissance,
-            lieu_naissance: eleve.lieu_naissance,
-            sexe: eleve.sexe,
+            lieu_naissance: eleve.lieu_naissance || '',
+            sexe: eleve.sexe || '',
             adresse: eleve.adresse,
-            ville: eleve.ville,
-            code_postal: eleve.code_postal,
+            ville: eleve.ville || '',
+            code_postal: eleve.code_postal || '',
             nom_tuteur: parentAccount?.nom || '',
             prenom_tuteur: parentAccount?.prenom || '',
             email_tuteur: parentAccount?.email || '',
             telephone_tuteur: parentAccount?.telephone || '',
-            formule_inscription: null, // À définir lors de la réinscription
+            telephone_maman: '',
+            formule_inscription: eleve.formule_inscription || '', // Reprendre la formule actuelle ou vide
             statut: 'en_attente',
             organisation_id: orgId,
-            photo_url: eleve.photo_url,
+            photo_url: eleve.photo_url || null,
           });
 
           // c) Mettre à jour l'année scolaire sur toutes les données liées

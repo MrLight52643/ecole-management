@@ -88,7 +88,6 @@ export async function toggleInscriptions(actif: boolean): Promise<ActionResult<v
 
     const { error } = await supabase
       .from('parametres_systeme')
-      // @ts-expect-error - Table parametres_systeme non définie dans database.types.ts
       .update({
         valeur: actif ? 'true' : 'false',
         updated_at: new Date().toISOString(),
