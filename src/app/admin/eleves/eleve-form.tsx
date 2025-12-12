@@ -60,7 +60,6 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       classe_id: eleve.classe_id,
       actif: eleve.actif ?? true,
       accepte_reglement: true, // Toujours true dans l'interface admin
-      accepte_prise_en_charge: eleve.accepte_prise_en_charge ?? false,
       photo_url: eleve.photo_url || null,
     } : {
       ...eleveDefaultValues,

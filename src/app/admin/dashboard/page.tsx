@@ -7,17 +7,14 @@ import { Users, GraduationCap, BookOpen, FileText, TrendingUp, TrendingDown, Clo
 // Dynamic imports pour les charts (recharts est lourd ~100KB)
 const PresencesEvolutionChart = dynamic(() => import('./presences-evolution-chart').then(mod => ({ default: mod.PresencesEvolutionChart })), {
   loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-  ssr: false,
 });
 
 const AbsencesParClasseChart = dynamic(() => import('./absences-par-classe-chart').then(mod => ({ default: mod.AbsencesParClasseChart })), {
   loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-  ssr: false,
 });
 
 const RepartitionFormulesChart = dynamic(() => import('./repartition-formules-chart').then(mod => ({ default: mod.RepartitionFormulesChart })), {
   loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-  ssr: false,
 });
 
 // ISR: Revalidate toutes les 20 secondes (dashboard temps réel)

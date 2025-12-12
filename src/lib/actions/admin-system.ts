@@ -186,7 +186,6 @@ export async function changeUserRole(
     // Mettre à jour le rôle
     const { error } = await supabase
       .from('professeur_accounts')
-      // @ts-expect-error - TypeScript infère 'never' mais Supabase accepte string pour role
       .update({ role: newRole })
       .eq('id', accountId)
 

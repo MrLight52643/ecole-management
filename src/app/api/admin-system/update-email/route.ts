@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     // Récupérer l'ancien email si pas fourni
     let emailToUpdate = oldEmail;
     if (!emailToUpdate) {
-      const { data: userRoles } = await supabase
+      const { data: userRoles } = await (supabase as any)
         .from('user_roles')
         .select('email')
         .eq('user_id', userId)

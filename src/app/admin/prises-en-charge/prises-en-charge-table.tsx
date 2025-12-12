@@ -27,37 +27,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import type { Tables } from '@/types/database.types';
 
-type PriseEnChargeAvecDetails = {
-  id: string;
-  eleve_id: string;
-  parent_responsable_id: string | null;
-  parent_eleve_id: string | null;
-  parent_biologique_id: string | null;
-  statut: "en_attente" | "accepte" | "termine";
-  date_demande: string;
-  date_reponse: string | null;
-  date_fin: string | null;
-  notes: string | null;
-  note_admin: string | null;
-  note_parent: string | null;
-  actif: boolean | null;
-  created_at: string | null;
-  updated_at: string | null;
-  eleve: {
-    id: string;
-    nom: string;
-    prenom: string;
-    date_naissance: string;
-    formule_inscription: string;
-    classe_id: string | null;
+type PriseEnCharge = Tables<'prises_en_charge'>;
+type Eleve = Tables<'eleves'>;
+
+type PriseEnChargeAvecDetails = PriseEnCharge & {
+  eleve: Pick<Eleve, 'id' | 'nom' | 'prenom' | 'date_naissance' | 'formule_inscription' | 'classe_id'> & {
     classe: { nom: string; niveau: string | null } | null;
   };
-  parent_eleve?: {
-    id: string;
-    nom: string;
-    prenom: string;
-  } | null;
+  parent_eleve?: Pick<Eleve, 'id' | 'nom' | 'prenom'> | null;
 };
 
 type Props = {

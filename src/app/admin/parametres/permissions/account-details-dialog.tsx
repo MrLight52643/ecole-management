@@ -130,21 +130,21 @@ export default function AccountDetailsDialog({ open, onClose, account }: Account
               <div>
                 <Label className="text-xs text-gray-500">Créé le</Label>
                 <p className="text-xs">
-                  {new Date(account.created_at).toLocaleDateString('fr-FR', {
+                  {account.created_at ? new Date(account.created_at).toLocaleDateString('fr-FR', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
-                  })}
+                  }) : '-'}
                 </p>
               </div>
               <div>
                 <Label className="text-xs text-gray-500">Modifié le</Label>
                 <p className="text-xs">
-                  {new Date(account.updated_at).toLocaleDateString('fr-FR', {
+                  {account.updated_at ? new Date(account.updated_at).toLocaleDateString('fr-FR', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
-                  })}
+                  }) : '-'}
                 </p>
               </div>
             </div>

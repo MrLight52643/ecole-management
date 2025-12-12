@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     console.log('🔧 [UPDATE-ROLES] Account data:', accountData);
     console.log('🔧 [UPDATE-ROLES] Account error:', accountError);
 
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
 
     const isAdmin =
       account?.role === 'admin' ||

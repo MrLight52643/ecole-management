@@ -35,8 +35,7 @@ const nextConfig: NextConfig = {
       'react-hook-form',
     ],
   },
-  // Minification et optimisation du bundle
-  swcMinify: true,
+  // Optimisation du bundle
   productionBrowserSourceMaps: false,
   // Compression
   compress: true,

@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/select';
 import { Plus, X, CheckCircle } from 'lucide-react';
 import { ajouterAffectationProfesseur, terminerAffectationProfesseur } from '@/lib/actions/professeurs-admin';
-import { getTousLesGroupes } from '@/lib/actions/groupes';
+import { getTousLesGroupes, type GroupeAvecDetails } from '@/lib/actions/groupes';
 import { useToast } from '@/hooks/use-toast';
 import type { Tables } from '@/types/database.types';
 
@@ -43,7 +43,7 @@ export function ProfesseurClassesManager({ professeurId, affectations }: Profess
   const [isPending, startTransition] = useTransition();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedClasseId, setSelectedClasseId] = useState<string>('');
-  const [availableClasses, setAvailableClasses] = useState<Tables<'classes'>[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<GroupeAvecDetails[]>([]);
   const { toast } = useToast();
 
   // Filtrer les affectations actives
@@ -58,20 +58,7 @@ export function ProfesseurClassesManager({ professeurId, affectations }: Profess
       // Filtrer les classes qui ne sont pas déjà affectées
       const classesAffectees = affectationsActives.map(a => a.classe.id);
       const classesDisponibles = result.data
-        .filter(classe => !classesAffectees.includes(classe.id))
-        .map(groupe => ({
-          id: groupe.id,
-          nom: groupe.nom,
-          niveau: groupe.niveau,
-          description: groupe.description,
-          capacite_max: groupe.capacite_max,
-          horaire_debut: groupe.horaire_debut,
-          horaire_fin: groupe.horaire_fin,
-          jours_semaine: groupe.jours_semaine,
-          actif: groupe.actif,
-          created_at: groupe.created_at,
-          updated_at: null,
-        }));
+        .filter(classe => !classesAffectees.includes(classe.id));
       setAvailableClasses(classesDisponibles);
     }
   };
