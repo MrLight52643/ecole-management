@@ -61,7 +61,7 @@ export async function createAccountWithRole(
     }
 
     // Ajouter le role dans user_roles
-    const { error: roleError } = await supabase
+    const { error: roleError } = await (supabase as any)
       .from('user_roles')
       .insert({
         user_id: authData.user.id,
@@ -98,7 +98,7 @@ export async function addRoleToAccount(
     const supabase = await createClient();
 
     // Vérifier si le role existe déjà
-    const { data: existing } = await supabase
+    const { data: existing } = await (supabase as any)
       .from('user_roles')
       .select('id')
       .eq('user_id', userId)
@@ -110,7 +110,7 @@ export async function addRoleToAccount(
     }
 
     // Ajouter le nouveau role
-    const { error } = await supabase
+    const { error } = await (supabase as any)
       .from('user_roles')
       .insert({
         user_id: userId,
@@ -220,7 +220,7 @@ export async function createOrLinkParentAccount(
     }
 
     // Créer entrée dans parent_accounts
-    const { data: parentAccount, error: parentError } = await supabase
+    const { data: parentAccount, error: parentError } = await (supabase as any)
       .from('parent_accounts')
       .insert({
         user_id: result.userId!,
@@ -256,7 +256,7 @@ export async function createOrLinkParentAccount(
   }
 
   // Compte existe - Vérifier si parent_account existe
-  const { data: parentAccount } = await supabase
+  const { data: parentAccount } = await (supabase as any)
     .from('parent_accounts')
     .select('id')
     .eq('user_id', existing.userId!)
@@ -281,7 +281,7 @@ export async function createOrLinkParentAccount(
   }
 
   // Créer parent_account
-  const { data: newParentAccount, error: parentError } = await supabase
+  const { data: newParentAccount, error: parentError } = await (supabase as any)
     .from('parent_accounts')
     .insert({
       user_id: existing.userId!,
@@ -336,7 +336,7 @@ export async function updateAccountEmail(
     }
 
     // Mettre à jour dans user_roles
-    const { error: rolesError } = await supabase
+    const { error: rolesError } = await (supabase as any)
       .from('user_roles')
       .update({ email: newEmail })
       .eq('user_id', userId);
@@ -346,7 +346,7 @@ export async function updateAccountEmail(
     }
 
     // Mettre à jour dans parent_accounts si existe
-    await supabase
+    await (supabase as any)
       .from('parent_accounts')
       .update({ email: newEmail })
       .eq('user_id', userId);

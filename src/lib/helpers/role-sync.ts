@@ -71,6 +71,10 @@ export async function syncRoleEntities(
     }
 
     const email = authUser.user.email;
+    if (!email) {
+      console.error('[syncRoleEntities] Email manquant pour l\'utilisateur');
+      return { success: false, error: 'Email manquant pour l\'utilisateur' };
+    }
     // Utiliser les oldRoles passés en paramètre, sinon récupérer depuis le compte
     const previousRoles = oldRoles || (account.roles as UserRole[]) || [];
 
