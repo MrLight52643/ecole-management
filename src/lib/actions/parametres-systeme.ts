@@ -15,10 +15,10 @@ type ParametreSysteme = {
   cle: string;
   valeur: string;
   description: string | null;
-  type_donnee: string;
-  modifiable_par_admin: boolean;
-  created_at: string;
-  updated_at: string;
+  type_donnee: string | null;
+  modifiable_par_admin: boolean | null;
+  created_at: string | null;
+  updated_at: string | null;
 };
 
 /**

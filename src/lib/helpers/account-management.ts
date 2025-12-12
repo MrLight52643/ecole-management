@@ -17,7 +17,7 @@ export async function checkExistingAccount(email: string): Promise<{
   const supabase = await createClient();
 
   // Chercher dans user_roles
-  const { data: userRoles } = await supabase
+  const { data: userRoles } = await (supabase as any)
     .from('user_roles')
     .select('user_id, role')
     .eq('email', email);
@@ -27,7 +27,7 @@ export async function checkExistingAccount(email: string): Promise<{
   }
 
   const userId = userRoles[0].user_id;
-  const roles = userRoles.map(r => r.role as Role);
+  const roles = userRoles.map((r: any) => r.role as Role);
 
   return { exists: true, userId, roles };
 }

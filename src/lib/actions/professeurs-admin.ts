@@ -234,7 +234,7 @@ export async function updateProfesseur(
 
     // Si l'email a changé, synchroniser le compte auth
     if (oldEmail && oldEmail !== formData.email) {
-      const { data: userRole } = await supabase
+      const { data: userRole } = await (supabase as any)
         .from('user_roles')
         .select('user_id')
         .eq('email', oldEmail)
