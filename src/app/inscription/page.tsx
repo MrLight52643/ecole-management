@@ -55,6 +55,7 @@ export default async function InscriptionPage() {
               width={150}
               height={150}
               priority
+              sizes="150px"
               className="object-contain"
             />
           </div>

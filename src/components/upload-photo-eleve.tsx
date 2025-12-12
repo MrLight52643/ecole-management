@@ -102,7 +102,9 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
               src={getProxiedImageUrl(photoUrl)}
               alt="Photo de l'élève"
               fill
+              sizes="160px"
               className="object-cover"
+              loading="lazy"
             />
           </div>
           <Button

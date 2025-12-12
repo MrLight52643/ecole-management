@@ -20,6 +20,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
+      <head>
+        {/* Preconnect to Supabase for faster image loading */}
+        <link rel="preconnect" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
+        <link rel="dns-prefetch" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
+      </head>
       <body className={inter.className}>
         {children}
         <ToastProvider />
