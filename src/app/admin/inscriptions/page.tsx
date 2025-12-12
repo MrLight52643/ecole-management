@@ -5,6 +5,9 @@ import { InscriptionsTable } from './inscriptions-table';
 import { CreerInscriptionModal } from './creer-inscription-modal';
 import { FileText } from 'lucide-react';
 
+// ISR: Revalidate toutes les 30 secondes
+export const revalidate = 30;
+
 export default async function InscriptionsPage() {
   const [result, classesResult, organisationType] = await Promise.all([
     getInscriptions(),

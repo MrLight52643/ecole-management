@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { AlertCircle } from 'lucide-react';
 import { ChoixFormule } from './choix-formule';
 
+// ISR: Revalidate toutes les 60 secondes (page publique)
+export const revalidate = 60;
+
 export default async function InscriptionPage() {
   const inscriptionsActives = await isInscriptionsActives();
 

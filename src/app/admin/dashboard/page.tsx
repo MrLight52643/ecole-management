@@ -6,6 +6,9 @@ import { RepartitionFormulesChart } from './repartition-formules-chart';
 import { AlertesSection } from './alertes-section';
 import { Users, GraduationCap, BookOpen, FileText, TrendingUp, TrendingDown, Clock } from 'lucide-react';
 
+// ISR: Revalidate toutes les 20 secondes (dashboard temps réel)
+export const revalidate = 20;
+
 export default async function DashboardPage() {
   const pageStart = Date.now();
   console.log('📄 [DASHBOARD PAGE] START');

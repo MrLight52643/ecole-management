@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { CACHE_SHORT } from '@/lib/utils/cache-headers';
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     const query = searchParams.get('q');
 
     if (!query || query.length < 2) {
-      return NextResponse.json([]);
+      return NextResponse.json([], { headers: CACHE_SHORT });
     }
 
     const supabase = await createClient();
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Erreur lors de la recherche' }, { status: 500 });
     }
 
-    return NextResponse.json(eleves || []);
+    return NextResponse.json(eleves || [], { headers: CACHE_SHORT });
   } catch (error) {
     console.error('Erreur API search:', error);
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });

@@ -4,6 +4,9 @@ import { getEleves } from '@/lib/actions/eleves';
 import { ElevesTable } from './eleves-table';
 import { CreateEleveButton } from './create-eleve-button';
 
+// ISR: Revalidate toutes les 30 secondes
+export const revalidate = 30;
+
 export default async function ElevesPage() {
   const result = await getEleves();
 

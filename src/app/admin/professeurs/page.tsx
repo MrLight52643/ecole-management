@@ -4,6 +4,9 @@ import { ProfesseursTable } from './professeurs-table';
 import { CreateProfesseurButton } from './create-professeur-button';
 import { Users, UserCheck, UserX, GraduationCap } from 'lucide-react';
 
+// ISR: Revalidate toutes les 60 secondes
+export const revalidate = 60;
+
 export default async function ProfesseursPage() {
   const [result, statsResult] = await Promise.all([
     getProfesseurs(),
