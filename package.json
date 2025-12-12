@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3004",
     "build": "next build",
+    "build:analyze": "ANALYZE=true next build",
     "start": "next start -p 3004",
     "lint": "next lint"
   },
@@ -52,12 +53,12 @@
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.17",
     "tailwindcss-animate": "^1.0.7",
-    "twilio": "^5.10.6",
     "typescript": "^5.9.3",
     "xlsx": "^0.18.5",
     "zod": "^4.1.13"
   },
   "devDependencies": {
+    "@next/bundle-analyzer": "^16.0.10",
     "@types/nodemailer": "^7.0.4",
     "dotenv": "^17.2.3",
     "tsx": "^4.20.6"

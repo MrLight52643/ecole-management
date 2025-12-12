@@ -1,10 +1,24 @@
+import dynamic from 'next/dynamic';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getDashboardStats, getPresencesEvolution, getAbsencesParClasse, getRepartitionFormules, getAlertes } from '@/lib/actions/dashboard';
-import { PresencesEvolutionChart } from './presences-evolution-chart';
-import { AbsencesParClasseChart } from './absences-par-classe-chart';
-import { RepartitionFormulesChart } from './repartition-formules-chart';
 import { AlertesSection } from './alertes-section';
 import { Users, GraduationCap, BookOpen, FileText, TrendingUp, TrendingDown, Clock } from 'lucide-react';
+
+// Dynamic imports pour les charts (recharts est lourd ~100KB)
+const PresencesEvolutionChart = dynamic(() => import('./presences-evolution-chart').then(mod => ({ default: mod.PresencesEvolutionChart })), {
+  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
+  ssr: false,
+});
+
+const AbsencesParClasseChart = dynamic(() => import('./absences-par-classe-chart').then(mod => ({ default: mod.AbsencesParClasseChart })), {
+  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
+  ssr: false,
+});
+
+const RepartitionFormulesChart = dynamic(() => import('./repartition-formules-chart').then(mod => ({ default: mod.RepartitionFormulesChart })), {
+  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
+  ssr: false,
+});
 
 // ISR: Revalidate toutes les 20 secondes (dashboard temps réel)
 export const revalidate = 20;

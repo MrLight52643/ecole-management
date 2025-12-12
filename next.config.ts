@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
+  enabled: process.env.ANALYZE === 'true',
+});
 
 const nextConfig: NextConfig = {
   images: {
@@ -24,8 +27,17 @@ const nextConfig: NextConfig = {
   },
   // Optimisations de performance
   experimental: {
-    optimizePackageImports: ['lucide-react', '@radix-ui/react-icons'],
+    optimizePackageImports: [
+      'lucide-react',
+      '@radix-ui/react-icons',
+      'recharts',
+      'date-fns',
+      'react-hook-form',
+    ],
   },
+  // Minification et optimisation du bundle
+  swcMinify: true,
+  productionBrowserSourceMaps: false,
   // Compression
   compress: true,
   // Headers de cache optimisés
@@ -56,4 +68,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withBundleAnalyzer(nextConfig);
