@@ -6,6 +6,9 @@ import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
+// Force dynamic rendering (utilise cookies pour vérifier inscriptions ouvertes)
+export const dynamic = 'force-dynamic';
+
 export default async function InscriptionAdultePage() {
   const inscriptionsActives = await isInscriptionsActives();
 

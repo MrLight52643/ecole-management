@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
 
@@ -21,6 +22,11 @@ export type CreateAccountData = {
 export type AccountWithDetails = ProfesseurAccount & {
   professeur?: Professeur | null
   auth_email?: string | null
+  parent_metadata?: {
+    nom?: string
+    prenom?: string
+    telephone?: string
+  } | null
 }
 
 /**
@@ -75,7 +81,35 @@ export async function getAllAccounts(): Promise<{
 
     if (error) throw error
 
-    return { success: true, data: accounts as AccountWithDetails[] }
+    // Enrichir avec les user_metadata pour les parents
+    const supabaseAdmin = createAdminClient()
+    const enrichedAccounts = await Promise.all(
+      (accounts || []).map(async (account) => {
+        const activeRole = account.active_role || account.roles?.[0] || account.role
+
+        // Si c'est un parent, récupérer les métadonnées
+        if (activeRole === 'parent' || account.roles?.includes('parent')) {
+          try {
+            const { data: userData } = await supabaseAdmin.auth.admin.getUserById(account.user_id)
+            return {
+              ...account,
+              parent_metadata: {
+                nom: userData?.user?.user_metadata?.nom || '',
+                prenom: userData?.user?.user_metadata?.prenom || '',
+                telephone: userData?.user?.user_metadata?.telephone || null,
+              },
+            }
+          } catch (err) {
+            console.error('[getAllAccounts] Erreur récupération metadata:', err)
+            return account
+          }
+        }
+
+        return account
+      })
+    )
+
+    return { success: true, data: enrichedAccounts as AccountWithDetails[] }
   } catch (error: any) {
     console.error('[getAllAccounts] Erreur:', error)
     return { success: false, error: error.message }
@@ -114,22 +148,45 @@ export async function createAccount(
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    // Créer l'utilisateur Supabase Auth (nécessite service role)
-    // Note: Cette partie nécessite un endpoint API avec le service role client
-    const response = await fetch('/api/admin-system/create-user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+    // Créer l'utilisateur Supabase Auth (avec admin client)
+    const supabaseAdmin = createAdminClient()
+
+    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: {
+        nom: data.nom,
+        prenom: data.prenom,
+      },
     })
 
-    const result = await response.json()
+    if (authError || !authData.user) {
+      return { success: false, error: authError?.message || 'Erreur création auth' }
+    }
 
-    if (!result.success) {
-      return { success: false, error: result.error }
+    // Créer professeur_accounts avec le rôle
+    const { data: newAccount, error: accountError } = await supabase
+      .from('professeur_accounts')
+      .insert({
+        user_id: authData.user.id,
+        roles: [data.role],
+        role: data.role, // Pour compatibilité
+        active_role: data.role,
+        organisation_id: account?.organisation_id || undefined,
+        actif: true,
+      })
+      .select('id')
+      .single()
+
+    if (accountError) {
+      // Rollback: supprimer auth.users
+      await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
+      return { success: false, error: accountError.message }
     }
 
     revalidatePath('/admin-system/comptes')
-    return { success: true, accountId: result.accountId }
+    return { success: true, accountId: newAccount.id }
   } catch (error: any) {
     console.error('[createAccount] Erreur:', error)
     return { success: false, error: error.message }
@@ -233,7 +290,8 @@ export async function resetUserPassword(
     }
 
     // Réinitialiser le mot de passe (nécessite service role)
-    const response = await fetch('/api/admin-system/reset-password', {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004'
+    const response = await fetch(`${baseUrl}/api/admin-system/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, newPassword }),
@@ -364,7 +422,8 @@ export async function deleteAccount(
     }
 
     // Supprimer l'utilisateur (nécessite service role)
-    const response = await fetch('/api/admin-system/delete-user', {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004'
+    const response = await fetch(`${baseUrl}/api/admin-system/delete-user`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: targetAccount.user_id }),

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database.types";
+import { isRateLimited, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -38,17 +39,80 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const pathname = request.nextUrl.pathname;
+
+  // Rate limiting pour les routes sensibles
+  const clientIp = getClientIp(request);
+
+  // Rate limit pour login
+  if (pathname.startsWith("/login") && request.method === "POST") {
+    const rateLimitKey = `login:${clientIp}`;
+    const isLimited = await isRateLimited(rateLimitKey, RATE_LIMITS.LOGIN);
+    if (isLimited) {
+      return new NextResponse(
+        JSON.stringify({
+          error: "Trop de tentatives de connexion. Veuillez réessayer dans 15 minutes."
+        }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  }
+
+  // Rate limit pour inscription
+  if (pathname.startsWith("/inscription") && request.method === "POST") {
+    const rateLimitKey = `inscription:${clientIp}`;
+    const isLimited = await isRateLimited(rateLimitKey, RATE_LIMITS.INSCRIPTION);
+    if (isLimited) {
+      return new NextResponse(
+        JSON.stringify({
+          error: "Trop de soumissions d'inscription. Veuillez réessayer dans 1 heure."
+        }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  }
+
+  // Public routes
+  const isPublicRoute =
+    pathname === "/" ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/inscription");
+
   // Protected routes check
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/inscription") &&
-    request.nextUrl.pathname !== "/"
-  ) {
-    // No user, redirect to login page
+  if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
+  }
+
+  // Role-based access control
+  if (user && !isPublicRoute) {
+    // Récupérer le rôle de l'utilisateur
+    const { data: account } = await supabase
+      .from('professeur_accounts')
+      .select('role, active_role, roles')
+      .eq('user_id', user.id)
+      .single();
+
+    if (account) {
+      const userRole = account.active_role || account.role;
+
+      // Vérification des accès par route
+      if (pathname.startsWith("/admin") && userRole !== "admin") {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
+
+      if (pathname.startsWith("/prof") && userRole !== "professeur") {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
+
+      if (pathname.startsWith("/parent") && userRole !== "parent") {
+        return NextResponse.redirect(new URL("/login", request.url));
+      }
+    } else {
+      // Pas de compte trouvé, rediriger vers login
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
   }
 
   // IMPORTANT: Return the supabaseResponse with updated cookies

@@ -12,6 +12,7 @@ import {
   Users,
   BookOpen,
   Star,
+  Settings,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -44,6 +45,7 @@ export default function ProfSidebar() {
     { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
     { href: '/prof/recitations', label: 'Récitations', icon: BookOpen },
     { href: '/prof/comportement', label: 'Comportement', icon: Star },
+    { href: '/prof/parametres', label: 'Paramètres', icon: Settings },
   ];
 
   const isActive = (href: string) => {

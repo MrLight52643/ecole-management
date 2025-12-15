@@ -338,19 +338,16 @@ export async function validerInscription(
 
           parentAccountId = authData.user.id;
 
-          // Créer l'entrée parent_accounts
-          const { error: parentAccountError } = await (supabase as any)
-            .from('parent_accounts')
+          // Créer l'entrée professeur_accounts avec le rôle parent
+          const { error: parentAccountError } = await supabase
+            .from('professeur_accounts')
             .insert({
-              id: authData.user.id,
-              nom: inscriptionData.nom_tuteur,
-              prenom: inscriptionData.prenom_tuteur,
-              email: inscriptionData.email_tuteur,
-              telephone: inscriptionData.telephone_tuteur,
-              adresse: inscriptionData.adresse,
-              ville: inscriptionData.ville,
-              code_postal: inscriptionData.code_postal,
+              user_id: authData.user.id,
+              roles: ['parent'],
+              role: 'parent', // Pour compatibilité
+              active_role: 'parent',
               actif: true,
+              accepte_prise_en_charge: inscriptionData.accepte_prise_en_charge || false,
               organisation_id: orgId || undefined,
             });
 

@@ -130,6 +130,15 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                         </div>
                         <div className="text-sm text-gray-500">{account.professeur.email}</div>
                       </div>
+                    ) : account.parent_metadata?.nom || account.parent_metadata?.prenom ? (
+                      <div>
+                        <div className="font-medium">
+                          {account.parent_metadata.prenom} {account.parent_metadata.nom}
+                        </div>
+                        {account.parent_metadata.telephone && (
+                          <div className="text-sm text-gray-500">{account.parent_metadata.telephone}</div>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-gray-400 italic">Non renseigné</span>
                     )}

@@ -28,6 +28,11 @@ NEXT_PUBLIC_APP_URL=http://localhost:3004
 RESEND_API_KEY=re_votre_cle_api
 RESEND_FROM_EMAIL=onboarding@resend.dev
 RESEND_FROM_NAME=Mosquée-Omar
+
+# Redis (PRODUCTION uniquement - Optionnel en dev)
+# Utilise cache mémoire si absent
+UPSTASH_REDIS_REST_URL=https://votre-instance.upstash.io
+UPSTASH_REDIS_REST_TOKEN=votre_token_redis
 ```
 
 ### Obtenir clé Resend
@@ -35,6 +40,12 @@ RESEND_FROM_NAME=Mosquée-Omar
 2. Aller sur https://resend.com/api-keys
 3. Créer une clé API
 4. Copier dans `.env.local`
+
+### Configurer Redis (Production uniquement)
+1. Créer compte gratuit sur https://console.upstash.com
+2. Créer une base Redis (région proche de votre hébergeur)
+3. Copier REST URL et Token dans `.env.local`
+4. En développement, Redis est optionnel (utilise cache mémoire)
 
 ## ✅ Fonctionnalités Complètes
 
@@ -118,9 +129,13 @@ npm run lint     # Vérification code
 
 - ✅ Authentification Supabase Auth
 - ✅ Row Level Security (RLS) sur toutes les tables
-- ✅ Middleware protection des routes
+- ✅ Middleware protection des routes + contrôle rôles
 - ✅ Validation serveur + client (Zod)
 - ✅ Isolation multi-organisation
+- ✅ Rate limiting (Redis en prod, mémoire en dev)
+  - Login: 5 tentatives / 15 min
+  - Inscription: 3 soumissions / 1h
+- ✅ Headers de sécurité (HSTS, CSP, X-Frame-Options)
 
 ## 🗂️ Base de Données
 

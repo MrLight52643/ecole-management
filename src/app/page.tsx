@@ -3,6 +3,9 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
 
+// Force dynamic rendering (utilise cookies pour vérifier inscriptions ouvertes)
+export const dynamic = 'force-dynamic';
+
 export default async function Home() {
   const inscriptionsActives = await isInscriptionsActives();
 

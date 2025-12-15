@@ -60,14 +60,16 @@ export async function createAccountWithRole(
       return { success: false, error: authError?.message || 'Erreur lors de la création du compte' };
     }
 
-    // Ajouter le role dans user_roles
-    const { error: roleError } = await (supabase as any)
-      .from('user_roles')
+    // Créer l'entrée dans professeur_accounts avec le rôle
+    const { error: roleError } = await supabase
+      .from('professeur_accounts')
       .insert({
         user_id: authData.user.id,
-        email,
-        role,
+        roles: [role],
+        role: role, // Pour compatibilité
+        active_role: role,
         organisation_id: organisationId,
+        actif: true,
       });
 
     if (roleError) {
@@ -219,21 +221,15 @@ export async function createOrLinkParentAccount(
       return { success: false, error: result.error };
     }
 
-    // Créer entrée dans parent_accounts
-    const { data: parentAccount, error: parentError } = await (supabase as any)
-      .from('parent_accounts')
-      .insert({
-        user_id: result.userId!,
-        email,
-        nom: metadata.nom,
-        prenom: metadata.prenom,
-        organisation_id: organisationId,
-      })
+    // Récupérer l'ID du professeur_account créé (createAccountWithRole l'a déjà créé)
+    const { data: parentAccount, error: parentError } = await supabase
+      .from('professeur_accounts')
       .select('id')
+      .eq('user_id', result.userId!)
       .single();
 
-    if (parentError) {
-      return { success: false, error: `Erreur création parent_account: ${parentError.message}` };
+    if (parentError || !parentAccount) {
+      return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };
     }
 
     // Envoyer email avec identifiants
@@ -255,9 +251,9 @@ export async function createOrLinkParentAccount(
     };
   }
 
-  // Compte existe - Vérifier si parent_account existe
-  const { data: parentAccount } = await (supabase as any)
-    .from('parent_accounts')
+  // Compte existe - Vérifier si professeur_account avec rôle parent existe
+  const { data: parentAccount } = await supabase
+    .from('professeur_accounts')
     .select('id')
     .eq('user_id', existing.userId!)
     .maybeSingle();
@@ -280,21 +276,15 @@ export async function createOrLinkParentAccount(
     }
   }
 
-  // Créer parent_account
-  const { data: newParentAccount, error: parentError } = await (supabase as any)
-    .from('parent_accounts')
-    .insert({
-      user_id: existing.userId!,
-      email,
-      nom: metadata.nom,
-      prenom: metadata.prenom,
-      organisation_id: organisationId,
-    })
+  // Récupérer l'ID du professeur_account (qui a maintenant le rôle parent)
+  const { data: newParentAccount, error: parentError } = await supabase
+    .from('professeur_accounts')
     .select('id')
+    .eq('user_id', existing.userId!)
     .single();
 
-  if (parentError) {
-    return { success: false, error: `Erreur création parent_account: ${parentError.message}` };
+  if (parentError || !newParentAccount) {
+    return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };
   }
 
   return {
@@ -335,21 +325,8 @@ export async function updateAccountEmail(
       return { success: false, error: authError.message };
     }
 
-    // Mettre à jour dans user_roles
-    const { error: rolesError } = await (supabase as any)
-      .from('user_roles')
-      .update({ email: newEmail })
-      .eq('user_id', userId);
-
-    if (rolesError) {
-      return { success: false, error: rolesError.message };
-    }
-
-    // Mettre à jour dans parent_accounts si existe
-    await (supabase as any)
-      .from('parent_accounts')
-      .update({ email: newEmail })
-      .eq('user_id', userId);
+    // Note : professeur_accounts n'a pas de colonne email
+    // L'email est géré uniquement dans auth.users (mis à jour ci-dessus)
 
     // Mettre à jour dans professeurs si existe
     await supabase

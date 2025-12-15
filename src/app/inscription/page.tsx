@@ -8,6 +8,9 @@ import { ChoixFormule } from './choix-formule';
 // ISR: Revalidate toutes les 60 secondes (page publique)
 export const revalidate = 60;
 
+// Force dynamic rendering (utilise cookies pour vérifier inscriptions ouvertes)
+export const dynamic = 'force-dynamic';
+
 export default async function InscriptionPage() {
   const inscriptionsActives = await isInscriptionsActives();
 

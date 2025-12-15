@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Users,
   FileText,
+  Settings,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -40,6 +41,7 @@ export default function ParentSidebar() {
     { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
     { href: '/parent/justifications', label: 'Justifications', icon: FileText },
+    { href: '/parent/parametres', label: 'Paramètres', icon: Settings },
   ];
 
   const isActive = (href: string) => {
