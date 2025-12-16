@@ -28,3 +28,33 @@ export async function createClient() {
     }
   );
 }
+
+/**
+ * Crée un client Supabase avec service role key (BYPASS RLS)
+ * ATTENTION: À utiliser UNIQUEMENT pour les opérations système/admin
+ * qui doivent bypass RLS (ex: vérification de rôles)
+ */
+export async function createServiceClient() {
+  const cookieStore = await cookies();
+
+  return createServerClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch {
+            // No-op for service role client
+          }
+        },
+      },
+    }
+  );
+}

@@ -87,8 +87,23 @@ export async function updateSession(request: NextRequest) {
 
   // Role-based access control
   if (user && !isPublicRoute) {
-    // Récupérer le rôle de l'utilisateur
-    const { data: account } = await supabase
+    // Récupérer le rôle de l'utilisateur avec service role pour bypass RLS
+    const serviceSupabase = createServerClient<Database>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            // No-op for service role client
+          },
+        },
+      }
+    );
+
+    const { data: account } = await serviceSupabase
       .from('professeur_accounts')
       .select('role, active_role, roles')
       .eq('user_id', user.id)

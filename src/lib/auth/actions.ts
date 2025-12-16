@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { isRateLimited, RATE_LIMITS } from '@/lib/security/rate-limit';
 
 export type AuthActionResult = {
@@ -237,45 +237,99 @@ export async function requireAuth() {
 /**
  * Helper: Récupérer le rôle de l'utilisateur actuel
  *
- * IMPORTANT: Utilise supabase.rpc() pour appeler get_user_role() SQL
- * afin d'éviter de déclencher les RLS policies sur professeur_accounts
- * (sinon boucle infinie: RLS appelle get_user_role() qui query professeur_accounts)
+ * IMPORTANT: Utilise createServiceClient() avec service role key
+ * pour bypass RLS sur professeur_accounts lors de la lecture du rôle
  */
 export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'parent' | 'admin_system' | null> {
   const startTime = Date.now();
-  console.log('🔍 [AUTH] getCurrentUserRole - START');
+  console.log('🔍 [AUTH getCurrentUserRole] ================== START ==================');
 
   try {
+    // Créer un client normal pour auth.getUser()
+    console.log('🔍 [AUTH getCurrentUserRole] Step 1: Creating normal client...');
     const supabase = await createClient();
-    console.log(`⏱️  [AUTH] createClient took ${Date.now() - startTime}ms`);
+    console.log(`✅ [AUTH getCurrentUserRole] Step 1 DONE: createClient took ${Date.now() - startTime}ms`);
 
+    console.log('🔍 [AUTH getCurrentUserRole] Step 2: Getting authenticated user...');
     const authStart = Date.now();
-    const { data: { user } } = await supabase.auth.getUser();
-    console.log(`⏱️  [AUTH] auth.getUser took ${Date.now() - authStart}ms`);
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    console.log(`⏱️  [AUTH getCurrentUserRole] Step 2: auth.getUser took ${Date.now() - authStart}ms`);
+
+    if (authError) {
+      console.error('❌ [AUTH getCurrentUserRole] Step 2 ERROR: auth.getUser failed:', authError);
+      return null;
+    }
 
     if (!user) {
-      console.log('⚠️  [AUTH] No user found');
+      console.log('⚠️  [AUTH getCurrentUserRole] Step 2: No user found (not authenticated)');
       return null;
     }
 
-    // Appeler directement la fonction SQL get_user_role() qui BYPASS RLS
-    console.log(`🔍 [AUTH] Calling RPC get_user_role() for user: ${user.id}`);
+    console.log(`✅ [AUTH getCurrentUserRole] Step 2 DONE: User authenticated: ${user.id}`);
+
+    // Utiliser service client pour bypass RLS sur professeur_accounts
+    console.log('🔍 [AUTH getCurrentUserRole] Step 3: Creating SERVICE client (with service_role key)...');
+    const serviceStart = Date.now();
+    const serviceSupabase = await createServiceClient();
+    console.log(`✅ [AUTH getCurrentUserRole] Step 3 DONE: createServiceClient took ${Date.now() - serviceStart}ms`);
+
+    console.log('🔍 [AUTH getCurrentUserRole] Step 4: Querying professeur_accounts with SERVICE client...');
+    console.log(`   - user_id: ${user.id}`);
+    console.log(`   - actif: true`);
     const queryStart = Date.now();
-    const { data: role, error } = await supabase.rpc('get_user_role');
 
-    console.log(`⏱️  [AUTH] RPC get_user_role() took ${Date.now() - queryStart}ms`);
+    // Essayer d'abord sans .single() pour voir combien de lignes sont retournées
+    const { data: allAccounts, error: allError } = await serviceSupabase
+      .from('professeur_accounts')
+      .select('role, active_role, actif, user_id')
+      .eq('user_id', user.id);
 
-    if (error) {
-      console.error('❌ [AUTH] Erreur getCurrentUserRole RPC:', error);
+    console.log(`   - Query WITHOUT single() returned ${allAccounts?.length || 0} rows`);
+    console.log(`   - All accounts:`, allAccounts);
+    console.log(`   - All error:`, allError);
+
+    // Maintenant avec actif=true
+    const { data: account, error: queryError } = await serviceSupabase
+      .from('professeur_accounts')
+      .select('role, active_role, actif, user_id')
+      .eq('user_id', user.id)
+      .eq('actif', true)
+      .maybeSingle(); // Utiliser maybeSingle() au lieu de single()
+
+    console.log(`⏱️  [AUTH getCurrentUserRole] Step 4: Query took ${Date.now() - queryStart}ms`);
+    console.log(`   - Data:`, account);
+    console.log(`   - Error:`, queryError);
+
+    if (queryError) {
+      console.error('❌ [AUTH getCurrentUserRole] Step 4 ERROR: Query failed');
+      console.error('   - Error code:', queryError.code);
+      console.error('   - Error message:', queryError.message);
+      console.error('   - Error details:', queryError.details);
+      console.error('   - Error hint:', queryError.hint);
       return null;
     }
 
-    const typedRole = (role as 'admin' | 'professeur' | 'parent' | 'admin_system') ?? null;
-    console.log(`✅ [AUTH] getCurrentUserRole - DONE in ${Date.now() - startTime}ms - Role:`, typedRole);
-    return typedRole;
+    if (!account) {
+      console.log('⚠️  [AUTH getCurrentUserRole] Step 4: No account found for user (query returned null)');
+      return null;
+    }
+
+    console.log('✅ [AUTH getCurrentUserRole] Step 4 DONE: Account found');
+    console.log(`   - role: ${account.role}`);
+    console.log(`   - active_role: ${account.active_role}`);
+    console.log(`   - actif: ${account.actif}`);
+
+    const role = (account.active_role || account.role) as 'admin' | 'professeur' | 'parent' | 'admin_system';
+    console.log(`✅ [AUTH getCurrentUserRole] ================== DONE in ${Date.now() - startTime}ms ==================`);
+    console.log(`   - Final role: ${role}`);
+    return role;
 
   } catch (error) {
-    console.error('❌ [AUTH] Erreur getCurrentUserRole:', error);
+    console.error('❌ [AUTH getCurrentUserRole] ================== EXCEPTION ==================');
+    console.error('   - Error type:', typeof error);
+    console.error('   - Error:', error);
+    console.error('   - Error message:', error instanceof Error ? error.message : 'Unknown');
+    console.error('   - Error stack:', error instanceof Error ? error.stack : 'No stack');
     return null;
   }
 }
