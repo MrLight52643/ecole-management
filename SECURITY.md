@@ -21,7 +21,7 @@
 
 #### Configuration par Endpoint
 - **Fichier** : `src/lib/security/rate-limit.ts`
-- **Backend** : Upstash Redis (production) avec fallback cache mémoire (développement)
+- **Backend** : Cache mémoire (in-memory)
 
 | Endpoint | Limite | Fenêtre | Description |
 |----------|--------|---------|-------------|
@@ -31,13 +31,10 @@
 | API Générale | 100 requêtes | 1 min | Protection DDoS |
 
 #### Architecture
-- **Production (avec Redis)** : Fonctionne sur plusieurs instances serveur
-  - Compteurs partagés entre toutes les instances
-  - Expiration automatique dans Redis
-  - Fail-open en cas d'erreur Redis
-- **Développement (sans Redis)** : Cache en mémoire local
-  - Parfait pour le développement local
+- **Cache mémoire** : Simple et efficace pour 1 instance serveur
   - Nettoyage automatique toutes les heures
+  - Aucune dépendance externe
+  - ⚠️ **Limitation** : Fonctionne sur 1 instance serveur uniquement
 
 #### Détection IP
 - Priorité : `x-forwarded-for` (Vercel)

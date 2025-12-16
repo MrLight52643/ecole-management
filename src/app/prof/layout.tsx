@@ -1,10 +1,25 @@
-// Force dynamic rendering pour toutes les pages professeur (utilisent cookies pour auth)
+import { requireRole } from '@/lib/auth/actions';
+import ProfSidebar from './prof-sidebar';
+
+// Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
 
-export default function ProfLayout({
+export default async function ProfLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  // Vérifier que l'utilisateur est un professeur
+  await requireRole(['professeur']);
+
+  return (
+    <div className="flex h-screen bg-gray-50">
+      <ProfSidebar />
+      <main className="flex-1 overflow-y-auto">
+        <div className="container mx-auto py-6 px-4 max-w-7xl">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
 }

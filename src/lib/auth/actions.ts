@@ -2,7 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { isRateLimited, RATE_LIMITS } from '@/lib/security/rate-limit';
 
 export type AuthActionResult = {
   success: boolean;
@@ -11,12 +13,56 @@ export type AuthActionResult = {
 };
 
 /**
+ * Obtenir l'IP du client depuis les headers
+ */
+async function getClientIpFromHeaders(): Promise<string> {
+  const headersList = await headers();
+
+  // Vercel et autres hébergeurs
+  const forwarded = headersList.get('x-forwarded-for');
+  if (forwarded) {
+    return forwarded.split(',')[0].trim();
+  }
+
+  // Cloudflare
+  const cfIp = headersList.get('cf-connecting-ip');
+  if (cfIp) {
+    return cfIp;
+  }
+
+  // x-real-ip
+  const realIp = headersList.get('x-real-ip');
+  if (realIp) {
+    return realIp;
+  }
+
+  return 'unknown';
+}
+
+/**
  * Action: Se connecter avec email/password
  */
 export async function login(email: string, password: string): Promise<AuthActionResult> {
   console.log('🔐 [SERVER LOGIN] START - Email:', email);
 
   try {
+    // Rate limiting
+    const clientIp = await getClientIpFromHeaders();
+    const rateLimitKey = `login:${clientIp}`;
+
+    console.log('🚦 [RATE LIMIT] Checking rate limit for IP:', clientIp);
+    const isLimited = await isRateLimited(rateLimitKey, RATE_LIMITS.LOGIN);
+
+    if (isLimited) {
+      console.warn('⛔ [RATE LIMIT] Too many login attempts from:', clientIp);
+      return {
+        success: false,
+        error: 'Trop de tentatives de connexion. Veuillez réessayer dans 15 minutes.',
+      };
+    }
+
+    console.log('✅ [RATE LIMIT] Check passed');
+
     console.log('🔐 [SERVER LOGIN] Creating Supabase client...');
     const supabase = await createClient();
     console.log('🔐 [SERVER LOGIN] Supabase client created');
