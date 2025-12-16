@@ -6,6 +6,20 @@
 
 ---
 
+## ⚠️ ÉTAT ACTUEL - IMPORTANT
+
+**🔴 APPLICATION NON SÉCURISÉE POUR PRODUCTION**
+
+- ✅ **Connexion :** Fonctionne
+- ✅ **Dashboard :** Affiche les données
+- ❌ **RLS :** Désactivé sur TOUTES les tables (0/20 tables protégées)
+- ❌ **Policies :** 0 policies actives
+- 🚨 **Risque :** Toutes les données accessibles sans restrictions
+
+**Prochaine étape obligatoire :** Recréer les policies RLS correctes avant déploiement production.
+
+---
+
 ## 📋 Table des Matières
 
 1. [Contexte Initial](#contexte-initial)
@@ -291,6 +305,51 @@ ALTER TABLE professeur_accounts DISABLE ROW LEVEL SECURITY;
 - Toutes les pages admin/prof/parent
 
 **Raison :** Éviter les warnings "Dynamic server usage" lors du build.
+
+### 6. Désactivation Complète de RLS (Temporaire)
+
+**Date :** 2025-12-16 (après diagnostic complet)
+
+**Problème identifié :**
+```
+✅ Login fonctionne
+❌ Dashboard admin vide (0 élèves, 0 classes, 0 présences)
+```
+
+**Cause :**
+- RLS activé sur toutes les tables
+- 0 policies actives (supprimées lors du diagnostic)
+- Résultat : `DENY BY DEFAULT` → Toutes les queries retournent 0 rows
+
+**Action effectuée :**
+```sql
+-- Désactiver RLS sur les 20 tables
+ALTER TABLE eleves DISABLE ROW LEVEL SECURITY;
+ALTER TABLE classes DISABLE ROW LEVEL SECURITY;
+ALTER TABLE presences DISABLE ROW LEVEL SECURITY;
+ALTER TABLE inscriptions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE justifications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE parent_eleves DISABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions_cours DISABLE ROW LEVEL SECURITY;
+ALTER TABLE prises_en_charge DISABLE ROW LEVEL SECURITY;
+ALTER TABLE organisations DISABLE ROW LEVEL SECURITY;
+ALTER TABLE affectations_profs_classes DISABLE ROW LEVEL SECURITY;
+ALTER TABLE recitations_coran DISABLE ROW LEVEL SECURITY;
+ALTER TABLE bareme_comportement DISABLE ROW LEVEL SECURITY;
+ALTER TABLE deductions_points DISABLE ROW LEVEL SECURITY;
+ALTER TABLE solde_points_eleves DISABLE ROW LEVEL SECURITY;
+ALTER TABLE punitions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE professeurs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE historique_actions_admin DISABLE ROW LEVEL SECURITY;
+ALTER TABLE parametres_systeme DISABLE ROW LEVEL SECURITY;
+ALTER TABLE points_comportement DISABLE ROW LEVEL SECURITY;
+ALTER TABLE professeur_accounts DISABLE ROW LEVEL SECURITY;
+```
+
+**Résultat :**
+- ✅ Application fonctionnelle (login + dashboard)
+- ⚠️ Aucune protection RLS (NON sécurisé pour production)
+- 📝 État temporaire en attendant recréation des policies correctes
 
 ---
 
@@ -701,6 +760,19 @@ Si problème lors du déploiement :
 
 ---
 
+## 📌 Historique des Modifications
+
+### Version 1.1 - 2025-12-16 (Soirée)
+**Ajout :** Désactivation complète de RLS sur toutes les tables
+**Raison :** Dashboard vide après connexion (RLS activé sans policies)
+**État :** Application fonctionnelle mais NON sécurisée
+
+### Version 1.0 - 2025-12-16 (Après-midi)
+**Création :** Documentation complète du diagnostic RLS
+**État :** Login fonctionne, RLS compris, policies à recréer
+
+---
+
 **Document créé le :** 2025-12-16
-**Dernière mise à jour :** 2025-12-16
-**Version :** 1.0
+**Dernière mise à jour :** 2025-12-16 (Soirée)
+**Version :** 1.1
