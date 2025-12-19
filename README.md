@@ -155,7 +155,7 @@ npm run lint     # Vérification code
 - `prises_en_charge` - Demandes aide financière
 - `justifications` - Justificatifs absence
 
-###  Triggers automatiques
+### Triggers automatiques
 - Réinitialisation mensuelle comportement
 - Création automatique solde points élève
 - Génération punitions selon seuils
