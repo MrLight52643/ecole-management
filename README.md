@@ -15,20 +15,26 @@ Ouvrir [http://localhost:3004](http://localhost:3004)
 
 ### Variables d'environnement (`.env.local`)
 
+**Développement :**
 ```env
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://votre-projet.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=votre_cle_anon
 SUPABASE_SERVICE_ROLE_KEY=votre_cle_service_role
 
-# Application
+# Application (HTTP OK en local)
 NEXT_PUBLIC_APP_URL=http://localhost:3004
 
 # Email (Resend)
 RESEND_API_KEY=re_votre_cle_api
 RESEND_FROM_EMAIL=onboarding@resend.dev
 RESEND_FROM_NAME=Mosquée-Omar
+```
 
+**Production :**
+```env
+# Application (HTTPS OBLIGATOIRE en production)
+NEXT_PUBLIC_APP_URL=https://votre-domaine.com
 ```
 
 ### Obtenir clé Resend
@@ -77,8 +83,10 @@ RESEND_FROM_NAME=Mosquée-Omar
 - ✅ Isolation complète des données par organisation
 - ✅ Filière Arabe / Filière Qoran
 - ✅ Auto-affectation selon formule inscription
-- ✅ Comptes parents créés automatiquement
+- ✅ **Comptes parents créés automatiquement** (création élève, validation inscription, modification email)
+- ✅ **Liaison parent-élève automatique** (table `parent_eleves`)
 - ✅ Mot de passe temporaire envoyé par email
+- ✅ Gestion multi-enfants (un parent peut avoir plusieurs enfants)
 
 ## 🛠️ Technologies
 

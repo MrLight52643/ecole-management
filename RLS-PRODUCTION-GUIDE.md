@@ -1,30 +1,30 @@
 # Guide Complet : RLS et Mise en Production
 
-**Date dernière mise à jour :** 2025-12-17
+**Date dernière mise à jour :** 2025-12-18
 **Projet :** ecole-management
 **Supabase Project ID :** mxhvcgxzjrophndsklmb
 
 ---
 
-## 🎯 ÉTAT ACTUEL - SESSION EN COURS (2025-12-17)
+## 🎯 ÉTAT ACTUEL - SESSION EN COURS (2025-12-18)
 
-### ✅ Progrès RLS : 3/20 tables sécurisées
+### ✅ Progrès RLS : 10/20 tables sécurisées
 
-**Tables AVEC RLS activé (3) :**
+**Tables AVEC RLS activé (10) :**
 1. ✅ `organisations` - 2 policies (authenticated + public)
 2. ✅ `classes` - 2 policies (admin + professeur)
 3. ✅ `affectations_profs_classes` - 2 policies (admin + professeur)
+4. ✅ `eleves` - 3 policies (admin + professeur + parent)
+5. ✅ `parent_eleves` - 3 policies (admin + professeur + parent)
+6. ✅ `presences` - 3 policies (admin + professeur READ/WRITE + parent READ)
+7. ✅ `justifications` - 3 policies (admin CRUD + professeur INSERT/READ + parent INSERT/READ)
+8. ✅ `professeurs` - 4 policies (admin CRUD + professeur READ/UPDATE own + parent READ)
+9. ✅ `sessions_cours` - 3 policies (admin CRUD + professeur CRUD own + parent READ)
+10. ✅ `recitations_coran` - 3 policies (admin CRUD + professeur CRUD own + parent READ) ✨ NOUVEAU
 
-**Tables SANS RLS (17 restantes) :**
-- `eleves` ⬅️ **PRIORITÉ #1 PROCHAINE**
-- `professeurs`
-- `presences`
-- `inscriptions`
-- `justifications`
-- `parent_eleves`
-- `sessions_cours`
+**Tables SANS RLS (10 restantes) :**
+- `inscriptions` ⬅️ **PRIORITÉ #1 PROCHAINE**
 - `prises_en_charge`
-- `recitations_coran`
 - `bareme_comportement`
 - `deductions_points`
 - `solde_points_eleves`
@@ -33,6 +33,23 @@
 - `parametres_systeme`
 - `points_comportement`
 - `professeur_accounts` (reste SANS RLS - table système)
+
+---
+
+## 🆕 NOUVELLES FONCTIONNALITÉS AJOUTÉES
+
+### Page Justifications Professeur
+**Route :** `/prof/justifications`
+
+**Fonctionnalités :**
+- ✅ **Onglet "Absences à justifier"** : Liste des absences non justifiées avec possibilité de soumettre une justification
+- ✅ **Onglet "Justifications soumises"** : Suivi des justifications soumises (en attente/validée/refusée)
+- ✅ **Workflow complet** : Prof soumet → Admin valide/refuse
+- ✅ **Actions serveur créées** :
+  - `getAbsencesNonJustifiees()` : Récupère les absences sans justification
+  - `soumettreJustification()` : Permet au prof/parent de justifier une absence
+
+**Note importante :** Seul l'admin peut valider/refuser les justifications. Le prof peut uniquement soumettre.
 
 ---
 
@@ -169,28 +186,36 @@ ALTER TABLE NOM_TABLE ENABLE ROW LEVEL SECURITY;
 
 ### Priorité HAUTE (Données sensibles)
 
-1. **`eleves`** - Données personnelles élèves
-   - Policy Admin : CRUD organisation
-   - Policy Prof : READ organisation
-   - Policy Parent : READ leurs enfants uniquement
+1. ✅ **`eleves`** - Données personnelles élèves **[COMPLÉTÉ]**
+   - Policy Admin : CRUD organisation ✅
+   - Policy Prof : READ organisation ✅
+   - Policy Parent : READ leurs enfants uniquement ✅
 
-2. **`parent_eleves`** - Liens parent-enfant
-   - Policy Admin : CRUD organisation
-   - Policy Parent : READ leurs liens
+2. ✅ **`parent_eleves`** - Liens parent-enfant **[COMPLÉTÉ]**
+   - Policy Admin : CRUD organisation ✅
+   - Policy Parent : READ leurs liens ✅
 
-3. **`presences`** - Présences/absences
-   - Policy Admin : CRUD organisation
-   - Policy Prof : CRUD (leurs classes)
-   - Policy Parent : READ (leurs enfants)
+3. ✅ **`presences`** - Présences/absences **[COMPLÉTÉ]**
+   - Policy Admin : CRUD organisation ✅
+   - Policy Prof : CRUD dans leur organisation (ils font l'appel) ✅
+   - Policy Parent : READ leurs enfants uniquement ✅
 
-4. **`justifications`** - Justificatifs absences
-   - Policy Admin : READ organisation
-   - Policy Parent : CRUD leurs justifications
+4. ✅ **`justifications`** - Justificatifs absences **[COMPLÉTÉ]**
+   - Policy Admin : CRUD + validation/refus ✅
+   - Policy Prof : INSERT (soumettre justification) + READ ✅
+   - Policy Parent : INSERT (soumettre justification) + READ ✅
+   - **Note :** Seul l'admin peut valider/refuser les justifications
 
 ### Priorité MOYENNE (Gestion pédagogique)
 
-5. **`professeurs`** - Professeurs
-6. **`sessions_cours`** - Sessions cours
+5. ✅ **`professeurs`** - Professeurs **[COMPLÉTÉ]**
+   - Policy Admin : CRUD organisation ✅
+   - Policy Prof : READ organisation + UPDATE propre profil ✅
+   - Policy Parent : READ organisation ✅
+6. ✅ **`sessions_cours`** - Sessions cours **[COMPLÉTÉ]**
+   - Policy Admin : CRUD organisation ✅
+   - Policy Prof : CRUD leurs propres sessions ✅
+   - Policy Parent : READ sessions des classes de leurs enfants ✅
 7. **`recitations_coran`** - Suivi récitations
 8. **`deductions_points`** - Points comportement
 9. **`punitions`** - Punitions
@@ -370,18 +395,24 @@ CREATE POLICY "Parents: Read their children"...
 
 ### État Supabase
 
-**Tables RLS ON :**
+**Tables RLS ON (9) :**
 - `organisations`
 - `classes`
 - `affectations_profs_classes`
+- `eleves`
+- `parent_eleves`
+- `presences`
+- `justifications`
+- `professeurs`
+- `sessions_cours` ✨
 
-**Tables RLS OFF (17) :** Toutes les autres
+**Tables RLS OFF (11) :** Toutes les autres
 
 ### Comptes Test
 
-**Admin :** `76731a3b-d6d5-41e1-ba05-502b0f03bb18`
-**Prof :** `21080faa-35c2-40f2-a09d-46944e2880dc`
-**Parent :** `ac4a8c66-fa95-4e7f-b649-e92633176823`
+**Admin :** `76731a3b-d6d5-41e1-ba05-502b0f03bb18` (mehedhbiali78@gmail.com)
+**Prof :** `5cb5a19b-cda7-49ca-a957-0cbd4320cf70` (ujok1662@gmail.com)
+**Parent :** `ac4a8c66-fa95-4e7f-b649-e92633176823` (oka26990@gmail.com)
 
 ---
 
@@ -581,9 +612,9 @@ Redirect URLs:
 
 ### Sécurité
 - [x] Tables système identifiées (professeur_accounts)
-- [x] RLS activé sur 3/20 tables
-- [ ] RLS activé sur 17/20 tables restantes
-- [ ] Policies testées (admin/prof/parent)
+- [x] RLS activé sur 9/20 tables (organisations, classes, affectations_profs_classes, eleves, parent_eleves, presences, justifications, professeurs, sessions_cours)
+- [ ] RLS activé sur 11/20 tables restantes
+- [x] Policies testées (admin/prof/parent) pour les 9 tables complétées
 - [x] Service role key configuré
 - [x] Middleware role-based access control
 - [ ] Rate limiting réactivé ⚠️

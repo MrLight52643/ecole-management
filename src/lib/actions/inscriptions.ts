@@ -304,85 +304,8 @@ export async function validerInscription(
 
     if (fetchError) throw fetchError;
 
-    // 2. Créer automatiquement le compte parent si email fourni
+    // 2. Créer l'élève d'abord
     const inscriptionData = inscription as any;
-    let parentAccountId: string | null = null;
-
-    if (inscriptionData.email_tuteur) {
-      try {
-        // Vérifier si un compte existe déjà avec cet email
-        const { data: existingUser } = await supabase.auth.admin.listUsers();
-        const userExists = existingUser?.users?.some(
-          (u) => u.email === inscriptionData.email_tuteur
-        );
-
-        if (!userExists) {
-          // Générer mot de passe temporaire
-          const tempPassword = generateTemporaryPassword();
-
-          // Créer le compte Supabase Auth
-          const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-            email: inscriptionData.email_tuteur,
-            password: tempPassword,
-            email_confirm: true, // Auto-confirmer l'email
-          });
-
-          if (authError) {
-            console.error('Erreur création compte Auth:', authError);
-            throw new Error(`Erreur création compte: ${authError.message}`);
-          }
-
-          if (!authData.user) {
-            throw new Error('Compte créé mais utilisateur non retourné');
-          }
-
-          parentAccountId = authData.user.id;
-
-          // Créer l'entrée professeur_accounts avec le rôle parent
-          const { error: parentAccountError } = await supabase
-            .from('professeur_accounts')
-            .insert({
-              user_id: authData.user.id,
-              roles: ['parent'],
-              role: 'parent', // Pour compatibilité
-              active_role: 'parent',
-              actif: true,
-              accepte_prise_en_charge: inscriptionData.accepte_prise_en_charge || false,
-              organisation_id: orgId || undefined,
-            });
-
-          if (parentAccountError) {
-            console.error('Erreur création parent_accounts:', parentAccountError);
-            // Supprimer le compte Auth créé
-            await supabase.auth.admin.deleteUser(authData.user.id);
-            throw new Error(`Erreur création parent: ${parentAccountError.message}`);
-          }
-
-          // Envoyer l'email avec les identifiants
-          const parentName = `${inscriptionData.prenom_tuteur} ${inscriptionData.nom_tuteur}`;
-          await sendParentCredentials(
-            inscriptionData.email_tuteur,
-            tempPassword,
-            parentName
-          );
-
-          console.log(`✅ Compte parent créé pour ${inscriptionData.email_tuteur}`);
-        } else {
-          // Si le compte existe, récupérer son ID
-          const existingParent = existingUser?.users?.find(
-            (u) => u.email === inscriptionData.email_tuteur
-          );
-          parentAccountId = existingParent?.id || null;
-          console.log(`ℹ️ Compte parent existe déjà pour ${inscriptionData.email_tuteur}`);
-        }
-      } catch (error) {
-        console.error('Erreur lors de la création du compte parent:', error);
-        // Ne pas bloquer la validation si la création du compte échoue
-        // L'admin pourra le créer manuellement
-      }
-    }
-
-    // 3. Créer l'élève
     const eleveData: TablesInsert<'eleves'> = {
       nom: inscriptionData.nom,
       prenom: inscriptionData.prenom,
@@ -422,31 +345,35 @@ export async function validerInscription(
       throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
     }
 
-    // 4. Créer la liaison parent-élève si un compte parent a été créé
-    if (parentAccountId) {
+    // 3. Créer ou lier le compte parent automatiquement (avec liaison automatique)
+    if (inscriptionData.email_tuteur) {
       try {
-        const { error: liaisonError } = await (supabase
-          .from('parent_eleves') as any)
-          .insert({
-            parent_account_id: parentAccountId,
-            eleve_id: (eleve as any).id,
-            lien_parente: 'Tuteur légal',
-            actif: true,
-            organisation_id: orgId || undefined,
-          });
+        const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking');
 
-        if (liaisonError) {
-          console.error('Erreur création liaison parent-élève:', liaisonError);
-          // Ne pas bloquer si la liaison échoue
+        const accountResult = await createOrLinkParentAccountNew(
+          inscriptionData.email_tuteur,
+          orgId || '',
+          {
+            nom: inscriptionData.nom_tuteur,
+            prenom: inscriptionData.prenom_tuteur,
+          },
+          (eleve as any).id // ✅ Passer l'ID de l'élève pour créer automatiquement la liaison
+        );
+
+        if (accountResult.success) {
+          console.log(`✅ Compte parent créé/lié et liaison parent-élève créée pour ${inscriptionData.email_tuteur}`);
         } else {
-          console.log(`✅ Liaison parent-élève créée`);
+          console.error('[validerInscription] Erreur création compte parent:', accountResult.error);
+          // Ne pas bloquer la validation si le compte parent échoue
         }
       } catch (error) {
-        console.error('Erreur lors de la création de la liaison:', error);
+        console.error('Erreur lors de la création du compte parent:', error);
+        // Ne pas bloquer la validation si la création du compte échoue
+        // L'admin pourra le créer manuellement
       }
     }
 
-    // 5. Mettre à jour l'inscription (statut validé + lien vers élève + organisation)
+    // 4. Mettre à jour l'inscription (statut validé + lien vers élève + organisation)
     const { error: updateError } = await supabase
       .from('inscriptions')
       .update({

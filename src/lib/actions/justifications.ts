@@ -12,7 +12,6 @@ export type ActionResult<T = unknown> = {
 };
 
 type Justification = Tables<'justifications'>;
-type Presence = Tables<'presences'>;
 
 // =====================================================
 // Types étendus avec relations
@@ -166,6 +165,259 @@ export async function getStatsJustifications(): Promise<ActionResult<{
 }
 
 // =====================================================
+// RÉCUPÉRATION ABSENCES
+// =====================================================
+
+/**
+ * Récupère TOUTES les absences (justifiées ou non)
+ * Accessible par admin et professeur
+ * - Admin : voit toutes les absences de l'organisation
+ * - Professeur : voit uniquement les absences des élèves de ses classes
+ */
+export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>> {
+  try {
+    const role = await getCurrentUserRole();
+
+    if (role !== 'admin' && role !== 'professeur') {
+      return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Si professeur, récupérer ses classes affectées
+    let classeIds: string[] | null = null;
+    if (role === 'professeur') {
+      const account = await getCurrentAccount();
+
+      if (!account || !account.professeur_id) {
+        return { success: false, error: 'Professeur non trouvé' };
+      }
+
+      const professeurId = account.professeur_id;
+
+      const { data: affectations, error: affError } = await supabase
+        .from('affectations_profs_classes')
+        .select('classe_id')
+        .eq('professeur_id', professeurId)
+        .eq('actif', true)
+        .is('date_fin', null);
+
+      if (affError) throw affError;
+
+      classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+
+      // Si le prof n'a aucune classe affectée, retourner vide
+      if (classeIds.length === 0) {
+        return {
+          success: true,
+          data: [],
+        };
+      }
+    }
+
+    // Construire la requête - TOUTES les absences (pas de filtre sur justifie)
+    let query = supabase
+      .from('presences')
+      .select(`
+        id,
+        eleve_id,
+        classe_id,
+        professeur_id,
+        date,
+        statut,
+        justifie,
+        classe:classes!classe_id (nom),
+        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur)
+      `)
+      .eq('statut', 'absent')
+      .order('date', { ascending: false });
+
+    // Si professeur, filtrer par ses classes
+    if (role === 'professeur' && classeIds) {
+      query = query.in('classe_id', classeIds);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des absences',
+    };
+  }
+}
+
+/**
+ * Récupère les absences non justifiées
+ * Accessible par admin et professeur
+ * - Admin : voit toutes les absences de l'organisation
+ * - Professeur : voit uniquement les absences des élèves de ses classes
+ */
+export async function getAbsencesNonJustifiees(): Promise<ActionResult<any[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin' && role !== 'professeur') {
+      return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Si professeur, récupérer ses classes affectées
+    let classeIds: string[] | null = null;
+    if (role === 'professeur') {
+      const account = await getCurrentAccount();
+      if (!account || !account.professeur_id) {
+        return { success: false, error: 'Professeur non trouvé' };
+      }
+
+      const professeurId = account.professeur_id;
+
+      const { data: affectations, error: affError } = await supabase
+        .from('affectations_profs_classes')
+        .select('classe_id')
+        .eq('professeur_id', professeurId)
+        .eq('actif', true)
+        .is('date_fin', null);
+
+      if (affError) throw affError;
+
+      classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+
+      // Si le prof n'a aucune classe affectée, retourner vide
+      if (classeIds.length === 0) {
+        return {
+          success: true,
+          data: [],
+        };
+      }
+    }
+
+    // Construire la requête
+    let query = supabase
+      .from('presences')
+      .select(`
+        id,
+        eleve_id,
+        classe_id,
+        professeur_id,
+        date,
+        statut,
+        justifie,
+        classe:classes!classe_id (nom),
+        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur)
+      `)
+      .eq('statut', 'absent')
+      .eq('justifie', false)
+      .order('date', { ascending: false });
+
+    // Si professeur, filtrer par ses classes
+    if (role === 'professeur' && classeIds) {
+      query = query.in('classe_id', classeIds);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des absences',
+    };
+  }
+}
+
+// =====================================================
+// SOUMISSION JUSTIFICATION (Prof/Parent)
+// =====================================================
+
+/**
+ * Soumettre une justification pour une absence
+ * Accessible par professeur et parent
+ */
+export async function soumettreJustification(data: {
+  presence_id: string;
+  eleve_id: string;
+  motif: string;
+  pieces_jointes?: string[];
+}): Promise<ActionResult<Justification>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux professeurs et parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier que la présence existe et est bien une absence
+    const { data: presence, error: presenceError } = await supabase
+      .from('presences')
+      .select('id, statut, justifie, eleve_id, organisation_id')
+      .eq('id', data.presence_id)
+      .single();
+
+    if (presenceError) throw presenceError;
+
+    const presenceData = presence as any;
+
+    if (presenceData.statut !== 'absent') {
+      return { success: false, error: 'Cette présence n\'est pas une absence' };
+    }
+
+    if (presenceData.justifie) {
+      return { success: false, error: 'Cette absence est déjà justifiée' };
+    }
+
+    // Créer la justification
+    const { data: justification, error: insertError } = await supabase
+      .from('justifications')
+      .insert({
+        presence_id: data.presence_id,
+        parent_account_id: account.id,
+        eleve_id: data.eleve_id,
+        motif: data.motif,
+        pieces_jointes: data.pieces_jointes || null,
+        statut: 'en_attente',
+        organisation_id: presenceData.organisation_id,
+      })
+      .select()
+      .single();
+
+    if (insertError) throw insertError;
+
+    // Revalidate paths
+    revalidatePath('/admin/justifications');
+    revalidatePath('/prof/presences');
+    revalidatePath('/parent/justifications');
+
+    return {
+      success: true,
+      data: justification as Justification,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la soumission',
+    };
+  }
+}
+
+// =====================================================
 // VALIDATION JUSTIFICATIONS (Admin/Prof)
 // =====================================================
 
@@ -234,6 +486,7 @@ export async function validerJustification(
 
     // Revalidate paths
     revalidatePath('/admin/justifications');
+    revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
     revalidatePath('/admin/presences');
 
@@ -307,6 +560,7 @@ export async function refuserJustification(
 
     // Revalidate paths
     revalidatePath('/admin/justifications');
+    revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
 
     return {

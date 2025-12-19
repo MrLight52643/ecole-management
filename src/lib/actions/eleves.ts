@@ -170,7 +170,6 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
     console.log('✅ [createEleve] Élève créé avec succès:', data.id);
 
     // Créer ou lier le compte parent si email fourni
-    let parentAccountId: string | undefined;
     let accountMessage = '';
 
     if (validatedData.email_tuteur) {
@@ -182,24 +181,14 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
         {
           nom: validatedData.nom_tuteur,
           prenom: validatedData.prenom_tuteur,
-        }
+        },
+        data.id // ✅ Passer l'ID de l'élève pour créer automatiquement la liaison
       );
 
       if (!accountResult.success) {
         // Rollback: supprimer l'élève créé
         await supabase.from('eleves').delete().eq('id', data.id);
         return { success: false, error: accountResult.error };
-      }
-
-      parentAccountId = accountResult.accountId;
-
-      // Lier l'élève au compte parent
-      if (parentAccountId) {
-        await supabase.from('parent_eleves').insert({
-          parent_account_id: parentAccountId,
-          eleve_id: data.id,
-          organisation_id: orgId || undefined,
-        });
       }
 
       accountMessage = accountResult.isNewAccount
@@ -274,29 +263,26 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
     if (formData.email_tuteur && oldEmail !== formData.email_tuteur) {
       const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking');
 
-      // Créer ou lier le nouveau compte parent
+      // Désactiver les anciens liens parent-élève AVANT de créer le nouveau
+      await supabase
+        .from('parent_eleves')
+        .update({ actif: false })
+        .eq('eleve_id', id);
+
+      // Créer ou lier le nouveau compte parent (avec liaison automatique)
       const accountResult = await createOrLinkParentAccountNew(
         formData.email_tuteur,
         orgId || '',
         {
           nom: formData.nom_tuteur || data.nom_tuteur,
           prenom: formData.prenom_tuteur || data.prenom_tuteur,
-        }
+        },
+        id // ✅ Passer l'ID de l'élève pour créer automatiquement la liaison
       );
 
-      if (accountResult.success && accountResult.accountId) {
-        // Désactiver les anciens liens parent-élève
-        await supabase
-          .from('parent_eleves')
-          .update({ actif: false })
-          .eq('eleve_id', id);
-
-        // Créer le nouveau lien
-        await supabase.from('parent_eleves').insert({
-          parent_account_id: accountResult.accountId,
-          eleve_id: id,
-          organisation_id: orgId,
-        });
+      if (!accountResult.success) {
+        console.error('[updateEleve] Erreur création/liaison compte parent:', accountResult.error);
+        // Ne pas bloquer la mise à jour de l'élève si le compte parent échoue
       }
     }
 

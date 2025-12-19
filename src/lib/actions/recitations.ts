@@ -60,29 +60,47 @@ export async function creerRecitation(data: {
   remarque?: string;
 }): Promise<ActionResult<Recitation>> {
   try {
+    console.log('🚀 [creerRecitation] Début création récitation:', data);
+
     const account = await getCurrentAccount();
     if (!account) {
+      console.error('❌ [creerRecitation] Non authentifié');
       return { success: false, error: 'Non authentifié' };
     }
+    console.log('🔍 [creerRecitation] Account:', account);
 
     const role = await getCurrentUserRole();
+    console.log('🔍 [creerRecitation] Role:', role);
+
     if (role !== 'professeur' && role !== 'admin') {
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
     const supabase = await createClient();
 
+    // Utiliser directement professeur_id de professeur_accounts
+    const professeurId = account.professeur_id;
+    console.log('🔍 [creerRecitation] Professeur ID (depuis account):', professeurId);
+
+    if (!professeurId && role === 'professeur') {
+      console.error('❌ [creerRecitation] professeur_id manquant dans professeur_accounts');
+      return { success: false, error: 'Profil professeur non trouvé' };
+    }
+
     // Vérifier que le professeur est bien affecté à cette classe (si professeur)
     if (role === 'professeur') {
       const { data: affectation } = await supabase
         .from('affectations_profs_classes')
         .select('id')
-        .eq('professeur_id', account.professeur_id!)
+        .eq('professeur_id', professeurId)
         .eq('classe_id', data.classeId)
         .eq('actif', true)
         .maybeSingle();
 
+      console.log('🔍 [creerRecitation] Affectation:', affectation);
+
       if (!affectation) {
+        console.error('❌ [creerRecitation] Pas affecté à cette classe');
         return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
       }
     }
@@ -98,26 +116,36 @@ export async function creerRecitation(data: {
 
     // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
+    console.log('🔍 [creerRecitation] Organisation ID:', organisationId);
+
+    const insertData = {
+      eleve_id: data.eleveId,
+      professeur_id: professeurId || account.professeur_id!,
+      classe_id: data.classeId,
+      sourate_numero: data.sourateNumero,
+      sourate_nom: data.sourateNom,
+      verset_debut: data.versetDebut,
+      verset_fin: data.versetFin,
+      note: data.note,
+      remarque: data.remarque || null,
+      organisation_id: organisationId || undefined,
+    };
+    console.log('📝 [creerRecitation] Données à insérer:', insertData);
 
     // Créer la récitation
+    console.log('⏳ [creerRecitation] Insertion dans Supabase...');
     const { data: recitation, error } = await (supabase
       .from('recitations_coran') as any)
-      .insert({
-        eleve_id: data.eleveId,
-        professeur_id: account.professeur_id!,
-        classe_id: data.classeId,
-        sourate_numero: data.sourateNumero,
-        sourate_nom: data.sourateNom,
-        verset_debut: data.versetDebut,
-        verset_fin: data.versetFin,
-        note: data.note,
-        remarque: data.remarque || null,
-        organisation_id: organisationId || undefined,
-      })
+      .insert(insertData)
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('❌ [creerRecitation] Erreur insertion:', error);
+      throw error;
+    }
+
+    console.log('✅ [creerRecitation] Récitation créée:', recitation);
 
     revalidatePath('/prof/recitations');
     revalidatePath(`/prof/eleves/${data.eleveId}`);

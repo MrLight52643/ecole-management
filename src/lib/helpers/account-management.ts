@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { generateSecurePassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
 
@@ -45,7 +45,8 @@ export async function createAccountWithRole(
   }
 ): Promise<{ success: boolean; userId?: string; password?: string; error?: string }> {
   try {
-    const supabase = await createClient();
+    // Utiliser SERVICE CLIENT pour auth.admin
+    const supabase = await createServiceClient();
     const password = generateSecurePassword();
 
     // Créer le compte auth
@@ -304,7 +305,8 @@ export async function updateAccountEmail(
   newEmail: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient();
+    // Utiliser SERVICE CLIENT pour auth.admin
+    const supabase = await createServiceClient();
 
     // Vérifier si le nouvel email existe déjà
     const { data: existingUser } = await supabase.auth.admin.listUsers();

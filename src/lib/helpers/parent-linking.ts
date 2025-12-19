@@ -7,11 +7,13 @@ import { sendCredentialsEmail } from '@/lib/email/credentials';
 
 /**
  * Crée ou lie un compte parent (nouveau système avec professeur_accounts)
+ * @param eleveId - Si fourni, crée automatiquement la liaison dans parent_eleves
  */
 export async function createOrLinkParentAccountNew(
   email: string,
   organisationId: string,
-  metadata: { nom: string; prenom: string }
+  metadata: { nom: string; prenom: string },
+  eleveId?: string
 ): Promise<{
   success: boolean;
   accountId?: string;
@@ -54,6 +56,24 @@ export async function createOrLinkParentAccountNew(
             .eq('id', account.id);
         }
 
+        // Créer la liaison parent-élève si eleveId fourni
+        if (eleveId && account.id) {
+          const { error: liaisonError } = await supabase
+            .from('parent_eleves')
+            .insert({
+              parent_account_id: account.id,
+              eleve_id: eleveId,
+              organisation_id: organisationId,
+              actif: true,
+            });
+
+          if (liaisonError) {
+            console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+          } else {
+            console.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
+          }
+        }
+
         return {
           success: true,
           accountId: account.id,
@@ -77,6 +97,24 @@ export async function createOrLinkParentAccountNew(
 
         if (accountError) {
           return { success: false, error: accountError.message };
+        }
+
+        // Créer la liaison parent-élève si eleveId fourni
+        if (eleveId && newAccount.id) {
+          const { error: liaisonError } = await supabase
+            .from('parent_eleves')
+            .insert({
+              parent_account_id: newAccount.id,
+              eleve_id: eleveId,
+              organisation_id: organisationId,
+              actif: true,
+            });
+
+          if (liaisonError) {
+            console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+          } else {
+            console.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
+          }
         }
 
         return {
@@ -132,6 +170,25 @@ export async function createOrLinkParentAccountNew(
       password,
       role: 'parent',
     });
+
+    // Créer la liaison parent-élève si eleveId fourni
+    if (eleveId && newAccount.id) {
+      const { error: liaisonError } = await supabase
+        .from('parent_eleves')
+        .insert({
+          parent_account_id: newAccount.id,
+          eleve_id: eleveId,
+          organisation_id: organisationId,
+          actif: true,
+        });
+
+      if (liaisonError) {
+        console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+        // Ne pas bloquer si la liaison échoue (l'admin pourra la créer manuellement)
+      } else {
+        console.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
+      }
+    }
 
     return {
       success: true,

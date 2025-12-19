@@ -45,7 +45,7 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
 
       // Upload vers Supabase Storage
       const { error: uploadError } = await supabase.storage
-        .from('photos')
+        .from('photos-eleves')
         .upload(filePath, file, {
           cacheControl: '3600',
           upsert: false,
@@ -59,7 +59,7 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
 
       // Récupérer l'URL publique
       const { data: { publicUrl } } = supabase.storage
-        .from('photos')
+        .from('photos-eleves')
         .getPublicUrl(filePath);
 
       setPreviewUrl(publicUrl);

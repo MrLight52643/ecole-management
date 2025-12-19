@@ -94,14 +94,19 @@ export async function createProfesseur(formData: {
   telephone?: string;
 }): Promise<ActionResult<Professeur>> {
   try {
+    console.log('🚀 [createProfesseur] Début création professeur:', formData);
+
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
+    console.log('🔍 [createProfesseur] Organisation ID récupéré:', organisationId);
 
     if (!organisationId) {
+      console.error('❌ [createProfesseur] Organisation non trouvée');
       return { success: false, error: 'Organisation non trouvée' };
     }
 
     // Vérifier si l'email existe déjà DANS CETTE ORGANISATION
+    console.log('🔍 [createProfesseur] Vérification email existant...', formData.email);
     const { data: existing } = await supabase
       .from('professeurs')
       .select('id')
@@ -109,7 +114,10 @@ export async function createProfesseur(formData: {
       .eq('organisation_id', organisationId)
       .maybeSingle();
 
+    console.log('🔍 [createProfesseur] Email existant?', existing ? 'Oui' : 'Non');
+
     if (existing) {
+      console.error('❌ [createProfesseur] Email déjà existant');
       return { success: false, error: 'Un professeur avec cet email existe déjà dans votre organisation' };
     }
 
@@ -122,7 +130,9 @@ export async function createProfesseur(formData: {
       organisation_id: organisationId,
       actif: true,
     };
+    console.log('📝 [createProfesseur] Données à insérer:', insertData);
 
+    console.log('⏳ [createProfesseur] Insertion dans Supabase...');
     const { data, error } = await (supabase
       .from('professeurs') as any)
       .insert(insertData)
@@ -130,10 +140,15 @@ export async function createProfesseur(formData: {
       .single();
 
     if (error) {
+      console.error('❌ [createProfesseur] Erreur insertion Supabase:', error);
+      console.error('❌ [createProfesseur] Détails erreur:', JSON.stringify(error, null, 2));
       return { success: false, error: error.message };
     }
 
+    console.log('✅ [createProfesseur] Professeur créé dans DB:', data);
+
     // Créer ou lier le compte auth
+    console.log('⏳ [createProfesseur] Création/liaison compte auth...');
     const accountResult = await createOrLinkProfesseurAccount(
       formData.email,
       organisationId,
@@ -143,7 +158,10 @@ export async function createProfesseur(formData: {
       }
     );
 
+    console.log('🔍 [createProfesseur] Résultat compte auth:', accountResult);
+
     if (!accountResult.success) {
+      console.error('❌ [createProfesseur] Échec création compte, rollback...');
       // Rollback: supprimer le professeur créé
       await (supabase.from('professeurs') as any).delete().eq('id', data.id);
       return { success: false, error: accountResult.error };
@@ -155,12 +173,15 @@ export async function createProfesseur(formData: {
       ? `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Un email avec les identifiants a été envoyé à ${formData.email}.`
       : `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Le compte existant a été lié.`;
 
+    console.log('✅ [createProfesseur] Création complète réussie!', message);
+
     return {
       success: true,
       data: data as Professeur,
       message,
     };
   } catch (error) {
+    console.error('💥 [createProfesseur] Exception capturée:', error);
     if (error instanceof Error) {
       return { success: false, error: error.message };
     }
