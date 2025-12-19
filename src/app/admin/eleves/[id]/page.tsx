@@ -18,6 +18,7 @@ import { ImageModal } from '@/components/image-modal';
 import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
 import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
 import ComportementSolde from './comportement-solde';
+import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -357,6 +358,9 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
 
       {/* Points de comportement */}
       <ComportementSolde eleveId={id} />
+
+      {/* Notes privées admin */}
+      <NotesAdminSection eleveId={id} />
 
       {/* Section Archivage */}
       <Card>
