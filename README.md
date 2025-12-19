@@ -160,7 +160,7 @@ npm run lint     # Vérification code
 - Création automatique solde points élève
 - Génération punitions selon seuils
 
-## 🎨 Personnalisation
+## 🎨Personnalisation
 
 Couleurs et thème dans `src/app/globals.css`.
 
