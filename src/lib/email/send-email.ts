@@ -1,6 +1,6 @@
 'use server';
 
-import { Resend } from 'resend';
+import * as brevo from '@getbrevo/brevo';
 
 export type EmailResult = {
   success: boolean;
@@ -9,7 +9,7 @@ export type EmailResult = {
 };
 
 /**
- * Service centralisé d'envoi d'emails via Resend
+ * Service centralisé d'envoi d'emails via Brevo
  */
 export async function sendEmail(params: {
   to: string;
@@ -18,52 +18,46 @@ export async function sendEmail(params: {
 }): Promise<EmailResult> {
   try {
     // Vérifier la configuration
-    if (!process.env.RESEND_API_KEY) {
-      console.error('❌ RESEND_API_KEY non configurée');
+    if (!process.env.BREVO_API_KEY) {
+      console.error('❌ BREVO_API_KEY non configurée');
       return {
         success: false,
         error: 'Configuration email manquante',
       };
     }
 
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-    const fromName = process.env.RESEND_FROM_NAME || 'Mosquée-Omar';
+    const apiInstance = new brevo.TransactionalEmailsApi();
+    apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
+
+    const fromEmail = process.env.BREVO_FROM_EMAIL || 'noreply@updates.brevo.com';
+    const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
 
     // Log pour debug
-    console.log('📧 Envoi email:', {
+    console.log('📧 Envoi email (BREVO):', {
       to: params.to,
       subject: params.subject,
       from: `${fromName} <${fromEmail}>`,
     });
+
+    const sendSmtpEmail = new brevo.SendSmtpEmail();
+    sendSmtpEmail.sender = { name: fromName, email: fromEmail };
+    sendSmtpEmail.to = [{ email: params.to }];
+    sendSmtpEmail.subject = params.subject;
+    sendSmtpEmail.htmlContent = params.html;
 
     // Envoyer l'email
-    const { data, error } = await resend.emails.send({
-      from: `${fromName} <${fromEmail}>`,
-      to: params.to,
-      subject: params.subject,
-      html: params.html,
-    });
+    await apiInstance.sendTransacEmail(sendSmtpEmail);
 
-    if (error) {
-      console.error('❌ Erreur Resend:', error);
-      return {
-        success: false,
-        error: error.message || 'Erreur lors de l\'envoi',
-      };
-    }
-
-    console.log('✅ Email envoyé - ID:', data?.id);
+    console.log('✅ Email envoyé via Brevo');
 
     return {
       success: true,
-      emailId: data?.id,
     };
-  } catch (error) {
-    console.error('❌ Erreur envoi email:', error);
+  } catch (error: any) {
+    console.error('❌ Erreur Brevo:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
+      error: error.message || 'Erreur inconnue',
     };
   }
 }

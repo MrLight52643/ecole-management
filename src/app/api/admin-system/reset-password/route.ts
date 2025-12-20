@@ -63,22 +63,31 @@ export async function POST(request: NextRequest) {
 
     // Envoyer l'email si demandé
     if (sendEmail) {
+      console.log('[reset-password] sendEmail=true, récupération infos compte...')
+
       // Récupérer les infos du compte pour l'email
-      const { data: accountData } = await supabase
+      const { data: accountData, error: accountError } = await supabase
         .from('professeur_accounts')
         .select('role, professeur_id, professeurs(nom, prenom, email)')
         .eq('user_id', userId)
         .single()
 
+      console.log('[reset-password] accountData:', JSON.stringify(accountData, null, 2))
+      console.log('[reset-password] accountError:', accountError)
+
       if (accountData?.professeurs) {
         const professeur = accountData.professeurs as { nom: string; prenom: string; email: string }
         const professeurName = `${professeur.prenom} ${professeur.nom}`
+
+        console.log('[reset-password] Envoi email à:', professeur.email)
 
         const emailResult = await sendProfesseurCredentials(
           professeur.email,
           newPassword,
           professeurName
         )
+
+        console.log('[reset-password] Résultat email:', emailResult)
 
         if (!emailResult.success) {
           console.error('[reset-password] Erreur envoi email:', emailResult.error)
@@ -91,7 +100,11 @@ export async function POST(request: NextRequest) {
         }
 
         return NextResponse.json({ success: true, newPassword, emailSent: true })
+      } else {
+        console.log('[reset-password] Pas de données professeur trouvées')
       }
+    } else {
+      console.log('[reset-password] sendEmail=false, pas d\'envoi email')
     }
 
     return NextResponse.json({ success: true, newPassword, emailSent: false })

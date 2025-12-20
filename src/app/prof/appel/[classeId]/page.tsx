@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getMesClasses, getElevesClasse, getPresencesDuJour } from '@/lib/actions/professeur';
+import { fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import AppelInterface from './appel-interface';
 import { HeureArriveeInput } from './heure-arrivee-input';
 
@@ -9,6 +10,9 @@ export default async function AppelClassePage({
   params: Promise<{ classeId: string }>;
 }) {
   const { classeId } = await params;
+
+  // Fermer automatiquement les sessions dépassées
+  await fermerSessionsAutomatiquement();
 
   // Récupérer les classes du professeur pour vérifier l'accès
   const classesResult = await getMesClasses();

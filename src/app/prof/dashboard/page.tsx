@@ -9,10 +9,13 @@ import {
   getHistoriqueAppels,
 } from '@/lib/actions/professeur';
 import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
-import { getCoursAujourdhui } from '@/lib/actions/sessions-cours';
+import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import { CoursNotification } from './cours-notification';
 
 export default async function ProfDashboardPage() {
+  // Fermer automatiquement les sessions dépassées
+  await fermerSessionsAutomatiquement();
+
   const [professeurResult, classesResult, statsResult, historiqueResult, coursResult] = await Promise.all([
     getProfesseurActuel(),
     getMesClasses(),

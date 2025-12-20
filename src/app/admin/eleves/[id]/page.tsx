@@ -19,6 +19,7 @@ import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
 import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
 import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
+import { ExportPdfButton } from './export-pdf-button';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -153,6 +154,17 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
 
+          <ExportPdfButton
+            eleveId={eleve.id}
+            eleve={eleve}
+            presenceStats={{
+              total: stats.total,
+              presents: stats.presents,
+              absents: stats.absents,
+              retards: stats.retards,
+              tauxPresence,
+            }}
+          />
           <EditEleveButton eleve={eleve} />
           <DeleteEleveButton eleveId={eleve.id} eleveNom={`${eleve.prenom} ${eleve.nom}`} />
         </div>
