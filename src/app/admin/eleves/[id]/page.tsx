@@ -19,7 +19,7 @@ import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
 import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
 import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
-import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive } from 'lucide-react';
+import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
@@ -134,7 +134,25 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
+          {/* Assurance élève */}
+          {eleve.assurance_url ? (
+            <a
+              href={eleve.assurance_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-green-200 bg-green-50 hover:border-green-400 transition-colors"
+            >
+              <FileText className="h-8 w-8 text-green-600" />
+              <span className="text-xs font-medium text-green-900">Assurance</span>
+            </a>
+          ) : (
+            <div className="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-gray-200 bg-gray-50">
+              <FileText className="h-8 w-8 text-gray-400" />
+              <span className="text-xs text-gray-500">Pas d'assurance</span>
+            </div>
+          )}
+
           <EditEleveButton eleve={eleve} />
           <DeleteEleveButton eleveId={eleve.id} eleveNom={`${eleve.prenom} ${eleve.nom}`} />
         </div>

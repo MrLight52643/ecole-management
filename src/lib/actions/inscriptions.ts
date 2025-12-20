@@ -329,6 +329,7 @@ export async function validerInscription(
       formule_inscription: inscriptionData.formule_inscription,
       classe_id: inscriptionData.classe_id || null, // Utilise la classe si assignée lors de l'inscription
       photo_url: inscriptionData.photo_url || null, // Copie la photo uploadée lors de l'inscription
+      assurance_url: inscriptionData.assurance_url || null, // Copie l'assurance uploadée lors de l'inscription
       organisation_id: orgId || undefined,
       actif: true,
       date_inscription: new Date().toISOString().split('T')[0],
@@ -504,6 +505,7 @@ export async function createInscriptionAdulte(
     accepte_prise_en_charge: boolean;
     formule_inscription: string;
     photo_url: string | null;
+    assurance_url: string | null;
   }
 ): Promise<ActionResult<Inscription>> {
   try {
@@ -566,6 +568,7 @@ export async function createInscriptionAdulte(
       // Formule et photo
       formule_inscription: formData.formule_inscription,
       photo_url: formData.photo_url,
+      assurance_url: formData.assurance_url,
 
       // Métadonnées
       statut: 'en_attente',

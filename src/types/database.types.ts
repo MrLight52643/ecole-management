@@ -274,6 +274,7 @@ export type Database = {
           allergies: string | null
           annee_scolaire: string | null
           archived: boolean | null
+          assurance_url: string | null
           autorisation_photo: boolean | null
           autorisation_sortie: boolean | null
           besoin_prise_en_charge: boolean
@@ -313,6 +314,7 @@ export type Database = {
           allergies?: string | null
           annee_scolaire?: string | null
           archived?: boolean | null
+          assurance_url?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
@@ -352,6 +354,7 @@ export type Database = {
           allergies?: string | null
           annee_scolaire?: string | null
           archived?: boolean | null
+          assurance_url?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
@@ -435,6 +438,7 @@ export type Database = {
           adresse: string
           adulte_arabe: string | null
           allergies: string | null
+          assurance_url: string | null
           autorisation_photo: boolean | null
           autorisation_sortie: boolean | null
           classe_id: string | null
@@ -472,6 +476,7 @@ export type Database = {
           adresse: string
           adulte_arabe?: string | null
           allergies?: string | null
+          assurance_url?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           classe_id?: string | null
@@ -509,6 +514,7 @@ export type Database = {
           adresse?: string
           adulte_arabe?: string | null
           allergies?: string | null
+          assurance_url?: string | null
           autorisation_photo?: boolean | null
           autorisation_sortie?: boolean | null
           classe_id?: string | null
@@ -679,6 +685,72 @@ export type Database = {
             columns: ["valideur_id"]
             isOneToOne: false
             referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notes_admin_eleves: {
+        Row: {
+          admin_account_id: string
+          contenu: string
+          created_at: string | null
+          eleve_id: string
+          id: string
+          organisation_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          admin_account_id: string
+          contenu: string
+          created_at?: string | null
+          eleve_id: string
+          id?: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          admin_account_id?: string
+          contenu?: string
+          created_at?: string | null
+          eleve_id?: string
+          id?: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notes_admin_eleves_admin_account_id_fkey"
+            columns: ["admin_account_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
         ]

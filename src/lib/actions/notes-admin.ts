@@ -132,8 +132,11 @@ export async function getNotesEleve(
       .from('notes_admin_eleves')
       .select(`
         *,
-        admin:professeur_accounts!admin_account_id (
-          user_metadata
+        professeur_accounts!admin_account_id!inner (
+          professeurs!professeur_id (
+            nom,
+            prenom
+          )
         )
       `)
       .eq('eleve_id', eleveId)
@@ -144,10 +147,10 @@ export async function getNotesEleve(
     // Formater les notes avec les noms des admins
     const notesFormatees = (notes || []).map((note: any) => ({
       ...note,
-      admin: note.admin
+      admin: note.professeur_accounts?.professeurs
         ? {
-            nom: note.admin.user_metadata?.nom || '',
-            prenom: note.admin.user_metadata?.prenom || '',
+            nom: note.professeur_accounts.professeurs.nom || '',
+            prenom: note.professeur_accounts.professeurs.prenom || '',
           }
         : null,
     }));

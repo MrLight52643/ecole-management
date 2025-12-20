@@ -13,6 +13,7 @@ import { eleveSchema, type EleveFormData, eleveDefaultValues } from '@/lib/valid
 import { createInscription } from '@/lib/actions/inscriptions';
 import { CheckCircle, ChevronLeft, ChevronRight, Loader2, Home, FileText } from 'lucide-react';
 import { UploadPhotoEleve } from '@/components/upload-photo-eleve';
+import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -29,6 +30,7 @@ export function InscriptionWizardEnfant() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [assuranceUrl, setAssuranceUrl] = useState<string>('');
 
   const {
     register,
@@ -72,6 +74,8 @@ export function InscriptionWizardEnfant() {
         formule_inscription: data.formule_inscription,
         // Photo
         photo_url: photoUrl || null,
+        // Assurance
+        assurance_url: assuranceUrl || null,
       });
 
       if (result.success) {
@@ -483,6 +487,22 @@ export function InscriptionWizardEnfant() {
       {currentStep === 5 && (
         <div className="space-y-6">
           <ReglementInterieur />
+
+          {/* Upload Assurance */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Attestation d'assurance</CardTitle>
+              <CardDescription>
+                Document obligatoire pour finaliser l'inscription
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <UploadAssuranceEleve
+                onAssuranceUploaded={(url) => setAssuranceUrl(url)}
+                initialAssuranceUrl={assuranceUrl}
+              />
+            </CardContent>
+          </Card>
 
           <Card className="border-orange-300">
             <CardContent className="p-6">

@@ -80,6 +80,9 @@ export const eleveSchema = z.object({
   // Photo élève
   photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')),
 
+  // Assurance élève
+  assurance_url: z.string().url('URL d\'assurance invalide').nullable().or(z.literal('')),
+
   // Formule inscription
   formule_inscription: z.enum([
     'Coran Homme',
@@ -134,4 +137,5 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   handicap: null,
   allergies: null,
   photo_url: null,
+  assurance_url: null,
 };
