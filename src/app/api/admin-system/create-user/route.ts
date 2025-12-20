@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
 
 // Service role client pour admin operations
 const supabaseAdmin = createClient(
@@ -112,6 +113,19 @@ export async function POST(request: NextRequest) {
         await supabase.from('professeurs').delete().eq('id', professeurId)
       }
       return NextResponse.json({ success: false, error: accountError.message }, { status: 400 })
+    }
+
+    // Envoyer l'email avec les identifiants si c'est un professeur
+    if (role === 'professeur' && prenom && nom) {
+      const professeurName = `${prenom} ${nom}`
+      const emailResult = await sendProfesseurCredentials(email, password, professeurName)
+
+      if (!emailResult.success) {
+        console.error('[create-user] Erreur envoi email:', emailResult.error)
+        // On ne bloque pas la création si l'email échoue, on log juste l'erreur
+      } else {
+        console.log('[create-user] Email envoyé avec succès au professeur')
+      }
     }
 
     return NextResponse.json({ success: true, accountId: (account as { id: string })?.id })

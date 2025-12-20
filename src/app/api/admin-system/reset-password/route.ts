@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateSecurePassword } from '@/lib/utils/password'
+import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     // Récupérer les données du body
     const body = await request.json()
-    const { userId } = body
+    const { userId, customPassword, sendEmail } = body
 
     if (!userId) {
       return NextResponse.json(
@@ -46,8 +47,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Générer un nouveau mot de passe aléatoire sécurisé
-    const newPassword = generateSecurePassword()
+    // Utiliser le mot de passe personnalisé ou en générer un
+    const newPassword = customPassword || generateSecurePassword()
 
     // Réinitialiser le mot de passe avec le client admin
     const supabaseAdmin = createAdminClient()
@@ -60,7 +61,40 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })
     }
 
-    return NextResponse.json({ success: true, newPassword })
+    // Envoyer l'email si demandé
+    if (sendEmail) {
+      // Récupérer les infos du compte pour l'email
+      const { data: accountData } = await supabase
+        .from('professeur_accounts')
+        .select('role, professeur_id, professeurs(nom, prenom, email)')
+        .eq('user_id', userId)
+        .single()
+
+      if (accountData?.professeurs) {
+        const professeur = accountData.professeurs as { nom: string; prenom: string; email: string }
+        const professeurName = `${professeur.prenom} ${professeur.nom}`
+
+        const emailResult = await sendProfesseurCredentials(
+          professeur.email,
+          newPassword,
+          professeurName
+        )
+
+        if (!emailResult.success) {
+          console.error('[reset-password] Erreur envoi email:', emailResult.error)
+          return NextResponse.json({
+            success: true,
+            newPassword,
+            emailSent: false,
+            emailError: emailResult.error
+          })
+        }
+
+        return NextResponse.json({ success: true, newPassword, emailSent: true })
+      }
+    }
+
+    return NextResponse.json({ success: true, newPassword, emailSent: false })
   } catch (error: any) {
     console.error('[reset-password] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })

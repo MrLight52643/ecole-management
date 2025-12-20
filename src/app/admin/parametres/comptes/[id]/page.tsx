@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
+import { ResetPasswordSection } from './reset-password-section'
 
 export default async function CompteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -129,6 +130,13 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
             </div>
           </CardContent>
         </Card>
+
+        {/* Réinitialisation mot de passe */}
+        <ResetPasswordSection
+          userId={account.user_id}
+          userEmail={account.professeur?.email}
+          userName={account.professeur ? `${account.professeur.prenom} ${account.professeur.nom}` : undefined}
+        />
       </div>
     </div>
   )
