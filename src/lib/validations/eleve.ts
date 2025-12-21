@@ -94,7 +94,7 @@ export const eleveSchema = z.object({
   ], { message: 'Veuillez sélectionner une formule' }),
 
   // Affectation classe
-  classe_id: z.string().uuid('ID de classe invalide').nullable(),
+  classe_id: z.string().uuid('ID de classe invalide').nullable().or(z.literal('')).optional(),
 
   // Statut
   actif: z.boolean(),

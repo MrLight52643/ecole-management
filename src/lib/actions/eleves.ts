@@ -410,6 +410,69 @@ export async function getClasses() {
 
 
 /**
+ * Récupérer les classes en fonction de la formule d'inscription
+ * - Formules Arabe (Arabe Enfant, Arabe Adulte) → classes de l'organisation "Arabe"
+ * - Formules Coran (Coran Homme, Coran Enfant, Coran Femme Semaine, Coran Femme Weekend) → classes de l'organisation "Coran"
+ */
+export async function getClassesByFormule(formule: string) {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer toutes les organisations
+    const { data: organisations, error: orgError } = await supabase
+      .from('organisations')
+      .select('id, nom');
+
+    if (orgError) {
+      return { success: false, error: orgError.message };
+    }
+
+    if (!organisations || organisations.length === 0) {
+      return { success: false, error: 'Aucune organisation trouvée' };
+    }
+
+    // Déterminer l'organisation en fonction de la formule
+    let organisationId: string | null = null;
+
+    if (formule.toLowerCase().includes('arabe')) {
+      const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
+      organisationId = orgArabe?.id || null;
+    } else {
+      // Formules Coran
+      const orgCoran = organisations.find(o =>
+        o.nom.toLowerCase().includes('coran') ||
+        o.nom.toLowerCase().includes('qoran')
+      );
+      organisationId = orgCoran?.id || null;
+    }
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée pour cette formule' };
+    }
+
+    // Récupérer les classes de cette organisation
+    const { data, error } = await supabase
+      .from('classes')
+      .select('id, nom, niveau, description')
+      .eq('organisation_id', organisationId)
+      .eq('actif', true)
+      .order('nom', { ascending: true });
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des classes',
+    };
+  }
+}
+
+
+/**
  * Archiver un élève (le marquer comme inactif)
  */
 export async function archiverEleve(eleveId: string): Promise<ActionResult<void>> {

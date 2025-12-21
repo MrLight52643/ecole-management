@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
@@ -15,6 +15,7 @@ import { UploadPhotoEleve } from '@/components/upload-photo-eleve';
 import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
+import { getClassesByFormule } from '@/lib/actions/eleves';
 
 const STEPS = [
   { id: 1, title: 'Identité de l\'élève', description: 'Informations personnelles' },
@@ -42,6 +43,8 @@ export function InscriptionWizardShared({
   const [isPending, startTransition] = useTransition();
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [assuranceUrl, setAssuranceUrl] = useState<string>('');
+  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
+  const [loadingClasses, setLoadingClasses] = useState(false);
 
   const {
     register,
@@ -53,6 +56,25 @@ export function InscriptionWizardShared({
     resolver: zodResolver(eleveSchema),
     defaultValues: eleveDefaultValues,
   });
+
+  // Charger les classes quand la formule change
+  const formuleValue = watch('formule_inscription');
+
+  useEffect(() => {
+    if (formuleValue) {
+      setLoadingClasses(true);
+      getClassesByFormule(formuleValue).then((result) => {
+        if (result.success && result.data) {
+          setAvailableClasses(result.data);
+        } else {
+          setAvailableClasses([]);
+        }
+        setLoadingClasses(false);
+      });
+    } else {
+      setAvailableClasses([]);
+    }
+  }, [formuleValue]);
 
   const onSubmit = (data: EleveFormData) => {
     startTransition(async () => {
@@ -432,14 +454,47 @@ export function InscriptionWizardShared({
                   <SelectValue placeholder="Sélectionner une formule..." />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="Coran Homme">Coran Homme</SelectItem>
                   <SelectItem value="Coran Enfant">Coran Enfant</SelectItem>
+                  <SelectItem value="Coran Femme Semaine">Coran Femme Semaine</SelectItem>
+                  <SelectItem value="Coran Femme Weekend">Coran Femme Weekend</SelectItem>
                   <SelectItem value="Arabe Enfant">Arabe Enfant</SelectItem>
+                  <SelectItem value="Arabe Adulte">Arabe Adulte</SelectItem>
                 </SelectContent>
               </Select>
               {errors.formule_inscription && (
                 <p className="text-sm text-red-600">{errors.formule_inscription.message}</p>
               )}
             </div>
+
+            {/* Select classe/groupe optionnel */}
+            {formuleValue && availableClasses.length > 0 && (
+              <div className="space-y-2 pt-2 border-t">
+                <Label htmlFor="classe_id">
+                  {formuleValue.toLowerCase().includes('arabe') ? 'Classe (optionnel)' : 'Groupe (optionnel)'}
+                </Label>
+                <Select
+                  value={watch('classe_id') || 'none'}
+                  onValueChange={(value) => setValue('classe_id', value === 'none' ? null : value)}
+                  disabled={loadingClasses}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Aucune sélection'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Aucune sélection</SelectItem>
+                    {availableClasses.map((classe) => (
+                      <SelectItem key={classe.id} value={classe.id}>
+                        {classe.nom} {classe.niveau ? `- ${classe.niveau}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Vous pouvez choisir une {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'} ou laisser vide. L&apos;affectation pourra être faite ultérieurement.
+                </p>
+              </div>
+            )}
 
             <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
               <p className="text-sm text-blue-900">
