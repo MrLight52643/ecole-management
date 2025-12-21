@@ -26,12 +26,12 @@ type ComportementData = {
     motif: string;
     points_deduits: number;
     date_deduction: string;
-    remarque?: string;
+    remarque: string | null;
   }>;
   punitions: Array<{
     type_punition: string;
     description: string;
-    statut: string;
+    statut: string | null;
     seuil_atteint: number;
     date_punition: string;
   }>;
@@ -177,7 +177,7 @@ export async function genererBilanElevePDF(
         formatDate(p.date_punition),
         p.type_punition,
         p.description,
-        p.statut,
+        p.statut || 'N/A',
       ]),
       theme: 'striped',
       headStyles: { fillColor: [255, 159, 64] },
