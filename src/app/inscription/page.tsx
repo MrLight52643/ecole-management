@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
 import { Button } from '@/components/ui/button';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { ChoixFormule } from './choix-formule';
 
 // ISR: Revalidate toutes les 60 secondes (page publique)
@@ -49,6 +49,16 @@ export default async function InscriptionPage() {
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
+        {/* Bouton Retour */}
+        <div className="mb-8">
+          <Link href="/">
+            <Button variant="ghost" size="sm" className="gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              Retour
+            </Button>
+          </Link>
+        </div>
+
         {/* Header */}
         <div className="text-center mb-12">
           <div className="flex justify-center mb-6">
