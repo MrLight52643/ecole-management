@@ -1,11 +1,13 @@
 import { getElevesArchives } from '@/lib/actions/eleves-archives';
 import { getElevesDesactives } from '@/lib/actions/eleves';
+import { getProfsDesactives } from '@/lib/actions/professeurs-admin';
 import { Archive, Calendar, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { ElevesDesactivesSection } from './eleves-desactives-section';
+import { ProfsDesactivesSection } from './profs-desactives-section';
 
 export default async function ArchivesPage() {
   const result = await getElevesArchives();
@@ -13,6 +15,9 @@ export default async function ArchivesPage() {
 
   const resultDesactives = await getElevesDesactives();
   const elevesDesactives = resultDesactives.success ? resultDesactives.data || [] : [];
+
+  const resultProfsDesactives = await getProfsDesactives();
+  const profsDesactives = resultProfsDesactives.success ? resultProfsDesactives.data || [] : [];
 
   // Grouper par année scolaire
   const archivesParAnnee = elevesArchives.reduce((acc, eleve) => {
@@ -86,6 +91,9 @@ export default async function ArchivesPage() {
 
       {/* Section Élèves désactivés */}
       <ElevesDesactivesSection elevesDesactives={elevesDesactives} />
+
+      {/* Section Professeurs désactivés */}
+      <ProfsDesactivesSection profsDesactives={profsDesactives} />
 
       {/* Archives par année */}
       {anneesTriees.length === 0 ? (

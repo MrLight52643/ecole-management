@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
@@ -627,6 +628,163 @@ export async function supprimerAffectationProfesseur(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Erreur lors de la suppression de l'affectation",
+    };
+  }
+}
+
+/**
+ * Récupérer tous les professeurs désactivés
+ */
+export async function getProfsDesactives(): Promise<ActionResult<Professeur[]>> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
+      .from('professeurs')
+      .select('*')
+      .eq('actif', false)
+      .order('nom', { ascending: true })
+      .order('prenom', { ascending: true });
+
+    // Si l'utilisateur a une organisation, filtrer par celle-ci
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data: data as Professeur[] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des professeurs désactivés',
+    };
+  }
+}
+
+/**
+ * Réactiver un professeur (remettre actif à true)
+ */
+export async function reactiverProfesseur(professeurId: string): Promise<ActionResult<void>> {
+  try {
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from('professeurs')
+      .update({ actif: true })
+      .eq('id', professeurId);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/professeurs');
+    revalidatePath('/admin/archives');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de la réactivation",
+    };
+  }
+}
+
+/**
+ * Supprimer définitivement un professeur et toutes ses données liées
+ * ⚠️ Cette action est IRRÉVERSIBLE
+ */
+export async function deleteProfesseurPermanently(professeurId: string): Promise<ActionResult<void>> {
+  try {
+    const supabase = await createClient();
+    const supabaseAdmin = createAdminClient();
+
+    // Vérifier que le professeur appartient à l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    const { data: professeur } = await supabase
+      .from('professeurs')
+      .select('organisation_id, email')
+      .eq('id', professeurId)
+      .single();
+
+    if (!professeur) {
+      return { success: false, error: 'Professeur introuvable' };
+    }
+
+    const profData = professeur as any;
+
+    if (orgId && profData.organisation_id !== orgId) {
+      return { success: false, error: 'Vous ne pouvez pas supprimer un professeur d\'une autre organisation' };
+    }
+
+    // Supprimer toutes les données liées (dans l'ordre pour respecter les contraintes FK)
+    // 1. Affectations classes
+    await supabase.from('affectations_profs_classes').delete().eq('professeur_id', professeurId);
+
+    // 2. Sessions cours
+    await supabase.from('sessions_cours').delete().eq('professeur_id', professeurId);
+
+    // 3. Présences créées par ce professeur (mettre professeur_id à null si colonne existe)
+    // Note: Généralement on ne supprime pas les présences, mais on peut mettre le professeur_id à null
+    // Commenté car dépend de la structure exacte de votre table presences
+    // await supabase.from('presences').update({ professeur_id: null }).eq('professeur_id', professeurId);
+
+    // 4. Récupérer le professeur_accounts lié
+    const { data: profAccount } = await supabase
+      .from('professeur_accounts')
+      .select('id, user_id')
+      .eq('professeur_id', professeurId)
+      .maybeSingle();
+
+    const profAccountData = profAccount as any;
+
+    // 5. Supprimer le professeur_accounts
+    if (profAccountData) {
+      await supabase
+        .from('professeur_accounts')
+        .delete()
+        .eq('professeur_id', professeurId);
+
+      // 6. Supprimer le compte auth si c'était un professeur uniquement
+      // (si le compte a d'autres rôles, on le garde)
+      const { data: otherAccounts } = await supabase
+        .from('professeur_accounts')
+        .select('id')
+        .eq('user_id', profAccountData.user_id);
+
+      if (!otherAccounts || otherAccounts.length === 0) {
+        // Aucun autre compte, on peut supprimer l'auth
+        await supabaseAdmin.auth.admin.deleteUser(profAccountData.user_id);
+      }
+    }
+
+    // 7. Enfin, supprimer le professeur lui-même
+    const { error: deleteError } = await supabase
+      .from('professeurs')
+      .delete()
+      .eq('id', professeurId);
+
+    if (deleteError) {
+      return { success: false, error: deleteError.message };
+    }
+
+    revalidatePath('/admin/professeurs');
+    revalidatePath('/admin/archives');
+
+    return {
+      success: true,
+      message: 'Professeur supprimé définitivement avec succès',
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression définitive du professeur',
     };
   }
 }
