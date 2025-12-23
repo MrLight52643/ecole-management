@@ -101,8 +101,7 @@ export function InscriptionWizardAdulte() {
         </CardHeader>
         <CardContent className="text-center space-y-4">
           <p className="text-gray-700">
-            Vous serez bientôt contacté par notre équipe pour confirmer l&apos;inscription
-            et fixer un rendez-vous.
+            Vous serez bientôt contacté par notre équipe pour un rendez-vous aux bureaux.
           </p>
           <div className="pt-4 flex gap-3 justify-center">
             <Button asChild variant="outline">
@@ -349,32 +348,6 @@ export function InscriptionWizardAdulte() {
                 placeholder="Veuillez préciser si nécessaire"
                 {...register('allergies')}
               />
-            </div>
-
-            <div className="space-y-4 border-t pt-4">
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="autorisation_photo"
-                  className="h-4 w-4 rounded border-gray-300"
-                  {...register('autorisation_photo')}
-                />
-                <Label htmlFor="autorisation_photo" className="font-normal cursor-pointer">
-                  J&apos;autorise la prise de photos pour les activités de l&apos;école
-                </Label>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="besoin_prise_en_charge"
-                  className="h-4 w-4 rounded border-gray-300"
-                  {...register('besoin_prise_en_charge')}
-                />
-                <Label htmlFor="besoin_prise_en_charge" className="font-normal cursor-pointer">
-                  J&apos;ai besoin d&apos;une prise en charge financière
-                </Label>
-              </div>
 
               <div className="flex items-center space-x-2">
                 <input
@@ -384,7 +357,7 @@ export function InscriptionWizardAdulte() {
                   {...register('accepte_prise_en_charge')}
                 />
                 <Label htmlFor="accepte_prise_en_charge" className="font-normal cursor-pointer">
-                  J&apos;accepte de prendre en charge un élève si besoin
+                  J&apos;accepte de prendre en charge un élève dans le besoin
                 </Label>
               </div>
             </div>

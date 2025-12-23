@@ -63,10 +63,14 @@ export function InscriptionWizardShared({
   useEffect(() => {
     if (formuleValue) {
       setLoadingClasses(true);
+      console.log('🔍 Formule sélectionnée:', formuleValue);
       getClassesByFormule(formuleValue).then((result) => {
+        console.log('📊 Résultat getClassesByFormule:', result);
         if (result.success && result.data) {
+          console.log('✅ Classes trouvées:', result.data.length);
           setAvailableClasses(result.data);
         } else {
+          console.log('❌ Erreur ou pas de classes:', result.error);
           setAvailableClasses([]);
         }
         setLoadingClasses(false);

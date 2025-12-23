@@ -34,7 +34,7 @@ export function InscriptionWizardEnfant() {
       // Inscription
       formule_inscription: data.formule_inscription,
       // Photo
-      photo_url: photoUrl || null,
+      photo_url: photoUrl || null ,
       // Assurance
       assurance_url: assuranceUrl || null,
     });
