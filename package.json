@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "next dev -p 3004",
-    "build": "next build",
-    "build:analyze": "ANALYZE=true next build",
+    "build": "next build --webpack",
+    "build:analyze": "ANALYZE=true next build --webpack",
     "start": "next start -p 3004",
     "lint": "next lint"
   },

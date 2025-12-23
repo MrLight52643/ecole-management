@@ -11,15 +11,16 @@ import { ParentPasswordEditor } from './parent-password-editor'
 import { ParentEnfantsManager } from './parent-enfants-manager'
 
 interface ParentDetailPageProps {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 export default async function ParentDetailPage({ params }: ParentDetailPageProps) {
   await requireRole(['admin'])
 
-  const { parent, error } = await getParentDetails(params.id)
+  const { id } = await params
+  const { parent, error } = await getParentDetails(id)
 
   if (error || !parent) {
     notFound()

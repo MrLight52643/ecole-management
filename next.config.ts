@@ -4,13 +4,21 @@ const withPWA = require('@ducanh2912/next-pwa').default({
   disable: process.env.NODE_ENV === 'development',
   register: true,
   skipWaiting: true,
+  scope: '/',
+  sw: 'sw.js',
+  cacheOnFrontEndNav: true,
+  aggressiveFrontEndNavCaching: true,
+  reloadOnOnline: true,
+  fallbacks: {
+    document: '/offline',
+  },
 });
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
 const nextConfig: NextConfig = {
-  // Silencer l'avertissement Turbopack/Webpack
+  // Force webpack (next-pwa ne supporte pas Turbopack)
   turbopack: {},
   images: {
     remotePatterns: [
