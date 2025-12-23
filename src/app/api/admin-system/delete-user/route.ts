@@ -53,18 +53,65 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Supprimer le compte professeur_accounts (cascade vers parent_eleves grâce aux FK)
-    const { error: accountError } = await supabase
+    // ========================================
+    // SUPPRESSION COMPLÈTE DU COMPTE
+    // ========================================
+
+    console.log('[delete-user] Début suppression complète pour user_id:', userId)
+
+    // 1. Supprimer les affectations professeur-classe
+    const { error: affectationsError } = await supabase
+      .from('affectations_profs_classes')
+      .delete()
+      .eq('professeur_id', userId)
+
+    if (affectationsError) {
+      console.warn('[delete-user] Erreur suppression affectations:', affectationsError)
+      // On continue quand même
+    }
+
+    // 2. Supprimer le profil professeur (si existe)
+    const { error: professeurError } = await supabase
+      .from('professeurs')
+      .delete()
+      .eq('user_id', userId)
+
+    if (professeurError) {
+      console.warn('[delete-user] Erreur suppression professeur:', professeurError)
+      // On continue quand même
+    }
+
+    // 3. Supprimer les liens parent-élève (récupérer d'abord l'account_id)
+    const { data: accountToDelete } = await supabase
+      .from('professeur_accounts')
+      .select('id')
+      .eq('user_id', userId)
+      .single()
+
+    if (accountToDelete) {
+      const { error: parentElevesError } = await supabase
+        .from('parent_eleves')
+        .delete()
+        .eq('parent_account_id', accountToDelete.id)
+
+      if (parentElevesError) {
+        console.warn('[delete-user] Erreur suppression liens parent-élève:', parentElevesError)
+        // On continue quand même
+      }
+    }
+
+    // 4. Supprimer le compte professeur_accounts
+    const { error: professeurAccountError } = await supabase
       .from('professeur_accounts')
       .delete()
       .eq('user_id', userId)
 
-    if (accountError) {
-      console.error('[delete-user] Erreur suppression account:', accountError)
-      return NextResponse.json({ success: false, error: accountError.message }, { status: 400 })
+    if (professeurAccountError) {
+      console.error('[delete-user] Erreur suppression professeur_account:', professeurAccountError)
+      return NextResponse.json({ success: false, error: professeurAccountError.message }, { status: 400 })
     }
 
-    // Supprimer l'utilisateur auth avec le service role
+    // 6. Supprimer l'utilisateur auth avec le service role
     const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (authError) {
@@ -72,6 +119,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: authError.message }, { status: 400 })
     }
 
+    console.log('[delete-user] ✅ Suppression complète réussie pour user_id:', userId)
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('[delete-user] Erreur:', error)

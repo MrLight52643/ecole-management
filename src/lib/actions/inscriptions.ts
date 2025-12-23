@@ -504,6 +504,7 @@ export async function createInscriptionAdulte(
     besoin_prise_en_charge: boolean;
     accepte_prise_en_charge: boolean;
     formule_inscription: string;
+    classe_id: string | null;
     photo_url: string | null;
     assurance_url: string | null;
   }
@@ -565,8 +566,9 @@ export async function createInscriptionAdulte(
       autorisation_photo: formData.autorisation_photo,
       accepte_prise_en_charge: formData.accepte_prise_en_charge,
 
-      // Formule et photo
+      // Formule, classe et photo
       formule_inscription: formData.formule_inscription,
+      classe_id: formData.classe_id || undefined,
       photo_url: formData.photo_url,
       assurance_url: formData.assurance_url,
 

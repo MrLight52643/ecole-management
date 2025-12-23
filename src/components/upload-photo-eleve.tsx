@@ -92,7 +92,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
   return (
     <div className="space-y-3">
       <Label htmlFor="photo-upload" className="text-sm font-medium">
-        Photo de l'élève (Obligatoire)
+        Photo de l'élève(OBLIGATOIRE pour les enfants)
       </Label>
 
       {photoUrl ? (

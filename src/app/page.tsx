@@ -23,10 +23,10 @@ export default async function Home() {
           />
         </div>
         <h1 className="text-4xl font-bold mb-4">
-          Application de Gestion
+          Mosquée Omar
         </h1>
         <p className="text-xl text-muted-foreground">
-          Système de gestion complet pour votre établissement
+          Accueil
         </p>
 
         <div className="flex gap-4 justify-center mt-8">

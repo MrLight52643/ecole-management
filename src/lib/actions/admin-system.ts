@@ -421,21 +421,62 @@ export async function deleteAccount(
       return { success: false, error: 'Impossible de supprimer un compte d\'une autre organisation' }
     }
 
-    // Supprimer l'utilisateur (nécessite service role)
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004'
-    const response = await fetch(`${baseUrl}/api/admin-system/delete-user`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: targetAccount.user_id }),
-    })
+    // ========================================
+    // SUPPRESSION COMPLÈTE DU COMPTE
+    // ========================================
+    const userId = targetAccount.user_id
+    console.log('[deleteAccount] Début suppression complète pour user_id:', userId)
 
-    const result = await response.json()
+    // 1. Supprimer les affectations professeur-classe
+    await supabase.from('affectations_profs_classes').delete().eq('professeur_id', userId)
 
-    if (!result.success) {
-      return { success: false, error: result.error }
+    // 2. Supprimer le profil professeur (si existe)
+    await supabase.from('professeurs').delete().eq('user_id', userId)
+
+    // 3. Supprimer les liens parent-élève (récupérer d'abord l'account_id)
+    const { data: accountToDelete } = await supabase
+      .from('professeur_accounts')
+      .select('id')
+      .eq('user_id', userId)
+      .single()
+
+    if (accountToDelete) {
+      await supabase.from('parent_eleves').delete().eq('parent_account_id', accountToDelete.id)
     }
 
-    revalidatePath('/admin-system/comptes')
+    // 4. Supprimer le compte professeur_accounts
+    const { error: professeurAccountError } = await supabase
+      .from('professeur_accounts')
+      .delete()
+      .eq('user_id', userId)
+
+    if (professeurAccountError) {
+      console.error('[deleteAccount] Erreur suppression professeur_account:', professeurAccountError)
+      return { success: false, error: professeurAccountError.message }
+    }
+
+    // 6. Supprimer l'utilisateur auth avec le service role
+    const { createClient: createSupabaseClient } = await import('@supabase/supabase-js')
+    const supabaseAdmin = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      }
+    )
+
+    const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId)
+
+    if (authError) {
+      console.error('[deleteAccount] Erreur suppression auth:', authError)
+      return { success: false, error: authError.message }
+    }
+
+    console.log('[deleteAccount] ✅ Suppression complète réussie pour user_id:', userId)
+    revalidatePath('/admin/parametres/comptes')
     return { success: true }
   } catch (error: any) {
     console.error('[deleteAccount] Erreur:', error)

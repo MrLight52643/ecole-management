@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
@@ -16,6 +16,7 @@ import { UploadPhotoEleve } from '@/components/upload-photo-eleve';
 import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
+import { getClassesByFormule } from '@/lib/actions/eleves';
 
 const STEPS = [
   { id: 1, title: 'Identité', description: 'Vos informations personnelles' },
@@ -31,6 +32,8 @@ export function InscriptionWizardAdulte() {
   const [isPending, startTransition] = useTransition();
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [assuranceUrl, setAssuranceUrl] = useState<string>('');
+  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
+  const [loadingClasses, setLoadingClasses] = useState(false);
 
   const {
     register,
@@ -42,6 +45,29 @@ export function InscriptionWizardAdulte() {
     resolver: zodResolver(adulteSchema),
     defaultValues: adulteDefaultValues,
   });
+
+  // Charger les classes quand la formule change
+  const formuleValue = watch('formule_inscription');
+
+  useEffect(() => {
+    if (formuleValue) {
+      setLoadingClasses(true);
+      console.log('🔍 [Adulte] Formule sélectionnée:', formuleValue);
+      getClassesByFormule(formuleValue).then((result) => {
+        console.log('📊 [Adulte] Résultat getClassesByFormule:', result);
+        if (result.success && result.data) {
+          console.log('✅ [Adulte] Classes trouvées:', result.data.length);
+          setAvailableClasses(result.data);
+        } else {
+          console.log('❌ [Adulte] Erreur ou pas de classes:', result.error);
+          setAvailableClasses([]);
+        }
+        setLoadingClasses(false);
+      });
+    } else {
+      setAvailableClasses([]);
+    }
+  }, [formuleValue]);
 
   const onSubmit = (data: AdulteFormData) => {
     startTransition(async () => {
@@ -63,8 +89,9 @@ export function InscriptionWizardAdulte() {
         besoin_prise_en_charge: data.besoin_prise_en_charge,
         accepte_prise_en_charge: data.accepte_prise_en_charge,
         formule_inscription: data.formule_inscription,
+        classe_id: data.classe_id || null,
         photo_url: photoUrl || null,
-        assurance_url: assuranceUrl || null,
+        assurance_url: assuranceUrl,
       });
 
       if (result.success) {
@@ -393,6 +420,35 @@ export function InscriptionWizardAdulte() {
                 <p className="text-sm text-red-600">{errors.formule_inscription.message}</p>
               )}
             </div>
+
+            {/* Select classe/groupe optionnel */}
+            {formuleValue && availableClasses.length > 0 && (
+              <div className="space-y-2 pt-2 border-t">
+                <Label htmlFor="classe_id">
+                  {formuleValue.toLowerCase().includes('arabe') ? 'Classe (voir*)' : 'Groupe (voir*)'}
+                </Label>
+                <Select
+                  value={watch('classe_id') || 'none'}
+                  onValueChange={(value) => setValue('classe_id', value === 'none' ? null : value)}
+                  disabled={loadingClasses}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Aucune sélection'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Aucune sélection</SelectItem>
+                    {availableClasses.map((classe) => (
+                      <SelectItem key={classe.id} value={classe.id}>
+                        {classe.nom} {classe.niveau ? `- ${classe.niveau}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground red ">
+                  * Vous DEVEZ choisir une {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'} si vous avez déja été inscrit une fois. Laisser vide si vous êtes nouveaux.
+                </p>
+              </div>
+            )}
 
             <div className="rounded-lg bg-green-50 p-4 border border-green-200">
               <p className="text-sm text-green-900">
