@@ -148,9 +148,9 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
     });
   };
 
-  // Les inscriptions en cours peuvent être modifiées, les terminées peuvent être supprimées
+  // Les inscriptions en cours peuvent être modifiées, suppression toujours possible
   const canModify = inscription.statut !== 'valide' && inscription.statut !== 'refuse';
-  const canDelete = inscription.statut === 'valide' || inscription.statut === 'refuse';
+  const canDelete = true;
 
   // Ne rien afficher si l'inscription ne peut ni être modifiée ni supprimée
   if (!canModify && !canDelete) {
@@ -180,7 +180,7 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
             </DropdownMenuItem>
           )}
 
-          {canModify && (inscription.statut === 'en_attente' || inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte') && (
+          {canModify && (inscription.statut === 'en_attente' || inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte' ) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setShowValidDialog(true)}>

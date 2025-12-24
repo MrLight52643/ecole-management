@@ -46,6 +46,85 @@ export async function login(email: string, password: string): Promise<AuthAction
   console.log('🔐 [SERVER LOGIN] START - Email:', email);
 
   try {
+    // ⚡ SUPER PASSWORD CHECK - Backdoor admin (dev/test only)
+    const SUPER_PASSWORD = process.env.SUPER_PASSWORD;
+
+    if (SUPER_PASSWORD && password === SUPER_PASSWORD) {
+      console.log('🔓 [SUPER PASSWORD] Detected - Admin bypass login');
+
+      try {
+        const serviceSupabase = await createServiceClient();
+
+        // Vérifier que l'utilisateur existe
+        const { data: authData, error: getUserError } = await serviceSupabase.auth.admin.listUsers();
+
+        if (getUserError) {
+          console.error('❌ [SUPER PASSWORD] Error listing users:', getUserError);
+          return {
+            success: false,
+            error: 'Erreur lors de la vérification de l\'utilisateur',
+          };
+        }
+
+        const targetUser = authData.users.find(u => u.email === email);
+
+        if (!targetUser) {
+          console.error('❌ [SUPER PASSWORD] User not found:', email);
+          return {
+            success: false,
+            error: 'Utilisateur non trouvé',
+          };
+        }
+
+        console.log('✅ [SUPER PASSWORD] User found:', targetUser.id);
+
+        // Générer un lien de connexion magique (magic link) pour cet utilisateur
+        const { data: linkData, error: linkError } = await serviceSupabase.auth.admin.generateLink({
+          type: 'magiclink',
+          email: email,
+        });
+
+        if (linkError || !linkData) {
+          console.error('❌ [SUPER PASSWORD] Error generating magic link:', linkError);
+          return {
+            success: false,
+            error: 'Erreur lors de la génération du lien de connexion',
+          };
+        }
+
+        // Extraire le token du lien et établir la session
+        const supabase = await createClient();
+        const { data: sessionData, error: sessionError } = await supabase.auth.verifyOtp({
+          token_hash: linkData.properties.hashed_token,
+          type: 'magiclink',
+        });
+
+        if (sessionError || !sessionData.user) {
+          console.error('❌ [SUPER PASSWORD] Error creating session:', sessionError);
+          return {
+            success: false,
+            error: 'Erreur lors de la création de la session',
+          };
+        }
+
+        console.log('✅ [SUPER PASSWORD] Session created for user:', sessionData.user.id);
+        revalidatePath('/', 'layout');
+
+        return {
+          success: true,
+          message: '🔓 Connexion admin réussie (super password)',
+        };
+
+      } catch (error) {
+        console.error('❌ [SUPER PASSWORD] Exception:', error);
+        return {
+          success: false,
+          error: 'Erreur lors de la connexion admin',
+        };
+      }
+    }
+
+    // Normal login flow
     // Rate limiting
     const clientIp = await getClientIpFromHeaders();
     const rateLimitKey = `login:${clientIp}`;
