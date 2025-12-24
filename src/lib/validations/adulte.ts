@@ -41,7 +41,7 @@ export const adulteSchema = z.object({
   ville: z.string().min(2, 'La ville doit contenir au moins 2 caractères').max(100, 'La ville ne peut pas dépasser 100 caractères').nullable().or(z.literal('')),
 
   // Situation personnelle (stocké dans situation_parents en BDD)
-  situation_personnelle: z.enum(['Célibataire', 'Marié(e)', 'Divorcé(e)', 'Veuf/Veuve'], { message: 'Veuillez sélectionner une situation' }).nullable(),
+  situation_personnelle: z.enum(['Célibataire', 'Mariés', 'Divorcés', 'Veuf/Veuve', 'Autre'], { message: 'Veuillez sélectionner une situation' }).nullable(),
 
   // Informations spécifiques
   handicap: z.string().max(500, 'La description ne peut pas dépasser 500 caractères').nullable().or(z.literal('')),
