@@ -7,8 +7,360 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "13.0.5"
+  }
   public: {
     Tables: {
+      affectations_profs_classes: {
+        Row: {
+          actif: boolean | null
+          classe_id: string
+          created_at: string | null
+          date_debut: string
+          date_fin: string | null
+          id: string
+          organisation_id: string | null
+          professeur_id: string
+        }
+        Insert: {
+          actif?: boolean | null
+          classe_id: string
+          created_at?: string | null
+          date_debut?: string
+          date_fin?: string | null
+          id?: string
+          organisation_id?: string | null
+          professeur_id: string
+        }
+        Update: {
+          actif?: boolean | null
+          classe_id?: string
+          created_at?: string | null
+          date_debut?: string
+          date_fin?: string | null
+          id?: string
+          organisation_id?: string | null
+          professeur_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affectations_profs_classes_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affectations_profs_classes_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affectations_profs_classes_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          actif: boolean | null
+          capacite_max: number | null
+          created_at: string | null
+          description: string | null
+          horaire_debut: string | null
+          horaire_fin: string | null
+          horaires_par_jour: Json | null
+          id: string
+          jours_semaine: string[] | null
+          niveau: string | null
+          nom: string
+          organisation_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          capacite_max?: number | null
+          created_at?: string | null
+          description?: string | null
+          horaire_debut?: string | null
+          horaire_fin?: string | null
+          horaires_par_jour?: Json | null
+          id?: string
+          jours_semaine?: string[] | null
+          niveau?: string | null
+          nom: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          capacite_max?: number | null
+          created_at?: string | null
+          description?: string | null
+          horaire_debut?: string | null
+          horaire_fin?: string | null
+          horaires_par_jour?: Json | null
+          id?: string
+          jours_semaine?: string[] | null
+          niveau?: string | null
+          nom?: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deductions_points: {
+        Row: {
+          annee_scolaire: string | null
+          classe_id: string
+          created_at: string | null
+          date_deduction: string
+          eleve_id: string
+          id: string
+          motif: string
+          motif_id: string | null
+          organisation_id: string | null
+          points_deduits: number
+          professeur_id: string
+          remarque: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          annee_scolaire?: string | null
+          classe_id: string
+          created_at?: string | null
+          date_deduction?: string
+          eleve_id: string
+          id?: string
+          motif: string
+          motif_id?: string | null
+          organisation_id?: string | null
+          points_deduits: number
+          professeur_id: string
+          remarque?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          annee_scolaire?: string | null
+          classe_id?: string
+          created_at?: string | null
+          date_deduction?: string
+          eleve_id?: string
+          id?: string
+          motif?: string
+          motif_id?: string | null
+          organisation_id?: string | null
+          points_deduits?: number
+          professeur_id?: string
+          remarque?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deductions_points_bareme_id_fkey"
+            columns: ["motif_id"]
+            isOneToOne: false
+            referencedRelation: "motifs_comportement"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deductions_points_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eleves: {
+        Row: {
+          actif: boolean | null
+          adresse: string
+          allergies: string | null
+          annee_scolaire: string | null
+          archived: boolean | null
+          assurance_url: string | null
+          autorisation_photo: boolean | null
+          autorisation_sortie: boolean | null
+          besoin_prise_en_charge: boolean
+          classe_id: string | null
+          code_postal: string | null
+          comportement_dernier_reset_mois: string | null
+          created_at: string | null
+          date_changement_statut: string | null
+          date_inscription: string | null
+          date_naissance: string
+          email_tuteur: string | null
+          formule_inscription: string
+          handicap: string | null
+          id: string
+          lieu_naissance: string | null
+          nom: string
+          nom_tuteur: string
+          nombre_freres_soeurs: number | null
+          note_changement_statut: string | null
+          organisation_id: string | null
+          photo_url: string | null
+          prenom: string
+          prenom_tuteur: string
+          reinscrit_annee_suivante: boolean | null
+          sexe: string | null
+          situation_parents: string | null
+          statut_eleve: Database["public"]["Enums"]["statut_eleve"] | null
+          telephone_maman: string | null
+          telephone_tuteur: string
+          telephone_tuteur_2: string | null
+          updated_at: string | null
+          ville: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          adresse: string
+          allergies?: string | null
+          annee_scolaire?: string | null
+          archived?: boolean | null
+          assurance_url?: string | null
+          autorisation_photo?: boolean | null
+          autorisation_sortie?: boolean | null
+          besoin_prise_en_charge?: boolean
+          classe_id?: string | null
+          code_postal?: string | null
+          comportement_dernier_reset_mois?: string | null
+          created_at?: string | null
+          date_changement_statut?: string | null
+          date_inscription?: string | null
+          date_naissance: string
+          email_tuteur?: string | null
+          formule_inscription: string
+          handicap?: string | null
+          id?: string
+          lieu_naissance?: string | null
+          nom: string
+          nom_tuteur: string
+          nombre_freres_soeurs?: number | null
+          note_changement_statut?: string | null
+          organisation_id?: string | null
+          photo_url?: string | null
+          prenom: string
+          prenom_tuteur: string
+          reinscrit_annee_suivante?: boolean | null
+          sexe?: string | null
+          situation_parents?: string | null
+          statut_eleve?: Database["public"]["Enums"]["statut_eleve"] | null
+          telephone_maman?: string | null
+          telephone_tuteur: string
+          telephone_tuteur_2?: string | null
+          updated_at?: string | null
+          ville?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          adresse?: string
+          allergies?: string | null
+          annee_scolaire?: string | null
+          archived?: boolean | null
+          assurance_url?: string | null
+          autorisation_photo?: boolean | null
+          autorisation_sortie?: boolean | null
+          besoin_prise_en_charge?: boolean
+          classe_id?: string | null
+          code_postal?: string | null
+          comportement_dernier_reset_mois?: string | null
+          created_at?: string | null
+          date_changement_statut?: string | null
+          date_inscription?: string | null
+          date_naissance?: string
+          email_tuteur?: string | null
+          formule_inscription?: string
+          handicap?: string | null
+          id?: string
+          lieu_naissance?: string | null
+          nom?: string
+          nom_tuteur?: string
+          nombre_freres_soeurs?: number | null
+          note_changement_statut?: string | null
+          organisation_id?: string | null
+          photo_url?: string | null
+          prenom?: string
+          prenom_tuteur?: string
+          reinscrit_annee_suivante?: boolean | null
+          sexe?: string | null
+          situation_parents?: string | null
+          statut_eleve?: Database["public"]["Enums"]["statut_eleve"] | null
+          telephone_maman?: string | null
+          telephone_tuteur?: string
+          telephone_tuteur_2?: string | null
+          updated_at?: string | null
+          ville?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eleves_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eleves_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evaluations_arabe: {
         Row: {
           appreciation: string
@@ -46,31 +398,1540 @@ export type Database = {
           professeur_id?: string
           updated_at?: string | null
         }
+        Relationships: [
+          {
+            foreignKeyName: "evaluations_arabe_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluations_arabe_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluations_arabe_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluations_arabe_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluations_arabe_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluations_arabe_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historique_actions_admin: {
+        Row: {
+          action_cible: string | null
+          action_type: string
+          admin_user_id: string
+          created_at: string | null
+          details: Json | null
+          id: string
+        }
+        Insert: {
+          action_cible?: string | null
+          action_type: string
+          admin_user_id: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+        }
+        Update: {
+          action_cible?: string | null
+          action_type?: string
+          admin_user_id?: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+        }
+        Relationships: []
       }
       inscriptions: {
         Row: {
+          accepte_prise_en_charge: boolean | null
+          adresse: string
+          adulte_arabe: string | null
+          allergies: string | null
+          assurance_url: string | null
+          autorisation_photo: boolean | null
+          autorisation_sortie: boolean | null
+          classe_id: string | null
+          code_postal: string | null
+          created_at: string | null
+          date_naissance: string
+          date_rdv: string | null
+          eleve_id: string | null
+          email_tuteur: string | null
+          formule_inscription: string
+          handicap: string | null
           id: string
-          [key: string]: any
+          lieu_naissance: string | null
+          nom: string
+          nom_tuteur: string
+          nombre_freres_soeurs: number | null
+          notes_admin: string | null
+          organisation_id: string | null
+          photo_url: string | null
+          prenom: string
+          prenom_tuteur: string
+          raison_refus: string | null
+          sexe: string | null
+          situation_parents: string | null
+          statut: string | null
+          telephone_maman: string
+          telephone_tuteur: string
+          telephone_tuteur_2: string | null
+          type_inscrit: string | null
+          updated_at: string | null
+          ville: string | null
         }
         Insert: {
+          accepte_prise_en_charge?: boolean | null
+          adresse: string
+          adulte_arabe?: string | null
+          allergies?: string | null
+          assurance_url?: string | null
+          autorisation_photo?: boolean | null
+          autorisation_sortie?: boolean | null
+          classe_id?: string | null
+          code_postal?: string | null
+          created_at?: string | null
+          date_naissance: string
+          date_rdv?: string | null
+          eleve_id?: string | null
+          email_tuteur?: string | null
+          formule_inscription: string
+          handicap?: string | null
           id?: string
-          [key: string]: any
+          lieu_naissance?: string | null
+          nom: string
+          nom_tuteur: string
+          nombre_freres_soeurs?: number | null
+          notes_admin?: string | null
+          organisation_id?: string | null
+          photo_url?: string | null
+          prenom: string
+          prenom_tuteur: string
+          raison_refus?: string | null
+          sexe?: string | null
+          situation_parents?: string | null
+          statut?: string | null
+          telephone_maman: string
+          telephone_tuteur: string
+          telephone_tuteur_2?: string | null
+          type_inscrit?: string | null
+          updated_at?: string | null
+          ville?: string | null
         }
         Update: {
+          accepte_prise_en_charge?: boolean | null
+          adresse?: string
+          adulte_arabe?: string | null
+          allergies?: string | null
+          assurance_url?: string | null
+          autorisation_photo?: boolean | null
+          autorisation_sortie?: boolean | null
+          classe_id?: string | null
+          code_postal?: string | null
+          created_at?: string | null
+          date_naissance?: string
+          date_rdv?: string | null
+          eleve_id?: string | null
+          email_tuteur?: string | null
+          formule_inscription?: string
+          handicap?: string | null
           id?: string
-          [key: string]: any
+          lieu_naissance?: string | null
+          nom?: string
+          nom_tuteur?: string
+          nombre_freres_soeurs?: number | null
+          notes_admin?: string | null
+          organisation_id?: string | null
+          photo_url?: string | null
+          prenom?: string
+          prenom_tuteur?: string
+          raison_refus?: string | null
+          sexe?: string | null
+          situation_parents?: string | null
+          statut?: string | null
+          telephone_maman?: string
+          telephone_tuteur?: string
+          telephone_tuteur_2?: string | null
+          type_inscrit?: string | null
+          updated_at?: string | null
+          ville?: string | null
         }
+        Relationships: [
+          {
+            foreignKeyName: "inscriptions_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      [key: string]: {
-        Row: { [key: string]: any }
-        Insert: { [key: string]: any }
-        Update: { [key: string]: any }
+      justifications: {
+        Row: {
+          created_at: string | null
+          date_demande: string | null
+          date_traitement: string | null
+          eleve_id: string
+          id: string
+          motif: string
+          note_valideur: string | null
+          organisation_id: string | null
+          parent_account_id: string
+          pieces_jointes: Json | null
+          presence_id: string
+          raison_refus: string | null
+          statut: string | null
+          updated_at: string | null
+          valideur_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          date_demande?: string | null
+          date_traitement?: string | null
+          eleve_id: string
+          id?: string
+          motif: string
+          note_valideur?: string | null
+          organisation_id?: string | null
+          parent_account_id: string
+          pieces_jointes?: Json | null
+          presence_id: string
+          raison_refus?: string | null
+          statut?: string | null
+          updated_at?: string | null
+          valideur_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          date_demande?: string | null
+          date_traitement?: string | null
+          eleve_id?: string
+          id?: string
+          motif?: string
+          note_valideur?: string | null
+          organisation_id?: string | null
+          parent_account_id?: string
+          pieces_jointes?: Json | null
+          presence_id?: string
+          raison_refus?: string | null
+          statut?: string | null
+          updated_at?: string | null
+          valideur_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "justifications_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_parent_account_id_fkey"
+            columns: ["parent_account_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_presence_id_fkey"
+            columns: ["presence_id"]
+            isOneToOne: false
+            referencedRelation: "presences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "justifications_valideur_id_fkey"
+            columns: ["valideur_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
+      motifs_comportement: {
+        Row: {
+          actif: boolean | null
+          categorie: string | null
+          created_at: string | null
+          description: string | null
+          id: string
+          motif: string
+          organisation_id: string | null
+          points_deduits: number
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          categorie?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          motif: string
+          organisation_id?: string | null
+          points_deduits: number
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          categorie?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          motif?: string
+          organisation_id?: string | null
+          points_deduits?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bareme_comportement_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notes_admin_eleves: {
+        Row: {
+          admin_account_id: string
+          contenu: string
+          created_at: string | null
+          eleve_id: string
+          id: string
+          organisation_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          admin_account_id: string
+          contenu: string
+          created_at?: string | null
+          eleve_id: string
+          id?: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          admin_account_id?: string
+          contenu?: string
+          created_at?: string | null
+          eleve_id?: string
+          id?: string
+          organisation_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notes_admin_eleves_admin_account_id_fkey"
+            columns: ["admin_account_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_admin_eleves_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organisations: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          inscriptions_ouvertes: boolean | null
+          nom: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          inscriptions_ouvertes?: boolean | null
+          nom: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          inscriptions_ouvertes?: boolean | null
+          nom?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      parametres_systeme: {
+        Row: {
+          cle: string
+          created_at: string | null
+          description: string | null
+          id: string
+          modifiable_par_admin: boolean | null
+          type_donnee: string | null
+          updated_at: string | null
+          valeur: string
+        }
+        Insert: {
+          cle: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          modifiable_par_admin?: boolean | null
+          type_donnee?: string | null
+          updated_at?: string | null
+          valeur: string
+        }
+        Update: {
+          cle?: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          modifiable_par_admin?: boolean | null
+          type_donnee?: string | null
+          updated_at?: string | null
+          valeur?: string
+        }
+        Relationships: []
+      }
+      parent_eleves: {
+        Row: {
+          actif: boolean | null
+          contact_principal: boolean | null
+          created_at: string | null
+          eleve_id: string
+          id: string
+          organisation_id: string | null
+          parent_account_id: string
+          relation: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          contact_principal?: boolean | null
+          created_at?: string | null
+          eleve_id: string
+          id?: string
+          organisation_id?: string | null
+          parent_account_id: string
+          relation?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          contact_principal?: boolean | null
+          created_at?: string | null
+          eleve_id?: string
+          id?: string
+          organisation_id?: string | null
+          parent_account_id?: string
+          relation?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_eleves_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_eleves_parent_account_id_fkey"
+            columns: ["parent_account_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      points_comportement: {
+        Row: {
+          created_at: string | null
+          date: string | null
+          eleve_id: string
+          id: string
+          motif: string
+          points: number
+          professeur_id: string | null
+          type: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          date?: string | null
+          eleve_id: string
+          id?: string
+          motif: string
+          points: number
+          professeur_id?: string | null
+          type?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          date?: string | null
+          eleve_id?: string
+          id?: string
+          motif?: string
+          points?: number
+          professeur_id?: string | null
+          type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "points_comportement_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "points_comportement_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "points_comportement_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "points_comportement_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      presences: {
+        Row: {
+          annee_scolaire: string | null
+          classe_id: string
+          created_at: string | null
+          date: string
+          date_justification: string | null
+          duree_retard: number | null
+          eleve_id: string
+          id: string
+          justifie: boolean | null
+          motif_justification: string | null
+          notes: string | null
+          organisation_id: string | null
+          professeur_id: string | null
+          statut: string
+          updated_at: string | null
+        }
+        Insert: {
+          annee_scolaire?: string | null
+          classe_id: string
+          created_at?: string | null
+          date?: string
+          date_justification?: string | null
+          duree_retard?: number | null
+          eleve_id: string
+          id?: string
+          justifie?: boolean | null
+          motif_justification?: string | null
+          notes?: string | null
+          organisation_id?: string | null
+          professeur_id?: string | null
+          statut: string
+          updated_at?: string | null
+        }
+        Update: {
+          annee_scolaire?: string | null
+          classe_id?: string
+          created_at?: string | null
+          date?: string
+          date_justification?: string | null
+          duree_retard?: number | null
+          eleve_id?: string
+          id?: string
+          justifie?: boolean | null
+          motif_justification?: string | null
+          notes?: string | null
+          organisation_id?: string | null
+          professeur_id?: string | null
+          statut?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "presences_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "presences_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "presences_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "presences_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "presences_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "presences_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prises_en_charge: {
+        Row: {
+          actif: boolean | null
+          created_at: string | null
+          date_demande: string
+          date_fin: string | null
+          date_reponse: string | null
+          eleve_id: string
+          id: string
+          note_admin: string | null
+          note_parent: string | null
+          organisation_id: string | null
+          parent_eleve_id: string | null
+          parent_responsable_id: string | null
+          statut: string
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          created_at?: string | null
+          date_demande?: string
+          date_fin?: string | null
+          date_reponse?: string | null
+          eleve_id: string
+          id?: string
+          note_admin?: string | null
+          note_parent?: string | null
+          organisation_id?: string | null
+          parent_eleve_id?: string | null
+          parent_responsable_id?: string | null
+          statut?: string
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          created_at?: string | null
+          date_demande?: string
+          date_fin?: string | null
+          date_reponse?: string | null
+          eleve_id?: string
+          id?: string
+          note_admin?: string | null
+          note_parent?: string | null
+          organisation_id?: string | null
+          parent_eleve_id?: string | null
+          parent_responsable_id?: string | null
+          statut?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prises_en_charge_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_eleve_id_fkey"
+            columns: ["parent_eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_eleve_id_fkey"
+            columns: ["parent_eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_eleve_id_fkey"
+            columns: ["parent_eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prises_en_charge_parent_responsable_id_fkey"
+            columns: ["parent_responsable_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professeur_accounts: {
+        Row: {
+          accepte_prise_en_charge: boolean | null
+          actif: boolean | null
+          active_role: string | null
+          created_at: string | null
+          id: string
+          organisation_id: string | null
+          professeur_id: string | null
+          role: string
+          roles: string[] | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          accepte_prise_en_charge?: boolean | null
+          actif?: boolean | null
+          active_role?: string | null
+          created_at?: string | null
+          id?: string
+          organisation_id?: string | null
+          professeur_id?: string | null
+          role?: string
+          roles?: string[] | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          accepte_prise_en_charge?: boolean | null
+          actif?: boolean | null
+          active_role?: string | null
+          created_at?: string | null
+          id?: string
+          organisation_id?: string | null
+          professeur_id?: string | null
+          role?: string
+          roles?: string[] | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professeur_accounts_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professeur_accounts_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: true
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professeurs: {
+        Row: {
+          actif: boolean | null
+          created_at: string | null
+          email: string
+          id: string
+          nom: string
+          organisation_id: string | null
+          prenom: string
+          telephone: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          created_at?: string | null
+          email: string
+          id?: string
+          nom: string
+          organisation_id?: string | null
+          prenom: string
+          telephone?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          created_at?: string | null
+          email?: string
+          id?: string
+          nom?: string
+          organisation_id?: string | null
+          prenom?: string
+          telephone?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professeurs_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      punitions: {
+        Row: {
+          annee_scolaire: string | null
+          created_at: string | null
+          date_execution: string | null
+          date_punition: string
+          deduction_id: string | null
+          description: string
+          eleve_id: string
+          id: string
+          note_execution: string | null
+          organisation_id: string | null
+          seuil_atteint: number
+          statut: string | null
+          type_punition: string
+          updated_at: string | null
+        }
+        Insert: {
+          annee_scolaire?: string | null
+          created_at?: string | null
+          date_execution?: string | null
+          date_punition?: string
+          deduction_id?: string | null
+          description: string
+          eleve_id: string
+          id?: string
+          note_execution?: string | null
+          organisation_id?: string | null
+          seuil_atteint: number
+          statut?: string | null
+          type_punition: string
+          updated_at?: string | null
+        }
+        Update: {
+          annee_scolaire?: string | null
+          created_at?: string | null
+          date_execution?: string | null
+          date_punition?: string
+          deduction_id?: string | null
+          description?: string
+          eleve_id?: string
+          id?: string
+          note_execution?: string | null
+          organisation_id?: string | null
+          seuil_atteint?: number
+          statut?: string | null
+          type_punition?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "punitions_deduction_id_fkey"
+            columns: ["deduction_id"]
+            isOneToOne: false
+            referencedRelation: "deductions_points"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "punitions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "punitions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "punitions_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "punitions_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recitations_coran: {
+        Row: {
+          annee_scolaire: string | null
+          classe_id: string
+          created_at: string | null
+          date_recitation: string
+          eleve_id: string
+          id: string
+          note: string
+          organisation_id: string | null
+          professeur_id: string
+          remarque: string | null
+          sourate_nom: string
+          sourate_numero: number
+          updated_at: string | null
+          verset_debut: number
+          verset_fin: number
+        }
+        Insert: {
+          annee_scolaire?: string | null
+          classe_id: string
+          created_at?: string | null
+          date_recitation?: string
+          eleve_id: string
+          id?: string
+          note: string
+          organisation_id?: string | null
+          professeur_id: string
+          remarque?: string | null
+          sourate_nom: string
+          sourate_numero: number
+          updated_at?: string | null
+          verset_debut: number
+          verset_fin: number
+        }
+        Update: {
+          annee_scolaire?: string | null
+          classe_id?: string
+          created_at?: string | null
+          date_recitation?: string
+          eleve_id?: string
+          id?: string
+          note?: string
+          organisation_id?: string | null
+          professeur_id?: string
+          remarque?: string | null
+          sourate_nom?: string
+          sourate_numero?: number
+          updated_at?: string | null
+          verset_debut?: number
+          verset_fin?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recitations_coran_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_coran_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_coran_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_coran_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_coran_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_coran_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sessions_cours: {
+        Row: {
+          classe_id: string
+          created_at: string | null
+          date: string
+          depart_anticipe_minutes: number | null
+          duree_effective_minutes: number | null
+          duree_prevue_minutes: number | null
+          heure_arrivee: string
+          heure_depart: string | null
+          heure_prevue_debut: string
+          heure_prevue_fin: string
+          id: string
+          notes: string | null
+          organisation_id: string | null
+          professeur_id: string
+          retard_minutes: number | null
+          statut: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          classe_id: string
+          created_at?: string | null
+          date?: string
+          depart_anticipe_minutes?: number | null
+          duree_effective_minutes?: number | null
+          duree_prevue_minutes?: number | null
+          heure_arrivee: string
+          heure_depart?: string | null
+          heure_prevue_debut: string
+          heure_prevue_fin: string
+          id?: string
+          notes?: string | null
+          organisation_id?: string | null
+          professeur_id: string
+          retard_minutes?: number | null
+          statut?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          classe_id?: string
+          created_at?: string | null
+          date?: string
+          depart_anticipe_minutes?: number | null
+          duree_effective_minutes?: number | null
+          duree_prevue_minutes?: number | null
+          heure_arrivee?: string
+          heure_depart?: string | null
+          heure_prevue_debut?: string
+          heure_prevue_fin?: string
+          id?: string
+          notes?: string | null
+          organisation_id?: string | null
+          professeur_id?: string
+          retard_minutes?: number | null
+          statut?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessions_cours_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_cours_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_cours_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solde_points_eleves: {
+        Row: {
+          created_at: string | null
+          derniere_deduction_date: string | null
+          derniere_reinitialisation_date: string | null
+          eleve_id: string
+          organisation_id: string | null
+          points_actuels: number
+          total_deduit: number
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          derniere_deduction_date?: string | null
+          derniere_reinitialisation_date?: string | null
+          eleve_id: string
+          organisation_id?: string | null
+          points_actuels?: number
+          total_deduit?: number
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          derniere_deduction_date?: string | null
+          derniere_reinitialisation_date?: string | null
+          eleve_id?: string
+          organisation_id?: string | null
+          points_actuels?: number
+          total_deduit?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solde_points_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: true
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solde_points_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: true
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solde_points_eleves_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: true
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solde_points_eleves_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      v_anciens_eleves: {
+        Row: {
+          actif: boolean | null
+          adresse: string | null
+          allergies: string | null
+          autorisation_photo: boolean | null
+          autorisation_sortie: boolean | null
+          classe_id: string | null
+          classe_niveau: string | null
+          classe_nom: string | null
+          code_postal: string | null
+          created_at: string | null
+          date_changement_statut: string | null
+          date_inscription: string | null
+          date_naissance: string | null
+          email_tuteur: string | null
+          formule_inscription: string | null
+          handicap: string | null
+          id: string | null
+          lieu_naissance: string | null
+          nom: string | null
+          nom_tuteur: string | null
+          nombre_freres_soeurs: number | null
+          note_changement_statut: string | null
+          prenom: string | null
+          prenom_tuteur: string | null
+          reinscrit_annee_suivante: boolean | null
+          sexe: string | null
+          situation_parents: string | null
+          statut_eleve: Database["public"]["Enums"]["statut_eleve"] | null
+          telephone_tuteur: string | null
+          telephone_tuteur_2: string | null
+          updated_at: string | null
+          ville: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eleves_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_eleves_a_reinscrire: {
+        Row: {
+          classe_nom: string | null
+          formule_inscription: string | null
+          id: string | null
+          nom: string | null
+          prenom: string | null
+          reinscrit_annee_suivante: boolean | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      archiver_eleves_non_reinscrits: {
+        Args: never
+        Returns: {
+          eleves_archives: Json
+          nb_archivages: number
+        }[]
+      }
+      calculer_solde_eleve: {
+        Args: { p_date_debut_annee?: string; p_eleve_id: string }
+        Returns: number
+      }
+      generer_punition_si_seuil_atteint: {
+        Args: {
+          p_deduction_id: string
+          p_eleve_id: string
+          p_solde_actuel: number
+        }
+        Returns: undefined
+      }
+      get_active_role: { Args: never; Returns: string }
+      get_derniere_progression_eleve: {
+        Args: { p_eleve_id: string }
+        Returns: {
+          dernier_verset_fin: number
+          sourate_nom: string
+          sourate_numero: number
+        }[]
+      }
+      get_organisation_id_from_type_cours: {
+        Args: { type_cours: string }
+        Returns: string
+      }
+      get_parametre_systeme: { Args: { p_cle: string }; Returns: string }
+      get_stats_sessions_professeur: {
+        Args: {
+          p_date_debut?: string
+          p_date_fin?: string
+          p_professeur_id: string
+        }
+        Returns: {
+          duree_moyenne_effective: number
+          duree_moyenne_prevue: number
+          moyenne_depart_anticipe_minutes: number
+          moyenne_retard_minutes: number
+          sessions_terminees: number
+          taux_ponctualite_arrivee: number
+          taux_ponctualite_depart: number
+          taux_respect_duree: number
+          total_depart_anticipe_minutes: number
+          total_retard_minutes: number
+          total_sessions: number
+        }[]
+      }
+      get_user_role: { Args: never; Returns: string }
+      get_user_roles: { Args: never; Returns: string[] }
+      is_periode_inscription_active: { Args: never; Returns: boolean }
+      nettoyer_ancienne_photo_eleve: {
+        Args: { p_eleve_id: string; p_nouvelle_photo_url: string }
+        Returns: undefined
+      }
+      professeur_a_acces_classe: {
+        Args: { p_classe_id: string }
+        Returns: boolean
+      }
+      reactiver_ancien_eleve: {
+        Args: { p_eleve_id: string; p_note?: string }
+        Returns: boolean
+      }
+      reinitialiser_comportement_mensuel: { Args: never; Returns: undefined }
+      reinitialiser_reinscriptions: { Args: never; Returns: number }
+      set_active_role: { Args: { new_active_role: string }; Returns: boolean }
+      update_parametre_systeme: {
+        Args: { p_admin_user_id?: string; p_cle: string; p_valeur: string }
+        Returns: boolean
+      }
+      user_has_role: { Args: { required_role: string }; Returns: boolean }
+    }
+    Enums: {
+      statut_eleve: "actif" | "ancien_eleve"
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }
 
-// Helper types pour accès facile aux types de tables
-export type Tables<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row']
-export type TablesInsert<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Insert']
-export type TablesUpdate<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Update']
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      statut_eleve: ["actif", "ancien_eleve"],
+    },
+  },
+} as const
