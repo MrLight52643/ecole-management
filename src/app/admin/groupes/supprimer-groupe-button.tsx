@@ -22,12 +22,14 @@ interface SupprimerGroupeButtonProps {
   groupeId: string;
   groupeNom: string;
   elevesActifs: number;
+  isArchive?: boolean;
 }
 
 export function SupprimerGroupeButton({
   groupeId,
   groupeNom,
   elevesActifs,
+  isArchive = false,
 }: SupprimerGroupeButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -46,10 +48,11 @@ export function SupprimerGroupeButton({
 
       if (result.success) {
         toast({
-          title: 'Groupe supprimé',
-          description: `Le groupe "${groupeNom}" a été supprimé avec succès.`,
+          title: isArchive ? 'Groupe supprimé définitivement' : 'Groupe archivé',
+          description: isArchive
+            ? `Le groupe "${groupeNom}" a été supprimé définitivement.`
+            : `Le groupe "${groupeNom}" a été archivé avec succès.`,
         });
-        router.push('/admin/groupes');
         router.refresh();
       } else {
         toast({
@@ -135,15 +138,30 @@ export function SupprimerGroupeButton({
           )}
 
           {/* Informations supplémentaires */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <p className="font-medium text-blue-900 mb-2">ℹ️ Ce qui va se passer :</p>
-            <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
-              <li>Le groupe sera désactivé (suppression logique)</li>
-              {elevesActifs > 0 && (
-                <li>Les {elevesActifs} élève{elevesActifs > 1 ? 's' : ''} seront désaffecté{elevesActifs > 1 ? 's' : ''}</li>
+          <div className={`${isArchive ? 'bg-red-50 border-red-200' : 'bg-blue-50 border-blue-200'} border rounded-lg p-4`}>
+            <p className={`font-medium ${isArchive ? 'text-red-900' : 'text-blue-900'} mb-2`}>
+              {isArchive ? '⚠️' : 'ℹ️'} Ce qui va se passer :
+            </p>
+            <ul className={`text-sm ${isArchive ? 'text-red-800' : 'text-blue-800'} space-y-1 list-disc list-inside`}>
+              {isArchive ? (
+                <>
+                  <li><strong>Le groupe sera supprimé définitivement</strong></li>
+                  {elevesActifs > 0 && (
+                    <li>Les {elevesActifs} élève{elevesActifs > 1 ? 's' : ''} seront désaffecté{elevesActifs > 1 ? 's' : ''}</li>
+                  )}
+                  <li>Toutes les données du groupe seront perdues</li>
+                  <li><strong>Cette action est irréversible</strong></li>
+                </>
+              ) : (
+                <>
+                  <li>Le groupe sera archivé (désactivation)</li>
+                  {elevesActifs > 0 && (
+                    <li>Les {elevesActifs} élève{elevesActifs > 1 ? 's' : ''} seront désaffecté{elevesActifs > 1 ? 's' : ''}</li>
+                  )}
+                  <li>Les données historiques seront conservées</li>
+                  <li>Vous pourrez retrouver le groupe dans l&apos;onglet Archives</li>
+                </>
               )}
-              <li>Les données historiques seront conservées</li>
-              <li>Cette action est réversible depuis la base de données</li>
             </ul>
           </div>
         </div>

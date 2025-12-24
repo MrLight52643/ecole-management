@@ -11,9 +11,10 @@ import { SupprimerGroupeButton } from './supprimer-groupe-button';
 
 interface GroupesGridProps {
   groupes: GroupeAvecDetails[];
+  isArchive?: boolean;
 }
 
-export function GroupesGrid({ groupes }: GroupesGridProps) {
+export function GroupesGrid({ groupes, isArchive = false }: GroupesGridProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {groupes.map((groupe) => (
@@ -114,6 +115,7 @@ export function GroupesGrid({ groupes }: GroupesGridProps) {
                   groupeId={groupe.id}
                   groupeNom={groupe.nom}
                   elevesActifs={groupe.eleves_actifs}
+                  isArchive={isArchive}
                 />
               </div>
             </div>

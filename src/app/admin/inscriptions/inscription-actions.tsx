@@ -180,7 +180,7 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
             </DropdownMenuItem>
           )}
 
-          {canModify && (inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte') && (
+          {canModify && (inscription.statut === 'en_attente' || inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte') && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setShowValidDialog(true)}>

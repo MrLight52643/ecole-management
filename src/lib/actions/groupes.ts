@@ -429,7 +429,43 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Désaffecter tous les élèves de ce groupe (classe_id = null)
+    // Vérifier l'état actuel du groupe
+    const { data: groupe, error: fetchError } = await supabase
+      .from('classes')
+      .select('actif')
+      .eq('id', groupeId)
+      .eq('organisation_id', organisationId)
+      .single();
+
+    if (fetchError) throw fetchError;
+    if (!groupe) {
+      return { success: false, error: 'Groupe non trouvé' };
+    }
+
+    // Si le groupe est déjà archivé (actif = false), on le supprime physiquement
+    if (groupe.actif === false) {
+      // Désaffecter tous les élèves de ce groupe
+      const { error: elevesError } = await supabase
+        .from('eleves')
+        .update({ classe_id: null })
+        .eq('classe_id', groupeId);
+
+      if (elevesError) throw elevesError;
+
+      // Suppression physique du groupe
+      const { error: deleteError } = await supabase
+        .from('classes')
+        .delete()
+        .eq('id', groupeId)
+        .eq('organisation_id', organisationId);
+
+      if (deleteError) throw deleteError;
+
+      return { success: true };
+    }
+
+    // Si le groupe est actif, on le désactive (archivage)
+    // Désaffecter tous les élèves de ce groupe
     const { error: elevesError } = await supabase
       .from('eleves')
       .update({ classe_id: null })
@@ -437,7 +473,7 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
 
     if (elevesError) throw elevesError;
 
-    // Désactivation logique du groupe (vérifie l'organisation)
+    // Désactivation logique du groupe
     const { error } = await supabase
       .from('classes')
       .update({ actif: false })

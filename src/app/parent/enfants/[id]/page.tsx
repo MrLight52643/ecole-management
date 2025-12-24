@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, Calendar, TrendingUp, AlertCircle, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import RecitationsHistorique from './recitations-historique';
+import ProgressionWrapper from './progression-wrapper';
 import ComportementSolde from './comportement-solde';
 
 export default async function EnfantDetailPage({
@@ -321,7 +321,7 @@ export default async function EnfantDetailPage({
       )}
 
       {/* Récitations du Coran */}
-      <RecitationsHistorique eleveId={id} />
+      <ProgressionWrapper eleveId={id} />
 
       {/* Points de comportement */}
       <ComportementSolde eleveId={id} />
