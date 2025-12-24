@@ -768,7 +768,7 @@ export async function supprimerJustification(justificationId: string): Promise<A
 export async function addSecondaryParentAccount(
   secondaryEmail: string,
   secondaryPassword: string
-): Promise<ActionResult> {
+): Promise<ActionResult<{ message: string }>> {
   const supabase = await createClient()
 
   try {
@@ -780,7 +780,7 @@ export async function addSecondaryParentAccount(
 
     // 2. Récupérer le compte parent actuel
     const { data: currentParentAccount } = await supabase
-      .from('parent_accounts')
+      .from('professeur_accounts')
       .select('id, organisation_id')
       .eq('user_id', user.id)
       .single()
@@ -793,7 +793,7 @@ export async function addSecondaryParentAccount(
     const { data: currentChildren } = await supabase
       .from('parent_eleves')
       .select('eleve_id')
-      .eq('parent_id', currentParentAccount.id)
+      .eq('parent_account_id', currentParentAccount.id)
 
     if (!currentChildren || currentChildren.length === 0) {
       return { success: false, error: 'Aucun enfant lié à votre compte' }
@@ -831,18 +831,20 @@ export async function addSecondaryParentAccount(
       return { success: false, error: authError.message }
     }
 
-    // 5. Créer l'entrée parent_accounts
+    // 5. Créer l'entrée professeur_accounts (avec role 'parent')
     const { data: newParentAccount, error: accountError } = await supabase
-      .from('parent_accounts')
+      .from('professeur_accounts')
       .insert({
         user_id: newAuthUser.user.id,
         organisation_id: currentParentAccount.organisation_id,
+        role: 'parent',
+        actif: true,
       })
       .select()
       .single()
 
     if (accountError) {
-      console.error('[addSecondaryParentAccount] Erreur création parent_accounts:', accountError)
+      console.error('[addSecondaryParentAccount] Erreur création professeur_accounts:', accountError)
       // Supprimer le compte auth si échec
       await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
       return { success: false, error: accountError.message }
@@ -850,8 +852,9 @@ export async function addSecondaryParentAccount(
 
     // 6. Lier le nouveau parent à TOUS les enfants du parent actuel
     const childrenLinks = currentChildren.map(child => ({
-      parent_id: newParentAccount.id,
+      parent_account_id: newParentAccount.id,
       eleve_id: child.eleve_id,
+      organisation_id: currentParentAccount.organisation_id,
     }))
 
     const { error: linkError } = await supabase
@@ -861,7 +864,7 @@ export async function addSecondaryParentAccount(
     if (linkError) {
       console.error('[addSecondaryParentAccount] Erreur liaison enfants:', linkError)
       // Rollback : supprimer le compte parent et auth
-      await supabase.from('parent_accounts').delete().eq('id', newParentAccount.id)
+      await supabase.from('professeur_accounts').delete().eq('id', newParentAccount.id)
       await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
       return { success: false, error: linkError.message }
     }

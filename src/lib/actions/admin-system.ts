@@ -8,6 +8,13 @@ import { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
 type ProfesseurAccount = Tables<'professeur_accounts'>
 type Professeur = Tables<'professeurs'>
 
+// Type pour les résultats d'action
+export type ActionResult<T = unknown> = {
+  success: boolean
+  data?: T
+  error?: string
+}
+
 // Types pour la création de comptes
 export type CreateAccountData = {
   email: string
