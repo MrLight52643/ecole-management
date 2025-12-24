@@ -197,13 +197,14 @@ export async function getPunitionsEleve(
 // Type pour barème comportement
 // =====================================================
 
-export type BaremeComportement = {
+export type MotifComportement = {
   id: string;
   motif: string;
   points_deduits: number;
   categorie: string | null;
   description: string | null;
   actif: boolean;
+  organisation_id: string | null;
 };
 
 export type SoldeAvecEleve = {
@@ -221,38 +222,49 @@ export type SoldeAvecEleve = {
 // =====================================================
 
 /**
- * Récupérer le barème de comportement
+ * Récupérer les motifs de comportement (pour professeurs)
  */
-export async function getBaremeComportement(): Promise<ActionResult<BaremeComportement[]>> {
+export async function getMotifsComportement(): Promise<ActionResult<MotifComportement[]>> {
   try {
     const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
 
-    const { data, error } = await supabase
-      .from('bareme_comportement')
+    let query = supabase
+      .from('motifs_comportement')
       .select('*')
       .eq('actif', true)
       .order('categorie', { ascending: true })
       .order('motif', { ascending: true });
 
+    if (orgId) {
+      query = query.or(`organisation_id.eq.${orgId},organisation_id.is.null`);
+    }
+
+    const { data, error } = await query;
+
     if (error) throw error;
 
-    return { success: true, data: data as BaremeComportement[] };
+    return { success: true, data: data as MotifComportement[] };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la récupération du barème',
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des motifs',
     };
   }
 }
 
+// Alias pour compatibilité
+export const getBaremeComportement = getMotifsComportement;
+
 /**
  * Créer une déduction de points
+ * motifId: null pour cause libre, UUID pour motif prédéfini
  */
 export async function creerDeduction(data: {
   eleveId: string;
   classeId: string;
-  baremeId: string | null;
-  motif: string;
+  motifId: string | null;  // Changé de baremeId à motifId
+  motif: string;           // Texte libre OU nom du motif sélectionné
   pointsDeduits: number;
   remarque?: string;
 }): Promise<ActionResult<void>> {
@@ -286,7 +298,7 @@ export async function creerDeduction(data: {
       eleve_id: data.eleveId,
       professeur_id: profAccount?.professeur_id || null,
       classe_id: data.classeId,
-      bareme_id: data.baremeId,
+      motif_id: data.motifId,  // Changé de bareme_id à motif_id
       motif: data.motif,
       points_deduits: data.pointsDeduits,
       remarque: data.remarque || null,
@@ -298,6 +310,7 @@ export async function creerDeduction(data: {
 
     revalidatePath('/prof/comportement');
     revalidatePath(`/admin/eleves/${data.eleveId}`);
+    revalidatePath('/admin/comportements');
 
     return { success: true };
   } catch (error) {
@@ -335,6 +348,306 @@ export async function getSoldesClasse(classeId: string): Promise<ActionResult<So
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des soldes',
+    };
+  }
+}
+
+// =====================================================
+// ADMIN: Gestion des motifs prédéfinis
+// =====================================================
+
+/**
+ * Créer un motif prédéfini (ADMIN uniquement)
+ */
+export async function creerMotif(data: {
+  motif: string;
+  pointsDeduits: number;
+  categorie?: string;
+  description?: string;
+}): Promise<ActionResult<MotifComportement>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    const { data: motif, error } = await supabase
+      .from('motifs_comportement')
+      .insert({
+        motif: data.motif,
+        points_deduits: data.pointsDeduits,
+        categorie: data.categorie || null,
+        description: data.description || null,
+        organisation_id: orgId,
+        actif: true,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath('/prof/comportement');
+
+    return { success: true, data: motif as MotifComportement };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la création du motif',
+    };
+  }
+}
+
+/**
+ * Modifier un motif prédéfini (ADMIN uniquement)
+ */
+export async function modifierMotif(
+  motifId: string,
+  data: {
+    motif?: string;
+    pointsDeduits?: number;
+    categorie?: string | null;
+    description?: string | null;
+    actif?: boolean;
+  }
+): Promise<ActionResult<MotifComportement>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { data: motif, error } = await supabase
+      .from('motifs_comportement')
+      .update(data)
+      .eq('id', motifId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath('/prof/comportement');
+
+    return { success: true, data: motif as MotifComportement };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification du motif',
+    };
+  }
+}
+
+/**
+ * Supprimer un motif prédéfini (ADMIN uniquement)
+ */
+export async function supprimerMotif(motifId: string): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from('motifs_comportement')
+      .delete()
+      .eq('id', motifId);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath('/prof/comportement');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression du motif',
+    };
+  }
+}
+
+/**
+ * Récupérer tous les motifs (actifs et inactifs) pour l'admin
+ */
+export async function getTousLesMotifs(): Promise<ActionResult<MotifComportement[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
+      .from('motifs_comportement')
+      .select('*')
+      .order('categorie', { ascending: true })
+      .order('motif', { ascending: true });
+
+    if (orgId) {
+      query = query.or(`organisation_id.eq.${orgId},organisation_id.is.null`);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    return { success: true, data: data as MotifComportement[] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des motifs',
+    };
+  }
+}
+
+// =====================================================
+// ADMIN: Historique complet des déductions
+// =====================================================
+
+export type DeductionHistorique = {
+  id: string;
+  eleve_id: string;
+  professeur_id: string;
+  classe_id: string;
+  motif_id: string | null;
+  motif: string;
+  points_deduits: number;
+  remarque: string | null;
+  date_deduction: string;
+  created_at: string;
+  eleve: {
+    nom: string;
+    prenom: string;
+  };
+  professeur: {
+    nom: string;
+    prenom: string;
+  };
+  classe: {
+    nom: string;
+  };
+};
+
+/**
+ * Récupérer tout l'historique des déductions (ADMIN uniquement)
+ */
+export async function getHistoriqueComplet(options?: {
+  limit?: number;
+  offset?: number;
+}): Promise<ActionResult<DeductionHistorique[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
+      .from('deductions_points')
+      .select(`
+        *,
+        eleve:eleves(nom, prenom),
+        professeur:professeurs(nom, prenom),
+        classe:classes(nom)
+      `)
+      .order('date_deduction', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (orgId) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    if (options?.limit) {
+      query = query.limit(options.limit);
+    }
+
+    if (options?.offset) {
+      query = query.range(options.offset, options.offset + (options.limit || 50) - 1);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    return { success: true, data: data as any };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération de l\'historique',
+    };
+  }
+}
+
+/**
+ * Supprimer une déduction de l'historique (ADMIN uniquement)
+ */
+export async function supprimerDeduction(deductionId: string): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { error } = await supabase
+      .from('deductions_points')
+      .delete()
+      .eq('id', deductionId);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath('/prof/comportement');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression de la déduction',
+    };
+  }
+}
+
+/**
+ * Supprimer plusieurs déductions (ADMIN uniquement)
+ */
+export async function supprimerDeductionsMultiples(deductionIds: string[]): Promise<ActionResult<{ count: number }>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const supabase = await createClient();
+
+    const { error, count } = await supabase
+      .from('deductions_points')
+      .delete({ count: 'exact' })
+      .in('id', deductionIds);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath('/prof/comportement');
+
+    return { success: true, data: { count: count || 0 } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression des déductions',
     };
   }
 }

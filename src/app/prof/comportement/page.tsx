@@ -89,12 +89,6 @@ export default function ComportementPage() {
               </h3>
               <ul className="text-sm text-blue-800 space-y-1">
                 <li>• Chaque élève démarre avec <strong>100 points</strong></li>
-                <li>• Les déductions sont appliquées selon le barème défini</li>
-                <li>• Les <strong>punitions sont générées automatiquement</strong> selon les seuils :</li>
-                <li className="ml-6">- 90 pts : Petite punition (recopier 50×)</li>
-                <li className="ml-6">- 80 pts : Petite punition (recopier 100×)</li>
-                <li className="ml-6">- 60 pts : Grosse punition (recopier 200×)</li>
-                <li className="ml-6">- 40 pts : Grosse punition (exclusion + entretien parents)</li>
                 <li>• Les parents sont <strong>notifiés automatiquement</strong> sur leur dashboard</li>
               </ul>
             </div>

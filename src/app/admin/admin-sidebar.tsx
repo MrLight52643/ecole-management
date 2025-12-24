@@ -17,6 +17,7 @@ import {
   FileText,
   HandHeart,
   MessageSquare,
+  Award,
   Archive,
   Settings,
   LogOut,
@@ -62,6 +63,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
     { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
     { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: HandHeart },
     { href: '/admin/justifications', label: 'Justifications', icon: MessageSquare },
+    { href: '/admin/comportements', label: 'Comportement', icon: Award },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
     { href: '/admin/parametres', label: 'Paramètres', icon: Settings },
   ];

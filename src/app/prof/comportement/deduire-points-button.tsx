@@ -22,7 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { creerDeduction, getBaremeComportement, getSoldeEleve, type BaremeComportement } from '@/lib/actions/comportement';
+import { creerDeduction, getMotifsComportement, getSoldeEleve, type MotifComportement } from '@/lib/actions/comportement';
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
 
@@ -34,26 +34,27 @@ export default function DeduirePointsButton() {
   // Form state
   const [classeId, setClasseId] = useState<string>('');
   const [eleveId, setEleveId] = useState<string>('');
-  const [baremeId, setBaremeId] = useState<string>('');
+  const [motifId, setMotifId] = useState<string>(''); // ID du motif prédéfini ou "libre" pour cause libre
+  const [motifTexte, setMotifTexte] = useState(''); // Texte du motif (cause libre OU nom motif sélectionné)
+  const [pointsDeduits, setPointsDeduits] = useState<string>('');
   const [remarque, setRemarque] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [pointsPersonnalises, setPointsPersonnalises] = useState<string>(''); // Pour motif "Autre"
 
   // Data
   const [classes, setClasses] = useState<ClasseProfesseur[]>([]);
   const [eleves, setEleves] = useState<EleveClasse[]>([]);
-  const [bareme, setBareme] = useState<BaremeComportement[]>([]);
+  const [motifs, setMotifs] = useState<MotifComportement[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingEleves, setLoadingEleves] = useState(false);
   const [soldeActuel, setSoldeActuel] = useState<number | null>(null);
   const [nouveauSolde, setNouveauSolde] = useState<number | null>(null);
 
-  // Charger barème et classes au montage
+  // Charger motifs et classes au montage
   useEffect(() => {
     async function chargerData() {
-      const baremeResult = await getBaremeComportement();
-      if (baremeResult.success && baremeResult.data) {
-        setBareme(baremeResult.data);
+      const motifsResult = await getMotifsComportement();
+      if (motifsResult.success && motifsResult.data) {
+        setMotifs(motifsResult.data);
       }
 
       setLoadingClasses(true);
@@ -73,7 +74,9 @@ export default function DeduirePointsButton() {
   const handleClasseChange = async (value: string) => {
     setClasseId(value);
     setEleveId('');
-    setBaremeId('');
+    setMotifId('');
+    setMotifTexte('');
+    setPointsDeduits('');
     setEleves([]);
     setSoldeActuel(null);
     setNouveauSolde(null);
@@ -98,7 +101,9 @@ export default function DeduirePointsButton() {
   // Charger solde quand élève sélectionné
   const handleEleveChange = async (value: string) => {
     setEleveId(value);
-    setBaremeId('');
+    setMotifId('');
+    setMotifTexte('');
+    setPointsDeduits('');
     setSoldeActuel(null);
     setNouveauSolde(null);
 
@@ -110,28 +115,34 @@ export default function DeduirePointsButton() {
     }
   };
 
-  // Calculer nouveau solde quand barème sélectionné
-  const handleBaremeChange = (value: string) => {
-    setBaremeId(value);
-    setPointsPersonnalises(''); // Reset points personnalisés
+  // Gérer sélection motif : "libre" pour cause libre, ou UUID pour motif prédéfini
+  const handleMotifChange = (value: string) => {
+    setMotifId(value);
+    setMotifTexte('');
+    setPointsDeduits('');
+    setNouveauSolde(null);
 
-    if (!soldeActuel) return;
+    if (value === 'libre') {
+      // Cause libre : l'utilisateur saisira texte + points
+      return;
+    }
 
-    const motifSelectionne = bareme.find(b => b.id === value);
+    // Motif prédéfini sélectionné
+    const motifSelectionne = motifs.find(m => m.id === value);
     if (motifSelectionne) {
-      // Si motif "Autre", ne pas calculer automatiquement (attendre saisie utilisateur)
-      if (motifSelectionne.motif.toLowerCase() === 'autre') {
-        setNouveauSolde(null);
-      } else {
+      setMotifTexte(motifSelectionne.motif);
+      setPointsDeduits(motifSelectionne.points_deduits.toString());
+
+      if (soldeActuel !== null) {
         const nouveau = Math.max(0, soldeActuel - motifSelectionne.points_deduits);
         setNouveauSolde(nouveau);
       }
     }
   };
 
-  // Calculer nouveau solde quand points personnalisés changent (motif "Autre")
-  const handlePointsPersonnalisesChange = (value: string) => {
-    setPointsPersonnalises(value);
+  // Calculer nouveau solde quand points changent (cause libre)
+  const handlePointsChange = (value: string) => {
+    setPointsDeduits(value);
 
     if (!soldeActuel) return;
 
@@ -149,37 +160,36 @@ export default function DeduirePointsButton() {
     e.preventDefault();
     setError(null);
 
-    if (!classeId || !eleveId || !baremeId) {
-      setError('Tous les champs sont obligatoires');
+    if (!classeId || !eleveId || !motifId) {
+      setError('Veuillez sélectionner une classe, un élève et un type de déduction');
       return;
     }
 
-    const motifSelectionne = bareme.find(b => b.id === baremeId);
-    if (!motifSelectionne) {
-      setError('Motif invalide');
-      return;
-    }
-
-    // Déterminer les points à déduire
-    let pointsADeduire = motifSelectionne.points_deduits;
-
-    // Si motif "Autre", utiliser les points personnalisés
-    if (motifSelectionne.motif.toLowerCase() === 'autre') {
-      const pointsPersonnalisesInt = parseInt(pointsPersonnalises);
-      if (!pointsPersonnalises || isNaN(pointsPersonnalisesInt) || pointsPersonnalisesInt < 1 || pointsPersonnalisesInt > 100) {
+    // Validation pour cause libre
+    if (motifId === 'libre') {
+      if (!motifTexte.trim()) {
+        setError('Veuillez saisir la cause de la déduction');
+        return;
+      }
+      if (!pointsDeduits || parseInt(pointsDeduits) < 1 || parseInt(pointsDeduits) > 100) {
         setError('Veuillez saisir un nombre de points entre 1 et 100');
         return;
       }
-      pointsADeduire = pointsPersonnalisesInt;
+    }
+
+    // Validation pour motif prédéfini
+    if (motifId !== 'libre' && !pointsDeduits) {
+      setError('Points non définis');
+      return;
     }
 
     startTransition(async () => {
       const result = await creerDeduction({
         eleveId,
         classeId,
-        baremeId,
-        motif: motifSelectionne.motif,
-        pointsDeduits: pointsADeduire,
+        motifId: motifId === 'libre' ? null : motifId,
+        motif: motifTexte.trim(),
+        pointsDeduits: parseInt(pointsDeduits),
         remarque: remarque.trim() || undefined,
       });
 
@@ -198,12 +208,13 @@ export default function DeduirePointsButton() {
   const resetForm = () => {
     setClasseId('');
     setEleveId('');
-    setBaremeId('');
+    setMotifId('');
+    setMotifTexte('');
+    setPointsDeduits('');
     setRemarque('');
     setError(null);
     setSoldeActuel(null);
     setNouveauSolde(null);
-    setPointsPersonnalises('');
   };
 
   // Fonction helper badge couleur solde
@@ -299,56 +310,92 @@ export default function DeduirePointsButton() {
             </div>
           )}
 
-          {/* Sélection Motif (barème) */}
+          {/* Type de déduction */}
           {eleveId && soldeActuel !== null && (
             <div>
-              <Label htmlFor="bareme">Motif de la déduction *</Label>
-              <Select value={baremeId} onValueChange={handleBaremeChange} disabled={isPending}>
-                <SelectTrigger id="bareme">
-                  <SelectValue placeholder="Sélectionnez un motif" />
+              <Label htmlFor="type-deduction">Type de déduction *</Label>
+              <Select value={motifId} onValueChange={handleMotifChange} disabled={isPending}>
+                <SelectTrigger id="type-deduction">
+                  <SelectValue placeholder="Choisir..." />
                 </SelectTrigger>
                 <SelectContent className="max-h-[300px]">
-                  {bareme.map((motif) => (
-                    <SelectItem key={motif.id} value={motif.id}>
-                      <div className="flex items-center justify-between w-full">
-                        <span>{motif.motif}</span>
-                        {motif.motif.toLowerCase() !== 'autre' && (
-                          <Badge variant="destructive" className="ml-2">
-                            -{motif.points_deduits} pts
-                          </Badge>
-                        )}
+                  <SelectItem value="libre">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">✍️ Cause libre (écrire manuellement)</span>
+                    </div>
+                  </SelectItem>
+                  {motifs.length > 0 && (
+                    <>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 bg-gray-50">
+                        Motifs prédéfinis
                       </div>
-                    </SelectItem>
-                  ))}
+                      {motifs.map((motif) => (
+                        <SelectItem key={motif.id} value={motif.id}>
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <span>{motif.motif}</span>
+                            <Badge variant="destructive" className="ml-2">
+                              -{motif.points_deduits} pts
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
-              {baremeId && bareme.find(b => b.id === baremeId)?.motif.toLowerCase() !== 'autre' && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {bareme.find(b => b.id === baremeId)?.description}
-                </p>
-              )}
             </div>
           )}
 
-          {/* Champ points personnalisés (si motif "Autre" sélectionné) */}
-          {baremeId && bareme.find(b => b.id === baremeId)?.motif.toLowerCase() === 'autre' && (
-            <div>
-              <Label htmlFor="points-personnalises">Nombre de points à déduire *</Label>
-              <Input
-                id="points-personnalises"
-                type="number"
-                min="1"
-                max="100"
-                placeholder="Ex: 8"
-                value={pointsPersonnalises}
-                onChange={(e) => handlePointsPersonnalisesChange(e.target.value)}
-                disabled={isPending}
-                required
-                className="text-lg font-semibold"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Saisissez entre 1 et 100 points. Utilisez le champ remarque ci-dessous pour justifier.
-              </p>
+          {/* Champs pour cause libre */}
+          {motifId === 'libre' && (
+            <>
+              <div>
+                <Label htmlFor="motif-libre">Cause de la déduction *</Label>
+                <Input
+                  id="motif-libre"
+                  placeholder="Ex: Bavardage répété pendant le cours"
+                  value={motifTexte}
+                  onChange={(e) => setMotifTexte(e.target.value)}
+                  disabled={isPending}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="points-libre">Nombre de points à déduire *</Label>
+                <Input
+                  id="points-libre"
+                  type="number"
+                  min="1"
+                  max="100"
+                  placeholder="Ex: 5"
+                  value={pointsDeduits}
+                  onChange={(e) => handlePointsChange(e.target.value)}
+                  disabled={isPending}
+                  required
+                  className="text-lg font-semibold"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Entre 1 et 100 points
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* Affichage motif prédéfini sélectionné */}
+          {motifId && motifId !== 'libre' && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm font-medium text-blue-900">Motif sélectionné :</p>
+              <p className="text-sm text-blue-800 mt-1">{motifTexte}</p>
+              <div className="mt-2">
+                <Badge variant="destructive">
+                  -{pointsDeduits} points
+                </Badge>
+              </div>
+              {motifs.find(m => m.id === motifId)?.description && (
+                <p className="text-xs text-blue-700 mt-2">
+                  {motifs.find(m => m.id === motifId)?.description}
+                </p>
+              )}
             </div>
           )}
 
@@ -423,7 +470,7 @@ export default function DeduirePointsButton() {
             <Button
               type="submit"
               variant="destructive"
-              disabled={isPending || !classeId || !eleveId || !baremeId}
+              disabled={isPending || !classeId || !eleveId || !motifId || !pointsDeduits}
             >
               {isPending ? 'Déduction en cours...' : 'Appliquer la déduction'}
             </Button>
