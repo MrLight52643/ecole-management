@@ -352,8 +352,8 @@ export function InscriptionWizardAdulte() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Célibataire">Célibataire</SelectItem>
-                  <SelectItem value="Marié(e)">Marié(e)</SelectItem>
-                  <SelectItem value="Divorcé(e)">Divorcé(e)</SelectItem>
+                  <SelectItem value="Mariés">Marié(e)</SelectItem>
+                  <SelectItem value="Divorcés">Divorcé(e)</SelectItem>
                   <SelectItem value="Veuf/Veuve">Veuf/Veuve</SelectItem>
                 </SelectContent>
               </Select>
