@@ -306,6 +306,10 @@ export async function validerInscription(
 
     // 2. Créer l'élève d'abord
     const inscriptionData = inscription as any;
+
+    // Debug: Vérifier la valeur de situation_parents
+    console.log('🔍 situation_parents brute:', inscriptionData.situation_parents, 'Type:', typeof inscriptionData.situation_parents);
+
     const eleveData: TablesInsert<'eleves'> = {
       nom: inscriptionData.nom,
       prenom: inscriptionData.prenom,
@@ -320,7 +324,7 @@ export async function validerInscription(
       adresse: inscriptionData.adresse,
       code_postal: inscriptionData.code_postal,
       ville: inscriptionData.ville,
-      situation_parents: inscriptionData.situation_parents,
+      situation_parents: inscriptionData.situation_parents && inscriptionData.situation_parents.trim() !== '' ? inscriptionData.situation_parents : null,
       nombre_freres_soeurs: inscriptionData.nombre_freres_soeurs,
       handicap: inscriptionData.handicap,
       allergies: inscriptionData.allergies,
@@ -612,6 +616,117 @@ export async function createInscriptionAdulte(
     return {
       success: false,
       error: "Erreur lors de l'enregistrement de l'inscription adulte",
+    };
+  }
+}
+
+/**
+ * Supprime une inscription spécifique (uniquement si validée ou refusée)
+ */
+export async function supprimerInscription(
+  inscriptionId: string
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'organisation de l'utilisateur pour vérification
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'inscription existe, appartient à l'organisation et est terminée
+    let query = supabase
+      .from('inscriptions')
+      .select('id, organisation_id, statut')
+      .eq('id', inscriptionId);
+
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data: inscription, error: fetchError } = await query.single();
+
+    if (fetchError || !inscription) {
+      return {
+        success: false,
+        error: 'Inscription introuvable ou accès non autorisé',
+      };
+    }
+
+    // Vérifier que l'inscription est terminée (validée ou refusée)
+    if (inscription.statut !== 'valide' && inscription.statut !== 'refuse') {
+      return {
+        success: false,
+        error: 'Seules les inscriptions validées ou refusées peuvent être supprimées',
+      };
+    }
+
+    // Supprimer l'inscription
+    const { error: deleteError } = await supabase
+      .from('inscriptions')
+      .delete()
+      .eq('id', inscriptionId);
+
+    if (deleteError) throw deleteError;
+
+    revalidatePath('/admin/inscriptions');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur supprimerInscription:', error);
+    return {
+      success: false,
+      error: "Erreur lors de la suppression de l'inscription",
+    };
+  }
+}
+
+/**
+ * Supprime toutes les inscriptions validées ou refusées de l'organisation courante
+ */
+export async function supprimerToutesLesInscriptions(): Promise<ActionResult<{
+  count: number;
+}>> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    if (orgId === undefined || orgId === null) {
+      return {
+        success: false,
+        error: 'Organisation non trouvée',
+      };
+    }
+
+    // Compter les inscriptions validées/refusées à supprimer
+    const { count, error: countError } = await supabase
+      .from('inscriptions')
+      .select('*', { count: 'exact', head: true })
+      .eq('organisation_id', orgId)
+      .in('statut', ['valide', 'refuse']);
+
+    if (countError) throw countError;
+
+    // Supprimer uniquement les inscriptions validées ou refusées
+    const { error: deleteError } = await supabase
+      .from('inscriptions')
+      .delete()
+      .eq('organisation_id', orgId)
+      .in('statut', ['valide', 'refuse']);
+
+    if (deleteError) throw deleteError;
+
+    revalidatePath('/admin/inscriptions');
+
+    return {
+      success: true,
+      data: { count: count || 0 },
+    };
+  } catch (error) {
+    console.error('Erreur supprimerToutesLesInscriptions:', error);
+    return {
+      success: false,
+      error: 'Erreur lors de la suppression des inscriptions',
     };
   }
 }

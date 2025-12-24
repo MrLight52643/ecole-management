@@ -71,17 +71,17 @@ export const eleveSchema = z.object({
 
   besoin_prise_en_charge: z.boolean(),
 
-  accepte_prise_en_charge: z.boolean(),
+  accepte_prise_en_charge: z.boolean().optional().default(false),
 
   accepte_reglement: z.boolean().refine((val) => val === true, {
     message: 'Vous devez accepter le règlement intérieur',
   }),
 
   // Photo élève
-  photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')),
+  photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')).optional(),
 
   // Assurance élève
-  assurance_url: z.string().url('URL d\'assurance invalide').nullable().or(z.literal('')),
+  assurance_url: z.string().url('URL d\'assurance invalide').nullable().or(z.literal('')).optional(),
 
   // Formule inscription
   formule_inscription: z.enum([

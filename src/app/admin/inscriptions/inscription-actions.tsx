@@ -19,12 +19,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreVertical, Phone, Calendar, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { MoreVertical, Phone, Calendar, CheckCircle, XCircle, Loader2, Trash2 } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
 import {
   updateInscriptionStatut,
   validerInscription,
   refuserInscription,
+  supprimerInscription,
 } from '@/lib/actions/inscriptions';
 import { sendRendezVousEmail } from '@/lib/actions/emails';
 import { useRouter } from 'next/navigation';
@@ -43,6 +44,7 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
   const [showRdvDialog, setShowRdvDialog] = useState(false);
   const [showValidDialog, setShowValidDialog] = useState(false);
   const [showRefuseDialog, setShowRefuseDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [dateRdv, setDateRdv] = useState('');
   const [notes, setNotes] = useState('');
   const [raisonRefus, setRaisonRefus] = useState('');
@@ -133,8 +135,25 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
     });
   };
 
-  // Ne pas afficher le menu pour les inscriptions déjà validées ou refusées
-  if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
+  const handleSupprimer = () => {
+    startTransition(async () => {
+      const result = await supprimerInscription(inscription.id);
+      if (result.success) {
+        setShowDeleteDialog(false);
+        toast.success('Inscription supprimée avec succès');
+        router.refresh();
+      } else {
+        toast.error(result.error || 'Erreur lors de la suppression de l\'inscription');
+      }
+    });
+  };
+
+  // Les inscriptions en cours peuvent être modifiées, les terminées peuvent être supprimées
+  const canModify = inscription.statut !== 'valide' && inscription.statut !== 'refuse';
+  const canDelete = inscription.statut === 'valide' || inscription.statut === 'refuse';
+
+  // Ne rien afficher si l'inscription ne peut ni être modifiée ni supprimée
+  if (!canModify && !canDelete) {
     return null;
   }
 
@@ -147,21 +166,21 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {inscription.statut === 'en_attente' && (
+          {canModify && inscription.statut === 'en_attente' && (
             <DropdownMenuItem onClick={() => setShowContactDialog(true)}>
               <Phone className="mr-2 h-4 w-4" />
               Marquer "Contactée"
             </DropdownMenuItem>
           )}
 
-          {(inscription.statut === 'en_attente' || inscription.statut === 'contacte') && (
+          {canModify && (inscription.statut === 'en_attente' || inscription.statut === 'contacte') && (
             <DropdownMenuItem onClick={() => setShowRdvDialog(true)}>
               <Calendar className="mr-2 h-4 w-4" />
               Fixer un RDV
             </DropdownMenuItem>
           )}
 
-          {(inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte') && (
+          {canModify && (inscription.statut === 'rdv_fixe' || inscription.statut === 'contacte') && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setShowValidDialog(true)}>
@@ -171,14 +190,31 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
             </>
           )}
 
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() => setShowRefuseDialog(true)}
-            className="text-red-600"
-          >
-            <XCircle className="mr-2 h-4 w-4" />
-            Refuser l&apos;inscription
-          </DropdownMenuItem>
+          {canModify && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setShowRefuseDialog(true)}
+                className="text-red-600"
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                Refuser l&apos;inscription
+              </DropdownMenuItem>
+            </>
+          )}
+
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setShowDeleteDialog(true)}
+                className="text-red-600"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Supprimer
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -348,6 +384,50 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
                 </>
               ) : (
                 'Refuser l\'inscription'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Supprimer */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Supprimer l&apos;inscription</DialogTitle>
+            <DialogDescription>
+              Êtes-vous sûr de vouloir supprimer définitivement l&apos;inscription de{' '}
+              <strong>
+                {inscription.prenom} {inscription.nom}
+              </strong>{' '}
+              ?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="rounded-lg bg-red-50 p-4 border border-red-200">
+              <p className="text-sm text-red-900 font-semibold">
+                ⚠️ Attention : Cette action est irréversible !
+              </p>
+              <p className="text-sm text-red-800 mt-2">
+                Toutes les données de cette inscription seront définitivement supprimées.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
+              Annuler
+            </Button>
+            <Button onClick={handleSupprimer} disabled={isPending} variant="destructive">
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Suppression...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Supprimer définitivement
+                </>
               )}
             </Button>
           </DialogFooter>

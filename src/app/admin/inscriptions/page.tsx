@@ -3,6 +3,7 @@ import { getTousLesGroupes } from '@/lib/actions/groupes';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { InscriptionsTable } from './inscriptions-table';
 import { CreerInscriptionModal } from './creer-inscription-modal';
+import { SupprimerToutButton } from './supprimer-tout-button';
 import { FileText } from 'lucide-react';
 
 // ISR: Revalidate toutes les 30 secondes
@@ -27,6 +28,11 @@ export default async function InscriptionsPage() {
     refuse: inscriptions.filter((i) => i.statut === 'refuse').length,
   };
 
+  // Compteur des inscriptions terminées (validées ou refusées) pour la suppression
+  const inscriptionsTerminees = inscriptions.filter(
+    (i) => i.statut === 'valide' || i.statut === 'refuse'
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -37,7 +43,10 @@ export default async function InscriptionsPage() {
             Gérez les demandes d&apos;inscription et validez les nouveaux élèves
           </p>
         </div>
-        <CreerInscriptionModal classes={classes} organisationType={organisationType} />
+        <div className="flex gap-2">
+          <SupprimerToutButton totalInscriptions={inscriptionsTerminees} />
+          <CreerInscriptionModal classes={classes} organisationType={organisationType} />
+        </div>
       </div>
 
       {/* Statistiques */}

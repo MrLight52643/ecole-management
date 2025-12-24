@@ -54,7 +54,7 @@ export function ModifierGroupeModal({ groupe }: ModifierGroupeModalProps) {
     horaire_debut: groupe.horaire_debut || '',
     horaire_fin: groupe.horaire_fin || '',
     jours_semaine: groupe.jours_semaine || [],
-    professeur_id: groupe.professeur?.id || '',
+    professeur_id: groupe.professeurs[0]?.id || '',
     horaires_par_jour: groupe.horaires_par_jour || {} as Record<string, { debut: string; fin: string }>,
   });
 
