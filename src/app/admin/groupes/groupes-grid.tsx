@@ -41,13 +41,17 @@ export function GroupesGrid({ groupes }: GroupesGridProps) {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {/* Professeur */}
-            {groupe.professeur ? (
-              <div className="flex items-center gap-2 text-sm">
-                <UserCheck className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">
-                  {groupe.professeur.prenom} {groupe.professeur.nom}
-                </span>
+            {/* Professeurs */}
+            {groupe.professeurs && groupe.professeurs.length > 0 ? (
+              <div className="space-y-1">
+                {groupe.professeurs.map((prof) => (
+                  <div key={prof.id} className="flex items-center gap-2 text-sm">
+                    <UserCheck className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">
+                      {prof.prenom} {prof.nom}
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">

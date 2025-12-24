@@ -788,3 +788,37 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
     };
   }
 }
+
+/**
+ * Récupérer tous les professeurs actifs (pour sélection dans UI)
+ */
+export async function getProfesseursActifs(): Promise<ActionResult<Professeur[]>> {
+  try {
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
+      .from('professeurs')
+      .select('*')
+      .eq('actif', true)
+      .order('nom', { ascending: true })
+      .order('prenom', { ascending: true });
+
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data: data as Professeur[] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des professeurs',
+    };
+  }
+}

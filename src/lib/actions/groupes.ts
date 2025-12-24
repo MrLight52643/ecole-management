@@ -33,12 +33,12 @@ export type GroupeAvecDetails = {
   // Statistiques
   total_eleves: number;
   eleves_actifs: number;
-  // Professeur affecté
-  professeur: {
+  // Professeurs affectés (support multi-professeurs)
+  professeurs: {
     id: string;
     nom: string;
     prenom: string;
-  } | null;
+  }[];
 };
 
 export type GroupeDetailAvecEleves = GroupeAvecDetails & {
@@ -110,11 +110,11 @@ export async function getTousLesGroupes(filters?: {
 
     if (classesError) throw classesError;
 
-    // Pour chaque classe, récupérer le professeur affecté et compter les élèves actifs
+    // Pour chaque classe, récupérer TOUS les professeurs affectés et compter les élèves actifs
     const groupesAvecDetails: GroupeAvecDetails[] = await Promise.all(
       (classes || []).map(async (classe: any) => {
-        // Récupérer le professeur affecté actif (filtré par organisation)
-        const { data: affectation, error: affectationError } = await supabase
+        // Récupérer TOUS les professeurs affectés actifs (filtré par organisation)
+        const { data: affectations, error: affectationError } = await supabase
           .from('affectations_profs_classes')
           .select(`
             professeur:professeurs!professeur_id!inner (
@@ -127,8 +127,7 @@ export async function getTousLesGroupes(filters?: {
           .eq('classe_id', classe.id)
           .eq('actif', true)
           .is('date_fin', null)
-          .eq('professeur.organisation_id', organisationId)
-          .maybeSingle();
+          .eq('professeur.organisation_id', organisationId);
 
         // Compter les élèves actifs (filtré par organisation)
         const { count: elevesActifs } = await supabase
@@ -137,6 +136,11 @@ export async function getTousLesGroupes(filters?: {
           .eq('classe_id', classe.id)
           .eq('actif', true)
           .eq('organisation_id', organisationId);
+
+        // Extraire tous les professeurs du tableau d'affectations
+        const professeurs = (affectations || [])
+          .map((aff: any) => aff.professeur)
+          .filter(Boolean);
 
         return {
           id: classe.id,
@@ -151,7 +155,7 @@ export async function getTousLesGroupes(filters?: {
           created_at: classe.created_at,
           total_eleves: classe.eleves?.[0]?.count || 0,
           eleves_actifs: elevesActifs || 0,
-          professeur: (affectation as any)?.professeur || null,
+          professeurs: professeurs,
         };
       })
     );
@@ -200,8 +204,8 @@ export async function getGroupeAvecEleves(
       return { success: false, error: 'Groupe non trouvé' };
     }
 
-    // Récupérer le professeur affecté
-    const { data: affectation } = await supabase
+    // Récupérer TOUS les professeurs affectés
+    const { data: affectations } = await supabase
       .from('affectations_profs_classes')
       .select(`
         professeur:professeurs!professeur_id (
@@ -212,8 +216,7 @@ export async function getGroupeAvecEleves(
       `)
       .eq('classe_id', groupeId)
       .eq('actif', true)
-      .is('date_fin', null)
-      .single();
+      .is('date_fin', null);
 
     // Récupérer tous les élèves du groupe
     const { data: eleves, error: elevesError } = await supabase
@@ -226,6 +229,11 @@ export async function getGroupeAvecEleves(
 
     // Compter les élèves actifs
     const elevesActifs = (eleves || []).filter((e: any) => e.actif).length;
+
+    // Extraire tous les professeurs du tableau d'affectations
+    const professeurs = (affectations || [])
+      .map((aff: any) => aff.professeur)
+      .filter(Boolean);
 
     return {
       success: true,
@@ -242,7 +250,7 @@ export async function getGroupeAvecEleves(
         created_at: (classe as any).created_at,
         total_eleves: (eleves || []).length,
         eleves_actifs: elevesActifs,
-        professeur: (affectation as any)?.professeur || null,
+        professeurs: professeurs,
         eleves: eleves || [],
       },
     };

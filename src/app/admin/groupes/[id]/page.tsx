@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { ModifierGroupeModal } from '../modifier-groupe-modal';
 import { SupprimerGroupeButton } from '../supprimer-groupe-button';
 import { ElevesTable } from './eleves-table';
+import { GroupeProfsManager } from './groupe-profs-manager';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -107,13 +108,17 @@ async function GroupeDetails({ id }: { id: string }) {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Professeur</CardTitle>
+            <CardTitle className="text-sm font-medium">Professeur(s)</CardTitle>
             <UserCheck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {groupe.professeur ? (
-              <div className="text-sm font-medium">
-                {groupe.professeur.prenom} {groupe.professeur.nom}
+            {groupe.professeurs && groupe.professeurs.length > 0 ? (
+              <div className="space-y-1">
+                {groupe.professeurs.map((prof) => (
+                  <div key={prof.id} className="text-sm font-medium">
+                    {prof.prenom} {prof.nom}
+                  </div>
+                ))}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground italic">Non affecté</p>
@@ -142,6 +147,9 @@ async function GroupeDetails({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Gestionnaire de professeurs */}
+      <GroupeProfsManager classeId={groupe.id} professeurs={groupe.professeurs} />
 
       {/* Liste des élèves */}
       <Card>

@@ -1,7 +1,7 @@
 {
-  "name": "Mosquée Omar - École Coranique",
+  "name": "Mosquée Omar",
   "short_name": "École Omar",
-  "description": "Application de gestion pour l'école coranique Mosquée Omar",
+  "description": "Application de la Mosquée Omar",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Mosquée Omar",
-  description: "Application de gestion scolaire complète",
+  description: "Acceuil",
   icons: {
     icon: '/favicon.png',
     apple: '/icon-192x192.png',
