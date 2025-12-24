@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { ResetPasswordSection } from './reset-password-section'
+import { EditEmailSection } from './edit-email-section'
 
 export default async function CompteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -67,6 +68,10 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
               <div>
                 <p className="text-sm text-gray-500">Rôle</p>
                 <div className="mt-1">{getRoleBadge(account.role)}</div>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Email de connexion</p>
+                <p className="text-sm">{account.auth_email || 'Non renseigné'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-500">Statut</p>
@@ -131,10 +136,17 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
 
+        {/* Modification email */}
+        <EditEmailSection
+          userId={account.user_id}
+          currentEmail={account.auth_email || undefined}
+          userName={account.professeur ? `${account.professeur.prenom} ${account.professeur.nom}` : undefined}
+        />
+
         {/* Réinitialisation mot de passe */}
         <ResetPasswordSection
           userId={account.user_id}
-          userEmail={account.professeur?.email}
+          userEmail={account.auth_email || account.professeur?.email}
           userName={account.professeur ? `${account.professeur.prenom} ${account.professeur.nom}` : undefined}
         />
       </div>

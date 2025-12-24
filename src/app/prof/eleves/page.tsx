@@ -135,7 +135,7 @@ export default async function ProfElevesPage() {
                                     {eleve.telephone_tuteur}
                                   </div>
                                   <a
-                                    href={`https://wa.me/${eleve.telephone_tuteur.replace(/\s+/g, '')}`}
+                                    href={`https://wa.me/${eleve.telephone_tuteur.replace(/[^\d+]/g, '')}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center justify-center hover:opacity-80 transition-opacity"

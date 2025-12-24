@@ -16,8 +16,8 @@ import {
 import { Search, Eye, MessageCircle } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
 import { InscriptionActions } from './inscription-actions';
-import { generateWhatsAppLink } from '@/lib/utils/whatsapp';
 import Link from 'next/link';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 
 type Inscription = Tables<'inscriptions'>;
 
@@ -73,13 +73,6 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
       month: '2-digit',
       year: 'numeric',
     });
-  };
-
-  const handleWhatsAppClick = (inscription: Inscription) => {
-    const message = `Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`;
-
-    const link = generateWhatsAppLink(inscription.telephone_tuteur, message);
-    window.open(link, '_blank');
   };
 
   return (
@@ -151,15 +144,14 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
                       <span className="font-mono text-sm">
                         {inscription.telephone_tuteur}
                       </span>
-                      <Button
+                      <WhatsAppButton
+                        phoneNumber={inscription.telephone_tuteur}
+                        message={`Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`}
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleWhatsAppClick(inscription)}
+                        showText={false}
                         className="h-8 w-8 p-0"
-                        title="Contacter via WhatsApp"
-                      >
-                        <MessageCircle className="h-4 w-4 text-green-600" />
-                      </Button>
+                      />
                     </div>
                   </TableCell>
                   <TableCell>

@@ -7,9 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Search, CheckCircle, XCircle, Clock } from 'lucide-react';
 import type { Presence } from '@/lib/actions/presences';
 import { JustifierAbsenceButton } from './justifier-absence-button';
+import { format } from 'date-fns';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { generateAbsenceMessage, generateRetardMessage } from '@/lib/utils/whatsapp-messages';
-import { format } from 'date-fns';
 
 interface PresencesTableProps {
   presences: Presence[];

@@ -205,7 +205,8 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
               <TableHead>Formule</TableHead>
               <TableHead>Classe</TableHead>
               <TableHead>Tuteur</TableHead>
-              <TableHead>Téléphone</TableHead>
+              <TableHead>Téléphone Principal</TableHead>
+              <TableHead>Téléphone Maman</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -252,6 +253,13 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                   <TableCell>
                     <div className="text-sm font-mono">
                       {eleve.telephone_tuteur}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="text-sm font-mono">
+                      {eleve.telephone_maman || (
+                        <span className="text-muted-foreground italic text-xs">Non renseigné</span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">

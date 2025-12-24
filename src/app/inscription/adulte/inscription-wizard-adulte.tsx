@@ -434,10 +434,10 @@ export function InscriptionWizardAdulte() {
                   disabled={loadingClasses}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Aucune sélection'} />
+                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Nouvel élève'} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Aucune sélection</SelectItem>
+                    <SelectItem value="none">Nouvel élève</SelectItem>
                     {availableClasses.map((classe) => (
                       <SelectItem key={classe.id} value={classe.id}>
                         {classe.nom} {classe.niveau ? `- ${classe.niveau}` : ''}
@@ -446,7 +446,7 @@ export function InscriptionWizardAdulte() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground red ">
-                  * Vous DEVEZ choisir une {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'} si vous avez déja été inscrit une fois. Laisser vide si vous êtes nouveaux.
+                  * Sélectionnez "Nouvel élève" si c'est votre première inscription. Sinon, choisissez votre {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'}.
                 </p>
               </div>
             )}

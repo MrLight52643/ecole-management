@@ -760,3 +760,121 @@ export async function supprimerJustification(justificationId: string): Promise<A
     };
   }
 }
+
+/**
+ * Ajouter un email secondaire (compte parent lié) pour partager l'accès aux enfants
+ * Crée un nouveau compte parent et le lie automatiquement à TOUS les enfants du parent actuel
+ */
+export async function addSecondaryParentAccount(
+  secondaryEmail: string,
+  secondaryPassword: string
+): Promise<ActionResult> {
+  const supabase = await createClient()
+
+  try {
+    // 1. Vérifier que l'utilisateur est connecté et récupérer son compte parent
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, error: 'Non authentifié' }
+    }
+
+    // 2. Récupérer le compte parent actuel
+    const { data: currentParentAccount } = await supabase
+      .from('parent_accounts')
+      .select('id, organisation_id')
+      .eq('user_id', user.id)
+      .single()
+
+    if (!currentParentAccount) {
+      return { success: false, error: 'Compte parent introuvable' }
+    }
+
+    // 3. Récupérer TOUS les enfants du parent actuel
+    const { data: currentChildren } = await supabase
+      .from('parent_eleves')
+      .select('eleve_id')
+      .eq('parent_id', currentParentAccount.id)
+
+    if (!currentChildren || currentChildren.length === 0) {
+      return { success: false, error: 'Aucun enfant lié à votre compte' }
+    }
+
+    // 4. Créer le nouveau compte dans Supabase Auth
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!serviceRoleKey) {
+      return { success: false, error: 'Configuration serveur manquante' }
+    }
+
+    const { createClient: createAdminClient } = await import('@supabase/supabase-js')
+    const adminClient = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      serviceRoleKey,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      }
+    )
+
+    const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
+      email: secondaryEmail,
+      password: secondaryPassword,
+      email_confirm: true,
+      user_metadata: {
+        role: 'parent',
+      },
+    })
+
+    if (authError) {
+      console.error('[addSecondaryParentAccount] Erreur création auth:', authError)
+      return { success: false, error: authError.message }
+    }
+
+    // 5. Créer l'entrée parent_accounts
+    const { data: newParentAccount, error: accountError } = await supabase
+      .from('parent_accounts')
+      .insert({
+        user_id: newAuthUser.user.id,
+        organisation_id: currentParentAccount.organisation_id,
+      })
+      .select()
+      .single()
+
+    if (accountError) {
+      console.error('[addSecondaryParentAccount] Erreur création parent_accounts:', accountError)
+      // Supprimer le compte auth si échec
+      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
+      return { success: false, error: accountError.message }
+    }
+
+    // 6. Lier le nouveau parent à TOUS les enfants du parent actuel
+    const childrenLinks = currentChildren.map(child => ({
+      parent_id: newParentAccount.id,
+      eleve_id: child.eleve_id,
+    }))
+
+    const { error: linkError } = await supabase
+      .from('parent_eleves')
+      .insert(childrenLinks)
+
+    if (linkError) {
+      console.error('[addSecondaryParentAccount] Erreur liaison enfants:', linkError)
+      // Rollback : supprimer le compte parent et auth
+      await supabase.from('parent_accounts').delete().eq('id', newParentAccount.id)
+      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
+      return { success: false, error: linkError.message }
+    }
+
+    console.log(`✅ Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s)`)
+    return { 
+      success: true, 
+      data: { 
+        message: `Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s).` 
+      } 
+    }
+  } catch (error: any) {
+    console.error('[addSecondaryParentAccount] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}

@@ -351,10 +351,10 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
               disabled={isPending}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Non affecté" />
+                <SelectValue placeholder="Nouvel élève" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Non affecté</SelectItem>
+                <SelectItem value="none">Nouvel élève</SelectItem>
                 {classes.map((classe) => (
                   <SelectItem key={classe.id} value={classe.id}>
                     {classe.nom}

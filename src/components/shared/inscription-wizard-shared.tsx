@@ -483,10 +483,10 @@ export function InscriptionWizardShared({
                   disabled={loadingClasses}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Aucune sélection'} />
+                    <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Nouvel élève'} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Aucune sélection</SelectItem>
+                    <SelectItem value="none">Nouvel élève</SelectItem>
                     {availableClasses.map((classe) => (
                       <SelectItem key={classe.id} value={classe.id}>
                         {classe.nom} {classe.niveau ? `- ${classe.niveau}` : ''}
@@ -495,7 +495,7 @@ export function InscriptionWizardShared({
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Vous pouvez choisir une {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'} ou laisser vide. L&apos;affectation pourra être faite ultérieurement.
+                  Sélectionnez "Nouvel élève" si c'est votre première inscription. Sinon, choisissez votre {formuleValue.toLowerCase().includes('arabe') ? 'classe' : 'groupe'}.
                 </p>
               </div>
             )}

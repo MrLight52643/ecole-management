@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getInscriptionById } from '@/lib/actions/inscriptions';
-import { generateWhatsAppLink } from '@/lib/utils/whatsapp';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -67,10 +67,6 @@ export default async function InscriptionDetailPage({
     });
   };
 
-  const whatsappMessage = `Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`;
-
-  const whatsappLink = generateWhatsAppLink(inscription.telephone_tuteur, whatsappMessage);
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -120,12 +116,12 @@ export default async function InscriptionDetailPage({
         </div>
 
         <div className="flex gap-2">
-          <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline">
-              <MessageCircle className="mr-2 h-4 w-4 text-green-600" />
-              WhatsApp
-            </Button>
-          </a>
+          <WhatsAppButton
+            phoneNumber={inscription.telephone_tuteur}
+            message={`Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`}
+            variant="outline"
+            showText={true}
+          />
           <InscriptionActions inscription={inscription} />
         </div>
       </div>
@@ -302,6 +298,74 @@ export default async function InscriptionDetailPage({
                 <span className="text-sm text-gray-700">Accepte de prendre en charge un élève</span>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Documents */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Documents</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Photo */}
+            {inscription.photo_url ? (
+              <div>
+                <dt className="text-sm font-medium text-gray-500 mb-2">Photo d&apos;identité</dt>
+                <div className="flex items-center gap-3">
+                  <div className="relative h-32 w-32 overflow-hidden rounded-lg border-2 border-gray-200">
+                    <Image
+                      src={getProxiedImageUrl(inscription.photo_url)}
+                      alt={`Photo de ${inscription.prenom} ${inscription.nom}`}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <a
+                    href={getProxiedImageUrl(inscription.photo_url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-blue-600 hover:text-blue-800 underline"
+                  >
+                    Ouvrir en grand
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Photo d&apos;identité</dt>
+                <dd className="mt-1 text-sm text-gray-400">Aucune photo fournie</dd>
+              </div>
+            )}
+
+            {/* Assurance */}
+            {inscription.assurance_url ? (
+              <div>
+                <dt className="text-sm font-medium text-gray-500 mb-2">Attestation d&apos;assurance</dt>
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-gray-100 rounded-lg">
+                    <svg className="h-8 w-8 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <a
+                      href={getProxiedImageUrl(inscription.assurance_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
+                    >
+                      Télécharger l&apos;assurance
+                    </a>
+                    <span className="text-xs text-gray-500">PDF ou image</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">Attestation d&apos;assurance</dt>
+                <dd className="mt-1 text-sm text-gray-400">Aucune assurance fournie</dd>
+              </div>
+            )}
           </CardContent>
         </Card>
 

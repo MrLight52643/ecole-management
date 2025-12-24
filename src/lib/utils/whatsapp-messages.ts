@@ -31,7 +31,7 @@ export function generateContextualMessage(
   data: MessageData
 ): string {
   const parentName = data.parentNom || 'Madame, Monsieur';
-  const ecoleName = 'École Coranique';
+  const ecoleName = 'Mosquée Omar';
 
   switch (context) {
     case 'absence':

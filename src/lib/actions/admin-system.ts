@@ -587,3 +587,74 @@ export async function getAccountById(accountId: string): Promise<{
     return { success: false, error: error.message || 'Erreur lors de la récupération du compte' }
   }
 }
+
+/**
+ * Modifier l'email de connexion d'un utilisateur (admin uniquement)
+ */
+export async function updateUserEmail(
+  userId: string,
+  newEmail: string
+): Promise<ActionResult> {
+  console.log('[updateUserEmail] Called with userId:', userId, 'newEmail:', newEmail)
+
+  const supabase = await createClient()
+
+  try {
+    // Vérifier que l'utilisateur est admin
+    const { data: currentUser } = await supabase.auth.getUser()
+    if (!currentUser.user) {
+      return { success: false, error: 'Non authentifié' }
+    }
+
+    const { data: accountData } = await supabase
+      .from('professeur_accounts')
+      .select('role, roles, active_role')
+      .eq('user_id', currentUser.user.id)
+      .single()
+
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
+
+    const isAdminSystem =
+      account?.role === 'admin' ||
+      account?.roles?.includes('admin') ||
+      account?.active_role === 'admin'
+
+    if (!isAdminSystem) {
+      return { success: false, error: 'Accès réservé aux admin' }
+    }
+
+    // Mettre à jour l'email dans Supabase Auth avec service role
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!serviceRoleKey) {
+      return { success: false, error: 'Service role key non configurée' }
+    }
+
+    const { createClient: createAdminClient } = await import('@supabase/supabase-js')
+    const adminClient = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      serviceRoleKey,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      }
+    )
+
+    const { error: updateError } = await adminClient.auth.admin.updateUserById(userId, {
+      email: newEmail,
+    })
+
+    if (updateError) {
+      console.error('[updateUserEmail] Erreur mise à jour email:', updateError)
+      return { success: false, error: updateError.message }
+    }
+
+    console.log('[updateUserEmail] ✅ Email mis à jour avec succès')
+    revalidatePath('/admin/parametres/comptes')
+    return { success: true }
+  } catch (error: any) {
+    console.error('[updateUserEmail] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
