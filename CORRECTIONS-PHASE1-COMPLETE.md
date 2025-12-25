@@ -8,7 +8,7 @@
 
 ## 📋 Contexte
 
-### Problème Initial
+###  Problème Initial
 L'application utilisait une table `parent_accounts` qui **n'existe PAS** en base de données, causant l'échec silencieux des inscriptions parents.
 
 ### Diagnostic Complet Effectué
