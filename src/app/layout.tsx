@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'École Omar',
+    title: 'Mosquée Omar',
   },
 };
 

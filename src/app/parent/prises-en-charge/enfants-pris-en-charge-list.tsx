@@ -94,7 +94,7 @@ export function EnfantsPrisEnChargeList({ enfants }: Props) {
 
               <div className="text-sm text-gray-600">
                 Pour toute question concernant cette prise en charge, veuillez contacter
-                l&apos;administration de l&apos;école.
+                l&apos;administration de la Mosquée.
               </div>
             </CardContent>
           </Card>

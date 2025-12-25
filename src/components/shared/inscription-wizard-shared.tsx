@@ -420,7 +420,7 @@ export function InscriptionWizardShared({
                   {...register('autorisation_photo')}
                 />
                 <Label htmlFor="autorisation_photo" className="font-normal cursor-pointer">
-                  J&apos;autorise la prise de photos de mon enfant pour les activités de l&apos;école
+                  J&apos;autorise la prise de photos de mon enfant pour les activités de la Mosquée
                 </Label>
               </div>
 

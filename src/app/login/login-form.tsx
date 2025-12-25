@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { login, getCurrentUserRole } from '@/lib/auth/actions';
-import { Eye, EyeOff } from 'lucide-react'
-
+import { Eye, EyeOff } from 'lucide-react';
+import { ForgotPasswordDialog } from '@/components/forgot-password-dialog';
 
 export function LoginForm() {
   const router = useRouter();
@@ -16,6 +16,7 @@ export function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -130,9 +131,24 @@ export function LoginForm() {
         {isPending ? 'Connexion...' : 'Se connecter'}
       </Button>
 
+      <div className="text-center">
+        <button
+          type="button"
+          onClick={() => setShowForgotPassword(true)}
+          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+        >
+          Mot de passe oublié ?
+        </button>
+      </div>
+
       <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground">
         <p>Pour créer un compte admin, contactez l'administrateur système.</p>
       </div>
+
+      <ForgotPasswordDialog
+        open={showForgotPassword}
+        onOpenChange={setShowForgotPassword}
+      />
     </form>
   );
 }

@@ -183,7 +183,7 @@ export default function JustificationsList({
                       {/* Note valideur */}
                       {justif.note_valideur && (
                         <div className="bg-blue-50 border border-blue-200 p-3 rounded-md">
-                          <p className="text-sm font-medium text-blue-900 mb-1">Note de l'école :</p>
+                          <p className="text-sm font-medium text-blue-900 mb-1">Note de la Direction:</p>
                           <p className="text-sm text-blue-800">{justif.note_valideur}</p>
                         </div>
                       )}

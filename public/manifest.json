@@ -1,6 +1,6 @@
 {
   "name": "Mosquée Omar",
-  "short_name": "École Omar",
+  "short_name": "Mosquée Omar",
   "description": "Application de la Mosquée Omar",
   "start_url": "/",
   "display": "standalone",

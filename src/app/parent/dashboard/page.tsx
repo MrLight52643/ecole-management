@@ -78,7 +78,7 @@ export default async function ParentDashboardPage() {
           <CardContent>
             <div className="text-2xl font-bold">{totalEnfants}</div>
             <p className="text-xs text-muted-foreground">
-              Inscrits à l'école
+              Inscrits à la Mosquée
             </p>
           </CardContent>
         </Card>

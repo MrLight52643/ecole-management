@@ -18,7 +18,7 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
   return {
-    title: `Groupe ${id} | École Management`,
+    title: `Groupe ${id} | Mosquée Omar`,
     description: 'Détails du groupe',
   };
 }

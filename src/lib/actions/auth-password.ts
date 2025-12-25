@@ -75,7 +75,7 @@ export async function changePassword(
 }
 
 /**
- * Demander la réinitialisation du mot de passe (envoyer email avec lien)
+ * Demander la réinitialisation du mot de passe (envoyer email via Supabase)
  */
 export async function requestPasswordReset(email: string): Promise<ActionResult> {
   try {
@@ -84,6 +84,7 @@ export async function requestPasswordReset(email: string): Promise<ActionResult>
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
 
     // Générer le lien de réinitialisation
+    // Supabase envoie automatiquement l'email avec le template personnalisé
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${appUrl}/reset-password`,
     });
@@ -92,15 +93,9 @@ export async function requestPasswordReset(email: string): Promise<ActionResult>
       return { success: false, error: error.message };
     }
 
-    // Note: Supabase envoie automatiquement l'email avec son propre template
-    // Si tu veux utiliser ton propre template Resend, il faudrait:
-    // 1. Désactiver l'email auto de Supabase
-    // 2. Générer un token custom
-    // 3. Envoyer avec Resend
-
     return {
       success: true,
-      message: 'Un email de réinitialisation a été envoyé',
+      message: 'Un email de réinitialisation a été envoyé à votre adresse',
     };
   } catch (error) {
     return {

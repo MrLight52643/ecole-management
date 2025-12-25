@@ -193,7 +193,7 @@ export default async function PresencesCompletesPage({
                   {enfant.absences_non_justifiees} absence{enfant.absences_non_justifiees > 1 ? 's' : ''} à justifier
                 </h3>
                 <p className="text-sm text-orange-700 mt-1">
-                  Justifiez les absences pour tenir l'école informée
+                  Justifiez les absences pour tenir la Mosquée informée
                 </p>
               </div>
               <Link href="/parent/justifications">

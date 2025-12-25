@@ -102,7 +102,7 @@ export default async function ProfesseursPage() {
         <CardHeader>
           <CardTitle>Liste des Professeurs</CardTitle>
           <CardDescription>
-            Consultez et gérez les professeurs de l'école
+            Consultez et gérez les professeurs de la Mosquée
           </CardDescription>
         </CardHeader>
         <CardContent>

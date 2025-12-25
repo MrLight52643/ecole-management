@@ -49,7 +49,7 @@ export default async function ElevesPage() {
         <CardHeader>
           <CardTitle>Liste des Élèves</CardTitle>
           <CardDescription>
-            Consultez et gérez les élèves inscrits dans l'école
+            Consultez et gérez les élèves inscrits dans la Mosquée
           </CardDescription>
         </CardHeader>
         <CardContent>

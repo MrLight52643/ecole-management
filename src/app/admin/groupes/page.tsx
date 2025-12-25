@@ -7,7 +7,7 @@ import { CreerGroupeModal } from './creer-groupe-modal';
 import { Users, BookOpen, TrendingUp, Target, Archive } from 'lucide-react';
 
 export const metadata = {
-  title: 'Groupes | École Management',
+  title: 'Groupes | Mosquée Omar',
   description: 'Gestion des groupes d\'élèves',
 };
 

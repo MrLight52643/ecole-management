@@ -6,7 +6,7 @@ import HistoriqueSection from './historique-section';
 import MotifsSection from './motifs-section';
 
 export const metadata = {
-  title: 'Gestion Comportement | École Management',
+  title: 'Gestion Comportement | Mosquée Omar',
   description: 'Historique des déductions et gestion des motifs',
 };
 
