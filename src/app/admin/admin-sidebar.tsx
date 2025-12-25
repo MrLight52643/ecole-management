@@ -162,14 +162,6 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
           )}
         </div>
 
-        {/* Theme Toggle */}
-        <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">
-          <div className={cn('flex', isCollapsed ? 'justify-center' : 'justify-start')}>
-            <ThemeToggle />
-            {!isCollapsed && <span className="ml-3 text-sm text-gray-700 dark:text-gray-300 self-center">Mode sombre</span>}
-          </div>
-        </div>
-
         {/* Logout Button */}
         <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">
           <Button

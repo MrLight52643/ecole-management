@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-**Topic:** Application web de gestion scolaire (École Mosquée Omar)
+**Topic:** Application web de gestion scolaire (Mosquée Omar)
 
 **Session Goals:**
 - Exploration large des fonctionnalités possibles

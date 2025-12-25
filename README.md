@@ -1,4 +1,4 @@
-# 🕌 Mosquée Omar - Gestion École Mosquée Omar
+# 🕌 Mosquée Omar 
 
 Application web de gestion multi-organisations pour établissements d'enseignement Mosquée Omar.
 

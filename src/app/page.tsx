@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
+import { RefreshButton } from '@/components/refresh-button';
 
 // Force dynamic rendering (utilise cookies pour vérifier inscriptions ouvertes)
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,7 @@ export default async function Home() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24">
+      <RefreshButton />
       <div className="text-center space-y-6">
         <div className="flex justify-center mb-8">
           <Image

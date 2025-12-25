@@ -2,7 +2,7 @@
 
 **Date** : 2025-12-15
 **Développeur** : James (Full Stack Developer)
-**Projet** : Mosquée Omar - Gestion École Mosquée Omar
+**Projet** : Mosquée Omar
 
 ---
 

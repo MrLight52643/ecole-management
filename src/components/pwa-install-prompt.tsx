@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Share, Plus } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -11,8 +11,13 @@ interface BeforeInstallPromptEvent extends Event {
 export function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    // Détecter iOS
+    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    setIsIOS(isIOSDevice);
+
     // Vérifier si on est déjà en mode standalone (PWA installée)
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches
       || (window.navigator as any).standalone
@@ -20,9 +25,11 @@ export function PWAInstallPrompt() {
 
     console.log('🔍 PWA Install Prompt - Debug:', {
       isStandalone,
+      isIOS: isIOSDevice,
       displayMode: window.matchMedia('(display-mode: standalone)').matches,
       navigatorStandalone: (window.navigator as any).standalone,
-      referrer: document.referrer
+      referrer: document.referrer,
+      userAgent: navigator.userAgent
     });
 
     // Vérifier si l'utilisateur a déjà refusé l'installation
@@ -41,7 +48,16 @@ export function PWAInstallPrompt() {
 
     console.log('✅ Prêt à écouter beforeinstallprompt...');
 
-    // Capturer l'événement beforeinstallprompt
+    // Si c'est iOS, afficher les instructions manuelles après 2 secondes
+    if (isIOSDevice) {
+      setTimeout(() => {
+        console.log('📱 Affichage des instructions iOS...');
+        setShowPrompt(true);
+      }, 2000);
+      return;
+    }
+
+    // Pour Chrome/Android, capturer l'événement beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
       console.log('🎉 beforeinstallprompt event reçu !', e);
       e.preventDefault();
@@ -87,6 +103,61 @@ export function PWAInstallPrompt() {
 
   if (!showPrompt) return null;
 
+  // Instructions pour iOS
+  if (isIOS) {
+    return (
+      <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-50 animate-in slide-in-from-bottom-5">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 p-4">
+          <div className="flex items-start gap-3">
+            <div className="flex-shrink-0">
+              <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                Installer l'application
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
+                Pour installer Mosquée Omar sur votre iPhone/iPad :
+              </p>
+
+              <ol className="text-sm text-gray-600 dark:text-gray-300 space-y-2 mb-4">
+                <li className="flex items-center gap-2">
+                  <span className="flex-shrink-0 w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-xs font-semibold text-blue-600 dark:text-blue-300">1</span>
+                  <span>Appuyez sur <Share className="inline w-4 h-4 mx-1" /> (Partager)</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="flex-shrink-0 w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-xs font-semibold text-blue-600 dark:text-blue-300">2</span>
+                  <span>Sélectionnez <Plus className="inline w-4 h-4 mx-1" /> "Sur l'écran d'accueil"</span>
+                </li>
+              </ol>
+
+              <button
+                onClick={handleDismiss}
+                className="w-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium py-2 px-4 rounded-md transition-colors"
+              >
+                Compris
+              </button>
+            </div>
+
+            <button
+              onClick={handleDismiss}
+              className="flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              aria-label="Fermer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Prompt pour Chrome/Android
   return (
     <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-50 animate-in slide-in-from-bottom-5">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 p-4">
