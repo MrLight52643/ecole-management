@@ -18,7 +18,7 @@ export type AuthActionResult = {
 async function getClientIpFromHeaders(): Promise<string> {
   const headersList = await headers();
 
-  // Vercel et autres hébergeurs
+  //  Vercel et autres hébergeurs
   const forwarded = headersList.get('x-forwarded-for');
   if (forwarded) {
     return forwarded.split(',')[0].trim();
