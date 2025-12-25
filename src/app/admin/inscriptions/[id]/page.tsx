@@ -118,7 +118,7 @@ export default async function InscriptionDetailPage({
         <div className="flex gap-2">
           <WhatsAppButton
             phoneNumber={inscription.telephone_tuteur}
-            message={`Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nÉcole Coranique`}
+            message={`Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nMosquée Omar`}
             variant="outline"
             showText={true}
           />

@@ -1,6 +1,6 @@
-# 🕌 Mosquée Omar - Gestion École Coranique
+# 🕌 Mosquée Omar - Gestion École Mosquée Omar
 
-Application web de gestion multi-organisations pour établissements d'enseignement coranique.
+Application web de gestion multi-organisations pour établissements d'enseignement Mosquée Omar.
 
 ## ⚡ Installation Rapide
 

@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-**Topic:** Application web de gestion scolaire (École coranique)
+**Topic:** Application web de gestion scolaire (École Mosquée Omar)
 
 **Session Goals:**
 - Exploration large des fonctionnalités possibles
@@ -370,10 +370,10 @@
   - Explicabilité décisions (transparence parents/profs)
 
 #### 4. **Plateforme Multi-Écoles (SaaS)**
-- **Description**: Transformer application école unique en plateforme SaaS multi-tenant (plusieurs écoles coraniques indépendantes sur même infra) avec facturation, customisation par école, analytics agrégées
+- **Description**: Transformer application école unique en plateforme SaaS multi-tenant (plusieurs écoles Mosquée Omars indépendantes sur même infra) avec facturation, customisation par école, analytics agrégées
 - **Transformative potential**:
   - Modèle économique scalable (revenus récurrents)
-  - Impact social massif (digitalisation réseau écoles coraniques)
+  - Impact social massif (digitalisation réseau écoles Mosquée Omars)
   - Économies d'échelle (infrastructure mutualisée)
   - Réseau d'écoles : partage bonnes pratiques, benchmarking
   - Positionnement leader marché niche

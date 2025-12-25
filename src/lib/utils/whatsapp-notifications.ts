@@ -53,7 +53,7 @@ function generateMessageTemplate(notif: NotificationData): string {
         `✅ Votre justification d'absence pour ${data.eleveNom} du ${data.dateAbsence} a été validée.\n\n` +
         (data.noteValideur ? `Note : ${data.noteValideur}\n\n` : '') +
         `Cordialement,\n` +
-        `École Coranique`;
+        `Mosquée Omar`;
 
     case 'justification_refusee':
       return `Bonjour ${recipientName},\n\n` +
@@ -61,14 +61,14 @@ function generateMessageTemplate(notif: NotificationData): string {
         `Raison : ${data.raisonRefus}\n\n` +
         `Pour plus d'informations, veuillez nous contacter.\n\n` +
         `Cordialement,\n` +
-        `École Coranique`;
+        `Mosquée Omar`;
 
     case 'absence_detectee':
       return `Bonjour ${recipientName},\n\n` +
         `⚠️ Nous avons constaté l'absence de ${data.eleveNom} le ${data.dateAbsence}.\n\n` +
         `Si cette absence est justifiée, merci de soumettre une justification via votre espace parent.\n\n` +
         `Cordialement,\n` +
-        `École Coranique`;
+        ` Mosquée Omar`;
 
     case 'inscription_validee':
       return `Bonjour ${recipientName},\n\n` +
@@ -76,7 +76,7 @@ function generateMessageTemplate(notif: NotificationData): string {
         `Classe assignée : ${data.classenom}\n` +
         `Formule : ${data.formule}\n\n` +
         `Vous serez contacté prochainement pour les détails pratiques.\n\n` +
-        `Bienvenue à l'École Coranique !\n\n` +
+        `Bienvenue à la Mosquée Omar !\n\n` +
         `Cordialement,\n` +
         `L'équipe pédagogique`;
 
@@ -85,11 +85,11 @@ function generateMessageTemplate(notif: NotificationData): string {
         `📅 Rappel : Vous avez un rendez-vous le ${data.dateRdv} à ${data.heureRdv} concernant l'inscription de ${data.eleveNom}.\n\n` +
         `Nous vous attendons avec plaisir.\n\n` +
         `Cordialement,\n` +
-        `École Coranique`;
+        ` Mosquée Omar`;
 
     default:
       return `Bonjour ${recipientName},\n\n` +
-        `Vous avez reçu une notification de l'École Coranique.\n\n` +
+        `Vous avez reçu une notification de la Mosquée Omar.\n\n` +
         `Cordialement,\n` +
         `L'équipe pédagogique`;
   }

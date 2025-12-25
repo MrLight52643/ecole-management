@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/toast-provider";
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -41,9 +42,16 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
       </head>
       <body className={inter.className}>
-        {children}
-        <ToastProvider />
-        <PWAInstallPrompt />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+          <ToastProvider />
+          <PWAInstallPrompt />
+        </ThemeProvider>
       </body>
     </html>
   );

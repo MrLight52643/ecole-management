@@ -33,7 +33,7 @@ export async function sendEmail({ to, subject, html, text }: EmailOptions) {
     }
 
     const info = await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME || 'École Coranique'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`,
+      from: `"${process.env.SMTP_FROM_NAME || 'Mosquée Omar'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`,
       to,
       subject,
       text: text || html.replace(/<[^>]*>/g, ''), // Fallback texte brut si non fourni

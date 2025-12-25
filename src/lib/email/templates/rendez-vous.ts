@@ -25,7 +25,7 @@ export function generateRendezVousEmail(data: RendezVousEmailData): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Rendez-vous d'inscription - École Coranique</title>
+  <title>Rendez-vous d'inscription -Mosquée Omar</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -121,7 +121,7 @@ export function generateRendezVousEmail(data: RendezVousEmailData): string {
 <body>
   <div class="container">
     <div class="header">
-      <h1>🕌 École Coranique</h1>
+      <h1>🕌 Mosquée Omar</h1>
       <p style="margin: 10px 0 0 0; color: #6b7280;">Notification de rendez-vous</p>
     </div>
 

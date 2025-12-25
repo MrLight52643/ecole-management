@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import type { User } from '@supabase/supabase-js';
+import { ThemeToggle } from '@/components/theme-toggle';
 import {
   LayoutDashboard,
   Users,
@@ -75,16 +76,16 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
   return (
     <div
       className={cn(
-        'flex flex-col h-screen bg-white border-r border-gray-200 transition-all duration-300',
+        'flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
       {/* Header */}
-      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200">
+      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-slate-700">
         {!isCollapsed && (
           <Link href="/admin/dashboard" className="flex items-center space-x-2">
             <span className="text-2xl">🕌</span>
-            <h1 className="text-lg font-bold text-gray-900">Mosquée Omar</h1>
+            <h1 className="text-lg font-bold text-gray-900 dark:text-white">Mosquée Omar</h1>
           </Link>
         )}
         {isCollapsed && (
@@ -120,13 +121,13 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
                 className={cn(
                   'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                   active
-                    ? 'bg-green-50 text-green-700'
-                    : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900',
+                    ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white',
                   isCollapsed && 'justify-center'
                 )}
                 title={isCollapsed ? item.label : undefined}
               >
-                <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-green-700')} />
+                <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-green-700 dark:text-green-400')} />
                 {!isCollapsed && <span>{item.label}</span>}
               </Link>
             );
@@ -135,7 +136,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-gray-200">
+      <div className="border-t border-gray-200 dark:border-slate-700">
         {/* Role Switcher */}
         {!isCollapsed && (
           <div className="px-3 py-3">
@@ -144,16 +145,16 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
         )}
 
         {/* User Info */}
-        <div className={cn('px-3 py-3 border-t border-gray-200', isCollapsed && 'text-center')}>
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700', isCollapsed && 'text-center')}>
           {!isCollapsed ? (
             <>
-              <p className="text-sm font-medium text-gray-900 truncate">{user.email}</p>
-              <p className="text-xs text-gray-500">Administrateur</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.email}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Administrateur</p>
             </>
           ) : (
             <div className="flex justify-center">
-              <div className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center">
-                <span className="text-sm font-medium text-green-700">
+              <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
+                <span className="text-sm font-medium text-green-700 dark:text-green-400">
                   {user.email?.charAt(0).toUpperCase()}
                 </span>
               </div>
@@ -161,15 +162,23 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
           )}
         </div>
 
+        {/* Theme Toggle */}
+        <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">
+          <div className={cn('flex', isCollapsed ? 'justify-center' : 'justify-start')}>
+            <ThemeToggle />
+            {!isCollapsed && <span className="ml-3 text-sm text-gray-700 dark:text-gray-300 self-center">Mode sombre</span>}
+          </div>
+        </div>
+
         {/* Logout Button */}
-        <div className="px-3 py-3 border-t border-gray-200">
+        <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">
           <Button
             variant="ghost"
             size="sm"
             onClick={handleLogout}
             disabled={isPending}
             className={cn(
-              'w-full justify-start text-gray-700 hover:bg-gray-100 hover:text-gray-900',
+              'w-full justify-start text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white',
               isCollapsed && 'justify-center px-2'
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}

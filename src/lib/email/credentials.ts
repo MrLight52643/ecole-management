@@ -33,7 +33,7 @@ export async function sendCredentialsEmail(params: {
     apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
 
     const fromEmail = process.env.BREVO_FROM_EMAIL || 'noreply@updates.brevo.com';
-    const fromName = process.env.BREVO_FROM_NAME || 'École Coranique';
+    const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
     const roleLabel = ROLE_LABELS[params.role];
 

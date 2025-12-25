@@ -47,7 +47,7 @@ export function AdminHeader({ user }: { user: User }) {
           <div className="flex items-center space-x-8">
             <Link href="/admin/dashboard" className="flex items-center space-x-2">
               <h1 className="text-xl font-bold">
-                🕌 École Coranique
+                🕌 Mosquée Omar
               </h1>
             </Link>
 

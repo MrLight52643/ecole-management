@@ -43,7 +43,7 @@ export default function ProfHeader() {
             className="flex items-center space-x-2 text-lg font-semibold text-gray-900 hover:text-blue-600 transition-colors"
           >
             <span className="text-2xl">🏫</span>
-            <span>École Coranique</span>
+            <span>Mosquée Omar </span>
           </Link>
 
           {/* Navigation */}
