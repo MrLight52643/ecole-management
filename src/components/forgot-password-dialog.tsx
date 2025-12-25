@@ -29,11 +29,16 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
     setMessage(null);
     setIsLoading(true);
 
+    console.log('🔑 [ForgotPasswordDialog] Début réinitialisation pour:', email);
+
     const result = await requestPasswordReset(email);
+
+    console.log('🔑 [ForgotPasswordDialog] Résultat reçu:', result);
 
     setIsLoading(false);
 
     if (result.success) {
+      console.log('✅ [ForgotPasswordDialog] Succès');
       setMessage({
         type: 'success',
         text: result.message || 'Un email de réinitialisation a été envoyé à votre adresse.',
@@ -46,6 +51,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
         setMessage(null);
       }, 3000);
     } else {
+      console.error('❌ [ForgotPasswordDialog] Erreur:', result.error);
       setMessage({
         type: 'error',
         text: result.error || 'Une erreur est survenue.',

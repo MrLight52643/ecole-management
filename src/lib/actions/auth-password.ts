@@ -78,26 +78,40 @@ export async function changePassword(
  * Demander la réinitialisation du mot de passe (envoyer email via Supabase)
  */
 export async function requestPasswordReset(email: string): Promise<ActionResult> {
+  console.log('🔐 [requestPasswordReset] START', { email });
+
   try {
     const supabase = await createClient();
+    console.log('✅ [requestPasswordReset] Supabase client créé');
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
+    console.log('🌐 [requestPasswordReset] App URL:', appUrl);
 
     // Générer le lien de réinitialisation
     // Supabase envoie automatiquement l'email avec le template personnalisé
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    console.log('📧 [requestPasswordReset] Appel resetPasswordForEmail...');
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${appUrl}/reset-password`,
     });
 
+    console.log('📧 [requestPasswordReset] Résultat:', { data, error });
+
     if (error) {
+      console.error('❌ [requestPasswordReset] Erreur Supabase:', {
+        message: error.message,
+        status: error.status,
+        name: error.name,
+      });
       return { success: false, error: error.message };
     }
 
+    console.log('✅ [requestPasswordReset] Email envoyé avec succès');
     return {
       success: true,
       message: 'Un email de réinitialisation a été envoyé à votre adresse',
     };
   } catch (error) {
+    console.error('❌ [requestPasswordReset] Exception:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la demande',

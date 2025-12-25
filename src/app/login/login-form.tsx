@@ -74,6 +74,7 @@ export function LoginForm() {
   };
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
@@ -144,11 +145,12 @@ export function LoginForm() {
       <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground">
         <p>Pour créer un compte admin, contactez l'administrateur système.</p>
       </div>
-
-      <ForgotPasswordDialog
-        open={showForgotPassword}
-        onOpenChange={setShowForgotPassword}
-      />
     </form>
+
+    <ForgotPasswordDialog
+      open={showForgotPassword}
+      onOpenChange={setShowForgotPassword}
+    />
+    </>
   );
 }

@@ -9,12 +9,26 @@ import { toast } from 'sonner'
 import { addSecondaryParentAccount } from '@/lib/actions/parent'
 
 export default function AddSecondaryEmailForm() {
+  const [nom, setNom] = useState('')
+  const [prenom, setPrenom] = useState('')
   const [secondaryEmail, setSecondaryEmail] = useState('')
   const [secondaryPassword, setSecondaryPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSuccessMessage(null) // Réinitialiser le message
+
+    if (!nom || nom.trim().length < 2) {
+      toast.error('Le nom doit contenir au moins 2 caractères')
+      return
+    }
+
+    if (!prenom || prenom.trim().length < 2) {
+      toast.error('Le prénom doit contenir au moins 2 caractères')
+      return
+    }
 
     if (!secondaryEmail || !secondaryEmail.includes('@')) {
       toast.error('Veuillez entrer une adresse email valide')
@@ -29,10 +43,19 @@ export default function AddSecondaryEmailForm() {
     try {
       setIsLoading(true)
 
-      const result = await addSecondaryParentAccount(secondaryEmail, secondaryPassword)
+      const result = await addSecondaryParentAccount({
+        nom: nom.trim(),
+        prenom: prenom.trim(),
+        email: secondaryEmail,
+        password: secondaryPassword,
+      })
 
       if (result.success) {
-        toast.success(result.data?.message || 'Compte secondaire créé avec succès')
+        const message = result.data?.message || 'Compte secondaire créé avec succès'
+        toast.success(message)
+        setSuccessMessage(message)
+        setNom('')
+        setPrenom('')
         setSecondaryEmail('')
         setSecondaryPassword('')
       } else {
@@ -53,14 +76,65 @@ export default function AddSecondaryEmailForm() {
           💡 Partager l&apos;accès aux enfants
         </p>
         <p className="text-xs text-blue-800">
-          Ajoutez un email secondaire (ex: email du conjoint) pour créer un compte qui aura accès 
-          aux <strong>mêmes enfants</strong> que vous. Les deux comptes pourront se connecter 
+          Ajoutez un email secondaire (ex: email du conjoint) pour créer un compte qui aura accès
+          aux <strong>mêmes enfants</strong> que vous. Les deux comptes pourront se connecter
           indépendamment et voir les informations des enfants.
         </p>
       </div>
 
+      {successMessage && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-start gap-3">
+            <div className="flex-shrink-0">
+              <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-green-900">
+                Compte créé avec succès !
+              </p>
+              <p className="text-xs text-green-800 mt-1">
+                {successMessage}
+              </p>
+              <p className="text-xs text-green-700 mt-2">
+                Le nouveau compte peut maintenant se connecter avec l&apos;email et le mot de passe fournis.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div>
-        <Label htmlFor="secondary-email">Email secondaire</Label>
+        <Label htmlFor="nom">Nom</Label>
+        <Input
+          id="nom"
+          type="text"
+          placeholder="Dupont"
+          value={nom}
+          onChange={(e) => setNom(e.target.value)}
+          disabled={isLoading}
+          required
+          minLength={2}
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="prenom">Prénom</Label>
+        <Input
+          id="prenom"
+          type="text"
+          placeholder="Marie"
+          value={prenom}
+          onChange={(e) => setPrenom(e.target.value)}
+          disabled={isLoading}
+          required
+          minLength={2}
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="secondary-email">Email</Label>
         <Input
           id="secondary-email"
           type="email"

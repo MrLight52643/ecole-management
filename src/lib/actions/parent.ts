@@ -765,10 +765,12 @@ export async function supprimerJustification(justificationId: string): Promise<A
  * Ajouter un email secondaire (compte parent lié) pour partager l'accès aux enfants
  * Crée un nouveau compte parent et le lie automatiquement à TOUS les enfants du parent actuel
  */
-export async function addSecondaryParentAccount(
-  secondaryEmail: string,
-  secondaryPassword: string
-): Promise<ActionResult<{ message: string }>> {
+export async function addSecondaryParentAccount(data: {
+  nom: string;
+  prenom: string;
+  email: string;
+  password: string;
+}): Promise<ActionResult<{ message: string }>> {
   const supabase = await createClient()
 
   try {
@@ -818,10 +820,12 @@ export async function addSecondaryParentAccount(
     )
 
     const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
-      email: secondaryEmail,
-      password: secondaryPassword,
+      email: data.email,
+      password: data.password,
       email_confirm: true,
       user_metadata: {
+        nom: data.nom,
+        prenom: data.prenom,
         role: 'parent',
       },
     })
@@ -832,12 +836,15 @@ export async function addSecondaryParentAccount(
     }
 
     // 5. Créer l'entrée professeur_accounts (avec role 'parent')
-    const { data: newParentAccount, error: accountError } = await supabase
+    // Utiliser le client admin pour bypasser les politiques RLS
+    const { data: newParentAccount, error: accountError } = await adminClient
       .from('professeur_accounts')
       .insert({
         user_id: newAuthUser.user.id,
         organisation_id: currentParentAccount.organisation_id,
         role: 'parent',
+        roles: ['parent'],
+        active_role: 'parent',
         actif: true,
       })
       .select()
@@ -855,16 +862,18 @@ export async function addSecondaryParentAccount(
       parent_account_id: newParentAccount.id,
       eleve_id: child.eleve_id,
       organisation_id: currentParentAccount.organisation_id,
+      actif: true,
     }))
 
-    const { error: linkError } = await supabase
+    // Utiliser le client admin pour bypasser les politiques RLS
+    const { error: linkError } = await adminClient
       .from('parent_eleves')
       .insert(childrenLinks)
 
     if (linkError) {
       console.error('[addSecondaryParentAccount] Erreur liaison enfants:', linkError)
-      // Rollback : supprimer le compte parent et auth
-      await supabase.from('professeur_accounts').delete().eq('id', newParentAccount.id)
+      // Rollback : supprimer le compte parent et auth (avec client admin)
+      await adminClient.from('professeur_accounts').delete().eq('id', newParentAccount.id)
       await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
       return { success: false, error: linkError.message }
     }
