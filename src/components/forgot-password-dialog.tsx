@@ -65,7 +65,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
         <DialogHeader>
           <DialogTitle>Mot de passe oublié ?</DialogTitle>
           <DialogDescription>
-            Entrez votre adresse email pour recevoir un lien de réinitialisation.
+            Entrez votre adresse email pour recevoir un lien de réinitialisation.REGARDEZ VOS SPAMS AUSSi
           </DialogDescription>
         </DialogHeader>
 
