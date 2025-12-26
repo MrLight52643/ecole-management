@@ -80,6 +80,16 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
           </div>
 
           <div>
+            <div className="text-sm font-medium text-muted-foreground">Téléphone maman</div>
+            <InlineEdit
+              value={eleve.telephone_maman || ''}
+              onSave={(val) => handleUpdate('telephone_maman', val)}
+              placeholder="Téléphone maman (optionnel)"
+              className="font-mono"
+            />
+          </div>
+
+          <div>
             <div className="text-sm font-medium text-muted-foreground">Email</div>
             <InlineEdit
               value={eleve.email_tuteur || ''}
