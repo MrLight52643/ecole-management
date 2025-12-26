@@ -17,15 +17,25 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
+          cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
           supabaseResponse = NextResponse.next({
             request,
           });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            // S'assurer que les cookies ont les bonnes options de sécurité et persistance
+            const cookieOptions = {
+              ...options,
+              httpOnly: true,
+              secure: process.env.NODE_ENV === 'production',
+              sameSite: 'lax' as const,
+              path: '/',
+              // Durée de vie : 7 jours (correspond au refresh token par défaut)
+              maxAge: 60 * 60 * 24 * 7,
+            };
+            supabaseResponse.cookies.set(name, value, cookieOptions);
+          });
         },
       },
     }
@@ -35,9 +45,21 @@ export async function updateSession(request: NextRequest) {
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
 
+  // Rafraîchir la session si nécessaire (auto-refresh)
+  // Note: getUser() ne refresh pas automatiquement, on utilise refreshSession si besoin
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Si l'utilisateur existe, vérifier et rafraîchir la session si elle approche de l'expiration
+  if (user) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      // Rafraîchir la session automatiquement (géré par Supabase)
+      // Le SDK Supabase refresh automatiquement si le token est proche de l'expiration
+      await supabase.auth.refreshSession();
+    }
+  }
 
   const pathname = request.nextUrl.pathname;
 

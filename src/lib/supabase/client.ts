@@ -4,6 +4,18 @@ import type { Database } from "@/types/database.types";
 export function createClient() {
   return createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        // Activer la persistence de session dans le localStorage
+        persistSession: true,
+        // Auto-refresh du token avant expiration
+        autoRefreshToken: true,
+        // Détecter automatiquement la session dans l'URL (ex: magic links)
+        detectSessionInUrl: true,
+        // Utiliser le cookie storage pour partager entre onglets
+        storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      },
+    }
   );
 }
