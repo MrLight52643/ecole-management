@@ -9,6 +9,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { InscriptionActions } from '../inscription-actions';
 import { getProxiedImageUrl } from '@/lib/utils/image';
+import { InscriptionClasseSelector } from './inscription-classe-selector';
+import { getClasses } from '@/lib/actions/eleves';
+import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
 const STATUT_COLORS = {
   en_attente: 'bg-orange-100 text-orange-800 border-orange-300',
@@ -46,6 +49,18 @@ export default async function InscriptionDetailPage({
   }
 
   const inscription = result.data;
+
+  // Récupérer les classes disponibles pour l'assignation
+  const orgId = await getCurrentUserOrganisationId();
+  const classesResult = await getClasses();
+  const classes = classesResult.success ? classesResult.data || [] : [];
+
+  // Récupérer le nom de la classe actuelle si assignée
+  let nomClasseActuel: string | null = null;
+  if (inscription.classe_id) {
+    const classeActuel = classes.find(c => c.id === inscription.classe_id);
+    nomClasseActuel = classeActuel ? classeActuel.nom : null;
+  }
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return '-';
@@ -118,7 +133,7 @@ export default async function InscriptionDetailPage({
         <div className="flex gap-2">
           <WhatsAppButton
             phoneNumber={inscription.telephone_tuteur}
-            message={`Bonjour ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nMosquée Omar`}
+            message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.\n\nNous vous contactons pour discuter de cette inscription.\n\nCordialement,\nMosquée Omar`}
             variant="outline"
             showText={true}
           />
@@ -368,6 +383,15 @@ export default async function InscriptionDetailPage({
             )}
           </CardContent>
         </Card>
+
+        {/* Assignation de classe */}
+        <InscriptionClasseSelector
+          inscriptionId={inscription.id}
+          classeIdActuel={inscription.classe_id}
+          nomClasseActuel={nomClasseActuel}
+          classes={classes}
+          inscriptionStatut={inscription.statut || 'en_attente'}
+        />
 
         {/* Suivi de l'inscription */}
         <Card>

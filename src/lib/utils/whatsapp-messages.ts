@@ -35,7 +35,7 @@ export function generateContextualMessage(
 
   switch (context) {
     case 'absence':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 Nous vous informons que ${data.eleveNom} a été marqué(e) ABSENT(E) le ${data.date || 'aujourd\'hui'}.
 
@@ -45,7 +45,7 @@ Cordialement,
 ${ecoleName}`;
 
     case 'retard':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 Nous vous informons que ${data.eleveNom} est arrivé(e) EN RETARD le ${data.date || 'aujourd\'hui'}.
 
@@ -55,7 +55,7 @@ Cordialement,
 ${ecoleName}`;
 
     case 'justification_validee':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 ✅ Votre justification d'absence pour ${data.eleveNom} du ${data.date} a été VALIDÉE.
 
@@ -65,7 +65,7 @@ Cordialement,
 ${ecoleName}`;
 
     case 'justification_refusee':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 ❌ Votre justification d'absence pour ${data.eleveNom} du ${data.date} a été REFUSÉE.
 
@@ -77,7 +77,7 @@ Cordialement,
 ${ecoleName}`;
 
     case 'absence_repetee':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 ⚠️ Nous constatons que ${data.eleveNom} a accumulé ${data.nombreAbsences || 'plusieurs'} absence(s) récemment.
 
@@ -89,7 +89,7 @@ Cordialement,
 ${ecoleName}`;
 
     case 'inscription_validee':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 ✅ L'inscription de ${data.eleveNom} a été VALIDÉE avec succès !
 
@@ -104,7 +104,7 @@ Cordialement,
 L'équipe pédagogique`;
 
     case 'rappel_general':
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 Nous vous contactons concernant ${data.eleveNom}.
 
@@ -114,7 +114,7 @@ Cordialement,
 ${ecoleName}`;
 
     default:
-      return `Bonjour ${parentName},
+      return `السلام عليكم ورحمة الله وبركاته ${parentName},
 
 Nous vous contactons concernant ${data.eleveNom}.
 

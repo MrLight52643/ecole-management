@@ -60,7 +60,7 @@ export function confirmationInscriptionTemplate(params: {
   formule: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <div class="success">
       <h3>✅ Inscription reçue avec succès</h3>
@@ -107,7 +107,7 @@ export function inscriptionContacteeTemplate(params: {
   notes?: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <p>Nous avons pris connaissance de votre demande d'inscription pour <strong>${params.studentName}</strong>.</p>
 
@@ -136,7 +136,7 @@ export function rendezVousFixeTemplate(params: {
   notes?: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <div class="success">
       <h3>📅 Rendez-vous confirmé</h3>
@@ -195,7 +195,7 @@ export function inscriptionRefuseeTemplate(params: {
   raison: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <p>Nous avons étudié votre demande d'inscription pour <strong>${params.studentName}</strong>.</p>
 
@@ -225,7 +225,7 @@ export function resetPasswordTemplate(params: {
   resetLink: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.userName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.userName},</p>
 
     <p>Vous avez demandé à réinitialiser votre mot de passe.</p>
 
@@ -263,7 +263,7 @@ export function passwordChangedTemplate(params: {
   userName: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.userName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.userName},</p>
 
     <div class="success">
       <h3>✅ Mot de passe modifié</h3>
@@ -308,7 +308,7 @@ export function absenceSignaleeTemplate(params: {
   classe: string;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <div class="warning">
       <h3>⚠️ Absence signalée</h3>
@@ -355,7 +355,7 @@ export function demandeJustificatifTemplate(params: {
   delaiJours: number;
 }): string {
   const content = `
-    <p>Bonjour ${params.parentName},</p>
+    <p>السلام عليكم ورحمة الله وبركاته ${params.parentName},</p>
 
     <p>Votre enfant <strong>${params.studentName}</strong> a été absent(e) le <strong>${new Date(params.dateAbsence).toLocaleDateString('fr-FR')}</strong>.</p>
 

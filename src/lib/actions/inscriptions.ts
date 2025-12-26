@@ -486,6 +486,62 @@ export async function refuserInscription(
 }
 
 /**
+ * Met à jour la classe assignée à une inscription
+ */
+export async function updateInscriptionClasse(
+  inscriptionId: string,
+  classeId: string | null
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'inscription appartient à la même organisation
+    if (orgId) {
+      const { data: inscription } = await supabase
+        .from('inscriptions')
+        .select('organisation_id, statut')
+        .eq('id', inscriptionId)
+        .single();
+
+      if (inscription?.organisation_id !== orgId) {
+        return { success: false, error: 'Inscription d\'une autre organisation' };
+      }
+
+      // Empêcher la modification si l'inscription est déjà validée ou refusée
+      if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
+        return {
+          success: false,
+          error: 'Impossible de modifier la classe d\'une inscription validée ou refusée'
+        };
+      }
+    }
+
+    const { error } = await supabase
+      .from('inscriptions')
+      .update({
+        classe_id: classeId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', inscriptionId);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/inscriptions');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur updateInscriptionClasse:', error);
+    return {
+      success: false,
+      error: "Erreur lors de la mise à jour de la classe",
+    };
+  }
+}
+
+/**
  * Crée une nouvelle inscription adulte (formulaire public)
  * Adapté pour les adultes sans les champs tuteur/famille
  */

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 
@@ -774,53 +775,64 @@ export async function addSecondaryParentAccount(data: {
   const supabase = await createClient()
 
   try {
+    console.log('[addSecondaryParentAccount] DÉBUT - Données reçues:', { nom: data.nom, prenom: data.prenom, email: data.email })
+
+    // Normaliser l'email (lowercase + trim)
+    const normalizedEmail = data.email.toLowerCase().trim()
+    console.log('[addSecondaryParentAccount] Email normalisé:', normalizedEmail)
+
     // 1. Vérifier que l'utilisateur est connecté et récupérer son compte parent
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
+      console.error('[addSecondaryParentAccount] ERREUR: Utilisateur non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
+    console.log('[addSecondaryParentAccount] Utilisateur connecté:', user.id)
 
     // 2. Récupérer le compte parent actuel
-    const { data: currentParentAccount } = await supabase
+    console.log('[addSecondaryParentAccount] Recherche compte parent pour user_id:', user.id)
+    const { data: currentParentAccount, error: accountError } = await supabase
       .from('professeur_accounts')
       .select('id, organisation_id')
       .eq('user_id', user.id)
       .single()
 
-    if (!currentParentAccount) {
-      return { success: false, error: 'Compte parent introuvable' }
+    if (accountError) {
+      console.error('[addSecondaryParentAccount] ERREUR récupération compte parent:', accountError)
+      return { success: false, error: `Erreur récupération compte: ${accountError.message}` }
     }
 
+    if (!currentParentAccount) {
+      console.error('[addSecondaryParentAccount] ERREUR: Compte parent introuvable pour user_id:', user.id)
+      return { success: false, error: 'Compte parent introuvable' }
+    }
+    console.log('[addSecondaryParentAccount] Compte parent trouvé:', currentParentAccount.id, 'org:', currentParentAccount.organisation_id)
+
     // 3. Récupérer TOUS les enfants du parent actuel
-    const { data: currentChildren } = await supabase
+    console.log('[addSecondaryParentAccount] Recherche enfants pour parent_account_id:', currentParentAccount.id)
+    const { data: currentChildren, error: childrenError } = await supabase
       .from('parent_eleves')
       .select('eleve_id')
       .eq('parent_account_id', currentParentAccount.id)
 
+    if (childrenError) {
+      console.error('[addSecondaryParentAccount] ERREUR récupération enfants:', childrenError)
+      return { success: false, error: `Erreur récupération enfants: ${childrenError.message}` }
+    }
+
     if (!currentChildren || currentChildren.length === 0) {
+      console.error('[addSecondaryParentAccount] ERREUR: Aucun enfant lié au compte parent:', currentParentAccount.id)
       return { success: false, error: 'Aucun enfant lié à votre compte' }
     }
+    console.log('[addSecondaryParentAccount] Nombre d\'enfants trouvés:', currentChildren.length)
 
-    // 4. Créer le nouveau compte dans Supabase Auth
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-    if (!serviceRoleKey) {
-      return { success: false, error: 'Configuration serveur manquante' }
-    }
+    // 4. Créer le nouveau compte dans Supabase Auth en utilisant le client admin
+    console.log('[addSecondaryParentAccount] Création client admin...')
+    const adminClient = createAdminClient()
 
-    const { createClient: createAdminClient } = await import('@supabase/supabase-js')
-    const adminClient = createAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
-      }
-    )
-
+    console.log('[addSecondaryParentAccount] Création compte auth pour:', normalizedEmail)
     const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
-      email: data.email,
+      email: normalizedEmail,
       password: data.password,
       email_confirm: true,
       user_metadata: {
@@ -831,13 +843,20 @@ export async function addSecondaryParentAccount(data: {
     })
 
     if (authError) {
-      console.error('[addSecondaryParentAccount] Erreur création auth:', authError)
-      return { success: false, error: authError.message }
+      console.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
+      return { success: false, error: `Erreur création compte: ${authError.message}` }
     }
+
+    if (!newAuthUser || !newAuthUser.user) {
+      console.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
+      return { success: false, error: 'Erreur création compte utilisateur' }
+    }
+    console.log('[addSecondaryParentAccount] Compte auth créé avec succès:', newAuthUser.user.id)
 
     // 5. Créer l'entrée professeur_accounts (avec role 'parent')
     // Utiliser le client admin pour bypasser les politiques RLS
-    const { data: newParentAccount, error: accountError } = await adminClient
+    console.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', newAuthUser.user.id)
+    const { data: newParentAccount, error: profAccountError } = await adminClient
       .from('professeur_accounts')
       .insert({
         user_id: newAuthUser.user.id,
@@ -850,12 +869,21 @@ export async function addSecondaryParentAccount(data: {
       .select()
       .single()
 
-    if (accountError) {
-      console.error('[addSecondaryParentAccount] Erreur création professeur_accounts:', accountError)
-      // Supprimer le compte auth si échec
+    if (profAccountError) {
+      console.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
+      // Rollback: Supprimer le compte auth si échec
+      console.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', newAuthUser.user.id)
       await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
-      return { success: false, error: accountError.message }
+      return { success: false, error: `Erreur création compte parent: ${profAccountError.message}` }
     }
+
+    if (!newParentAccount) {
+      console.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
+      // Rollback
+      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
+      return { success: false, error: 'Erreur création compte parent' }
+    }
+    console.log('[addSecondaryParentAccount] Professeur_account créé:', newParentAccount.id)
 
     // 6. Lier le nouveau parent à TOUS les enfants du parent actuel
     const childrenLinks = currentChildren.map(child => ({
@@ -865,28 +893,33 @@ export async function addSecondaryParentAccount(data: {
       actif: true,
     }))
 
+    console.log('[addSecondaryParentAccount] Création liaisons parent-enfants:', childrenLinks.length, 'liens')
     // Utiliser le client admin pour bypasser les politiques RLS
     const { error: linkError } = await adminClient
       .from('parent_eleves')
       .insert(childrenLinks)
 
     if (linkError) {
-      console.error('[addSecondaryParentAccount] Erreur liaison enfants:', linkError)
+      console.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
       // Rollback : supprimer le compte parent et auth (avec client admin)
+      console.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
       await adminClient.from('professeur_accounts').delete().eq('id', newParentAccount.id)
       await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
-      return { success: false, error: linkError.message }
+      return { success: false, error: `Erreur liaison enfants: ${linkError.message}` }
     }
 
-    console.log(`✅ Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s)`)
-    return { 
-      success: true, 
-      data: { 
-        message: `Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s).` 
-      } 
+    console.log(`✅ [addSecondaryParentAccount] SUCCÈS - Compte secondaire créé. ${currentChildren.length} enfant(s) lié(s)`)
+
+    revalidatePath('/parent/parametres')
+
+    return {
+      success: true,
+      data: {
+        message: `Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s).`
+      }
     }
   } catch (error: any) {
-    console.error('[addSecondaryParentAccount] Erreur:', error)
-    return { success: false, error: error.message }
+    console.error('[addSecondaryParentAccount] EXCEPTION NON GÉRÉE:', error)
+    return { success: false, error: error.message || 'Erreur inconnue lors de la création du compte' }
   }
 }

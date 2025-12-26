@@ -49,14 +49,14 @@ function generateMessageTemplate(notif: NotificationData): string {
 
   switch (type) {
     case 'justification_validee':
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `✅ Votre justification d'absence pour ${data.eleveNom} du ${data.dateAbsence} a été validée.\n\n` +
         (data.noteValideur ? `Note : ${data.noteValideur}\n\n` : '') +
         `Cordialement,\n` +
         `Mosquée Omar`;
 
     case 'justification_refusee':
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `❌ Votre justification d'absence pour ${data.eleveNom} du ${data.dateAbsence} a été refusée.\n\n` +
         `Raison : ${data.raisonRefus}\n\n` +
         `Pour plus d'informations, veuillez nous contacter.\n\n` +
@@ -64,14 +64,14 @@ function generateMessageTemplate(notif: NotificationData): string {
         `Mosquée Omar`;
 
     case 'absence_detectee':
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `⚠️ Nous avons constaté l'absence de ${data.eleveNom} le ${data.dateAbsence}.\n\n` +
         `Si cette absence est justifiée, merci de soumettre une justification via votre espace parent.\n\n` +
         `Cordialement,\n` +
         ` Mosquée Omar`;
 
     case 'inscription_validee':
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `✅ L'inscription de ${data.eleveNom} a été validée !\n\n` +
         `Classe assignée : ${data.classenom}\n` +
         `Formule : ${data.formule}\n\n` +
@@ -81,14 +81,14 @@ function generateMessageTemplate(notif: NotificationData): string {
         `L'équipe pédagogique`;
 
     case 'rappel_rdv':
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `📅 Rappel : Vous avez un rendez-vous le ${data.dateRdv} à ${data.heureRdv} concernant l'inscription de ${data.eleveNom}.\n\n` +
         `Nous vous attendons avec plaisir.\n\n` +
         `Cordialement,\n` +
         ` Mosquée Omar`;
 
     default:
-      return `Bonjour ${recipientName},\n\n` +
+      return `السلام عليكم ورحمة الله وبركاته ${recipientName},\n\n` +
         `Vous avez reçu une notification de la Mosquée Omar.\n\n` +
         `Cordialement,\n` +
         `L'équipe pédagogique`;
