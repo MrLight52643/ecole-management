@@ -304,11 +304,41 @@ export async function validerInscription(
 
     if (fetchError) throw fetchError;
 
-    // 2. Créer l'élève d'abord
+    // 2. Vérifier que tous les champs obligatoires sont remplis
     const inscriptionData = inscription as any;
+    const champsManquants: string[] = [];
 
-    // Debug: Vérifier la valeur de situation_parents
+    // Champs obligatoires - Identité élève
+    if (!inscriptionData.nom || inscriptionData.nom.trim() === '') champsManquants.push('Nom de l\'élève');
+    if (!inscriptionData.prenom || inscriptionData.prenom.trim() === '') champsManquants.push('Prénom de l\'élève');
+    if (!inscriptionData.date_naissance) champsManquants.push('Date de naissance');
+    if (!inscriptionData.sexe) champsManquants.push('Sexe');
+
+    // Champs obligatoires - Tuteur
+    if (!inscriptionData.nom_tuteur || inscriptionData.nom_tuteur.trim() === '') champsManquants.push('Nom du tuteur');
+    if (!inscriptionData.prenom_tuteur || inscriptionData.prenom_tuteur.trim() === '') champsManquants.push('Prénom du tuteur');
+    if (!inscriptionData.telephone_tuteur || inscriptionData.telephone_tuteur.trim() === '') champsManquants.push('Téléphone principal');
+    if (!inscriptionData.telephone_maman || inscriptionData.telephone_maman.trim() === '') champsManquants.push('Téléphone maman');
+    if (!inscriptionData.adresse || inscriptionData.adresse.trim() === '') champsManquants.push('Adresse');
+
+    // Champs obligatoires - Autres
+    if (inscriptionData.nombre_freres_soeurs === undefined || inscriptionData.nombre_freres_soeurs === null) {
+      champsManquants.push('Nombre de frères et sœurs');
+    }
+    if (!inscriptionData.formule_inscription) champsManquants.push('Formule d\'inscription');
+
+    // Si des champs manquent, retourner une erreur détaillée
+    if (champsManquants.length > 0) {
+      const listeChamps = champsManquants.map((c, i) => `${i + 1}. ${c}`).join('\n');
+      return {
+        success: false,
+        error: `Impossible de valider l'inscription. Les champs suivants sont obligatoires mais non remplis :\n\n${listeChamps}\n\nVeuillez modifier l'inscription pour compléter ces informations.`
+      };
+    }
+
+    // Debug: Vérifier la valeur de situation_parents et classe_id
     console.log('🔍 situation_parents brute:', inscriptionData.situation_parents, 'Type:', typeof inscriptionData.situation_parents);
+    console.log('🎓 classe_id de l\'inscription:', inscriptionData.classe_id, 'Type:', typeof inscriptionData.classe_id);
 
     const eleveData: TablesInsert<'eleves'> = {
       nom: inscriptionData.nom,
@@ -340,6 +370,8 @@ export async function validerInscription(
       date_inscription: new Date().toISOString().split('T')[0],
     };
 
+    console.log('📝 Données élève à créer - classe_id:', eleveData.classe_id);
+
     const { data: eleve, error: createError } = await supabase
       .from('eleves')
       .insert(eleveData)
@@ -350,6 +382,8 @@ export async function validerInscription(
       console.error('Erreur création élève:', createError);
       throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
     }
+
+    console.log('✅ Élève créé avec succès - ID:', (eleve as any)?.id, 'classe_id:', (eleve as any)?.classe_id);
 
     // 3. Créer ou lier le compte parent automatiquement (avec liaison automatique)
     if (inscriptionData.email_tuteur) {
@@ -493,6 +527,7 @@ export async function updateInscriptionClasse(
   classeId: string | null
 ): Promise<ActionResult> {
   try {
+    console.log('[updateInscriptionClasse] DÉBUT - inscriptionId:', inscriptionId, 'classeId:', classeId);
     const supabase = await createClient();
 
     // Récupérer l'organisation de l'utilisateur
@@ -519,6 +554,7 @@ export async function updateInscriptionClasse(
       }
     }
 
+    console.log('[updateInscriptionClasse] Mise à jour classe_id:', classeId, 'pour inscription:', inscriptionId);
     const { error } = await supabase
       .from('inscriptions')
       .update({
@@ -527,9 +563,14 @@ export async function updateInscriptionClasse(
       })
       .eq('id', inscriptionId);
 
-    if (error) throw error;
+    if (error) {
+      console.error('[updateInscriptionClasse] ERREUR lors de la mise à jour:', error);
+      throw error;
+    }
 
+    console.log('[updateInscriptionClasse] ✅ Mise à jour réussie - classe_id:', classeId);
     revalidatePath('/admin/inscriptions');
+    revalidatePath(`/admin/inscriptions/${inscriptionId}`);
 
     return { success: true };
   } catch (error) {

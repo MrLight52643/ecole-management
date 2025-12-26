@@ -111,7 +111,16 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
         toast.success('Inscription validée ! L\'élève a été créé avec succès.');
         router.refresh();
       } else {
-        toast.error(result.error || 'Erreur lors de la validation de l\'inscription');
+        setShowValidDialog(false);
+        // Afficher l'erreur dans un toast multi-ligne pour les champs manquants
+        const errorMessage = result.error || 'Erreur lors de la validation de l\'inscription';
+        toast.error(errorMessage, {
+          duration: 10000, // 10 secondes pour lire la liste
+          style: {
+            whiteSpace: 'pre-line', // Permet les retours à la ligne
+            maxWidth: '500px',
+          },
+        });
       }
     });
   };
