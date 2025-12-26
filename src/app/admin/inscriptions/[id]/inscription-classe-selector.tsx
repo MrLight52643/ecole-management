@@ -16,13 +16,18 @@ import { useRouter } from 'next/navigation';
 import { updateInscriptionClasse } from '@/lib/actions/inscriptions';
 import type { Tables } from '@/types/database.types';
 
-type Classe = Tables<'classes'>;
+// Type partiel pour les classes (seulement les champs nécessaires)
+type ClassePartielle = {
+  id: string;
+  nom: string;
+  niveau: string | null;
+};
 
 interface InscriptionClasseSelectorProps {
   inscriptionId: string;
   classeIdActuel: string | null;
   nomClasseActuel: string | null;
-  classes: Classe[];
+  classes: ClassePartielle[];
   inscriptionStatut: string;
 }
 
