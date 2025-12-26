@@ -26,9 +26,12 @@ export async function createOrLinkParentAccountNew(
     const supabase = await createClient();
     const supabaseAdmin = createAdminClient();
 
+    // Normaliser l'email (insensible à la casse)
+    const normalizedEmail = email.toLowerCase().trim();
+
     // 1. Vérifier si l'email existe déjà dans auth.users (avec client admin)
     const { data: users } = await supabaseAdmin.auth.admin.listUsers();
-    const existingUser = users?.users.find(u => u.email === email);
+    const existingUser = users?.users.find(u => u.email?.toLowerCase() === normalizedEmail);
 
     if (existingUser) {
       // Compte auth existe
@@ -58,19 +61,31 @@ export async function createOrLinkParentAccountNew(
 
         // Créer la liaison parent-élève si eleveId fourni
         if (eleveId && account.id) {
-          const { error: liaisonError } = await supabase
+          // Vérifier si la liaison existe déjà
+          const { data: existingLink } = await supabase
             .from('parent_eleves')
-            .insert({
-              parent_account_id: account.id,
-              eleve_id: eleveId,
-              organisation_id: organisationId,
-              actif: true,
-            });
+            .select('id')
+            .eq('parent_account_id', account.id)
+            .eq('eleve_id', eleveId)
+            .single();
 
-          if (liaisonError) {
-            console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-          } else {
+          if (!existingLink) {
+            const { error: liaisonError } = await supabase
+              .from('parent_eleves')
+              .insert({
+                parent_account_id: account.id,
+                eleve_id: eleveId,
+                organisation_id: organisationId,
+                actif: true,
+              });
+
+            if (liaisonError) {
+              console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+              return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
+            }
             console.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
+          } else {
+            console.log(`ℹ️  Liaison parent-élève existe déjà (compte existant, eleve: ${eleveId}, account: ${account.id})`);
           }
         }
 
@@ -112,9 +127,9 @@ export async function createOrLinkParentAccountNew(
 
           if (liaisonError) {
             console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-          } else {
-            console.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
+            return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
           }
+          console.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
         }
 
         return {
@@ -129,9 +144,9 @@ export async function createOrLinkParentAccountNew(
     // 2. Aucun compte n'existe → créer tout
     const password = generateSecurePassword();
 
-    // Créer compte auth (avec client admin)
+    // Créer compte auth (avec client admin) - utiliser l'email normalisé
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
+      email: normalizedEmail,
       password,
       email_confirm: true,
       user_metadata: metadata,
@@ -163,10 +178,10 @@ export async function createOrLinkParentAccountNew(
 
     // Envoyer email avec identifiants
     await sendCredentialsEmail({
-      to: email,
+      to: normalizedEmail,
       nom: metadata.nom,
       prenom: metadata.prenom,
-      email,
+      email: normalizedEmail,
       password,
       role: 'parent',
     });
@@ -184,10 +199,9 @@ export async function createOrLinkParentAccountNew(
 
       if (liaisonError) {
         console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-        // Ne pas bloquer si la liaison échoue (l'admin pourra la créer manuellement)
-      } else {
-        console.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
+        return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
       }
+      console.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
     }
 
     return {

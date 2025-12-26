@@ -369,13 +369,12 @@ export async function validerInscription(
         if (accountResult.success) {
           console.log(`✅ Compte parent créé/lié et liaison parent-élève créée pour ${inscriptionData.email_tuteur}`);
         } else {
-          console.error('[validerInscription] Erreur création compte parent:', accountResult.error);
-          // Ne pas bloquer la validation si le compte parent échoue
+          console.error('[validerInscription] ERREUR CRITIQUE - Impossible de créer/lier le compte parent:', accountResult.error);
+          throw new Error(`Erreur lors de la liaison du compte parent: ${accountResult.error}`);
         }
       } catch (error) {
         console.error('Erreur lors de la création du compte parent:', error);
-        // Ne pas bloquer la validation si la création du compte échoue
-        // L'admin pourra le créer manuellement
+        throw error; // Remonter l'erreur pour bloquer la validation
       }
     }
 
