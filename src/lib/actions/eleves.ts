@@ -627,13 +627,96 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
     // 7. Prises en charge
     await supabase.from('prises_en_charge').delete().eq('eleve_id', eleveId);
 
-    // 8. Liens parent-élève
-    await supabase.from('parent_eleves').delete().eq('eleve_id', eleveId);
+    // 8. Gérer les comptes parents avant de supprimer les liaisons
+    console.log('[deleteElevePermanently] Vérification des parents liés à l\'élève:', eleveId);
 
-    // 9. Archives élèves (si table existe)
+    // Récupérer tous les parents liés à cet élève
+    const { data: parentLinks } = await supabase
+      .from('parent_eleves')
+      .select('parent_account_id')
+      .eq('eleve_id', eleveId);
+
+    if (parentLinks && parentLinks.length > 0) {
+      console.log('[deleteElevePermanently] Nombre de parents liés:', parentLinks.length);
+
+      // Pour chaque parent, vérifier s'il a d'autres enfants
+      for (const link of parentLinks) {
+        const parentAccountId = link.parent_account_id;
+
+        // Compter le nombre total d'enfants de ce parent
+        const { data: allChildren, count } = await supabase
+          .from('parent_eleves')
+          .select('eleve_id', { count: 'exact' })
+          .eq('parent_account_id', parentAccountId);
+
+        console.log('[deleteElevePermanently] Parent', parentAccountId, 'a', count, 'enfant(s)');
+
+        // Si c'est le dernier enfant, supprimer le compte parent complet
+        if (count === 1) {
+          console.log('[deleteElevePermanently] Dernier enfant → Suppression du compte parent', parentAccountId);
+
+          // Récupérer le user_id du compte parent
+          const { data: parentAccount } = await supabase
+            .from('professeur_accounts')
+            .select('user_id')
+            .eq('id', parentAccountId)
+            .single();
+
+          if (parentAccount?.user_id) {
+            const { createAdminClient } = await import('@/lib/supabase/admin');
+            const adminClient = createAdminClient();
+
+            // Supprimer d'abord la liaison parent_eleves (avant le compte)
+            console.log('[deleteElevePermanently] Suppression liaison parent-élève pour parent:', parentAccountId);
+            await supabase
+              .from('parent_eleves')
+              .delete()
+              .eq('parent_account_id', parentAccountId)
+              .eq('eleve_id', eleveId);
+
+            // Supprimer le compte professeur_accounts
+            console.log('[deleteElevePermanently] Suppression professeur_account:', parentAccountId);
+            const { error: accountDeleteError } = await adminClient
+              .from('professeur_accounts')
+              .delete()
+              .eq('id', parentAccountId);
+
+            if (accountDeleteError) {
+              console.error('[deleteElevePermanently] Erreur suppression professeur_account:', accountDeleteError);
+            } else {
+              console.log('[deleteElevePermanently] Professeur_account supprimé');
+            }
+
+            // Supprimer le compte auth en dernier
+            console.log('[deleteElevePermanently] Suppression compte auth:', parentAccount.user_id);
+            const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(
+              parentAccount.user_id
+            );
+
+            if (authDeleteError) {
+              console.error('[deleteElevePermanently] Erreur suppression auth:', authDeleteError);
+            } else {
+              console.log('[deleteElevePermanently] ✅ Compte parent supprimé complètement');
+            }
+          }
+        } else {
+          // Parent a d'autres enfants → supprimer uniquement la liaison avec cet élève
+          console.log('[deleteElevePermanently] Parent a d\'autres enfants → Suppression uniquement de la liaison');
+          await supabase
+            .from('parent_eleves')
+            .delete()
+            .eq('parent_account_id', parentAccountId)
+            .eq('eleve_id', eleveId);
+        }
+      }
+    }
+
+    // 9. Les liens parent-élève ont déjà été supprimés dans la boucle ci-dessus
+
+    // 10. Archives élèves (si table existe)
     await (supabase as any).from('eleves_archives').delete().eq('eleve_id', eleveId);
 
-    // 10. Enfin, supprimer l'élève lui-même
+    // 11. Enfin, supprimer l'élève lui-même
     const { error: deleteError } = await supabase
       .from('eleves')
       .delete()

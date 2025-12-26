@@ -485,7 +485,7 @@ export function InscriptionWizardShared({
                   <SelectTrigger>
                     <SelectValue placeholder={loadingClasses ? 'Chargement...' : 'Nouvel élève'} />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="max-h-[300px] overflow-y-auto">
                     <SelectItem value="none">Nouvel élève</SelectItem>
                     {availableClasses.map((classe) => (
                       <SelectItem key={classe.id} value={classe.id}>

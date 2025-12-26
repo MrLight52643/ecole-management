@@ -110,7 +110,7 @@ export default function AddSecondaryEmailForm() {
         <Input
           id="nom"
           type="text"
-          placeholder="Dupont"
+          placeholder="Ben Mahmoud"
           value={nom}
           onChange={(e) => setNom(e.target.value)}
           disabled={isLoading}
@@ -124,7 +124,7 @@ export default function AddSecondaryEmailForm() {
         <Input
           id="prenom"
           type="text"
-          placeholder="Marie"
+          placeholder="Assia"
           value={prenom}
           onChange={(e) => setPrenom(e.target.value)}
           disabled={isLoading}

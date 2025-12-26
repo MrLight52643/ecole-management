@@ -826,96 +826,186 @@ export async function addSecondaryParentAccount(data: {
     }
     console.log('[addSecondaryParentAccount] Nombre d\'enfants trouvés:', currentChildren.length)
 
-    // 4. Créer le nouveau compte dans Supabase Auth en utilisant le client admin
+    // 4. Vérifier si l'email existe déjà dans auth.users
     console.log('[addSecondaryParentAccount] Création client admin...')
     const adminClient = createAdminClient()
 
-    console.log('[addSecondaryParentAccount] Création compte auth pour:', normalizedEmail)
-    const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
-      email: normalizedEmail,
-      password: data.password,
-      email_confirm: true,
-      user_metadata: {
-        nom: data.nom,
-        prenom: data.prenom,
-        role: 'parent',
-      },
-    })
+    console.log('[addSecondaryParentAccount] Vérification si email existe déjà:', normalizedEmail)
+    const { data: users } = await adminClient.auth.admin.listUsers()
+    const existingAuthUser = users?.users.find(u => u.email?.toLowerCase() === normalizedEmail)
 
-    if (authError) {
-      console.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
-      return { success: false, error: `Erreur création compte: ${authError.message}` }
-    }
+    let finalUserId: string
+    let isNewAuthAccount = false
 
-    if (!newAuthUser || !newAuthUser.user) {
-      console.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
-      return { success: false, error: 'Erreur création compte utilisateur' }
-    }
-    console.log('[addSecondaryParentAccount] Compte auth créé avec succès:', newAuthUser.user.id)
+    if (existingAuthUser) {
+      // Compte auth existe déjà
+      console.log('[addSecondaryParentAccount] Compte auth existant trouvé:', existingAuthUser.id)
+      finalUserId = existingAuthUser.id
 
-    // 5. Créer l'entrée professeur_accounts (avec role 'parent')
-    // Utiliser le client admin pour bypasser les politiques RLS
-    console.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', newAuthUser.user.id)
-    const { data: newParentAccount, error: profAccountError } = await adminClient
-      .from('professeur_accounts')
-      .insert({
-        user_id: newAuthUser.user.id,
-        organisation_id: currentParentAccount.organisation_id,
-        role: 'parent',
-        roles: ['parent'],
-        active_role: 'parent',
-        actif: true,
+      // Mettre à jour le mot de passe si fourni
+      console.log('[addSecondaryParentAccount] Mise à jour du mot de passe du compte existant')
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(existingAuthUser.id, {
+        password: data.password,
       })
-      .select()
+
+      if (updateError) {
+        console.error('[addSecondaryParentAccount] ERREUR mise à jour mot de passe:', updateError)
+        // Ne pas bloquer, continuer quand même
+      }
+    } else {
+      // Créer un nouveau compte auth
+      console.log('[addSecondaryParentAccount] Création nouveau compte auth pour:', normalizedEmail)
+      const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
+        email: normalizedEmail,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: {
+          nom: data.nom,
+          prenom: data.prenom,
+          role: 'parent',
+        },
+      })
+
+      if (authError) {
+        console.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
+        return { success: false, error: `Erreur création compte: ${authError.message}` }
+      }
+
+      if (!newAuthUser || !newAuthUser.user) {
+        console.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
+        return { success: false, error: 'Erreur création compte utilisateur' }
+      }
+
+      finalUserId = newAuthUser.user.id
+      isNewAuthAccount = true
+      console.log('[addSecondaryParentAccount] Compte auth créé avec succès:', finalUserId)
+    }
+
+    // 5. Vérifier si professeur_accounts existe déjà
+    console.log('[addSecondaryParentAccount] Vérification professeur_accounts pour user_id:', finalUserId)
+    const { data: existingAccount } = await adminClient
+      .from('professeur_accounts')
+      .select('id, roles')
+      .eq('user_id', finalUserId)
       .single()
 
-    if (profAccountError) {
-      console.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
-      // Rollback: Supprimer le compte auth si échec
-      console.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', newAuthUser.user.id)
-      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
-      return { success: false, error: `Erreur création compte parent: ${profAccountError.message}` }
+    let finalAccountId: string
+
+    if (existingAccount) {
+      // Compte professeur_accounts existe
+      console.log('[addSecondaryParentAccount] Professeur_account existant trouvé:', existingAccount.id)
+      finalAccountId = existingAccount.id
+
+      // Vérifier si le rôle "parent" est déjà présent
+      const currentRoles = (existingAccount.roles as string[]) || []
+      if (!currentRoles.includes('parent')) {
+        console.log('[addSecondaryParentAccount] Ajout du rôle "parent" au compte existant')
+        const newRoles = [...currentRoles, 'parent']
+
+        const { error: updateRoleError } = await adminClient
+          .from('professeur_accounts')
+          .update({
+            roles: newRoles,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', existingAccount.id)
+
+        if (updateRoleError) {
+          console.error('[addSecondaryParentAccount] ERREUR ajout rôle parent:', updateRoleError)
+          // Ne pas bloquer, continuer quand même
+        }
+      }
+    } else {
+      // Créer professeur_accounts
+      console.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', finalUserId)
+      const { data: newParentAccount, error: profAccountError } = await adminClient
+        .from('professeur_accounts')
+        .insert({
+          user_id: finalUserId,
+          organisation_id: currentParentAccount.organisation_id,
+          role: 'parent',
+          roles: ['parent'],
+          active_role: 'parent',
+          actif: true,
+        })
+        .select()
+        .single()
+
+      if (profAccountError) {
+        console.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
+        // Rollback: Supprimer le compte auth seulement si on vient de le créer
+        if (isNewAuthAccount) {
+          console.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', finalUserId)
+          await adminClient.auth.admin.deleteUser(finalUserId)
+        }
+        return { success: false, error: `Erreur création compte parent: ${profAccountError.message}` }
+      }
+
+      if (!newParentAccount) {
+        console.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
+        // Rollback
+        if (isNewAuthAccount) {
+          await adminClient.auth.admin.deleteUser(finalUserId)
+        }
+        return { success: false, error: 'Erreur création compte parent' }
+      }
+
+      finalAccountId = newParentAccount.id
+      console.log('[addSecondaryParentAccount] Professeur_account créé:', finalAccountId)
     }
 
-    if (!newParentAccount) {
-      console.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
-      // Rollback
-      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
-      return { success: false, error: 'Erreur création compte parent' }
-    }
-    console.log('[addSecondaryParentAccount] Professeur_account créé:', newParentAccount.id)
+    // 6. Lier le parent à TOUS les enfants du parent actuel (éviter les doublons)
+    console.log('[addSecondaryParentAccount] Vérification des liaisons existantes')
 
-    // 6. Lier le nouveau parent à TOUS les enfants du parent actuel
-    const childrenLinks = currentChildren.map(child => ({
-      parent_account_id: newParentAccount.id,
-      eleve_id: child.eleve_id,
-      organisation_id: currentParentAccount.organisation_id,
-      actif: true,
-    }))
-
-    console.log('[addSecondaryParentAccount] Création liaisons parent-enfants:', childrenLinks.length, 'liens')
-    // Utiliser le client admin pour bypasser les politiques RLS
-    const { error: linkError } = await adminClient
+    // Récupérer les liaisons existantes pour ce parent
+    const { data: existingLinks } = await adminClient
       .from('parent_eleves')
-      .insert(childrenLinks)
+      .select('eleve_id')
+      .eq('parent_account_id', finalAccountId)
 
-    if (linkError) {
-      console.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
-      // Rollback : supprimer le compte parent et auth (avec client admin)
-      console.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
-      await adminClient.from('professeur_accounts').delete().eq('id', newParentAccount.id)
-      await adminClient.auth.admin.deleteUser(newAuthUser.user.id)
-      return { success: false, error: `Erreur liaison enfants: ${linkError.message}` }
+    const existingEleveIds = new Set(existingLinks?.map(l => l.eleve_id) || [])
+
+    // Créer uniquement les liaisons manquantes
+    const newLinks = currentChildren
+      .filter(child => !existingEleveIds.has(child.eleve_id))
+      .map(child => ({
+        parent_account_id: finalAccountId,
+        eleve_id: child.eleve_id,
+        organisation_id: currentParentAccount.organisation_id,
+        actif: true,
+      }))
+
+    if (newLinks.length > 0) {
+      console.log('[addSecondaryParentAccount] Création', newLinks.length, 'nouvelles liaisons parent-enfants')
+      const { error: linkError } = await adminClient
+        .from('parent_eleves')
+        .insert(newLinks)
+
+      if (linkError) {
+        console.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
+        // Rollback uniquement si on a créé le compte
+        if (isNewAuthAccount && existingAccount === null) {
+          console.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
+          await adminClient.from('professeur_accounts').delete().eq('id', finalAccountId)
+          await adminClient.auth.admin.deleteUser(finalUserId)
+        }
+        return { success: false, error: `Erreur liaison enfants: ${linkError.message}` }
+      }
+    } else {
+      console.log('[addSecondaryParentAccount] Toutes les liaisons existent déjà, aucune création nécessaire')
     }
 
-    console.log(`✅ [addSecondaryParentAccount] SUCCÈS - Compte secondaire créé. ${currentChildren.length} enfant(s) lié(s)`)
+    const totalLinks = existingEleveIds.size + newLinks.length
+    console.log(`✅ [addSecondaryParentAccount] SUCCÈS - ${totalLinks} enfant(s) lié(s) (${newLinks.length} nouveaux)`)
 
     revalidatePath('/parent/parametres')
 
     return {
       success: true,
       data: {
-        message: `Compte secondaire créé avec succès. ${currentChildren.length} enfant(s) lié(s).`
+        message: existingAuthUser
+          ? `Compte existant lié avec succès. ${totalLinks} enfant(s) accessible(s).`
+          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`
       }
     }
   } catch (error: any) {

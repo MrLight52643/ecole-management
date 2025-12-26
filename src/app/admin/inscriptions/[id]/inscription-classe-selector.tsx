@@ -93,7 +93,7 @@ export function InscriptionClasseSelector({
                 <SelectTrigger>
                   <SelectValue placeholder="Sélectionner une classe" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-[300px] overflow-y-auto">
                   <SelectItem value="none">
                     <span className="text-gray-500">Aucune classe (nouvel élève)</span>
                   </SelectItem>

@@ -206,6 +206,16 @@ export default async function InscriptionDetailPage({
                 </dd>
               </div>
             )}
+            {inscription.telephone_maman && (
+              <div>
+                <dt className="text-sm font-medium text-gray-500">
+                  Téléphone maman
+                </dt>
+                <dd className="mt-1 font-mono text-sm text-gray-900">
+                  {inscription.telephone_maman}
+                </dd>
+              </div>
+            )}
             {inscription.email_tuteur && (
               <div>
                 <dt className="text-sm font-medium text-gray-500">Email</dt>
