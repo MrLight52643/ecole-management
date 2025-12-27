@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/toast-provider";
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
+import { PWAUpdateNotification } from "@/components/pwa-update-notification";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -51,6 +52,7 @@ export default function RootLayout({
           {children}
           <ToastProvider />
           <PWAInstallPrompt />
+          <PWAUpdateNotification />
         </ThemeProvider>
       </body>
     </html>

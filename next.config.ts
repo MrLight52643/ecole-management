@@ -4,6 +4,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
   disable: process.env.NODE_ENV === 'development',
   register: true,
   skipWaiting: true,
+  clientsClaim: true, // ← Force prise de contrôle immédiate
   scope: '/',
   sw: 'sw.js',
   cacheOnFrontEndNav: true,
@@ -11,6 +12,23 @@ const withPWA = require('@ducanh2912/next-pwa').default({
   reloadOnOnline: true,
   fallbacks: {
     document: '/offline',
+  },
+  // Stratégie de cache optimisée pour mises à jour
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        urlPattern: /^https?.*/, // Toutes les requêtes HTTP(S)
+        handler: 'NetworkFirst', // ← Réseau prioritaire
+        options: {
+          cacheName: 'offline-cache',
+          networkTimeoutSeconds: 3,
+          expiration: {
+            maxEntries: 200,
+            maxAgeSeconds: 7 * 24 * 60 * 60, // 7 jours
+          },
+        },
+      },
+    ],
   },
 });
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
