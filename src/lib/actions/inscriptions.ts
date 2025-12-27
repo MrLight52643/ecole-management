@@ -351,6 +351,9 @@ export async function validerInscription(
       telephone_tuteur: inscriptionData.telephone_tuteur,
       telephone_tuteur_2: inscriptionData.telephone_tuteur_2,
       telephone_maman: inscriptionData.telephone_maman,
+      // WhatsApp: au moins un doit être true (contrainte DB) - par défaut père si aucun sélectionné
+      whatsapp_pere: inscriptionData.whatsapp_pere === true || !inscriptionData.whatsapp_maman,
+      whatsapp_maman: inscriptionData.whatsapp_maman === true,
       email_tuteur: inscriptionData.email_tuteur,
       adresse: inscriptionData.adresse,
       code_postal: inscriptionData.code_postal,

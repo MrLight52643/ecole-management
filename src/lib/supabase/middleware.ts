@@ -51,15 +51,8 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Si l'utilisateur existe, vérifier et rafraîchir la session si elle approche de l'expiration
-  if (user) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) {
-      // Rafraîchir la session automatiquement (géré par Supabase)
-      // Le SDK Supabase refresh automatiquement si le token est proche de l'expiration
-      await supabase.auth.refreshSession();
-    }
-  }
+  // Si l'utilisateur existe, le SDK Supabase gère automatiquement le refresh du token
+  // Pas besoin de forcer refreshSession() à chaque requête - ça se fait automatiquement
 
   const pathname = request.nextUrl.pathname;
 

@@ -97,6 +97,29 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
               placeholder="Email (optionnel)"
             />
           </div>
+
+          {/* Préférences WhatsApp */}
+          <div className="pt-3 border-t">
+            <div className="text-sm font-medium text-muted-foreground mb-2">Numéros WhatsApp</div>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div
+                  className={`h-3 w-3 rounded-full ${
+                    eleve.whatsapp_pere ? 'bg-green-500' : 'bg-gray-300'
+                  }`}
+                />
+                <span className="text-sm text-gray-700">Inclure numéro père</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div
+                  className={`h-3 w-3 rounded-full ${
+                    eleve.whatsapp_maman ? 'bg-green-500' : 'bg-gray-300'
+                  }`}
+                />
+                <span className="text-sm text-gray-700">Inclure numéro mère</span>
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

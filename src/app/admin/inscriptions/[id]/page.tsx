@@ -224,6 +224,29 @@ export default async function InscriptionDetailPage({
                 </dd>
               </div>
             )}
+
+            {/* Préférences WhatsApp */}
+            <div className="pt-3 border-t">
+              <dt className="text-sm font-medium text-gray-500 mb-2">Numéros WhatsApp</dt>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`h-3 w-3 rounded-full ${
+                      inscription.whatsapp_pere ? 'bg-green-500' : 'bg-gray-300'
+                    }`}
+                  />
+                  <span className="text-sm text-gray-700">Inclure numéro père</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`h-3 w-3 rounded-full ${
+                      inscription.whatsapp_maman ? 'bg-green-500' : 'bg-gray-300'
+                    }`}
+                  />
+                  <span className="text-sm text-gray-700">Inclure numéro mère</span>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
