@@ -18,6 +18,8 @@ export function InscriptionWizardEnfant() {
       prenom_tuteur: data.prenom_tuteur,
       telephone_tuteur: data.telephone_tuteur,
       telephone_maman: data.telephone_maman,
+      whatsapp_pere: data.whatsapp_pere,
+      whatsapp_maman: data.whatsapp_maman,
       email_tuteur: data.email_tuteur || null,
       adresse: data.adresse,
       code_postal: data.code_postal || null,

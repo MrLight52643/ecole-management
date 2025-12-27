@@ -77,6 +77,10 @@ export const eleveSchema = z.object({
     message: 'Vous devez accepter le règlement intérieur',
   }),
 
+  // Préférences WhatsApp (au moins un doit être coché)
+  whatsapp_pere: z.boolean(),
+  whatsapp_maman: z.boolean(),
+
   // Photo élève
   photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')).optional(),
 
@@ -98,6 +102,9 @@ export const eleveSchema = z.object({
 
   // Statut
   actif: z.boolean(),
+}).refine((data) => data.whatsapp_pere || data.whatsapp_maman, {
+  message: 'Vous devez sélectionner au moins un numéro pour WhatsApp (père ou mère)',
+  path: ['whatsapp_pere'], // Afficher l'erreur sur le premier checkbox
 });
 
 /**
@@ -126,6 +133,8 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   besoin_prise_en_charge: false,
   accepte_prise_en_charge: false,
   accepte_reglement: false,
+  whatsapp_pere: false,
+  whatsapp_maman: false,
   actif: true,
   classe_id: null,
   lieu_naissance: null,

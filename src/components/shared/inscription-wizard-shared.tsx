@@ -267,7 +267,7 @@ export function InscriptionWizardShared({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="telephone_tuteur">Téléphone principal *</Label>
+                <Label htmlFor="telephone_tuteur">Téléphone père *</Label>
                 <Input
                   id="telephone_tuteur"
                   type="tel"
@@ -280,7 +280,7 @@ export function InscriptionWizardShared({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="telephone_maman">Téléphone maman *</Label>
+                <Label htmlFor="telephone_maman">Téléphone mère *</Label>
                 <Input
                   id="telephone_maman"
                   type="tel"
@@ -291,6 +291,41 @@ export function InscriptionWizardShared({
                   <p className="text-sm text-red-600">{errors.telephone_maman.message}</p>
                 )}
               </div>
+            </div>
+
+            {/* Sélection numéros WhatsApp */}
+            <div className="space-y-3 border-t pt-4">
+              <Label className="text-base font-semibold">
+                Numéros à inclure dans le groupe WhatsApp * <span className="text-sm font-normal text-muted-foreground">(au moins 1 requis)</span>
+              </Label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex items-center space-x-2 rounded-lg border p-3">
+                  <input
+                    type="checkbox"
+                    id="whatsapp_pere"
+                    className="h-4 w-4 rounded border-gray-300"
+                    {...register('whatsapp_pere')}
+                  />
+                  <Label htmlFor="whatsapp_pere" className="font-normal cursor-pointer flex-1">
+                    Inclure le numéro du père
+                  </Label>
+                </div>
+
+                <div className="flex items-center space-x-2 rounded-lg border p-3">
+                  <input
+                    type="checkbox"
+                    id="whatsapp_maman"
+                    className="h-4 w-4 rounded border-gray-300"
+                    {...register('whatsapp_maman')}
+                  />
+                  <Label htmlFor="whatsapp_maman" className="font-normal cursor-pointer flex-1">
+                    Inclure le numéro de la mère
+                  </Label>
+                </div>
+              </div>
+              {errors.whatsapp_pere && (
+                <p className="text-sm text-red-600">{errors.whatsapp_pere.message}</p>
+              )}
             </div>
 
             <div className="space-y-2">
