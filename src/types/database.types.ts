@@ -223,6 +223,137 @@ export type Database = {
           },
         ]
       }
+      devoirs: {
+        Row: {
+          classe_id: string | null
+          created_at: string
+          created_by: string
+          deadline: string | null
+          description: string | null
+          eleve_id: string | null
+          id: string
+          note: string | null
+          organisation_id: string
+          titre: string
+          updated_at: string
+        }
+        Insert: {
+          classe_id?: string | null
+          created_at?: string
+          created_by: string
+          deadline?: string | null
+          description?: string | null
+          eleve_id?: string | null
+          id?: string
+          note?: string | null
+          organisation_id: string
+          titre: string
+          updated_at?: string
+        }
+        Update: {
+          classe_id?: string | null
+          created_at?: string
+          created_by?: string
+          deadline?: string | null
+          description?: string | null
+          eleve_id?: string | null
+          id?: string
+          note?: string | null
+          organisation_id?: string
+          titre?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devoirs_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      devoirs_vus: {
+        Row: {
+          devoir_id: string
+          eleve_id: string
+          id: string
+          parent_user_id: string
+          vu_at: string
+        }
+        Insert: {
+          devoir_id: string
+          eleve_id: string
+          id?: string
+          parent_user_id: string
+          vu_at?: string
+        }
+        Update: {
+          devoir_id?: string
+          eleve_id?: string
+          id?: string
+          parent_user_id?: string
+          vu_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devoirs_vus_devoir_id_fkey"
+            columns: ["devoir_id"]
+            isOneToOne: false
+            referencedRelation: "devoirs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_vus_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_vus_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_anciens_eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devoirs_vus_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "v_eleves_a_reinscrire"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       eleves: {
         Row: {
           actif: boolean | null

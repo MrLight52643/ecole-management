@@ -47,6 +47,7 @@ export default function ProfSidebar() {
     { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
     { href: '/prof/recitations', label: 'Récitations', icon: BookOpen },
     { href: '/prof/comportement', label: 'Comportement', icon: Star },
+    { href: '/prof/devoirs', label: 'Devoirs', icon: FileCheck },
     { href: '/prof/presences', label: 'Présences', icon: ClipboardCheck },
     { href: '/prof/parametres', label: 'Paramètres', icon: Settings },
   ];

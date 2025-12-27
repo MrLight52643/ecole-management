@@ -19,6 +19,7 @@ import {
   HandHeart,
   MessageSquare,
   Award,
+  BookOpen,
   Archive,
   Settings,
   LogOut,
@@ -65,6 +66,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
     { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: HandHeart },
     { href: '/admin/justifications', label: 'Justifications', icon: MessageSquare },
     { href: '/admin/comportements', label: 'Comportement', icon: Award },
+    { href: '/admin/devoirs', label: 'Devoirs', icon: BookOpen },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
     { href: '/admin/parametres', label: 'Paramètres', icon: Settings },
   ];

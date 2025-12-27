@@ -8,7 +8,9 @@
     "build": "next build --webpack",
     "build:analyze": "ANALYZE=true next build --webpack",
     "start": "next start -p 3004",
-    "lint": "next lint"
+    "lint": "next lint",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "keywords": [],
   "author": "",
@@ -41,6 +43,7 @@
     "date-fns": "^4.1.0",
     "eslint": "^9.39.1",
     "eslint-config-next": "^16.0.4",
+    "expo": "^54.0.30",
     "jspdf": "^3.0.4",
     "jspdf-autotable": "^5.0.2",
     "lucide-react": "^0.554.0",
@@ -59,7 +62,8 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.9.3",
     "xlsx": "^0.18.5",
-    "zod": "^4.1.13"
+    "zod": "^4.1.13",
+    "react-native": "0.81.5"
   },
   "devDependencies": {
     "@next/bundle-analyzer": "^16.0.10",

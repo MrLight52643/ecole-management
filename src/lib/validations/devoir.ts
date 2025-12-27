@@ -1,0 +1,78 @@
+import { z } from 'zod';
+
+/**
+ * Schéma de validation pour la création/modification d'un devoir
+ */
+export const devoirSchema = z.object({
+  titre: z.string()
+    .min(3, 'Le titre doit contenir au moins 3 caractères')
+    .max(200, 'Le titre ne peut pas dépasser 200 caractères'),
+
+  description: z.string()
+    .max(2000, 'La description ne peut pas dépasser 2000 caractères')
+    .optional()
+    .nullable(),
+
+  note: z.string()
+    .max(1000, 'La note ne peut pas dépasser 1000 caractères')
+    .optional()
+    .nullable(),
+
+  deadline: z.string()
+    .optional()
+    .nullable()
+    .refine((val) => {
+      if (!val) return true;
+      const date = new Date(val);
+      return !isNaN(date.getTime());
+    }, 'Format de date invalide'),
+
+  // Assignation (soit élève, soit classe - mutuellement exclusif)
+  assignation_type: z.enum(['eleve', 'classe'], {
+    required_error: 'Vous devez choisir un type d\'assignation',
+  }),
+
+  eleve_id: z.string().uuid().optional().nullable(),
+  classe_id: z.string().uuid().optional().nullable(),
+}).refine(
+  (data) => {
+    // Si assignation_type = 'eleve', eleve_id doit être fourni
+    if (data.assignation_type === 'eleve') {
+      return !!data.eleve_id;
+    }
+    // Si assignation_type = 'classe', classe_id doit être fourni
+    if (data.assignation_type === 'classe') {
+      return !!data.classe_id;
+    }
+    return true;
+  },
+  {
+    message: 'Vous devez sélectionner un élève ou une classe selon le type d\'assignation',
+    path: ['assignation_type'],
+  }
+);
+
+export type DevoirFormData = z.infer<typeof devoirSchema>;
+
+/**
+ * Schéma pour marquer un devoir comme vu
+ */
+export const marquerDevoirVuSchema = z.object({
+  devoir_id: z.string().uuid(),
+  eleve_id: z.string().uuid(),
+});
+
+export type MarquerDevoirVuData = z.infer<typeof marquerDevoirVuSchema>;
+
+/**
+ * Valeurs par défaut pour le formulaire de devoir
+ */
+export const devoirDefaultValues: Partial<DevoirFormData> = {
+  titre: '',
+  description: null,
+  note: null,
+  deadline: null,
+  assignation_type: 'classe',
+  eleve_id: null,
+  classe_id: null,
+};

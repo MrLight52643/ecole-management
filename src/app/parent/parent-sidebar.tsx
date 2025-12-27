@@ -10,6 +10,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import {
   LayoutDashboard,
   Users,
+  BookOpen,
   FileText,
   Settings,
   LogOut,
@@ -41,6 +42,7 @@ export default function ParentSidebar() {
   const navItems: NavItem[] = [
     { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
+    { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
     { href: '/parent/justifications', label: 'Justifications', icon: FileText },
     { href: '/parent/parametres', label: 'Paramètres', icon: Settings },
   ];
