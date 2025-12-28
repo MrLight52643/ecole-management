@@ -28,9 +28,7 @@ export const devoirSchema = z.object({
     }, 'Format de date invalide'),
 
   // Assignation (soit élève, soit classe - mutuellement exclusif)
-  assignation_type: z.enum(['eleve', 'classe'], {
-    required_error: 'Vous devez choisir un type d\'assignation',
-  }),
+  assignation_type: z.enum(['eleve', 'classe']),
 
   eleve_id: z.string().uuid().optional().nullable(),
   classe_id: z.string().uuid().optional().nullable(),

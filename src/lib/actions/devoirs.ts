@@ -313,19 +313,24 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       return { success: false, error: 'Non authentifié' };
     }
 
+    // Récupérer le compte parent
+    const { data: parentAccount, error: parentAccountError } = await supabase
+      .from('professeur_accounts')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('role', 'parent')
+      .single();
+
+    if (parentAccountError || !parentAccount) {
+      return { success: false, error: 'Compte parent introuvable' };
+    }
+
     // Vérifier que le parent est bien lié à cet élève
     const { data: parentEleve, error: checkError } = await supabase
       .from('parent_eleves')
       .select('id')
       .eq('eleve_id', validated.eleve_id)
-      .eq('parent_account_id', (
-        await supabase
-          .from('professeur_accounts')
-          .select('id')
-          .eq('user_id', user.id)
-          .eq('role', 'parent')
-          .single()
-      ).data?.id)
+      .eq('parent_account_id', parentAccount.id)
       .single();
 
     if (checkError || !parentEleve) {
@@ -397,7 +402,7 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
     }
 
     // Si devoir de classe, récupérer tous les élèves
-    let eleves = [];
+    let eleves: any[] = [];
     if (devoir.classe_id) {
       const { data: elevesData, error: elevesError } = await supabase
         .from('eleves')
