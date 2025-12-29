@@ -1579,8 +1579,10 @@ export type Database = {
           organisation_id: string | null
           professeur_id: string
           remarque: string | null
-          sourate_nom: string
-          sourate_numero: number
+          sourate_debut_nom: string
+          sourate_debut_numero: number
+          sourate_fin_nom: string
+          sourate_fin_numero: number
           updated_at: string | null
           verset_debut: number
           verset_fin: number
@@ -1596,8 +1598,10 @@ export type Database = {
           organisation_id?: string | null
           professeur_id: string
           remarque?: string | null
-          sourate_nom: string
-          sourate_numero: number
+          sourate_debut_nom: string
+          sourate_debut_numero: number
+          sourate_fin_nom: string
+          sourate_fin_numero: number
           updated_at?: string | null
           verset_debut: number
           verset_fin: number
@@ -1613,8 +1617,10 @@ export type Database = {
           organisation_id?: string | null
           professeur_id?: string
           remarque?: string | null
-          sourate_nom?: string
-          sourate_numero?: number
+          sourate_debut_nom?: string
+          sourate_debut_numero?: number
+          sourate_fin_nom?: string
+          sourate_fin_numero?: number
           updated_at?: string | null
           verset_debut?: number
           verset_fin?: number
@@ -1892,8 +1898,10 @@ export type Database = {
         Args: { p_eleve_id: string }
         Returns: {
           dernier_verset_fin: number
-          sourate_nom: string
-          sourate_numero: number
+          sourate_debut_nom: string
+          sourate_debut_numero: number
+          sourate_fin_nom: string
+          sourate_fin_numero: number
         }[]
       }
       get_organisation_id_from_type_cours: {

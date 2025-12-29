@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import type { Tables } from '@/types/database.types';
 
 type Eleve = Tables<'eleves'>;
@@ -62,6 +63,17 @@ export function DevoirForm({
   });
 
   const assignationType = watch('assignation_type');
+
+  // Préparer les options pour les Combobox
+  const elevesOptions: ComboboxOption[] = eleves.map((eleve) => ({
+    value: eleve.id,
+    label: `${eleve.prenom} ${eleve.nom}`,
+  }));
+
+  const classesOptions: ComboboxOption[] = classes.map((classe) => ({
+    value: classe.id,
+    label: classe.nom,
+  }));
 
   // Réinitialiser l'assignation quand le type change
   useEffect(() => {
@@ -190,21 +202,14 @@ export function DevoirForm({
       {assignationType === 'classe' && (
         <div>
           <Label htmlFor="classe_id">Classe *</Label>
-          <Select
+          <Combobox
+            options={classesOptions}
             value={watch('classe_id') || ''}
             onValueChange={(value) => setValue('classe_id', value)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Sélectionner une classe" />
-            </SelectTrigger>
-            <SelectContent>
-              {classes.map((classe) => (
-                <SelectItem key={classe.id} value={classe.id}>
-                  {classe.nom}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            placeholder="Sélectionner une classe"
+            searchPlaceholder="Rechercher une classe..."
+            emptyText="Aucune classe trouvée."
+          />
           {errors.classe_id && (
             <p className="text-sm text-red-600 mt-1">{errors.classe_id.message}</p>
           )}
@@ -215,21 +220,14 @@ export function DevoirForm({
       {assignationType === 'eleve' && (
         <div>
           <Label htmlFor="eleve_id">Élève *</Label>
-          <Select
+          <Combobox
+            options={elevesOptions}
             value={watch('eleve_id') || ''}
             onValueChange={(value) => setValue('eleve_id', value)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Sélectionner un élève" />
-            </SelectTrigger>
-            <SelectContent>
-              {eleves.map((eleve) => (
-                <SelectItem key={eleve.id} value={eleve.id}>
-                  {eleve.prenom} {eleve.nom}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            placeholder="Sélectionner un élève"
+            searchPlaceholder="Rechercher un élève (nom ou prénom)..."
+            emptyText="Aucun élève trouvé."
+          />
           {errors.eleve_id && (
             <p className="text-sm text-red-600 mt-1">{errors.eleve_id.message}</p>
           )}

@@ -43,7 +43,8 @@ export default function NoterRecitationButton() {
   // Form state
   const [classeId, setClasseId] = useState<string>('');
   const [eleveId, setEleveId] = useState<string>('');
-  const [sourateNumero, setSourateNumero] = useState<string>('');
+  const [sourateDebutNumero, setSourateDebutNumero] = useState<string>('');
+  const [sourateFinNumero, setSourateFinNumero] = useState<string>('');
   const [versetDebut, setVersetDebut] = useState<string>('');
   const [versetFin, setVersetFin] = useState<string>('');
   const [note, setNote] = useState<NoteRecitation>('bien');
@@ -113,20 +114,22 @@ export default function NoterRecitationButton() {
     setLoadingSuggestion(false);
 
     if (result.success && result.data) {
-      const { sourate_numero, sourate_nom, dernier_verset_fin } = result.data;
-      const sourate = SOURATES.find(s => s.numero === sourate_numero);
+      const { sourate_fin_numero, sourate_fin_nom, dernier_verset_fin } = result.data;
+      const sourate = SOURATES.find(s => s.numero === sourate_fin_numero);
 
       if (sourate && dernier_verset_fin < sourate.nombre_versets) {
         // Continuer la même sourate
-        setSuggestion(`Suite : ${sourate_nom}, verset ${dernier_verset_fin + 1}`);
-        setSourateNumero(sourate_numero.toString());
+        setSuggestion(`Suite : ${sourate_fin_nom}, verset ${dernier_verset_fin + 1}`);
+        setSourateDebutNumero(sourate_fin_numero.toString());
+        setSourateFinNumero(sourate_fin_numero.toString());
         setVersetDebut((dernier_verset_fin + 1).toString());
-      } else if (sourate && sourate_numero < 114) {
+      } else if (sourate && sourate_fin_numero < 114) {
         // Sourate terminée, passer à la suivante
-        const sourateSuivante = SOURATES.find(s => s.numero === sourate_numero + 1);
+        const sourateSuivante = SOURATES.find(s => s.numero === sourate_fin_numero + 1);
         if (sourateSuivante) {
           setSuggestion(`Nouvelle sourate : ${sourateSuivante.nom_francais}, verset 1`);
-          setSourateNumero(sourateSuivante.numero.toString());
+          setSourateDebutNumero(sourateSuivante.numero.toString());
+          setSourateFinNumero(sourateSuivante.numero.toString());
           setVersetDebut('1');
         }
       }
@@ -138,28 +141,55 @@ export default function NoterRecitationButton() {
     e.preventDefault();
     setError(null);
 
-    if (!classeId || !eleveId || !sourateNumero || !versetDebut || !versetFin) {
+    if (!classeId || !eleveId || !sourateDebutNumero || !sourateFinNumero || !versetDebut || !versetFin) {
       setError('Tous les champs sont obligatoires');
       return;
     }
 
     const vDebut = parseInt(versetDebut);
     const vFin = parseInt(versetFin);
-    const sNum = parseInt(sourateNumero);
+    const sDebutNum = parseInt(sourateDebutNumero);
+    const sFinNum = parseInt(sourateFinNumero);
 
-    if (vDebut < 1 || vFin < vDebut) {
+    if (vDebut < 1 || vFin < 1) {
       setError('Versets invalides');
       return;
     }
 
-    const sourate = SOURATES.find(s => s.numero === sNum);
-    if (!sourate) {
+    if (sFinNum < sDebutNum) {
+      setError('La sourate de fin doit être >= à la sourate de début');
+      return;
+    }
+
+    const sourateDebut = SOURATES.find(s => s.numero === sDebutNum);
+    const sourateFin = SOURATES.find(s => s.numero === sFinNum);
+
+    if (!sourateDebut || !sourateFin) {
       setError('Sourate invalide');
       return;
     }
 
-    if (vFin > sourate.nombre_versets) {
-      setError(`Cette sourate ne contient que ${sourate.nombre_versets} versets`);
+    // Si même sourate, vérifier versets
+    if (sDebutNum === sFinNum) {
+      if (vFin < vDebut) {
+        setError('Verset de fin doit être >= verset de début pour une même sourate');
+        return;
+      }
+      if (vFin > sourateDebut.nombre_versets) {
+        setError(`Cette sourate ne contient que ${sourateDebut.nombre_versets} versets`);
+        return;
+      }
+    }
+
+    // Vérifier verset_debut pour sourate début
+    if (vDebut > sourateDebut.nombre_versets) {
+      setError(`${sourateDebut.nom_francais} ne contient que ${sourateDebut.nombre_versets} versets`);
+      return;
+    }
+
+    // Vérifier verset_fin pour sourate fin
+    if (vFin > sourateFin.nombre_versets) {
+      setError(`${sourateFin.nom_francais} ne contient que ${sourateFin.nombre_versets} versets`);
       return;
     }
 
@@ -167,8 +197,10 @@ export default function NoterRecitationButton() {
       const result = await creerRecitation({
         eleveId,
         classeId,
-        sourateNumero: sNum,
-        sourateNom: sourate.nom_francais,
+        sourateDebutNumero: sDebutNum,
+        sourateDebutNom: sourateDebut.nom_francais,
+        sourateFinNumero: sFinNum,
+        sourateFinNom: sourateFin.nom_francais,
         versetDebut: vDebut,
         versetFin: vFin,
         note,
@@ -190,7 +222,8 @@ export default function NoterRecitationButton() {
   const resetForm = () => {
     setClasseId('');
     setEleveId('');
-    setSourateNumero('');
+    setSourateDebutNumero('');
+    setSourateFinNumero('');
     setVersetDebut('');
     setVersetFin('');
     setNote('bien');
@@ -289,13 +322,23 @@ export default function NoterRecitationButton() {
             </div>
           )}
 
-          {/* Sélection Sourate */}
+          {/* Sélection Sourate Début */}
           {eleveId && (
             <div>
-              <Label htmlFor="sourate">Sourate *</Label>
-              <Select value={sourateNumero} onValueChange={setSourateNumero} disabled={isPending}>
-                <SelectTrigger id="sourate">
-                  <SelectValue placeholder="Sélectionnez une sourate" />
+              <Label htmlFor="sourate-debut">Sourate de début *</Label>
+              <Select
+                value={sourateDebutNumero}
+                onValueChange={(value) => {
+                  setSourateDebutNumero(value);
+                  // Par défaut, sourate fin = sourate début
+                  if (!sourateFinNumero) {
+                    setSourateFinNumero(value);
+                  }
+                }}
+                disabled={isPending}
+              >
+                <SelectTrigger id="sourate-debut">
+                  <SelectValue placeholder="Sélectionnez la sourate de début" />
                 </SelectTrigger>
                 <SelectContent className="max-h-[300px]">
                   {SOURATES.map((sourate) => (
@@ -308,8 +351,30 @@ export default function NoterRecitationButton() {
             </div>
           )}
 
+          {/* Sélection Sourate Fin */}
+          {sourateDebutNumero && (
+            <div>
+              <Label htmlFor="sourate-fin">Sourate de fin *</Label>
+              <Select value={sourateFinNumero} onValueChange={setSourateFinNumero} disabled={isPending}>
+                <SelectTrigger id="sourate-fin">
+                  <SelectValue placeholder="Sélectionnez la sourate de fin" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  {SOURATES.filter((s) => s.numero >= parseInt(sourateDebutNumero)).map((sourate) => (
+                    <SelectItem key={sourate.numero} value={sourate.numero.toString()}>
+                      {sourate.numero}. {sourate.nom_arabe} - {sourate.nom_francais}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500 mt-1">
+                Par défaut égale à la sourate de début (récitation d&apos;une seule sourate)
+              </p>
+            </div>
+          )}
+
           {/* Versets */}
-          {sourateNumero && (
+          {sourateDebutNumero && sourateFinNumero && (
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="verset-debut">Verset début *</Label>
@@ -317,29 +382,36 @@ export default function NoterRecitationButton() {
                   id="verset-debut"
                   type="number"
                   min="1"
-                  max={getNombreVersets(parseInt(sourateNumero))}
+                  max={getNombreVersets(parseInt(sourateDebutNumero))}
                   value={versetDebut}
                   onChange={(e) => setVersetDebut(e.target.value)}
                   disabled={isPending}
                   required
+                  placeholder="1"
                 />
+                <p className="text-xs text-gray-500 mt-1">
+                  Dans {SOURATES.find(s => s.numero === parseInt(sourateDebutNumero))?.nom_francais} (
+                  {getNombreVersets(parseInt(sourateDebutNumero))} versets)
+                </p>
               </div>
               <div>
                 <Label htmlFor="verset-fin">Verset fin *</Label>
                 <Input
                   id="verset-fin"
                   type="number"
-                  min={versetDebut || '1'}
-                  max={getNombreVersets(parseInt(sourateNumero))}
+                  min="1"
+                  max={getNombreVersets(parseInt(sourateFinNumero))}
                   value={versetFin}
                   onChange={(e) => setVersetFin(e.target.value)}
                   disabled={isPending}
                   required
+                  placeholder={getNombreVersets(parseInt(sourateFinNumero)).toString()}
                 />
+                <p className="text-xs text-gray-500 mt-1">
+                  Dans {SOURATES.find(s => s.numero === parseInt(sourateFinNumero))?.nom_francais} (
+                  {getNombreVersets(parseInt(sourateFinNumero))} versets)
+                </p>
               </div>
-              <p className="col-span-2 text-xs text-gray-500">
-                Cette sourate contient {getNombreVersets(parseInt(sourateNumero))} versets
-              </p>
             </div>
           )}
 
@@ -397,7 +469,7 @@ export default function NoterRecitationButton() {
             </Button>
             <Button
               type="submit"
-              disabled={isPending || !classeId || !eleveId || !sourateNumero || !versetDebut || !versetFin}
+              disabled={isPending || !classeId || !eleveId || !sourateDebutNumero || !sourateFinNumero || !versetDebut || !versetFin}
             >
               {isPending ? 'Enregistrement...' : 'Enregistrer la récitation'}
             </Button>

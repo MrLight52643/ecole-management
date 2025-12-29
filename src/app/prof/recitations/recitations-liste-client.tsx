@@ -154,15 +154,33 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <BookOpen className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm">
-                        {recitation.sourate_numero}. {recitation.sourate_nom}
-                      </span>
+                      <div className="text-sm">
+                        {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
+                          // Une seule sourate
+                          <span>
+                            {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom}
+                          </span>
+                        ) : (
+                          // Plusieurs sourates
+                          <span>
+                            {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom} → {recitation.sourate_fin_numero}. {recitation.sourate_fin_nom}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="font-mono">
-                      {recitation.verset_debut}-{recitation.verset_fin}
-                    </Badge>
+                    {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
+                      // Une seule sourate : afficher versets début-fin
+                      <Badge variant="outline" className="font-mono">
+                        v.{recitation.verset_debut}-{recitation.verset_fin}
+                      </Badge>
+                    ) : (
+                      // Plusieurs sourates : afficher plage complète
+                      <Badge variant="outline" className="font-mono text-xs">
+                        v.{recitation.verset_debut} → v.{recitation.verset_fin}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge className={noteConfig.color}>

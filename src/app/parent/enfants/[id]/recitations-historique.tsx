@@ -121,16 +121,34 @@ export default function RecitationsHistorique({ eleveId }: Props) {
                       <div className="flex items-start gap-3">
                         <BookOpen className="h-5 w-5 text-blue-600 mt-1 flex-shrink-0" />
                         <div className="flex-1">
-                          <p className="font-semibold text-gray-900">
-                            {recitation.sourate_nom}
-                          </p>
-                          <p className="text-sm text-gray-600 mt-1">
-                            Versets {recitation.verset_debut} à {recitation.verset_fin}
-                            <span className="text-gray-400 ml-2">
-                              ({recitation.verset_fin - recitation.verset_debut + 1} verset
-                              {recitation.verset_fin - recitation.verset_debut > 0 ? 's' : ''})
-                            </span>
-                          </p>
+                          {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
+                            // Une seule sourate
+                            <>
+                              <p className="font-semibold text-gray-900">
+                                {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom}
+                              </p>
+                              <p className="text-sm text-gray-600 mt-1">
+                                Versets {recitation.verset_debut} à {recitation.verset_fin}
+                                <span className="text-gray-400 ml-2">
+                                  ({recitation.verset_fin - recitation.verset_debut + 1} verset
+                                  {recitation.verset_fin - recitation.verset_debut > 0 ? 's' : ''})
+                                </span>
+                              </p>
+                            </>
+                          ) : (
+                            // Plusieurs sourates
+                            <>
+                              <p className="font-semibold text-gray-900">
+                                {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom} → {recitation.sourate_fin_numero}. {recitation.sourate_fin_nom}
+                              </p>
+                              <p className="text-sm text-gray-600 mt-1">
+                                De la sourate {recitation.sourate_debut_numero} (v.{recitation.verset_debut}) à la sourate {recitation.sourate_fin_numero} (v.{recitation.verset_fin})
+                              </p>
+                              <Badge variant="outline" className="mt-2 text-xs">
+                                Récitation multi-sourates
+                              </Badge>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

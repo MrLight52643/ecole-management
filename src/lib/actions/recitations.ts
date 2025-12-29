@@ -19,8 +19,10 @@ export type Recitation = {
   eleve_id: string;
   professeur_id: string;
   classe_id: string;
-  sourate_numero: number;
-  sourate_nom: string;
+  sourate_debut_numero: number;
+  sourate_debut_nom: string;
+  sourate_fin_numero: number;
+  sourate_fin_nom: string;
   verset_debut: number;
   verset_fin: number;
   note: NoteRecitation;
@@ -37,8 +39,10 @@ export type RecitationAvecDetails = Recitation & {
 };
 
 export type DerniereProgression = {
-  sourate_numero: number;
-  sourate_nom: string;
+  sourate_debut_numero: number;
+  sourate_debut_nom: string;
+  sourate_fin_numero: number;
+  sourate_fin_nom: string;
   dernier_verset_fin: number;
 };
 
@@ -52,8 +56,10 @@ export type DerniereProgression = {
 export async function creerRecitation(data: {
   eleveId: string;
   classeId: string;
-  sourateNumero: number;
-  sourateNom: string;
+  sourateDebutNumero: number;
+  sourateDebutNom: string;
+  sourateFinNumero: number;
+  sourateFinNom: string;
   versetDebut: number;
   versetFin: number;
   note: NoteRecitation;
@@ -106,12 +112,29 @@ export async function creerRecitation(data: {
     }
 
     // Validations
-    if (data.sourateNumero < 1 || data.sourateNumero > 114) {
-      return { success: false, error: 'Numéro de sourate invalide (1-114)' };
+    if (data.sourateDebutNumero < 1 || data.sourateDebutNumero > 114) {
+      return { success: false, error: 'Numéro de sourate de début invalide (1-114)' };
     }
 
-    if (data.versetDebut < 1 || data.versetFin < data.versetDebut) {
-      return { success: false, error: 'Versets invalides' };
+    if (data.sourateFinNumero < 1 || data.sourateFinNumero > 114) {
+      return { success: false, error: 'Numéro de sourate de fin invalide (1-114)' };
+    }
+
+    if (data.sourateFinNumero < data.sourateDebutNumero) {
+      return { success: false, error: 'La sourate de fin doit être >= à la sourate de début' };
+    }
+
+    if (data.versetDebut < 1) {
+      return { success: false, error: 'Verset de début invalide' };
+    }
+
+    if (data.versetFin < 1) {
+      return { success: false, error: 'Verset de fin invalide' };
+    }
+
+    // Si même sourate, vérifier que verset_fin >= verset_debut
+    if (data.sourateDebutNumero === data.sourateFinNumero && data.versetFin < data.versetDebut) {
+      return { success: false, error: 'Verset de fin doit être >= verset de début pour une même sourate' };
     }
 
     // Récupérer l'organisation
@@ -122,8 +145,10 @@ export async function creerRecitation(data: {
       eleve_id: data.eleveId,
       professeur_id: professeurId || account.professeur_id!,
       classe_id: data.classeId,
-      sourate_numero: data.sourateNumero,
-      sourate_nom: data.sourateNom,
+      sourate_debut_numero: data.sourateDebutNumero,
+      sourate_debut_nom: data.sourateDebutNom,
+      sourate_fin_numero: data.sourateFinNumero,
+      sourate_fin_nom: data.sourateFinNom,
       verset_debut: data.versetDebut,
       verset_fin: data.versetFin,
       note: data.note,

@@ -88,8 +88,7 @@ export function confirmationInscriptionTemplate(params: {
     <p><strong>Prochaines étapes :</strong></p>
     <ul>
       <li>Votre demande sera examinée par notre équipe</li>
-      <li>Nous vous contacterons sous 48 heures</li>
-      <li>Un rendez-vous pourra vous être proposé</li>
+      <li>Un rendez-vous vous sera proposé via WhatsApp</li>
     </ul>
 
     <p>Si vous avez des questions, n'hésitez pas à nous contacter.</p>

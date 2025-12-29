@@ -42,17 +42,29 @@ export default function AdminDevoirsPage() {
     // Récupérer élèves et classes pour le formulaire
     const supabase = createClient();
 
-    const { data: elevesData } = await supabase
+    const { data: elevesData, error: elevesError } = await supabase
       .from('eleves')
       .select('id, nom, prenom, classe_id')
       .eq('actif', true)
       .order('nom');
 
-    const { data: classesData } = await supabase
+    if (elevesError) {
+      console.error('Erreur récupération élèves:', elevesError);
+    } else {
+      console.log('Élèves récupérés:', elevesData?.length || 0);
+    }
+
+    const { data: classesData, error: classesError } = await supabase
       .from('classes')
       .select('id, nom')
       .eq('actif', true)
       .order('nom');
+
+    if (classesError) {
+      console.error('Erreur récupération classes:', classesError);
+    } else {
+      console.log('Classes récupérées:', classesData?.length || 0);
+    }
 
     setEleves(elevesData || []);
     setClasses(classesData || []);

@@ -81,6 +81,12 @@ export function InscriptionWizardShared({
   }, [formuleValue]);
 
   const onSubmit = (data: EleveFormData) => {
+    // Vérifier que l'assurance est bien uploadée (obligatoire)
+    if (!assuranceUrl || assuranceUrl.trim() === '') {
+      alert('L\'attestation d\'assurance est obligatoire pour finaliser l\'inscription');
+      return;
+    }
+
     startTransition(async () => {
       const result = await handleFormSubmit(data, photoUrl, assuranceUrl);
 
