@@ -43,7 +43,7 @@ export function InscriptionFormWizard({ onSuccess }: Props) {
       // Photo
       photo_url: photoUrl || null,
       // Assurance
-      assurance_url: assuranceUrl || null,
+      assurance_url: assuranceUrl, // Obligatoire, validé avant
     });
 
     if (result.success) {

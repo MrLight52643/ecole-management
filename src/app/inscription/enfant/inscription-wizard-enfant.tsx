@@ -38,7 +38,7 @@ export function InscriptionWizardEnfant() {
       // Photo
       photo_url: photoUrl || null ,
       // Assurance
-      assurance_url: assuranceUrl || null,
+      assurance_url: assuranceUrl, // Obligatoire, validé avant
     });
 
     return result;

@@ -53,7 +53,7 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
       // Récupérer les récitations
       const { data: recitationsData } = await supabase
         .from('recitations_coran')
-        .select('sourate_nom, sourate_numero, verset_debut, verset_fin, note, date_recitation')
+        .select('sourate_debut_nom, sourate_debut_numero, verset_debut, verset_fin, note, date_recitation')
         .eq('eleve_id', eleveId)
         .order('date_recitation', { ascending: false })
         .limit(20);
@@ -66,7 +66,15 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         punitions: punitionsData || [],
       };
 
-      const recitations = recitationsData || [];
+      // Mapper les données pour correspondre au type RecitationsData
+      const recitations = (recitationsData || []).map(r => ({
+        sourate_nom: r.sourate_debut_nom,
+        sourate_numero: r.sourate_debut_numero,
+        verset_debut: r.verset_debut,
+        verset_fin: r.verset_fin,
+        note: r.note,
+        date_recitation: r.date_recitation,
+      }));
 
       // Générer le PDF
       await genererBilanElevePDF(eleve, presenceStats, comportement, recitations);

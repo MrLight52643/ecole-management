@@ -367,7 +367,7 @@ export async function validerInscription(
       formule_inscription: inscriptionData.formule_inscription,
       classe_id: inscriptionData.classe_id || null, // Utilise la classe si assignée lors de l'inscription
       photo_url: inscriptionData.photo_url || null, // Copie la photo uploadée lors de l'inscription
-      assurance_url: inscriptionData.assurance_url || null, // Copie l'assurance uploadée lors de l'inscription
+      assurance_url: inscriptionData.assurance_url, // Obligatoire, validé avant
       organisation_id: orgId || undefined,
       actif: true,
       date_inscription: new Date().toISOString().split('T')[0],

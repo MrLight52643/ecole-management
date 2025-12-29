@@ -16,7 +16,7 @@ export function EleveFormWizard({ onSuccess }: Props) {
     const eleveData = {
       ...data,
       photo_url: photoUrl || null,
-      assurance_url: assuranceUrl || null,
+      assurance_url: assuranceUrl, // Obligatoire, validé avant
     };
 
     const result = await createEleve(eleveData);
