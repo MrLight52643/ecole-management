@@ -37,8 +37,8 @@ export const eleveSchema = z.object({
     .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
 
   telephone_maman: z.string()
-    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)')
-    .min(1, 'Le numéro de téléphone de la maman est obligatoire'),
+    .min(1, 'Le numéro de téléphone de la maman est obligatoire')
+    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
 
   telephone_tuteur_2: z.string().regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide').nullable().or(z.literal('')),
 
