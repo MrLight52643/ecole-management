@@ -11,8 +11,15 @@ export default async function ProgressionWrapper({ eleveId }: Props) {
   const isArabe = orgType === 'arabe';
 
   if (isArabe) {
-    return <EvaluationsHistorique eleveId={eleveId} />;
+    // Filière Arabe : Afficher les DEUX systèmes
+    return (
+      <>
+        <EvaluationsHistorique eleveId={eleveId} />
+        <RecitationsHistorique eleveId={eleveId} />
+      </>
+    );
   }
 
+  // Filière Qoran : Récitations seulement
   return <RecitationsHistorique eleveId={eleveId} />;
 }

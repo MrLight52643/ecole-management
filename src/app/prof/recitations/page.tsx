@@ -11,14 +11,15 @@ import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
 
 export default async function RecitationsPage() {
-  // Détection du type d'organisation
-  const orgType = await getCurrentUserOrganisationType();
-  const isArabe = orgType === 'arabe';
+  try {
+    // Détection du type d'organisation
+    const orgType = await getCurrentUserOrganisationType();
+    const isArabe = orgType === 'arabe';
 
-  // Récupérer les classes et le professeur ID pour le bouton de notation
-  const professeurId = await getCurrentProfesseurId();
-  const classesResult = await getClassesProfesseurAvecEleves();
-  const classes = classesResult.success ? classesResult.data || [] : [];
+    // Récupérer les classes et le professeur ID pour le bouton de notation
+    const professeurId = await getCurrentProfesseurId();
+    const classesResult = await getClassesProfesseurAvecEleves();
+    const classes = classesResult.success ? classesResult.data || [] : [];
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -27,21 +28,21 @@ export default async function RecitationsPage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             {isArabe ? <FileText className="h-8 w-8" /> : <BookOpen className="h-8 w-8" />}
-            {isArabe ? 'Évaluations Arabe' : 'Récitations du Coran'}
+            {isArabe ? 'Évaluations & Récitations' : 'Récitations du Coran'}
           </h1>
           <p className="text-gray-600 mt-2">
             {isArabe
-              ? 'Notez les évaluations de vos élèves et suivez leur progression'
+              ? 'Notez les évaluations et récitations de vos élèves'
               : 'Notez les récitations de vos élèves et suivez leur progression'}
           </p>
         </div>
-        {isArabe ? (
-          professeurId ? (
+        <div className="flex gap-2">
+          {isArabe && professeurId && (
             <NoterEvaluationButton classes={classes} professeurId={professeurId} />
-          ) : null
-        ) : (
+          )}
+          {/* Récitations disponibles pour TOUS (Arabe + Qoran) */}
           <NoterRecitationButton />
-        )}
+        </div>
       </div>
 
       {/* Statistiques rapides - Uniquement pour Coran */}
@@ -89,22 +90,50 @@ export default async function RecitationsPage() {
         </Suspense>
       )}
 
-      {/* Liste des récitations ou évaluations */}
+      {/* Liste des évaluations (uniquement pour Arabe) */}
+      {isArabe && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Évaluations récentes</CardTitle>
+            <CardDescription>
+              Historique des évaluations manuelles de vos classes
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<div>Chargement...</div>}>
+              <EvaluationsListe />
+            </Suspense>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Liste des récitations (pour TOUS : Arabe + Qoran) */}
       <Card>
         <CardHeader>
-          <CardTitle>{isArabe ? 'Évaluations récentes' : 'Récitations récentes'}</CardTitle>
+          <CardTitle>Récitations récentes</CardTitle>
           <CardDescription>
-            {isArabe
-              ? 'Historique des évaluations de vos classes'
-              : 'Historique des récitations de vos classes'}
+            Historique des récitations du Coran de vos classes
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Suspense fallback={<div>Chargement...</div>}>
-            {isArabe ? <EvaluationsListe /> : <RecitationsListe />}
+            <RecitationsListe />
           </Suspense>
         </CardContent>
       </Card>
     </div>
   );
+  } catch (error) {
+    console.error('❌ [RecitationsPage] Erreur:', error);
+    return (
+      <div className="container mx-auto p-6">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <h2 className="text-red-900 font-semibold text-lg mb-2">Erreur de chargement</h2>
+          <p className="text-red-700">
+            {error instanceof Error ? error.message : 'Une erreur est survenue'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 }

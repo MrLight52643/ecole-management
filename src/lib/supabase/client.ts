@@ -13,8 +13,12 @@ export function createClient() {
         autoRefreshToken: true,
         // Détecter automatiquement la session dans l'URL (ex: magic links)
         detectSessionInUrl: true,
-        // Utiliser le cookie storage pour partager entre onglets
+        // Flow PKCE pour une meilleure sécurité et gestion multi-onglets
+        flowType: 'pkce',
+        // Utiliser le localStorage pour partager entre onglets
         storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+        // Gérer les changements de session entre onglets
+        storageKey: 'sb-auth-token',
       },
     }
   );

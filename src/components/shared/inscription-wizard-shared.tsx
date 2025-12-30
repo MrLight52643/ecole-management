@@ -16,6 +16,7 @@ import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
 import { getClassesByFormule } from '@/lib/actions/eleves';
+import { toast } from 'sonner';
 
 const STEPS = [
   { id: 1, title: 'Identité de l\'élève', description: 'Informations personnelles' },
@@ -86,7 +87,7 @@ export function InscriptionWizardShared({
 
     // Vérifier que l'assurance est bien uploadée (obligatoire)
     if (!assuranceUrl || assuranceUrl.trim() === '') {
-      alert('L\'attestation d\'assurance est obligatoire pour finaliser l\'inscription');
+      toast.error('L\'attestation d\'assurance est obligatoire pour finaliser l\'inscription');
       return;
     }
 
@@ -97,9 +98,47 @@ export function InscriptionWizardShared({
         setIsSuccess(true);
         onSuccess?.();
       } else {
-        alert(result.error || 'Erreur lors de l\'inscription');
+        toast.error(result.error || 'Erreur lors de l\'inscription');
       }
     });
+  };
+
+  const onError = (errors: any) => {
+    // Construire la liste des champs manquants
+    const champsManquants: string[] = [];
+    const labelMap: Record<string, string> = {
+      nom: 'Nom de l\'élève',
+      prenom: 'Prénom de l\'élève',
+      date_naissance: 'Date de naissance',
+      sexe: 'Sexe',
+      nom_tuteur: 'Nom du tuteur',
+      prenom_tuteur: 'Prénom du tuteur',
+      telephone_tuteur: 'Téléphone père',
+      telephone_maman: 'Téléphone mère',
+      email_tuteur: 'Email du tuteur',
+      adresse: 'Adresse',
+      code_postal: 'Code postal',
+      ville: 'Ville',
+      formule: 'Formule d\'inscription',
+      classe_id: 'Classe',
+      reglement_accepte: 'Règlement intérieur',
+      assurance_url: 'Attestation d\'assurance',
+    };
+
+    Object.keys(errors).forEach((key) => {
+      const label = labelMap[key] || key;
+      champsManquants.push(label);
+    });
+
+    if (champsManquants.length > 0) {
+      const message = champsManquants.length === 1
+        ? `Champ manquant : ${champsManquants[0]}`
+        : `Champs manquants :\n• ${champsManquants.join('\n• ')}`;
+
+      toast.error(message, {
+        duration: 5000,
+      });
+    }
   };
 
   const nextStep = () => {
@@ -136,7 +175,7 @@ export function InscriptionWizardShared({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit, onError)}>
       {/* Progress Steps */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
