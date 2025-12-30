@@ -81,6 +81,9 @@ export function InscriptionWizardShared({
   }, [formuleValue]);
 
   const onSubmit = (data: EleveFormData) => {
+    console.log('🔴 [Inscription] onSubmit - assuranceUrl:', assuranceUrl);
+    console.log('🔴 [Inscription] onSubmit - photoUrl:', photoUrl);
+
     // Vérifier que l'assurance est bien uploadée (obligatoire)
     if (!assuranceUrl || assuranceUrl.trim() === '') {
       alert('L\'attestation d\'assurance est obligatoire pour finaliser l\'inscription');
@@ -237,7 +240,10 @@ export function InscriptionWizardShared({
             {/* Module Upload Photo */}
             <div className="pt-4 border-t">
               <UploadPhotoEleve
-                onPhotoUploaded={(url) => setPhotoUrl(url)}
+                onPhotoUploaded={(url) => {
+                  setPhotoUrl(url);
+                  setValue('photo_url', url || '', { shouldValidate: false });
+                }}
                 initialPhotoUrl={photoUrl}
               />
             </div>
@@ -565,7 +571,13 @@ export function InscriptionWizardShared({
             </CardHeader>
             <CardContent>
               <UploadAssuranceEleve
-                onAssuranceUploaded={(url) => setAssuranceUrl(url)}
+                onAssuranceUploaded={(url) => {
+                  console.log('🔵 [Inscription] Assurance uploadée, URL reçue:', url);
+                  setAssuranceUrl(url);
+                  // IMPORTANT: Mettre à jour le champ du formulaire pour la validation Zod
+                  setValue('assurance_url', url, { shouldValidate: true });
+                  console.log('🔵 [Inscription] setValue assurance_url appelé avec:', url);
+                }}
                 initialAssuranceUrl={assuranceUrl}
               />
             </CardContent>

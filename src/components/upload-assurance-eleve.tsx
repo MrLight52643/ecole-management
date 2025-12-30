@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { FileText, X, Upload } from 'lucide-react';
@@ -18,6 +18,18 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
   const [uploading, setUploading] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  console.log('🟡 [UploadAssurance] Render - assuranceUrl:', assuranceUrl);
+  console.log('🟡 [UploadAssurance] Render - initialAssuranceUrl (prop):', initialAssuranceUrl);
+
+  // Ne PAS écraser le state local si on a déjà une URL uploadée
+  // Seulement synchroniser si initialAssuranceUrl change et qu'on n'a pas encore d'URL locale
+  useEffect(() => {
+    if (initialAssuranceUrl && !assuranceUrl) {
+      console.log('📥 [UploadAssurance] Synchro initialAssuranceUrl:', initialAssuranceUrl);
+      setAssuranceUrl(initialAssuranceUrl);
+    }
+  }, [initialAssuranceUrl, assuranceUrl]);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -68,8 +80,11 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
 
       const publicUrl = urlData.publicUrl;
 
+      console.log('✅ [UploadAssurance] URL générée:', publicUrl);
+      console.log('✅ [UploadAssurance] Appel setAssuranceUrl avec:', publicUrl);
       setAssuranceUrl(publicUrl);
       setFileName(file.name);
+      console.log('✅ [UploadAssurance] Appel onAssuranceUploaded avec:', publicUrl);
       onAssuranceUploaded(publicUrl);
       toast.success('Assurance uploadée avec succès !');
 
