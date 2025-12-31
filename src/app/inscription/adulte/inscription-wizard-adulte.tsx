@@ -162,7 +162,10 @@ export function InscriptionWizardAdulte() {
     console.log('🚀 [SUBMIT] Formulaire soumis');
 
     // Déclencher la validation react-hook-form (SANS await)
-    handleSubmit(onSubmit, onError)();
+    // Catcher la Promise pour éviter "Uncaught in promise"
+    handleSubmit(onSubmit, onError)().catch((error) => {
+      console.error('❌ [SUBMIT] Promise rejetée catchée:', error);
+    });
     console.log('✅ [SUBMIT] handleSubmit appelé');
   };
 
@@ -597,8 +600,7 @@ export function InscriptionWizardAdulte() {
 
       {/* Message d'erreur de validation */}
       {validationErrors.length > 0 && (
-        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg" style={{display: 'block'}}>
-          {console.log('🟢 [AFFICHAGE] Bloc d\'erreur affiché avec', validationErrors.length, 'erreurs')}
+        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg">
           <div className="flex items-start">
             <div className="flex-shrink-0">
               <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
