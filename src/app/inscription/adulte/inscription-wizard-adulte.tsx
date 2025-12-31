@@ -17,6 +17,7 @@ import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
 import { getClassesByFormule } from '@/lib/actions/eleves';
+import { toast } from 'sonner';
 
 const STEPS = [
   { id: 1, title: 'Identité', description: 'Vos informations personnelles' },
@@ -27,6 +28,8 @@ const STEPS = [
 ];
 
 export function InscriptionWizardAdulte() {
+  console.log('🟦 [COMPOSANT] InscriptionWizardAdulte chargé');
+
   const [currentStep, setCurrentStep] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -34,6 +37,7 @@ export function InscriptionWizardAdulte() {
   const [assuranceUrl, setAssuranceUrl] = useState<string>('');
   const [availableClasses, setAvailableClasses] = useState<any[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const {
     register,
@@ -44,7 +48,19 @@ export function InscriptionWizardAdulte() {
   } = useForm<AdulteFormData>({
     resolver: zodResolver(adulteSchema),
     defaultValues: adulteDefaultValues,
+    mode: 'onSubmit',
+    criteriaMode: 'all',
   });
+
+  // Surveiller les erreurs de validation et les afficher
+  useEffect(() => {
+    console.log('👀 [DEBUG] useEffect errors déclenché, nombre erreurs:', Object.keys(errors).length);
+    console.log('👀 [DEBUG] Contenu errors:', errors);
+    if (Object.keys(errors).length > 0) {
+      console.log('🔴 [VALIDATION] Erreurs détectées dans formState:', errors);
+      onError(errors);
+    }
+  }, [errors]);
 
   // Charger les classes quand la formule change
   const formuleValue = watch('formule_inscription');
@@ -69,7 +85,45 @@ export function InscriptionWizardAdulte() {
     }
   }, [formuleValue]);
 
+  const onError = (errors: any) => {
+    console.log('🔴 [VALIDATION] onError appelé avec:', errors);
+
+    // Construire la liste des champs manquants
+    const champsManquants: string[] = [];
+    const labelMap: Record<string, string> = {
+      nom: 'Nom',
+      prenom: 'Prénom',
+      date_naissance: 'Date de naissance',
+      sexe: 'Sexe',
+      telephone_principal: 'Téléphone principal',
+      email: 'Email',
+      adresse: 'Adresse',
+      code_postal: 'Code postal',
+      ville: 'Ville',
+      formule_inscription: 'Formule d\'inscription',
+      classe_id: 'Classe',
+      accepte_reglement: 'Règlement intérieur',
+      assurance_url: 'Attestation d\'assurance',
+    };
+
+    Object.keys(errors).forEach((key) => {
+      const label = labelMap[key] || key;
+      champsManquants.push(label);
+    });
+
+    // Stocker les erreurs dans le state pour affichage
+    console.log('🔴 [VALIDATION] Champs manquants détectés:', champsManquants);
+    setValidationErrors(champsManquants);
+    console.log('🔴 [VALIDATION] State mis à jour avec', champsManquants.length, 'erreurs');
+  };
+
   const onSubmit = (data: AdulteFormData) => {
+    console.log('🔴 [Adulte] onSubmit - assuranceUrl:', assuranceUrl);
+    console.log('🔴 [Adulte] onSubmit - data:', data);
+
+    // Effacer les erreurs de validation précédentes
+    setValidationErrors([]);
+
     startTransition(async () => {
       const result = await createInscriptionAdulte({
         nom: data.nom,
@@ -97,9 +151,19 @@ export function InscriptionWizardAdulte() {
       if (result.success) {
         setIsSuccess(true);
       } else {
-        alert(result.error || 'Erreur lors de l\'inscription');
+        toast.error(result.error || 'Erreur lors de l\'inscription');
       }
     });
+  };
+
+  // Wrapper pour capturer les erreurs de validation manuellement
+  const handleFormValidation = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log('🚀 [SUBMIT] Formulaire soumis');
+
+    // Déclencher la validation react-hook-form (SANS await)
+    handleSubmit(onSubmit, onError)();
+    console.log('✅ [SUBMIT] handleSubmit appelé');
   };
 
   const nextStep = () => {
@@ -147,7 +211,7 @@ export function InscriptionWizardAdulte() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleFormValidation}>
       {/* Progress Steps */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -251,7 +315,10 @@ export function InscriptionWizardAdulte() {
             {/* Module Upload Photo */}
             <div className="pt-4 border-t">
               <UploadPhotoEleve
-                onPhotoUploaded={(url) => setPhotoUrl(url)}
+                onPhotoUploaded={(url) => {
+                  setPhotoUrl(url);
+                  setValue('photo_url', url || '', { shouldValidate: false });
+                }}
                 initialPhotoUrl={photoUrl}
               />
             </div>
@@ -477,9 +544,21 @@ export function InscriptionWizardAdulte() {
             </CardHeader>
             <CardContent>
               <UploadAssuranceEleve
-                onAssuranceUploaded={(url) => setAssuranceUrl(url)}
+                onAssuranceUploaded={(url) => {
+                  console.log('🔵 [Adulte] Assurance uploadée, URL reçue:', url);
+                  setAssuranceUrl(url);
+                  // IMPORTANT: Mettre à jour le champ du formulaire pour la validation Zod
+                  setValue('assurance_url', url, { shouldValidate: true });
+                  console.log('🔵 [Adulte] setValue assurance_url appelé avec:', url);
+                }}
                 initialAssuranceUrl={assuranceUrl}
               />
+              {errors.assurance_url && (
+                <p className="text-sm text-red-600 mt-2">
+                  <FileText className="inline h-4 w-4 mr-1" />
+                  {errors.assurance_url.message}
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -513,6 +592,32 @@ export function InscriptionWizardAdulte() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* Message d'erreur de validation */}
+      {validationErrors.length > 0 && (
+        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg" style={{display: 'block'}}>
+          {console.log('🟢 [AFFICHAGE] Bloc d\'erreur affiché avec', validationErrors.length, 'erreurs')}
+          <div className="flex items-start">
+            <div className="flex-shrink-0">
+              <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-lg font-semibold text-red-800">
+                {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
+              </h3>
+              <div className="mt-2 text-sm text-red-700">
+                <ul className="list-disc list-inside space-y-1">
+                  {validationErrors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

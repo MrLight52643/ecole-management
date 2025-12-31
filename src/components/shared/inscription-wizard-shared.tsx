@@ -46,6 +46,7 @@ export function InscriptionWizardShared({
   const [assuranceUrl, setAssuranceUrl] = useState<string>('');
   const [availableClasses, setAvailableClasses] = useState<any[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const {
     register,
@@ -56,7 +57,19 @@ export function InscriptionWizardShared({
   } = useForm<EleveFormData>({
     resolver: zodResolver(eleveSchema),
     defaultValues: eleveDefaultValues,
+    mode: 'onSubmit',
+    criteriaMode: 'all',
   });
+
+  // Surveiller les erreurs de validation et les afficher
+  useEffect(() => {
+    console.log('👀 [DEBUG] useEffect errors déclenché, nombre erreurs:', Object.keys(errors).length);
+    console.log('👀 [DEBUG] Contenu errors:', errors);
+    if (Object.keys(errors).length > 0) {
+      console.log('🔴 [VALIDATION] Erreurs détectées dans formState:', errors);
+      onError(errors);
+    }
+  }, [errors]);
 
   // Charger les classes quand la formule change
   const formuleValue = watch('formule_inscription');
@@ -85,9 +98,12 @@ export function InscriptionWizardShared({
     console.log('🔴 [Inscription] onSubmit - assuranceUrl:', assuranceUrl);
     console.log('🔴 [Inscription] onSubmit - photoUrl:', photoUrl);
 
+    // Effacer les erreurs de validation précédentes
+    setValidationErrors([]);
+
     // Vérifier que l'assurance est bien uploadée (obligatoire)
     if (!assuranceUrl || assuranceUrl.trim() === '') {
-      toast.error('L\'attestation d\'assurance est obligatoire pour finaliser l\'inscription');
+      setValidationErrors(['Attestation d\'assurance']);
       return;
     }
 
@@ -103,7 +119,19 @@ export function InscriptionWizardShared({
     });
   };
 
+  // Wrapper pour capturer les erreurs de validation manuellement
+  const handleFormValidation = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log('🚀 [SUBMIT] Formulaire soumis');
+
+    // Déclencher la validation react-hook-form (SANS await)
+    handleSubmit(onSubmit, onError)();
+    console.log('✅ [SUBMIT] handleSubmit appelé');
+  };
+
   const onError = (errors: any) => {
+    console.log('🔴 [VALIDATION] onError appelé avec:', errors);
+
     // Construire la liste des champs manquants
     const champsManquants: string[] = [];
     const labelMap: Record<string, string> = {
@@ -119,9 +147,9 @@ export function InscriptionWizardShared({
       adresse: 'Adresse',
       code_postal: 'Code postal',
       ville: 'Ville',
-      formule: 'Formule d\'inscription',
+      formule_inscription: 'Formule d\'inscription',
       classe_id: 'Classe',
-      reglement_accepte: 'Règlement intérieur',
+      accepte_reglement: 'Règlement intérieur',
       assurance_url: 'Attestation d\'assurance',
     };
 
@@ -130,15 +158,10 @@ export function InscriptionWizardShared({
       champsManquants.push(label);
     });
 
-    if (champsManquants.length > 0) {
-      const message = champsManquants.length === 1
-        ? `Champ manquant : ${champsManquants[0]}`
-        : `Champs manquants :\n• ${champsManquants.join('\n• ')}`;
-
-      toast.error(message, {
-        duration: 5000,
-      });
-    }
+    // Stocker les erreurs dans le state pour affichage dans la page
+    console.log('🔴 [VALIDATION] Champs manquants détectés:', champsManquants);
+    setValidationErrors(champsManquants);
+    console.log('🔴 [VALIDATION] State mis à jour avec', champsManquants.length, 'erreurs');
   };
 
   const nextStep = () => {
@@ -175,7 +198,7 @@ export function InscriptionWizardShared({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onError)}>
+    <form onSubmit={handleFormValidation}>
       {/* Progress Steps */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -651,6 +674,32 @@ export function InscriptionWizardShared({
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* Message d'erreur de validation */}
+      {validationErrors.length > 0 && (
+        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg" style={{display: 'block'}}>
+          {console.log('🟢 [AFFICHAGE] Bloc d\'erreur affiché avec', validationErrors.length, 'erreurs')}
+          <div className="flex items-start">
+            <div className="flex-shrink-0">
+              <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-lg font-semibold text-red-800">
+                {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
+              </h3>
+              <div className="mt-2 text-sm text-red-700">
+                <ul className="list-disc list-inside space-y-1">
+                  {validationErrors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

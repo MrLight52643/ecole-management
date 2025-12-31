@@ -12,6 +12,7 @@ import { PhotoUpload } from '@/components/ui/photo-upload';
 import { eleveSchema, eleveDefaultValues, type EleveFormData } from '@/lib/validations/eleve';
 import { createEleve, updateEleve, getClasses } from '@/lib/actions/eleves';
 import type { Tables } from '@/types/database.types';
+import { toast } from 'sonner';
 
 type Eleve = Tables<'eleves'>;
 
@@ -23,8 +24,8 @@ interface EleveFormProps {
 export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [classes, setClasses] = useState<any[]>([]);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const {
     register,
@@ -34,6 +35,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
     formState: { errors },
   } = useForm<EleveFormData>({
     resolver: zodResolver(eleveSchema),
+    mode: 'onSubmit',
+    criteriaMode: 'all',
     defaultValues: eleve ? {
       nom: eleve.nom,
       prenom: eleve.prenom,
@@ -67,6 +70,16 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
     },
   });
 
+  // Surveiller les erreurs de validation et les afficher
+  useEffect(() => {
+    console.log('👀 [DEBUG ELEVE] useEffect errors déclenché, nombre:', Object.keys(errors).length);
+    console.log('👀 [DEBUG ELEVE] Contenu errors:', errors);
+    if (Object.keys(errors).length > 0) {
+      console.log('🔴 [VALIDATION ELEVE] Erreurs détectées dans formState:', errors);
+      onError(errors);
+    }
+  }, [errors]);
+
   // Charger les classes
   useEffect(() => {
     getClasses().then((result) => {
@@ -78,7 +91,9 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
 
   const onSubmit = (data: EleveFormData) => {
     console.log('🎯 [EleveForm] onSubmit called with data:', data);
-    setError(null);
+
+    // Effacer les erreurs de validation précédentes
+    setValidationErrors([]);
 
     startTransition(async () => {
       console.log('🚀 [EleveForm] Starting transition...');
@@ -94,31 +109,59 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
         onSuccess?.();
       } else {
         console.error('❌ [EleveForm] Error:', result.error);
-        setError(result.error || 'Une erreur est survenue');
+        toast.error(result.error || 'Une erreur est survenue');
       }
     });
   };
 
+  // Wrapper pour capturer les erreurs de validation manuellement
+  const handleFormValidation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log('🚀 [SUBMIT ELEVE] Formulaire soumis');
+
+    // Déclencher la validation react-hook-form
+    const isValid = await handleSubmit(onSubmit, onError)();
+    console.log('✅ [SUBMIT ELEVE] Validation terminée, isValid:', isValid);
+  };
+
   const onError = (errors: any) => {
+    console.log('🔴 [VALIDATION ELEVE] onError appelé avec:', errors);
     console.error('❌ [EleveForm] Validation errors:', errors);
 
-    // Extraire les messages d'erreurs
-    const errorMessages = Object.entries(errors)
-      .map(([field, err]: [string, any]) => `${field}: ${err.message}`)
-      .join('\n');
+    // Construire la liste des champs manquants avec des labels lisibles
+    const champsManquants: string[] = [];
+    const labelMap: Record<string, string> = {
+      nom: 'Nom de l\'élève',
+      prenom: 'Prénom de l\'élève',
+      date_naissance: 'Date de naissance',
+      sexe: 'Sexe',
+      nom_tuteur: 'Nom du tuteur',
+      prenom_tuteur: 'Prénom du tuteur',
+      telephone_tuteur: 'Téléphone père',
+      telephone_maman: 'Téléphone mère',
+      email_tuteur: 'Email du tuteur',
+      adresse: 'Adresse',
+      code_postal: 'Code postal',
+      ville: 'Ville',
+      formule_inscription: 'Formule d\'inscription',
+      classe_id: 'Classe',
+      accepte_reglement: 'Règlement intérieur',
+      assurance_url: 'Attestation d\'assurance',
+    };
 
-    console.error('❌ [EleveForm] Error messages:\n', errorMessages);
-    setError(`Erreurs de validation:\n${errorMessages}`);
+    Object.keys(errors).forEach((key) => {
+      const label = labelMap[key] || key;
+      champsManquants.push(label);
+    });
+
+    // Stocker les erreurs dans le state pour affichage dans la page
+    console.log('🔴 [VALIDATION ELEVE] Champs manquants:', champsManquants);
+    setValidationErrors(champsManquants);
+    console.log('🔴 [VALIDATION ELEVE] State mis à jour avec', champsManquants.length, 'erreurs');
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onError)} className="space-y-6 py-4">
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-md text-sm">
-          {error}
-        </div>
-      )}
-
+    <form onSubmit={handleFormValidation} className="space-y-6 py-4">
       {/* Identité Élève */}
       <div className="space-y-4 bg-gray-50 p-4 rounded-lg">
         <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-300 pb-2">Identité de l'Élève</h3>
@@ -365,6 +408,32 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
         </div>
       </div>
+
+      {/* Message d'erreur de validation */}
+      {validationErrors.length > 0 && (
+        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg" style={{display: 'block'}}>
+          {console.log('🟢 [AFFICHAGE ELEVE] Bloc d\'erreur affiché avec', validationErrors.length, 'erreurs')}
+          <div className="flex items-start">
+            <div className="flex-shrink-0">
+              <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-lg font-semibold text-red-800">
+                {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
+              </h3>
+              <div className="mt-2 text-sm text-red-700">
+                <ul className="list-disc list-inside space-y-1">
+                  {validationErrors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="flex items-center justify-end space-x-4 pt-6 border-t-2 border-gray-200 mt-6 bg-white sticky bottom-0">

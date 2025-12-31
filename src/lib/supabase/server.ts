@@ -19,7 +19,7 @@ export async function createClient() {
               // S'assurer que les cookies ont les bonnes options de sécurité et persistance
               const cookieOptions = {
                 ...options,
-                // NE PAS utiliser httpOnly pour Supabase SSR - le client JS doit lire les tokens
+                // httpOnly: false nécessaire pour synchronisation client-serveur Supabase SSR
                 httpOnly: false,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'lax' as const,

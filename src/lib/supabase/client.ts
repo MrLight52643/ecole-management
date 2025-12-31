@@ -7,18 +7,16 @@ export function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       auth: {
-        // Activer la persistence de session dans le localStorage
+        // Activer la persistence de session
         persistSession: true,
         // Auto-refresh du token avant expiration
         autoRefreshToken: true,
         // Détecter automatiquement la session dans l'URL (ex: magic links)
         detectSessionInUrl: true,
-        // Flow PKCE pour une meilleure sécurité et gestion multi-onglets
+        // Flow PKCE pour une meilleure sécurité
         flowType: 'pkce',
-        // Utiliser le localStorage pour partager entre onglets
-        storage: typeof window !== 'undefined' ? window.localStorage : undefined,
-        // Gérer les changements de session entre onglets
-        storageKey: 'sb-auth-token',
+        // Utiliser sessionStorage pour isoler chaque onglet (pas de partage entre onglets)
+        storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
       },
     }
   );

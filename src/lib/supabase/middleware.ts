@@ -27,7 +27,7 @@ export async function updateSession(request: NextRequest) {
             // S'assurer que les cookies ont les bonnes options de sécurité et persistance
             const cookieOptions = {
               ...options,
-              // NE PAS utiliser httpOnly pour Supabase SSR - le client JS doit lire les tokens
+              // httpOnly: false nécessaire pour synchronisation client-serveur Supabase SSR
               httpOnly: false,
               secure: process.env.NODE_ENV === 'production',
               sameSite: 'lax' as const,
@@ -42,13 +42,12 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // IMPORTANT: Utiliser getSession() au lieu de getUser() pour auto-refresh des tokens
-  // getSession() refresh automatiquement les tokens expirés, évitant les déconnexions
+  // IMPORTANT: Utiliser getUser() pour authentification sécurisée
+  // getUser() vérifie l'authenticité auprès du serveur Supabase (protection contre falsification)
+  // et refresh automatiquement les tokens expirés
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  const user = session?.user || null;
+    data: { user },
+  } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
 
