@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -10,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { BookOpen, Calendar, User } from 'lucide-react';
+import { BookOpen, Calendar, User, Search } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -39,11 +41,13 @@ const NOTE_CONFIG: Record<string, { label: string; color: string }> = {
 export default function RecitationsListeClient({ classes, initialRecitations, initialClasseId }: Props) {
   const [classeId, setClasseId] = useState(initialClasseId);
   const [recitations, setRecitations] = useState(initialRecitations);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   const handleClasseChange = async (value: string) => {
     setClasseId(value);
+    setSearchQuery(''); // Reset search when changing class
 
     startTransition(async () => {
       const result = await getRecitationsClasse(value);
@@ -53,6 +57,17 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
       router.refresh(); // Rafraîchir les données serveur
     });
   };
+
+  // Filtrer les récitations selon la recherche
+  const filteredRecitations = recitations.filter((recitation) => {
+    if (!searchQuery) return true;
+
+    const query = searchQuery.toLowerCase();
+    const eleveNom = `${recitation.eleve?.prenom || ''} ${recitation.eleve?.nom || ''}`.toLowerCase();
+    const sourate = `${recitation.sourate_debut_nom} ${recitation.sourate_fin_nom}`.toLowerCase();
+
+    return eleveNom.includes(query) || sourate.includes(query);
+  });
 
   if (recitations.length === 0) {
     return (
@@ -93,27 +108,56 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
 
   return (
     <div className="space-y-4">
-      {/* Sélecteur de classe */}
-      {classes.length > 1 && (
-        <div className="flex items-center gap-3">
-          <label htmlFor="classe-select" className="text-sm font-medium">
-            Classe :
-          </label>
-          <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
-            <SelectTrigger id="classe-select" className="w-[250px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {classes.map((classe) => (
-                <SelectItem key={classe.id} value={classe.id}>
-                  {classe.nom} {classe.niveau && `- ${classe.niveau}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {isPending && <span className="text-sm text-gray-500">Chargement...</span>}
+      {/* Sélecteur de classe et barre de recherche */}
+      <div className="space-y-3">
+        {/* Sélecteur de classe */}
+        {classes.length > 1 && (
+          <div className="flex items-center gap-3">
+            <label htmlFor="classe-select" className="text-sm font-medium">
+              Classe :
+            </label>
+            <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
+              <SelectTrigger id="classe-select" className="w-[250px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {classes.map((classe) => (
+                  <SelectItem key={classe.id} value={classe.id}>
+                    {classe.nom} {classe.niveau && `- ${classe.niveau}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {isPending && <span className="text-sm text-gray-500">Chargement...</span>}
+          </div>
+        )}
+
+        {/* Barre de recherche */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Rechercher un élève ou une sourate..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+              disabled={isPending}
+            />
+          </div>
+          <div className="text-sm text-muted-foreground whitespace-nowrap">
+            {filteredRecitations.length} résultat{filteredRecitations.length > 1 ? 's' : ''}
+          </div>
+          {searchQuery && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchQuery('')}
+            >
+              Réinitialiser
+            </Button>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Tableau */}
       <div className="rounded-md border">
@@ -129,10 +173,17 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
             </TableRow>
           </TableHeader>
           <TableBody>
-            {recitations.map((recitation) => {
-              const noteConfig = NOTE_CONFIG[recitation.note];
-              return (
-                <TableRow key={recitation.id}>
+            {filteredRecitations.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  {searchQuery ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredRecitations.map((recitation) => {
+                const noteConfig = NOTE_CONFIG[recitation.note];
+                return (
+                  <TableRow key={recitation.id}>
                   <TableCell>
                     <div className="flex items-center gap-2 text-sm">
                       <Calendar className="h-4 w-4 text-gray-400" />
@@ -194,7 +245,8 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                   </TableCell>
                 </TableRow>
               );
-            })}
+            })
+            )}
           </TableBody>
         </Table>
       </div>
