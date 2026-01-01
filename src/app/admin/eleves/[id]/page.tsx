@@ -20,6 +20,7 @@ import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggl
 import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { ExportPdfButton } from './export-pdf-button';
+import HistoriquePresences from './historique-presences';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -50,7 +51,15 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
     .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
     .order('date', { ascending: false });
 
-  const presences = presencesData as Array<{ statut: string; [key: string]: any }> | null;
+  const presences = presencesData as Array<{
+    id: string;
+    statut: string;
+    date: string;
+    justifie?: boolean;
+    motif_justification?: string;
+    duree_retard?: number;
+    [key: string]: any;
+  }> | null;
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;
@@ -316,75 +325,7 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       </Card>
 
       {/* Historique des présences */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5" />
-            Historique des Présences
-          </CardTitle>
-          <CardDescription>30 derniers jours</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!presences || presences.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">
-              Aucune présence enregistrée
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {presences.map((presence) => (
-                <div
-                  key={presence.id}
-                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
-                >
-                  <div className="flex items-center gap-3">
-                    {presence.statut === 'present' && (
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                    )}
-                    {presence.statut === 'absent' && (
-                      <XCircle className="h-5 w-5 text-red-600" />
-                    )}
-                    {presence.statut === 'retard' && (
-                      <Clock className="h-5 w-5 text-orange-600" />
-                    )}
-                    <div>
-                      <div className="font-medium">
-                        {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
-                      </div>
-                      {presence.justifie && presence.motif_justification && (
-                        <div className="text-xs text-gray-600">
-                          Justifié: {presence.motif_justification}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        presence.statut === 'present'
-                          ? 'default'
-                          : presence.statut === 'absent'
-                          ? 'destructive'
-                          : 'secondary'
-                      }
-                    >
-                      {presence.statut === 'present'
-                        ? 'Présent'
-                        : presence.statut === 'absent'
-                        ? 'Absent'
-                        : 'Retard'}
-                    </Badge>
-                    {presence.statut === 'retard' && presence.duree_retard && (
-                      <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
-                        {presence.duree_retard} min
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <HistoriquePresences presences={presences || []} />
 
       {/* Points de comportement */}
       <ComportementSolde eleveId={id} />

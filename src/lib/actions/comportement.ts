@@ -651,3 +651,98 @@ export async function supprimerDeductionsMultiples(deductionIds: string[]): Prom
     };
   }
 }
+
+// =====================================================
+// ADMIN: Ajustement manuel des points
+// =====================================================
+
+/**
+ * Ajuster manuellement les points d'un élève (ADMIN uniquement)
+ * Type 'ajout' : ajoute des points (ex: récompense, correction erreur)
+ * Type 'retrait' : retire des points (déduction administrative)
+ */
+export async function ajusterPointsAdmin(data: {
+  eleveId: string;
+  type: 'ajout' | 'retrait';
+  points: number;
+  motif: string;
+  remarque?: string;
+}): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    if (data.points <= 0) {
+      return { success: false, error: 'Le nombre de points doit être positif' };
+    }
+
+    if (!data.motif.trim()) {
+      return { success: false, error: 'Le motif est obligatoire' };
+    }
+
+    const supabase = await createClient();
+    const account = await supabase.auth.getUser();
+
+    if (!account.data.user) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    // Récupérer l'élève pour obtenir sa classe
+    const { data: eleveData, error: eleveError } = await supabase
+      .from('eleves')
+      .select('classe_id')
+      .eq('id', data.eleveId)
+      .single();
+
+    if (eleveError) throw eleveError;
+
+    const eleve = eleveData as { classe_id: string | null };
+
+    if (!eleve.classe_id) {
+      return { success: false, error: 'L\'élève n\'est pas affecté à une classe' };
+    }
+
+    // Récupérer le professeur_id de l'admin (peut être null)
+    const { data: profAccountData } = await supabase
+      .from('professeur_accounts')
+      .select('professeur_id')
+      .eq('user_id', account.data.user.id)
+      .maybeSingle();
+
+    const profAccount = profAccountData as { professeur_id: string | null } | null;
+
+    // Récupérer l'organisation
+    const organisationId = await getCurrentUserOrganisationId();
+
+    // Créer la déduction avec points négatifs pour ajout
+    const pointsDeduits = data.type === 'ajout' ? -data.points : data.points;
+    const motifComplet = `[ADMIN ${data.type.toUpperCase()}] ${data.motif}`;
+
+    const { error } = await (supabase.from('deductions_points') as any).insert({
+      eleve_id: data.eleveId,
+      professeur_id: profAccount?.professeur_id || null,
+      classe_id: eleve.classe_id,
+      motif_id: null, // Pas de motif prédéfini pour ajustements admin
+      motif: motifComplet,
+      points_deduits: pointsDeduits,
+      remarque: data.remarque || null,
+      date_deduction: new Date().toISOString().split('T')[0],
+      organisation_id: organisationId || undefined,
+    });
+
+    if (error) throw error;
+
+    revalidatePath('/admin/comportements');
+    revalidatePath(`/admin/eleves/${data.eleveId}`);
+    revalidatePath('/prof/comportement');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de l\'ajustement des points',
+    };
+  }
+}

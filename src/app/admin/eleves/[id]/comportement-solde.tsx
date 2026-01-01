@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Shield, TrendingDown, AlertTriangle, Calendar } from 'lucide-react';
+import { Shield, TrendingDown, AlertTriangle, Calendar, Search } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { getSoldeEleve, getDeductionsEleve, getPunitionsEleve, type DeductionAvecDetails, type PunitionAvecDetails } from '@/lib/actions/comportement';
+import AjusterPointsButton from './ajuster-points-button';
 
 type Props = {
   eleveId: string;
@@ -19,6 +22,8 @@ export default function ComportementSolde({ eleveId }: Props) {
   const [punitions, setPunitions] = useState<PunitionAvecDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchDeductions, setSearchDeductions] = useState('');
+  const [searchPunitions, setSearchPunitions] = useState('');
 
   useEffect(() => {
     async function chargerData() {
@@ -69,6 +74,27 @@ export default function ComportementSolde({ eleveId }: Props) {
     return 'bg-orange-100 text-orange-800 border-orange-300';
   };
 
+  // Filtrer les déductions
+  const filteredDeductions = deductions.filter((deduction) => {
+    if (!searchDeductions) return true;
+    const query = searchDeductions.toLowerCase();
+    return (
+      deduction.motif.toLowerCase().includes(query) ||
+      (deduction.remarque || '').toLowerCase().includes(query)
+    );
+  });
+
+  // Filtrer les punitions
+  const filteredPunitions = punitions.filter((punition) => {
+    if (!searchPunitions) return true;
+    const query = searchPunitions.toLowerCase();
+    return (
+      punition.description.toLowerCase().includes(query) ||
+      punition.type_punition.toLowerCase().includes(query) ||
+      punition.statut.toLowerCase().includes(query)
+    );
+  });
+
   if (loading) {
     return (
       <Card>
@@ -104,13 +130,18 @@ export default function ComportementSolde({ eleveId }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Shield className="h-5 w-5" />
-          Points de comportement
-        </CardTitle>
-        <CardDescription>
-          Chaque élève démarre avec 100 points
-        </CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Points de comportement
+            </CardTitle>
+            <CardDescription>
+              Chaque élève démarre avec 100 points
+            </CardDescription>
+          </div>
+          <AjusterPointsButton eleveId={eleveId} soldeActuel={solde} />
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Solde actuel */}
@@ -159,8 +190,34 @@ export default function ComportementSolde({ eleveId }: Props) {
               <TrendingDown className="h-4 w-4 text-red-500" />
               Dernières déductions
             </h4>
-            <div className="space-y-3">
-              {deductions.map((deduction, index) => (
+
+            {/* Barre de recherche déductions */}
+            <div className="mb-3 flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher par motif ou remarque..."
+                  value={searchDeductions}
+                  onChange={(e) => setSearchDeductions(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              {searchDeductions && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSearchDeductions('')}
+                >
+                  ✕
+                </Button>
+              )}
+            </div>
+
+            {filteredDeductions.length === 0 ? (
+              <p className="text-gray-500 text-sm text-center py-4">Aucune déduction trouvée</p>
+            ) : (
+              <div className="space-y-3">
+                {filteredDeductions.map((deduction, index) => (
                 <div key={deduction.id}>
                   {index > 0 && <Separator className="my-2" />}
                   <div className="flex items-start justify-between">
@@ -185,10 +242,11 @@ export default function ComportementSolde({ eleveId }: Props) {
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+            )}
             {deductions.length >= 5 && (
               <p className="text-xs text-gray-500 text-center mt-3">
-                Affichage des 5 dernières déductions
+                Affichage des 5 dernières déductions ({filteredDeductions.length} affichée{filteredDeductions.length > 1 ? 's' : ''})
               </p>
             )}
           </div>
@@ -202,8 +260,34 @@ export default function ComportementSolde({ eleveId }: Props) {
               <AlertTriangle className="h-4 w-4 text-orange-500" />
               Punitions
             </h4>
-            <div className="space-y-3">
-              {punitions.map((punition) => (
+
+            {/* Barre de recherche punitions */}
+            <div className="mb-3 flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher par description, type ou statut..."
+                  value={searchPunitions}
+                  onChange={(e) => setSearchPunitions(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              {searchPunitions && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSearchPunitions('')}
+                >
+                  ✕
+                </Button>
+              )}
+            </div>
+
+            {filteredPunitions.length === 0 ? (
+              <p className="text-gray-500 text-sm text-center py-4">Aucune punition trouvée</p>
+            ) : (
+              <div className="space-y-3">
+                {filteredPunitions.map((punition) => (
                 <div key={punition.id} className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                   <div className="flex items-start justify-between mb-2">
                     <Badge className={getPunitionBadgeColor(punition.statut)}>
@@ -226,7 +310,8 @@ export default function ComportementSolde({ eleveId }: Props) {
                   )}
                 </div>
               ))}
-            </div>
+              </div>
+            )}
           </div>
         )}
 

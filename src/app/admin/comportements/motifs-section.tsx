@@ -35,10 +35,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, Settings } from 'lucide-react';
+import { Plus, Pencil, Trash2, Settings, Minus } from 'lucide-react';
 import { getTousLesMotifs, creerMotif, modifierMotif, supprimerMotif, type MotifComportement } from '@/lib/actions/comportement';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import DeduirePointsButton from '@/app/prof/comportement/deduire-points-button';
 
 export default function MotifsSection() {
   const router = useRouter();
@@ -178,17 +179,19 @@ export default function MotifsSection() {
               Créez des motifs que les professeurs pourront sélectionner ({motifs.length} motifs)
             </CardDescription>
           </div>
-          <Dialog open={openCreate} onOpenChange={(open) => {
-            setOpenCreate(open);
-            if (!open) resetForm();
-          }}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Créer un motif
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
+          <div className="flex items-center gap-2">
+            <DeduirePointsButton />
+            <Dialog open={openCreate} onOpenChange={(open) => {
+              setOpenCreate(open);
+              if (!open) resetForm();
+            }}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Créer un motif
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
               <DialogHeader>
                 <DialogTitle>Créer un nouveau motif</DialogTitle>
                 <DialogDescription>
@@ -249,6 +252,7 @@ export default function MotifsSection() {
               </form>
             </DialogContent>
           </Dialog>
+        </div>
         </div>
       </CardHeader>
       <CardContent>
