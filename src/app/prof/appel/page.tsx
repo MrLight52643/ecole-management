@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { getMesClasses } from '@/lib/actions/professeur';
 import { Calendar, Clock, Users } from 'lucide-react';
 
+// Revalidation automatique toutes les 10 secondes (appel en temps réel)
+export const revalidate = 10;
+
 export default async function AppelPage() {
   const classesResult = await getMesClasses();
   const classes = classesResult.data || [];

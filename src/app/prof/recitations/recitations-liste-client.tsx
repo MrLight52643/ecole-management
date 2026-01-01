@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { BookOpen, Calendar, User, Search } from 'lucide-react';
+import { BookOpen, Calendar, User, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -38,16 +38,28 @@ const NOTE_CONFIG: Record<string, { label: string; color: string }> = {
   excellent: { label: 'Excellent', color: 'bg-green-100 text-green-800 border-green-300' },
 };
 
+// Type pour grouper les récitations par élève
+type RecitationsGroupees = {
+  eleveId: string;
+  eleveNom: string;
+  elevePrenom: string;
+  derniereRecitation: RecitationAvecDetails;
+  toutesRecitations: RecitationAvecDetails[];
+  nombreRecitations: number;
+};
+
 export default function RecitationsListeClient({ classes, initialRecitations, initialClasseId }: Props) {
   const [classeId, setClasseId] = useState(initialClasseId);
   const [recitations, setRecitations] = useState(initialRecitations);
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedEleves, setExpandedEleves] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   const handleClasseChange = async (value: string) => {
     setClasseId(value);
     setSearchQuery(''); // Reset search when changing class
+    setExpandedEleves(new Set()); // Reset expanded state
 
     startTransition(async () => {
       const result = await getRecitationsClasse(value);
@@ -55,6 +67,19 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
         setRecitations(result.data);
       }
       router.refresh(); // Rafraîchir les données serveur
+    });
+  };
+
+  // Toggle expansion d'un élève
+  const toggleEleve = (eleveId: string) => {
+    setExpandedEleves(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(eleveId)) {
+        newSet.delete(eleveId);
+      } else {
+        newSet.add(eleveId);
+      }
+      return newSet;
     });
   };
 
@@ -68,6 +93,42 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
 
     return eleveNom.includes(query) || sourate.includes(query);
   });
+
+  // Grouper les récitations par élève
+  const recitationsGroupees: RecitationsGroupees[] = [];
+  const elevesMap = new Map<string, RecitationAvecDetails[]>();
+
+  // Regrouper par élève
+  filteredRecitations.forEach((recitation) => {
+    if (!recitation.eleve_id) return;
+
+    if (!elevesMap.has(recitation.eleve_id)) {
+      elevesMap.set(recitation.eleve_id, []);
+    }
+    elevesMap.get(recitation.eleve_id)!.push(recitation);
+  });
+
+  // Créer les objets groupés
+  elevesMap.forEach((recitationsEleve, eleveId) => {
+    // Trier par date décroissante (plus récent en premier)
+    const sorted = [...recitationsEleve].sort((a, b) =>
+      new Date(b.date_recitation).getTime() - new Date(a.date_recitation).getTime()
+    );
+
+    recitationsGroupees.push({
+      eleveId,
+      eleveNom: sorted[0].eleve?.nom || '',
+      elevePrenom: sorted[0].eleve?.prenom || '',
+      derniereRecitation: sorted[0],
+      toutesRecitations: sorted,
+      nombreRecitations: sorted.length,
+    });
+  });
+
+  // Trier les groupes par nom d'élève
+  recitationsGroupees.sort((a, b) =>
+    `${a.elevePrenom} ${a.eleveNom}`.localeCompare(`${b.elevePrenom} ${b.eleveNom}`)
+  );
 
   if (recitations.length === 0) {
     return (
@@ -145,7 +206,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
             />
           </div>
           <div className="text-sm text-muted-foreground whitespace-nowrap">
-            {filteredRecitations.length} résultat{filteredRecitations.length > 1 ? 's' : ''}
+            {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({filteredRecitations.length} récitation{filteredRecitations.length > 1 ? 's' : ''})
           </div>
           {searchQuery && (
             <Button
@@ -173,79 +234,169 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredRecitations.length === 0 ? (
+            {recitationsGroupees.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   {searchQuery ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
                 </TableCell>
               </TableRow>
             ) : (
-              filteredRecitations.map((recitation) => {
+              recitationsGroupees.map((groupe) => {
+                const isExpanded = expandedEleves.has(groupe.eleveId);
+                const recitation = groupe.derniereRecitation;
                 const noteConfig = NOTE_CONFIG[recitation.note];
+
                 return (
-                  <TableRow key={recitation.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2 text-sm">
-                      <Calendar className="h-4 w-4 text-gray-400" />
-                      {new Date(recitation.date_recitation).toLocaleDateString('fr-FR', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-gray-400" />
-                      <span className="font-medium">
-                        {recitation.eleve?.prenom} {recitation.eleve?.nom}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-gray-400" />
-                      <div className="text-sm">
+                  <>
+                    {/* Ligne principale - Dernière récitation */}
+                    <TableRow
+                      key={groupe.eleveId}
+                      className="cursor-pointer hover:bg-gray-50"
+                      onClick={() => toggleEleve(groupe.eleveId)}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Calendar className="h-4 w-4 text-gray-400" />
+                          {new Date(recitation.date_recitation).toLocaleDateString('fr-FR', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleEleve(groupe.eleveId);
+                            }}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <User className="h-4 w-4 text-gray-400" />
+                          <span className="font-medium">
+                            {groupe.elevePrenom} {groupe.eleveNom}
+                          </span>
+                          {groupe.nombreRecitations > 1 && (
+                            <Badge variant="secondary" className="ml-2 text-xs">
+                              {groupe.nombreRecitations} récitations
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="h-4 w-4 text-gray-400" />
+                          <div className="text-sm">
+                            {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
+                              <span>
+                                {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom}
+                              </span>
+                            ) : (
+                              <span>
+                                {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom} → {recitation.sourate_fin_numero}. {recitation.sourate_fin_nom}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
                         {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
-                          // Une seule sourate
-                          <span>
-                            {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom}
-                          </span>
+                          <Badge variant="outline" className="font-mono">
+                            v.{recitation.verset_debut}-{recitation.verset_fin}
+                          </Badge>
                         ) : (
-                          // Plusieurs sourates
-                          <span>
-                            {recitation.sourate_debut_numero}. {recitation.sourate_debut_nom} → {recitation.sourate_fin_numero}. {recitation.sourate_fin_nom}
-                          </span>
+                          <Badge variant="outline" className="font-mono text-xs">
+                            v.{recitation.verset_debut} → v.{recitation.verset_fin}
+                          </Badge>
                         )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
-                      // Une seule sourate : afficher versets début-fin
-                      <Badge variant="outline" className="font-mono">
-                        v.{recitation.verset_debut}-{recitation.verset_fin}
-                      </Badge>
-                    ) : (
-                      // Plusieurs sourates : afficher plage complète
-                      <Badge variant="outline" className="font-mono text-xs">
-                        v.{recitation.verset_debut} → v.{recitation.verset_fin}
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={noteConfig.color}>
-                      {noteConfig.label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-xs">
-                    <p className="text-sm text-gray-600 truncate">
-                      {recitation.remarque || '-'}
-                    </p>
-                  </TableCell>
-                </TableRow>
-              );
-            })
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={noteConfig.color}>
+                          {noteConfig.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="max-w-xs">
+                        <p className="text-sm text-gray-600 truncate">
+                          {recitation.remarque || '-'}
+                        </p>
+                      </TableCell>
+                    </TableRow>
+
+                    {/* Lignes expandées - Historique */}
+                    {isExpanded && groupe.toutesRecitations.slice(1).map((rec, index) => {
+                      const recNoteConfig = NOTE_CONFIG[rec.note];
+                      return (
+                        <TableRow
+                          key={rec.id}
+                          className="bg-gray-50/50"
+                        >
+                          <TableCell>
+                            <div className="flex items-center gap-2 text-sm pl-8">
+                              <Calendar className="h-4 w-4 text-gray-400" />
+                              {new Date(rec.date_recitation).toLocaleDateString('fr-FR', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2 pl-8 text-sm text-gray-500">
+                              <span>↳ Récitation #{groupe.nombreRecitations - index}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <BookOpen className="h-4 w-4 text-gray-400" />
+                              <div className="text-sm">
+                                {rec.sourate_debut_numero === rec.sourate_fin_numero ? (
+                                  <span>
+                                    {rec.sourate_debut_numero}. {rec.sourate_debut_nom}
+                                  </span>
+                                ) : (
+                                  <span>
+                                    {rec.sourate_debut_numero}. {rec.sourate_debut_nom} → {rec.sourate_fin_numero}. {rec.sourate_fin_nom}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {rec.sourate_debut_numero === rec.sourate_fin_numero ? (
+                              <Badge variant="outline" className="font-mono">
+                                v.{rec.verset_debut}-{rec.verset_fin}
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="font-mono text-xs">
+                                v.{rec.verset_debut} → v.{rec.verset_fin}
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={recNoteConfig.color}>
+                              {recNoteConfig.label}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="max-w-xs">
+                            <p className="text-sm text-gray-600 truncate">
+                              {rec.remarque || '-'}
+                            </p>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </>
+                );
+              })
             )}
           </TableBody>
         </Table>

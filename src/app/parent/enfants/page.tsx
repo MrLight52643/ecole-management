@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Users, Calendar, AlertCircle } from 'lucide-react';
 
+// Revalidation automatique toutes les 20 secondes (liste enfants)
+export const revalidate = 20;
+
 export default async function MesEnfantsPage() {
   const result = await getMesEnfants();
 

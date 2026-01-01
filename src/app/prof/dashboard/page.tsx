@@ -12,6 +12,9 @@ import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import { CoursNotification } from './cours-notification';
 
+// Revalidation automatique toutes les 15 secondes (dashboard professeur)
+export const revalidate = 15;
+
 export default async function ProfDashboardPage() {
   // Fermer automatiquement les sessions dépassées
   await fermerSessionsAutomatiquement();

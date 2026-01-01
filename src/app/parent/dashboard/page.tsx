@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { AlertCircle, TrendingUp, Users, AlertTriangle } from 'lucide-react';
 import EnfantCard from './enfant-card';
 
+// Revalidation automatique toutes les 20 secondes (dashboard parent)
+export const revalidate = 20;
+
 export default async function ParentDashboardPage() {
   const [result, absencesResult] = await Promise.all([
     getMesEnfants(),

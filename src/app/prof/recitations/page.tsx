@@ -10,6 +10,9 @@ import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
 
+// Revalidation automatique toutes les 10 secondes (données fréquemment modifiées)
+export const revalidate = 10;
+
 export default async function RecitationsPage() {
   try {
     // Détection du type d'organisation
