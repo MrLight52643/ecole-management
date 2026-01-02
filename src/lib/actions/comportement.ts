@@ -517,7 +517,7 @@ export async function getTousLesMotifs(): Promise<ActionResult<MotifComportement
 export type DeductionHistorique = {
   id: string;
   eleve_id: string;
-  professeur_id: string;
+  professeur_id: string | null;
   classe_id: string;
   motif_id: string | null;
   motif: string;
@@ -528,14 +528,14 @@ export type DeductionHistorique = {
   eleve: {
     nom: string;
     prenom: string;
-  };
+  } | null;
   professeur: {
     nom: string;
     prenom: string;
-  };
+  } | null;
   classe: {
     nom: string;
-  };
+  } | null;
 };
 
 /**
@@ -674,8 +674,8 @@ export async function ajusterPointsAdmin(data: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    if (data.points <= 0) {
-      return { success: false, error: 'Le nombre de points doit être positif' };
+    if (data.points < 0) {
+      return { success: false, error: 'Le nombre de points ne peut pas être négatif' };
     }
 
     if (!data.motif.trim()) {

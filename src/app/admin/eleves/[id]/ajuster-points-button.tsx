@@ -94,8 +94,8 @@ export default function AjusterPointsButton({ eleveId, soldeActuel }: Props) {
     e.preventDefault();
     setError(null);
 
-    if (!points || parseInt(points) <= 0) {
-      setError('Le nombre de points doit être supérieur à 0');
+    if (points === '' || parseInt(points) < 0) {
+      setError('Le nombre de points ne peut pas être négatif');
       return;
     }
 
@@ -240,13 +240,13 @@ export default function AjusterPointsButton({ eleveId, soldeActuel }: Props) {
                 <Input
                   id="points"
                   type="number"
-                  min="1"
+                  min="0"
                   max="100"
                   value={points}
                   onChange={(e) => setPoints(e.target.value)}
                   disabled={isPending}
                   required
-                  placeholder="Ex: 5, 10, 20..."
+                  placeholder="Ex: 0, 5, 10, 20..."
                 />
               </div>
 

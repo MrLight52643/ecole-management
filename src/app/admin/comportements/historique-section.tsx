@@ -188,11 +188,19 @@ export default function HistoriqueSection() {
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">
-                        {deduction.eleve.prenom} {deduction.eleve.nom}
+                        {deduction.eleve ? (
+                          `${deduction.eleve.prenom} ${deduction.eleve.nom}`
+                        ) : (
+                          <span className="text-gray-400 italic">Élève supprimé</span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{deduction.classe.nom}</Badge>
+                      {deduction.classe ? (
+                        <Badge variant="outline">{deduction.classe.nom}</Badge>
+                      ) : (
+                        <span className="text-gray-400 text-sm italic">N/A</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="max-w-[200px]">
@@ -209,7 +217,11 @@ export default function HistoriqueSection() {
                       <div className="flex items-center gap-2 text-sm text-gray-600">
                         <User className="h-4 w-4" />
                         <span className="truncate max-w-[120px]">
-                          {deduction.professeur.prenom} {deduction.professeur.nom}
+                          {deduction.professeur ? (
+                            `${deduction.professeur.prenom} ${deduction.professeur.nom}`
+                          ) : (
+                            <span className="text-gray-400 italic">Admin/Système</span>
+                          )}
                         </span>
                       </div>
                     </TableCell>
@@ -225,7 +237,7 @@ export default function HistoriqueSection() {
                             <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
                             <AlertDialogDescription>
                               Supprimer cette déduction de {deduction.points_deduits} points pour{' '}
-                              {deduction.eleve.prenom} {deduction.eleve.nom} ?
+                              {deduction.eleve ? `${deduction.eleve.prenom} ${deduction.eleve.nom}` : 'cet élève'} ?
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
