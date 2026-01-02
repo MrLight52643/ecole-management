@@ -16,6 +16,12 @@ export type ActionResult<T = unknown> = {
 
 type Eleve = Tables<'eleves'>;
 
+export type EleveSimple = {
+  id: string;
+  nom: string;
+  prenom: string;
+};
+
 /**
  * Récupérer tous les élèves actifs avec leur classe
  */
@@ -48,6 +54,40 @@ export async function getEleves(): Promise<ActionResult<Eleve[]>> {
     }
 
     return { success: true, data: data as Eleve[] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des élèves',
+    };
+  }
+}
+
+/**
+ * Récupérer tous les élèves actifs (version simplifiée pour sélecteurs)
+ */
+export async function getElevesActifs(): Promise<ActionResult<EleveSimple[]>> {
+  try {
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    let query = supabase
+      .from('eleves')
+      .select('id, nom, prenom')
+      .eq('actif', true)
+      .order('nom', { ascending: true })
+      .order('prenom', { ascending: true });
+
+    if (orgId !== undefined && orgId !== null) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data: data as EleveSimple[] };
   } catch (error) {
     return {
       success: false,

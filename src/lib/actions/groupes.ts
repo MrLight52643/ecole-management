@@ -19,6 +19,12 @@ type Eleve = Tables<'eleves'>;
 // Types étendus pour la vue Groupes
 // =====================================================
 
+export type GroupeSimple = {
+  id: string;
+  nom: string;
+  niveau?: string | null;
+};
+
 export type GroupeAvecDetails = {
   id: string;
   nom: string;

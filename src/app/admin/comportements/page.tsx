@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { History, Settings } from 'lucide-react';
+import { History, Settings, TrendingUp } from 'lucide-react';
 import HistoriqueSection from './historique-section';
 import MotifsSection from './motifs-section';
+import AjusterPointsSection from './ajuster-points-section';
 
 export const metadata = {
   title: 'Gestion Comportement | Mosquée Omar',
@@ -29,6 +30,10 @@ export default function ComportementsAdminPage() {
           <TabsTrigger value="motifs" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
             Gestion des motifs
+          </TabsTrigger>
+          <TabsTrigger value="ajuster" className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4" />
+            Ajuster Points
           </TabsTrigger>
         </TabsList>
 
@@ -65,6 +70,24 @@ export default function ComportementsAdminPage() {
             }
           >
             <MotifsSection />
+          </Suspense>
+        </TabsContent>
+
+        <TabsContent value="ajuster">
+          <Suspense
+            fallback={
+              <Card>
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="h-20 bg-muted animate-pulse rounded" />
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            }
+          >
+            <AjusterPointsSection />
           </Suspense>
         </TabsContent>
       </Tabs>
