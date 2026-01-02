@@ -33,7 +33,7 @@ export default function AjusterPointsSection() {
   const [eleves, setEleves] = useState<EleveAvecClasse[]>([]);
   const [classes, setClasses] = useState<GroupeSimple[]>([]);
   const [searchEleve, setSearchEleve] = useState('');
-  const [classeFilter, setClasseFilter] = useState<string>('');
+  const [classeFilter, setClasseFilter] = useState<string>('all');
   const [eleveId, setEleveId] = useState<string>('');
   const [soldeActuel, setSoldeActuel] = useState<number | null>(null);
   const [loadingEleves, setLoadingEleves] = useState(true);
@@ -78,7 +78,7 @@ export default function AjusterPointsSection() {
   // Filtrer les élèves
   const filteredEleves = eleves.filter((eleve) => {
     // Filtre par classe
-    if (classeFilter && eleve.classe?.id !== classeFilter) {
+    if (classeFilter && classeFilter !== 'all' && eleve.classe?.id !== classeFilter) {
       return false;
     }
 
@@ -236,8 +236,8 @@ export default function AjusterPointsSection() {
                       <SelectTrigger className="w-[200px]">
                         <SelectValue placeholder="Toutes les classes" />
                       </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">Toutes les classes</SelectItem>
+                      <SelectContent className="max-h-[300px] overflow-y-auto">
+                        <SelectItem value="all">Toutes les classes</SelectItem>
                         {classes.map((classe) => (
                           <SelectItem key={classe.id} value={classe.id}>
                             {classe.nom}

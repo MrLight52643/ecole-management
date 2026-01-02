@@ -558,9 +558,9 @@ export async function getHistoriqueComplet(options?: {
       .from('deductions_points')
       .select(`
         *,
-        eleve:eleves(nom, prenom),
-        professeur:professeurs(nom, prenom),
-        classe:classes(nom)
+        eleve:eleves!left(nom, prenom),
+        professeur:professeurs!left(nom, prenom),
+        classe:classes!left(nom)
       `)
       .order('date_deduction', { ascending: false })
       .order('created_at', { ascending: false });

@@ -36,7 +36,7 @@ export async function getEleves(): Promise<ActionResult<Eleve[]>> {
       .from('eleves')
       .select(`
         *,
-        classe:classes(id, nom, niveau)
+        classe:classes!left(id, nom, niveau)
       `)
       .eq('actif', true)
       .order('nom', { ascending: true })
@@ -115,7 +115,7 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
       .from('eleves')
       .select(`
         *,
-        classe:classes(id, nom, niveau)
+        classe:classes!left(id, nom, niveau)
       `)
       .eq('id', id);
 
@@ -386,7 +386,7 @@ export async function searchEleves(query: string): Promise<ActionResult<Eleve[]>
       .from('eleves')
       .select(`
         *,
-        classe:classes(id, nom, niveau)
+        classe:classes!left(id, nom, niveau)
       `)
       .eq('actif', true)
       .or(`nom.ilike.%${query}%,prenom.ilike.%${query}%,nom_tuteur.ilike.%${query}%,prenom_tuteur.ilike.%${query}%`)
@@ -579,7 +579,7 @@ export async function getElevesDesactives(): Promise<ActionResult<Eleve[]>> {
       .from('eleves')
       .select(`
         *,
-        classe:classes(id, nom, niveau)
+        classe:classes!left(id, nom, niveau)
       `)
       .eq('actif', false)
       .order('nom', { ascending: true })
