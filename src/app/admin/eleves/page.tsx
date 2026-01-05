@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { getEleves } from '@/lib/actions/eleves';
 import { ElevesTable } from './eleves-table';
 import { CreateEleveButton } from './create-eleve-button';
+import { DesactiverTousElevesButton } from './desactiver-tous-eleves-button'; // Import ajouté
 
 // ISR: Revalidate toutes les 30 secondes
 export const revalidate = 30;
@@ -32,6 +33,7 @@ export default async function ElevesPage() {
   }
 
   const eleves = result.data;
+  const totalElevesActifs = eleves.filter(eleve => eleve.actif).length; // Calcul du nombre d'élèves actifs
 
   return (
     <div className="space-y-6">
@@ -42,7 +44,10 @@ export default async function ElevesPage() {
             {eleves.length} élève{eleves.length > 1 ? 's' : ''} inscrit{eleves.length > 1 ? 's' : ''}
           </p>
         </div>
-        <CreateEleveButton />
+        <div className="flex gap-2"> {/* Nouveau conteneur flex pour les boutons */}
+          <DesactiverTousElevesButton totalElevesActifs={totalElevesActifs} /> {/* Bouton ajouté */}
+          <CreateEleveButton />
+        </div>
       </div>
 
       <Card>

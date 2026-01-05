@@ -47,7 +47,11 @@ export default function DeduirePointsButton() {
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingEleves, setLoadingEleves] = useState(false);
   const [soldeActuel, setSoldeActuel] = useState<number | null>(null);
-  const [nouveauSolde, setNouveauSolde] = useState<number | null>(null);
+
+  // Calculer nouveau solde comme valeur dérivée (évite re-renders multiples)
+  const nouveauSolde = soldeActuel !== null && pointsDeduits
+    ? Math.max(0, soldeActuel - parseInt(pointsDeduits))
+    : null;
 
   // Charger motifs et classes au montage
   useEffect(() => {
@@ -79,7 +83,6 @@ export default function DeduirePointsButton() {
     setPointsDeduits('');
     setEleves([]);
     setSoldeActuel(null);
-    setNouveauSolde(null);
     setError(null);
 
     if (!value) return;
@@ -105,7 +108,6 @@ export default function DeduirePointsButton() {
     setMotifTexte('');
     setPointsDeduits('');
     setSoldeActuel(null);
-    setNouveauSolde(null);
 
     if (!value) return;
 
@@ -120,7 +122,6 @@ export default function DeduirePointsButton() {
     setMotifId(value);
     setMotifTexte('');
     setPointsDeduits('');
-    setNouveauSolde(null);
 
     if (value === 'libre') {
       // Cause libre : l'utilisateur saisira texte + points
@@ -132,27 +133,12 @@ export default function DeduirePointsButton() {
     if (motifSelectionne) {
       setMotifTexte(motifSelectionne.motif);
       setPointsDeduits(motifSelectionne.points_deduits.toString());
-
-      if (soldeActuel !== null) {
-        const nouveau = Math.max(0, soldeActuel - motifSelectionne.points_deduits);
-        setNouveauSolde(nouveau);
-      }
     }
   };
 
   // Calculer nouveau solde quand points changent (cause libre)
   const handlePointsChange = (value: string) => {
     setPointsDeduits(value);
-
-    if (!soldeActuel) return;
-
-    const points = parseInt(value);
-    if (!isNaN(points) && points > 0 && points <= 100) {
-      const nouveau = Math.max(0, soldeActuel - points);
-      setNouveauSolde(nouveau);
-    } else {
-      setNouveauSolde(null);
-    }
   };
 
   // Validation et soumission
@@ -171,8 +157,8 @@ export default function DeduirePointsButton() {
         setError('Veuillez saisir la cause de la déduction');
         return;
       }
-      if (!pointsDeduits || parseInt(pointsDeduits) < 1 || parseInt(pointsDeduits) > 100) {
-        setError('Veuillez saisir un nombre de points entre 1 et 100');
+      if (!pointsDeduits || parseInt(pointsDeduits) < 0 || parseInt(pointsDeduits) > 100) {
+        setError('Veuillez saisir un nombre de points entre 0 et 100');
         return;
       }
     }
@@ -214,7 +200,6 @@ export default function DeduirePointsButton() {
     setRemarque('');
     setError(null);
     setSoldeActuel(null);
-    setNouveauSolde(null);
   };
 
   // Fonction helper badge couleur solde
@@ -365,9 +350,9 @@ export default function DeduirePointsButton() {
                 <Input
                   id="points-libre"
                   type="number"
-                  min="1"
+                  min="0"
                   max="100"
-                  placeholder="Ex: 5"
+                  placeholder="Ex: 0, 5, 10..."
                   value={pointsDeduits}
                   onChange={(e) => handlePointsChange(e.target.value)}
                   disabled={isPending}
@@ -375,7 +360,7 @@ export default function DeduirePointsButton() {
                   className="text-lg font-semibold"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Entre 1 et 100 points
+                  Entre 0 et 100 points
                 </p>
               </div>
             </>

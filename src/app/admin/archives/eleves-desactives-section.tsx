@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { UserX, RotateCcw, Eye, Trash2 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { UserX, RotateCcw, Eye, Trash2, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getProxiedImageUrl } from '@/lib/utils/image';
-import { desarchiverEleve, deleteElevePermanently } from '@/lib/actions/eleves';
-import { useToast } from '@/hooks/use-toast';
+import { reactiverMultipleEleves, deleteElevePermanently, deleteMultipleElevesPermanently } from '@/lib/actions/eleves'; // Import added
+import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import type { Tables } from '@/types/database.types';
 import {
@@ -20,13 +21,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { ReactiverTousButton } from './reactiver-tous-button';
+import { Badge } from '@/components/ui/badge';
 
 type Eleve = Tables<'eleves'> & {
-  classe?: {
-    id: string;
-    nom: string;
-    niveau: string | null;
-  } | null;
+  classe?: { id: string; nom: string; niveau: string | null; } | null;
 };
 
 interface ElevesDesactivesSectionProps {
@@ -34,75 +41,72 @@ interface ElevesDesactivesSectionProps {
 }
 
 export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSectionProps) {
-  const { toast } = useToast();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [reactivateDialogOpen, setReactivateDialogOpen] = useState(false);
+  const [deleteSelectionDialogOpen, setDeleteSelectionDialogOpen] = useState(false); // New state
   const [eleveToDelete, setEleveToDelete] = useState<{ id: string; nom: string } | null>(null);
 
-  const handleReactiver = (eleveId: string, prenomNom: string) => {
-    if (!confirm(`Voulez-vous réactiver l'élève ${prenomNom} ?`)) {
-      return;
-    }
+  const selectedRowCount = Object.keys(rowSelection).length;
 
-    setReactivatingId(eleveId);
+  const handleReactiverSelection = () => {
+    const idsToReactivate = Object.keys(rowSelection);
     startTransition(async () => {
-      const result = await desarchiverEleve(eleveId);
-
+      const result = await reactiverMultipleEleves(idsToReactivate);
       if (result.success) {
-        toast({
-          title: 'Élève réactivé',
-          description: `${prenomNom} a été réactivé avec succès.`,
-        });
-        router.refresh();
+        toast.success(result.message || `${idsToReactivate.length} élève(s) réactivé(s) avec succès.`);
+        setRowSelection({});
       } else {
-        toast({
-          title: 'Erreur',
-          description: result.error || 'Impossible de réactiver l\'élève',
-          variant: 'destructive',
-        });
+        toast.error(result.error || "Une erreur est survenue lors de la réactivation.");
       }
-      setReactivatingId(null);
+      setReactivateDialogOpen(false);
+    });
+  };
+  
+  const handleDeleteSelection = () => {
+    const idsToDelete = Object.keys(rowSelection);
+    startTransition(async () => {
+      const result = await deleteMultipleElevesPermanently(idsToDelete);
+      if (result.success) {
+        toast.success(result.message || `${idsToDelete.length} élève(s) supprimé(s) définitivement.`);
+        setRowSelection({});
+      } else {
+        toast.error(result.error || "Une erreur est survenue lors de la suppression.");
+      }
+      setDeleteSelectionDialogOpen(false);
     });
   };
 
-  const handleDeleteClick = (eleveId: string, prenomNom: string) => {
-    setEleveToDelete({ id: eleveId, nom: prenomNom });
+  const handleDeleteClick = (eleve: { id: string; prenom: string; nom: string; }) => {
+    setEleveToDelete({ id: eleve.id, nom: `${eleve.prenom} ${eleve.nom}` });
     setDeleteDialogOpen(true);
   };
 
   const handleDeleteConfirm = () => {
     if (!eleveToDelete) return;
 
-    setDeletingId(eleveToDelete.id);
-    setDeleteDialogOpen(false);
-
     startTransition(async () => {
       const result = await deleteElevePermanently(eleveToDelete.id);
-
       if (result.success) {
-        toast({
-          title: 'Élève supprimé',
-          description: `${eleveToDelete.nom} a été supprimé définitivement.`,
+        toast.success(`L'élève ${eleveToDelete.nom} a été supprimé définitivement.`);
+        setRowSelection((prev) => {
+          const newSelection = { ...prev };
+          delete newSelection[eleveToDelete.id];
+          return newSelection;
         });
-        router.refresh();
       } else {
-        toast({
-          title: 'Erreur',
-          description: result.error || 'Impossible de supprimer l\'élève',
-          variant: 'destructive',
-        });
+        toast.error(result.error || 'Impossible de supprimer l\'élève.');
       }
-      setDeletingId(null);
       setEleveToDelete(null);
+      setDeleteDialogOpen(false);
     });
   };
 
   if (elevesDesactives.length === 0) {
     return (
-      <div className="rounded-lg border bg-white">
+        <div className="rounded-lg border bg-white">
         <div className="border-b bg-gray-50 px-6 py-4">
           <div className="flex items-center gap-3">
             <UserX className="h-5 w-5 text-red-600" />
@@ -125,147 +129,178 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
   }
 
   return (
-    <div className="rounded-lg border bg-white">
+    <div className="space-y-4 rounded-lg border bg-white">
       {/* Header */}
       <div className="border-b bg-gray-50 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <UserX className="h-5 w-5 text-red-600" />
             <h2 className="text-xl font-semibold text-gray-900">
-              Élèves désactivés
+              Élèves désactivés ({elevesDesactives.length})
             </h2>
           </div>
-          <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-700">
-            {elevesDesactives.length} élève{elevesDesactives.length > 1 ? 's' : ''}
-          </span>
-        </div>
-        <p className="mt-2 text-sm text-gray-600">
-          Ces élèves sont désactivés et n'apparaissent plus dans les listes actives. Vous pouvez les réactiver à tout moment.
-        </p>
-      </div>
-
-      {/* Liste des élèves */}
-      <div className="divide-y">
-        {elevesDesactives.map((eleve) => {
-          const prenomNom = `${eleve.prenom} ${eleve.nom}`;
-          const isReactivating = reactivatingId === eleve.id;
-          const isDeleting = deletingId === eleve.id;
-
-          return (
-            <div
-              key={eleve.id}
-              className="flex items-center justify-between p-6 hover:bg-gray-50 transition-colors"
-            >
-              <div className="flex items-center gap-4">
-                {/* Photo */}
-                <div className="relative h-12 w-12 rounded-full overflow-hidden bg-gray-200 ring-2 ring-red-200">
-                  {eleve.photo_url ? (
-                    <Image
-                      src={getProxiedImageUrl(eleve.photo_url)}
-                      alt={prenomNom}
-                      fill
-                      className="object-cover grayscale opacity-70"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-gray-400">
-                      {eleve.prenom?.[0]}{eleve.nom?.[0]}
-                    </div>
-                  )}
-                </div>
-
-                {/* Infos */}
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold text-gray-900">
-                      {prenomNom}
-                    </p>
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                      Inactif
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm text-gray-600">
-                    {eleve.date_naissance && (
-                      <span>
-                        Né(e) le{' '}
-                        {new Date(eleve.date_naissance).toLocaleDateString('fr-FR')}
-                      </span>
-                    )}
-                    {eleve.classe && (
-                      <span className="text-blue-600">
-                        Classe: {eleve.classe.nom}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center gap-2">
-                <Link href={`/admin/eleves/${eleve.id}`}>
-                  <Button variant="outline" size="sm">
-                    <Eye className="h-4 w-4 mr-1" />
-                    Voir
-                  </Button>
-                </Link>
+          <div className="flex items-center gap-2">
+            {selectedRowCount > 0 && (
+              <>
                 <Button
                   variant="default"
                   size="sm"
-                  onClick={() => handleReactiver(eleve.id, prenomNom)}
+                  onClick={() => setReactivateDialogOpen(true)}
+                  className="bg-green-600 hover:bg-green-700 text-white"
                   disabled={isPending}
-                  className="bg-green-600 hover:bg-green-700"
                 >
-                  <RotateCcw className={`h-4 w-4 mr-1 ${isReactivating ? 'animate-spin' : ''}`} />
-                  Réactiver
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Réactiver ({selectedRowCount})
                 </Button>
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => handleDeleteClick(eleve.id, prenomNom)}
-                  disabled={isPending || isDeleting}
+                  onClick={() => setDeleteSelectionDialogOpen(true)}
+                  disabled={isPending}
                 >
-                  <Trash2 className={`h-4 w-4 mr-1 ${isDeleting ? 'animate-pulse' : ''}`} />
-                  Supprimer
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Supprimer ({selectedRowCount})
                 </Button>
-              </div>
-            </div>
-          );
-        })}
+              </>
+            )}
+            <ReactiverTousButton totalElevesInactifs={elevesDesactives.length} />
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-gray-600">
+          Ces élèves sont désactivés. Vous pouvez les réactiver ou supprimer individuellement ou en masse.
+        </p>
       </div>
 
-      {/* Dialog de confirmation de suppression */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      {/* Tableau des élèves désactivés */}
+      <div className="p-2">
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <Checkbox
+                    checked={selectedRowCount > 0 && selectedRowCount === elevesDesactives.length}
+                    onCheckedChange={(value) => {
+                      const newSelection: Record<string, boolean> = {};
+                      if (value) {
+                        elevesDesactives.forEach((row) => { newSelection[row.id] = true; });
+                      }
+                      setRowSelection(newSelection);
+                    }}
+                    aria-label="Select all"
+                  />
+                </TableHead>
+                <TableHead>Élève</TableHead>
+                <TableHead>Classe</TableHead>
+                <TableHead>Tuteur</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {elevesDesactives.map((eleve) => (
+                <TableRow key={eleve.id} data-state={rowSelection[eleve.id] && 'selected'}>
+                  <TableCell>
+                    <Checkbox
+                      checked={rowSelection[eleve.id] || false}
+                      onCheckedChange={(value) => {
+                        const newSelection = { ...rowSelection };
+                        if (value) { newSelection[eleve.id] = true; } 
+                        else { delete newSelection[eleve.id]; }
+                        setRowSelection(newSelection);
+                      }}
+                      aria-label="Select row"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <div className="relative h-10 w-10 rounded-full overflow-hidden bg-gray-200 ring-2 ring-red-200">
+                         {eleve.photo_url ? ( <Image src={getProxiedImageUrl(eleve.photo_url)} alt={`${eleve.prenom} ${eleve.nom}`} fill className="object-cover grayscale" />) 
+                         : (<div className="flex h-full w-full items-center justify-center text-gray-400">{eleve.prenom?.[0]}{eleve.nom?.[0]}</div>)}
+                      </div>
+                      <div>
+                        <div className="font-semibold">{eleve.prenom} {eleve.nom}</div>
+                        {eleve.date_naissance && (
+                            <div className="text-xs text-muted-foreground">
+                            Né(e) le {new Date(eleve.date_naissance).toLocaleDateString('fr-FR')}
+                            </div>
+                        )}
+                        <Badge variant="secondary" className="mt-1 bg-red-100 text-red-700">Inactif</Badge>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>{eleve.classe?.nom || <span className="text-muted-foreground">N/A</span>}</TableCell>
+                  <TableCell>
+                    <div>{eleve.prenom_tuteur} {eleve.nom_tuteur}</div>
+                    <div className="text-xs text-muted-foreground font-mono">{eleve.telephone_tuteur}</div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                       <Link href={`/admin/eleves/${eleve.id}`}><Button variant="outline" size="icon"><Eye className="h-4 w-4" /></Button></Link>
+                       <Button variant="destructive" size="icon" onClick={() => handleDeleteClick(eleve)} disabled={isPending}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {/* Dialog de confirmation de réactivation */}
+      <AlertDialog open={reactivateDialogOpen} onOpenChange={setReactivateDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
+            <AlertDialogTitle>Réactiver la sélection ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Êtes-vous sûr de vouloir réactiver {selectedRowCount} élève(s) ? Ils seront à nouveau visibles dans la liste des élèves actifs.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={handleReactiverSelection} disabled={isPending} className="bg-green-600 hover:bg-green-700">
+              {isPending ? 'Réactivation...' : 'Confirmer'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      
+      {/* Dialog de confirmation de suppression de sélection */}
+      <AlertDialog open={deleteSelectionDialogOpen} onOpenChange={setDeleteSelectionDialogOpen}>
+        <AlertDialogContent>
+           <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600">⚠️ Suppression définitive de la sélection</AlertDialogTitle>
+            <AlertDialogDescription>
+                Vous êtes sur le point de supprimer définitivement <span className="font-bold text-red-600">{selectedRowCount} élève(s)</span>.
+                Cette action est irréversible. Êtes-vous certain de vouloir continuer ?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteSelection} disabled={isPending} className="bg-red-600 hover:bg-red-700">
+              {isPending ? 'Suppression...' : 'Oui, supprimer la sélection'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog de confirmation de suppression individuelle */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+           <AlertDialogHeader>
             <AlertDialogTitle className="text-red-600">⚠️ Suppression définitive</AlertDialogTitle>
             <div className="space-y-3 text-sm text-muted-foreground">
               <p className="font-semibold text-gray-900">
                 Vous êtes sur le point de supprimer définitivement l'élève <span className="text-red-600">{eleveToDelete?.nom}</span>.
               </p>
-              <p>
-                Cette action est <strong className="text-red-600">IRRÉVERSIBLE</strong> et supprimera :
-              </p>
-              <ul className="list-disc list-inside space-y-1 ml-2">
-                <li>Toutes les présences et absences</li>
-                <li>Tous les points de comportement</li>
-                <li>Toutes les récitations du Coran</li>
-                <li>Toutes les punitions</li>
-                <li>Toutes les justifications</li>
-                <li>Tous les liens avec les parents</li>
-                <li>Toutes les prises en charge</li>
-                <li>La photo de l'élève</li>
-              </ul>
               <p className="font-semibold text-red-600">
-                Êtes-vous absolument certain de vouloir continuer ?
+                Êtes-vous absolument certain de vouloir continuer ? Cette action est irréversible.
               </p>
             </div>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              Oui, supprimer définitivement
+            <AlertDialogAction onClick={handleDeleteConfirm} disabled={isPending} className="bg-red-600 hover:bg-red-700">
+              {isPending ? 'Suppression...' : 'Oui, supprimer définitivement'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
