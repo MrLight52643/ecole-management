@@ -48,9 +48,9 @@ export const adulteSchema = z.object({
 
   allergies: z.string().max(500, 'La description ne peut pas dépasser 500 caractères').nullable().or(z.literal('')),
 
-  autorisation_photo: z.boolean(),
+  autorisation_photo: z.boolean().default(true),
 
-  besoin_prise_en_charge: z.boolean(),
+  besoin_prise_en_charge: z.boolean().default(false),
 
   accepte_prise_en_charge: z.boolean(),
 
@@ -91,7 +91,7 @@ export type AdulteFormData = z.infer<typeof adulteSchema>;
  */
 export const adulteDefaultValues: Partial<AdulteFormData> = {
   sexe: 'M',
-  autorisation_photo: false,
+  autorisation_photo: true,
   besoin_prise_en_charge: false,
   accepte_prise_en_charge: false,
   accepte_reglement: false,

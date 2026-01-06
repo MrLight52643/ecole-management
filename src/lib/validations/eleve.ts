@@ -81,8 +81,10 @@ export const eleveSchema = z.object({
   whatsapp_pere: z.boolean(),
   whatsapp_maman: z.boolean(),
 
-  // Photo élève
-  photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')).optional(),
+  // Photo élève (OBLIGATOIRE pour les enfants)
+  photo_url: z.string()
+    .min(1, 'La photo de l\'élève est obligatoire')
+    .url('URL de photo invalide'),
 
   // Assurance élève (obligatoire)
   assurance_url: z.string()
@@ -147,6 +149,6 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   situation_parents: null,
   handicap: null,
   allergies: null,
-  photo_url: null,
+  photo_url: '', // Obligatoire - doit être rempli
   assurance_url: '', // Obligatoire - doit être rempli
 };

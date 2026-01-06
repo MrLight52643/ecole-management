@@ -15,7 +15,7 @@ export function EleveFormWizard({ onSuccess }: Props) {
   const handleSubmit = async (data: EleveFormData, photoUrl: string, assuranceUrl: string) => {
     const eleveData = {
       ...data,
-      photo_url: photoUrl || null,
+      photo_url: photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.prenom + ' ' + data.nom)}&size=200&background=3b82f6&color=fff`,
       assurance_url: assuranceUrl, // Obligatoire, validé avant
     };
 

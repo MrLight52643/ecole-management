@@ -140,13 +140,6 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
 
       {/* Footer */}
       <div className="border-t border-gray-200 dark:border-slate-700">
-        {/* Role Switcher */}
-        {!isCollapsed && (
-          <div className="px-3 py-3">
-            <RoleSwitcher />
-          </div>
-        )}
-
         {/* User Info */}
         <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700', isCollapsed && 'text-center')}>
           {!isCollapsed ? (
@@ -165,8 +158,9 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
           )}
         </div>
 
-        {/* Actions (Notifications + Theme) */}
+        {/* Actions (Role Switcher + Notifications + Theme) */}
         <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700 flex gap-2', isCollapsed && 'justify-center')}>
+          <RoleSwitcher compact />
           <PushNotificationSetup />
           <ThemeToggle />
         </div>

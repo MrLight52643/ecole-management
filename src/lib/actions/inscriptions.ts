@@ -702,7 +702,7 @@ export async function createInscriptionAdulte(
       // Formule, classe et photo
       formule_inscription: formData.formule_inscription,
       classe_id: formData.classe_id || undefined,
-      photo_url: formData.photo_url,
+      photo_url: formData.photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.prenom + ' ' + formData.nom)}&size=200&background=10b981&color=fff`,
       assurance_url: formData.assurance_url,
 
       // Métadonnées

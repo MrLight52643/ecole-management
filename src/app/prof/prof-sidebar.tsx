@@ -123,13 +123,6 @@ export default function ProfSidebar() {
 
       {/* Footer */}
       <div className="border-t border-gray-200 dark:border-slate-700">
-        {/* Role Switcher */}
-        {!isCollapsed && (
-          <div className="px-3 py-3">
-            <RoleSwitcher />
-          </div>
-        )}
-
         {/* User Info */}
         <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700', isCollapsed && 'text-center')}>
           {!isCollapsed ? (
@@ -146,6 +139,11 @@ export default function ProfSidebar() {
           )}
         </div>
 
+        {/* Actions (Role Switcher + Theme) */}
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700 flex gap-2', isCollapsed && 'justify-center')}>
+          <RoleSwitcher compact />
+          <ThemeToggle />
+        </div>
 
         {/* Logout Button */}
         <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">

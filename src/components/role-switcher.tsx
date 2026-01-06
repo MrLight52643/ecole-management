@@ -21,7 +21,11 @@ import { Button } from '@/components/ui/button'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
-export default function RoleSwitcher() {
+type RoleSwitcherProps = {
+  compact?: boolean
+}
+
+export default function RoleSwitcher({ compact = false }: RoleSwitcherProps) {
   const router = useRouter()
   const [roles, setRoles] = useState<UserRole[]>([])
   const [activeRole, setActiveRole] = useState<UserRole | null>(null)
@@ -68,19 +72,34 @@ export default function RoleSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
-          className="w-full justify-between bg-white/10 hover:bg-white/20 border-white/20 text-white"
+          variant={compact ? "ghost" : "outline"}
+          size={compact ? "sm" : "default"}
+          className={compact
+            ? "h-9 w-9 p-0"
+            : "w-full justify-between bg-white/10 hover:bg-white/20 border-white/20 text-white"
+          }
           disabled={loading}
+          title={compact ? (activeRole ? getRoleLabel(activeRole) : 'Changer de rôle') : undefined}
         >
-          <span className="flex items-center gap-2">
-            {loading ? (
+          {compact ? (
+            loading ? (
               <RefreshCw className="h-4 w-4 animate-spin" />
             ) : (
-              <span>{getRoleIcon(activeRole || 'admin')}</span>
-            )}
-            {activeRole ? getRoleLabel(activeRole) : 'Choisir un rôle'}
-          </span>
-          <ChevronDown className="h-4 w-4 ml-2" />
+              <span className="text-lg">{getRoleIcon(activeRole || 'admin')}</span>
+            )
+          ) : (
+            <>
+              <span className="flex items-center gap-2">
+                {loading ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span>{getRoleIcon(activeRole || 'admin')}</span>
+                )}
+                {activeRole ? getRoleLabel(activeRole) : 'Choisir un rôle'}
+              </span>
+              <ChevronDown className="h-4 w-4 ml-2" />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
