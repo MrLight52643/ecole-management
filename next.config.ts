@@ -15,6 +15,8 @@ const withPWA = require('@ducanh2912/next-pwa').default({
   },
   // Stratégie de cache optimisée pour mises à jour
   workboxOptions: {
+    // Importer le handler push personnalisé
+    importScripts: ['/sw-push-handler.js'],
     runtimeCaching: [
       {
         urlPattern: /^https?.*/, // Toutes les requêtes HTTP(S)

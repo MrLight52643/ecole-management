@@ -227,7 +227,7 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
         statut,
         justifie,
         classe:classes!classe_id (nom),
-        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur)
+        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur, telephone_maman, whatsapp_pere, whatsapp_maman)
       `)
       .eq('statut', 'absent')
       .order('date', { ascending: false });

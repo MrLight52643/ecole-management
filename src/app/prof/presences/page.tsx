@@ -31,6 +31,9 @@ type AbsenceAvecDetails = {
     nom_tuteur?: string;
     prenom_tuteur?: string;
     telephone_tuteur?: string;
+    telephone_maman?: string;
+    whatsapp_pere?: boolean;
+    whatsapp_maman?: boolean;
   } | null;
 };
 
@@ -226,20 +229,33 @@ export default function ProfPresencesPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {/* Bouton WhatsApp */}
-                              {absence.eleve?.telephone_tuteur && (
-                                <WhatsAppButton
-                                  phoneNumber={absence.eleve.telephone_tuteur}
-                                  message={generateAbsenceMessage(
-                                    `${absence.eleve?.prenom} ${absence.eleve?.nom}`,
-                                    `${absence.eleve?.prenom_tuteur || ''} ${absence.eleve?.nom_tuteur || ''}`.trim(),
-                                    format(new Date(absence.date), 'dd/MM/yyyy')
-                                  )}
-                                  variant="outline"
-                                  size="sm"
-                                  showText={false}
-                                />
-                              )}
+                              {/* Boutons WhatsApp selon les numéros sélectionnés */}
+                              {(() => {
+                                const whatsappNumbers = [];
+                                if (absence.eleve?.whatsapp_pere && absence.eleve?.telephone_tuteur) {
+                                  whatsappNumbers.push({ label: 'Papa', number: absence.eleve.telephone_tuteur });
+                                }
+                                if (absence.eleve?.whatsapp_maman && absence.eleve?.telephone_maman) {
+                                  whatsappNumbers.push({ label: 'Maman', number: absence.eleve.telephone_maman });
+                                }
+
+                                return whatsappNumbers.map((contact, idx) => (
+                                  <div key={idx} className="flex flex-col items-end">
+                                    <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
+                                    <WhatsAppButton
+                                      phoneNumber={contact.number}
+                                      message={generateAbsenceMessage(
+                                        `${absence.eleve?.prenom} ${absence.eleve?.nom}`,
+                                        `${absence.eleve?.prenom_tuteur || ''} ${absence.eleve?.nom_tuteur || ''}`.trim(),
+                                        format(new Date(absence.date), 'dd/MM/yyyy')
+                                      )}
+                                      variant="outline"
+                                      size="sm"
+                                      showText={false}
+                                    />
+                                  </div>
+                                ));
+                              })()}
 
                               {/* Bouton Justifier (seulement pour absences non justifiées) */}
                               {!absence.justifie && (

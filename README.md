@@ -60,12 +60,18 @@ NEXT_PUBLIC_APP_URL=https://votre-domaine.com
 ### 👨‍🏫 Interface Professeur
 - ✅ Appel rapide en classe
 - ✅ Suivi présences élèves
+- ✅ Affichage numéros WhatsApp avec labels (Papa/Maman selon inscription)
+- ✅ Changement de classe d'un élève (vers n'importe quelle classe)
 - ✅ Système points comportement (barème personnalisable)
-- ✅ Déductions points et punitions auto
+- ✅ Déductions points avec punition optionnelle
 - ✅ Suivi récitations Coran (progression élève)
 - ✅ Gestion sessions cours (horaires, retards)
 
 ### 👨‍👩‍👧 Interface Parent
+- ✅ Dashboard avec notifications temps réel (48h)
+  - Absences récentes
+  - Nouvelles récitations
+  - Pertes de points + punitions
 - ✅ Fiche suivi enfant (présences, comportement, récitations)
 - ✅ Justification absences en ligne (upload pièces jointes)
 - ✅ Demandes prises en charge financière
@@ -78,6 +84,14 @@ NEXT_PUBLIC_APP_URL=https://votre-domaine.com
 - ✅ Inscription refusée (avec raison)
 - ✅ Inscription validée + identifiants parent
 - ✅ Notification changement mot de passe
+
+### 📱 PWA (Progressive Web App)
+- ✅ Application installable (Android, iOS, Desktop)
+- ✅ Mode hors ligne avec fallback
+- ✅ Mise à jour automatique instantanée (5 min)
+- ✅ Cache optimisé (NetworkFirst)
+- ✅ Icônes et splash screens
+- ✅ Mode standalone
 
 ### 🎯 Système Multi-Organisation
 - ✅ Isolation complète des données par organisation
@@ -95,6 +109,7 @@ NEXT_PUBLIC_APP_URL=https://votre-domaine.com
 - **TailwindCSS** + ShadcN UI
 - **React Hook Form** + Zod
 - **Resend** (emails transactionnels)
+- **next-pwa** (Progressive Web App)
 
 ## 📁 Structure
 
@@ -147,8 +162,8 @@ npm run lint     # Vérification code
 - `affectations_profs_classes` - Liens prof-classe
 - `presences` - Présences/absences/retards
 - `recitations_coran` - Suivi récitations
-- `deductions_points` - Comportement
-- `punitions` - Punitions automatiques
+- `deductions_points` - Déductions comportement + punition optionnelle
+- `punitions` - Historique punitions (lecture seule)
 - `inscriptions` - Demandes inscription
 - `parent_accounts` - Comptes parents
 - `parent_eleves` - Liens parent-enfant
@@ -158,7 +173,7 @@ npm run lint     # Vérification code
 ### Triggers automatiques
 - Réinitialisation mensuelle comportement
 - Création automatique solde points élève
-- Génération punitions selon seuils
+- Auto-affectation organisation (héritage depuis élève)
 
 ## 🎨 Personnalisation
 
@@ -175,8 +190,8 @@ Aucun bug connu actuellement.
 - MDP: Configurer lors du premier lancement
 
 **Admin Filière Qoran:**
-- Email: `admin@qoran.test`
-- MDP: Configurer lors du premier lancement
+- Email: `mehedhbiali78@gmail.com`
+- MDP: `Admin123`
 
 ---
 

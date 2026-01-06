@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
   LayoutDashboard,
   Users,
@@ -139,6 +140,12 @@ export default function ParentSidebar() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* Actions (Notifications + Theme) */}
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700 flex gap-2', isCollapsed && 'justify-center')}>
+          <PushNotificationSetup />
+          <ThemeToggle />
         </div>
 
         {/* Logout Button */}

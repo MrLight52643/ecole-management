@@ -38,6 +38,7 @@ export default function DeduirePointsButton() {
   const [motifTexte, setMotifTexte] = useState(''); // Texte du motif (cause libre OU nom motif sélectionné)
   const [pointsDeduits, setPointsDeduits] = useState<string>('');
   const [remarque, setRemarque] = useState('');
+  const [punition, setPunition] = useState(''); // Punition optionnelle
   const [error, setError] = useState<string | null>(null);
 
   // Data
@@ -177,6 +178,7 @@ export default function DeduirePointsButton() {
         motif: motifTexte.trim(),
         pointsDeduits: parseInt(pointsDeduits),
         remarque: remarque.trim() || undefined,
+        punition: punition.trim() || undefined,
       });
 
       if (!result.success) {
@@ -198,6 +200,7 @@ export default function DeduirePointsButton() {
     setMotifTexte('');
     setPointsDeduits('');
     setRemarque('');
+    setPunition('');
     setError(null);
     setSoldeActuel(null);
   };
@@ -432,6 +435,22 @@ export default function DeduirePointsButton() {
               rows={3}
               disabled={isPending}
             />
+          </div>
+
+          {/* Punition */}
+          <div>
+            <Label htmlFor="punition">Punition (optionnel)</Label>
+            <Textarea
+              id="punition"
+              placeholder="Ex: Copier 10 fois la règle du silence en classe..."
+              value={punition}
+              onChange={(e) => setPunition(e.target.value)}
+              rows={2}
+              disabled={isPending}
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Si vous définissez une punition, elle sera affichée aux parents
+            </p>
           </div>
 
           {/* Erreur */}

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { AlertCircle, TrendingUp, Users, AlertTriangle } from 'lucide-react';
 import EnfantCard from './enfant-card';
+import ParentNotifications from './parent-notifications';
 
 // Revalidation automatique toutes les 20 secondes (dashboard parent)
 export const revalidate = 20;
@@ -37,9 +38,11 @@ export default async function ParentDashboardPage() {
   const totalEnfants = enfants.length;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
+    <>
+      <ParentNotifications />
+      <div className="space-y-6">
+        {/* Header */}
+        <div>
         <h1 className="text-3xl font-bold text-gray-900">Dashboard Parent</h1>
         <p className="text-gray-600 mt-2">
           Vue d'ensemble de vos {totalEnfants} enfant{totalEnfants > 1 ? 's' : ''}
@@ -143,5 +146,6 @@ export default async function ParentDashboardPage() {
         )}
       </div>
     </div>
+    </>
   );
 }

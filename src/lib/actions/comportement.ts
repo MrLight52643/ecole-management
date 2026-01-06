@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -61,6 +63,7 @@ export type DeductionAvecDetails = {
   motif: string;
   points_deduits: number;
   remarque: string | null;
+  punition?: string | null;
   date_deduction: string;
   created_at: string;
 };
@@ -267,6 +270,7 @@ export async function creerDeduction(data: {
   motif: string;           // Texte libre OU nom du motif sélectionné
   pointsDeduits: number;
   remarque?: string;
+  punition?: string;        // Punition optionnelle définie par le prof/admin
 }): Promise<ActionResult<void>> {
   try {
     const role = await getCurrentUserRole();
@@ -302,11 +306,44 @@ export async function creerDeduction(data: {
       motif: data.motif,
       points_deduits: data.pointsDeduits,
       remarque: data.remarque || null,
+      punition: data.punition || null,  // Punition optionnelle
       date_deduction: new Date().toISOString().split('T')[0],
       organisation_id: organisationId || undefined,
     });
 
     if (error) throw error;
+
+    // Envoyer notification push aux parents
+    const { data: eleve } = await supabase
+      .from('eleves')
+      .select('nom, prenom')
+      .eq('id', data.eleveId)
+      .single();
+
+    if (eleve) {
+      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+
+      if (subscriptions.length > 0) {
+        let notifBody = `a perdu ${data.pointsDeduits} point(s) - ${data.motif}`;
+        if (data.punition) {
+          notifBody += ` (Punition: ${data.punition})`;
+        }
+
+        await sendPushToSubscriptions(subscriptions, {
+          title: eleveNom,
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'deduction',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          console.error('[creerDeduction] Erreur envoi notification:', error);
+        });
+      }
+    }
 
     revalidatePath('/prof/comportement');
     revalidatePath(`/admin/eleves/${data.eleveId}`);

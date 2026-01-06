@@ -1013,3 +1013,118 @@ export async function addSecondaryParentAccount(data: {
     return { success: false, error: error.message || 'Erreur inconnue lors de la création du compte' }
   }
 }
+
+// =====================================================
+// NOTIFICATIONS RÉCENTES (ABSENCES, RÉCITATIONS, POINTS)
+// =====================================================
+
+/**
+ * Récupère les notifications récentes pour le parent (48h)
+ * - Absences récentes
+ * - Récitations récentes
+ * - Déductions de points récentes
+ */
+export async function getNotificationsRecentes(): Promise<ActionResult<{
+  absences: any[];
+  recitations: any[];
+  deductions: any[];
+}>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les IDs des enfants
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select('eleve_id')
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+    if (!liaisons || liaisons.length === 0) {
+      return { success: true, data: { absences: [], recitations: [], deductions: [] } };
+    }
+
+    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+
+    // Date limite : 48 heures
+    const dateLimite = new Date();
+    dateLimite.setHours(dateLimite.getHours() - 48);
+    const dateStr = dateLimite.toISOString();
+
+    // 1. Absences récentes (48h)
+    const { data: absences, error: absencesError } = await supabase
+      .from('presences')
+      .select(`
+        id,
+        date,
+        statut,
+        justifie,
+        eleve:eleves!eleve_id(prenom, nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .eq('statut', 'absent')
+      .gte('date', dateStr.split('T')[0])
+      .order('date', { ascending: false });
+
+    if (absencesError) throw absencesError;
+
+    // 2. Récitations récentes (48h)
+    const { data: recitations, error: recitationsError } = await supabase
+      .from('recitations_coran')
+      .select(`
+        id,
+        date_recitation,
+        sourate,
+        juzz,
+        hizb,
+        note,
+        eleve:eleves!eleve_id(prenom, nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .gte('date_recitation', dateStr)
+      .order('date_recitation', { ascending: false });
+
+    if (recitationsError) throw recitationsError;
+
+    // 3. Déductions de points récentes (48h)
+    const { data: deductions, error: deductionsError } = await supabase
+      .from('deductions_points')
+      .select(`
+        id,
+        date_deduction,
+        motif,
+        points_deduits,
+        punition,
+        eleve:eleves!eleve_id(prenom, nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .gte('date_deduction', dateStr)
+      .order('date_deduction', { ascending: false });
+
+    if (deductionsError) throw deductionsError;
+
+    return {
+      success: true,
+      data: {
+        absences: absences || [],
+        recitations: recitations || [],
+        deductions: deductions || [],
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des notifications',
+    };
+  }
+}

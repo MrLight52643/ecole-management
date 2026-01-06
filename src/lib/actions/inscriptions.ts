@@ -13,6 +13,8 @@ import {
   rendezVousFixeTemplate,
   inscriptionRefuseeTemplate,
 } from '@/lib/email/templates';
+import { getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -160,6 +162,33 @@ export async function createInscription(
       } catch (emailError) {
         console.error('❌ Erreur envoi email confirmation:', emailError);
         // Ne pas bloquer la création même si l'email échoue
+      }
+    }
+
+    // Envoyer notification push aux admins si organisation définie
+    if (organisationId) {
+      try {
+        const adminSubscriptions = await getAdminSubscriptionsForOrganisation(organisationId);
+
+        if (adminSubscriptions.length > 0) {
+          const studentName = `${formData.prenom} ${formData.nom}`;
+          const formule = formData.formule_inscription || 'Non spécifiée';
+
+          await sendPushToSubscriptions(adminSubscriptions, {
+            title: 'Nouvelle inscription',
+            body: `${studentName} - ${formule}`,
+            icon: '/icon-192x192.png',
+            data: {
+              type: 'inscription',
+              url: '/admin/inscriptions',
+            },
+          });
+
+          console.log('✅ Notification push admin envoyée');
+        }
+      } catch (notifError) {
+        console.error('❌ Erreur envoi notification admin:', notifError);
+        // Ne pas bloquer la création même si la notification échoue
       }
     }
 

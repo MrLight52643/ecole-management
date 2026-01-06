@@ -138,6 +138,7 @@ export type Database = {
           organisation_id: string | null
           points_deduits: number
           professeur_id: string
+          punition: string | null
           remarque: string | null
           updated_at: string | null
         }
@@ -153,6 +154,7 @@ export type Database = {
           organisation_id?: string | null
           points_deduits: number
           professeur_id: string
+          punition?: string | null
           remarque?: string | null
           updated_at?: string | null
         }
@@ -168,6 +170,7 @@ export type Database = {
           organisation_id?: string | null
           points_deduits?: number
           professeur_id?: string
+          punition?: string | null
           remarque?: string | null
           updated_at?: string | null
         }
@@ -979,6 +982,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notification_subscriptions: {
+        Row: {
+          actif: boolean | null
+          auth: string
+          created_at: string | null
+          device_info: Json | null
+          endpoint: string
+          id: string
+          p256dh: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          actif?: boolean | null
+          auth: string
+          created_at?: string | null
+          device_info?: Json | null
+          endpoint: string
+          id?: string
+          p256dh: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          actif?: boolean | null
+          auth?: string
+          created_at?: string | null
+          device_info?: Json | null
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       organisations: {
         Row: {

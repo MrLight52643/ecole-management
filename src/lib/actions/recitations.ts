@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -171,6 +173,35 @@ export async function creerRecitation(data: {
     }
 
     console.log('✅ [creerRecitation] Récitation créée:', recitation);
+
+    // Envoyer notification push aux parents
+    const { data: eleve } = await supabase
+      .from('eleves')
+      .select('nom, prenom')
+      .eq('id', data.eleveId)
+      .single();
+
+    if (eleve) {
+      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+
+      if (subscriptions.length > 0) {
+        const notifBody = `a récité ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin}) - Note: ${data.note}`;
+
+        await sendPushToSubscriptions(subscriptions, {
+          title: `Nouvelle récitation - ${eleveNom}`,
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'recitation',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          console.error('[creerRecitation] Erreur envoi notification:', error);
+        });
+      }
+    }
 
     revalidatePath('/prof/recitations');
     revalidatePath(`/prof/eleves/${data.eleveId}`);

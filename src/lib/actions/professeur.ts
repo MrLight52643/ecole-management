@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -236,15 +238,54 @@ export async function marquerPresences(
 
     // Insérer nouvelles présences
     if (toInsert.length > 0) {
-      const { error: insertError } = await (supabase
+      const { data: insertedPresences, error: insertError } = await (supabase
         .from('presences') as any)
-        .insert(toInsert);
+        .insert(toInsert)
+        .select('id, eleve_id, statut, date');
 
       if (insertError) {
         return {
           success: false,
           error: insertError.message,
         };
+      }
+
+      // Envoyer notifications push pour les nouvelles absences
+      if (insertedPresences) {
+        const absences = insertedPresences.filter((p: any) => p.statut === 'absent');
+
+        for (const absence of absences) {
+          // Récupérer le nom de l'élève
+          const { data: eleve } = await supabase
+            .from('eleves')
+            .select('nom, prenom')
+            .eq('id', absence.eleve_id)
+            .single();
+
+          if (eleve) {
+            const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+            const dateFormatted = new Date(absence.date).toLocaleDateString('fr-FR');
+
+            // Récupérer les subscriptions des parents
+            const subscriptions = await getParentSubscriptionsForEleve(absence.eleve_id);
+
+            // Envoyer la notification
+            if (subscriptions.length > 0) {
+              await sendPushToSubscriptions(subscriptions, {
+                title: eleveNom,
+                body: `était absent le ${dateFormatted}`,
+                icon: '/icon-192x192.png',
+                data: {
+                  type: 'absence',
+                  eleveId: absence.eleve_id,
+                  url: `/parent/enfants/${absence.eleve_id}`,
+                },
+              }).catch((error) => {
+                console.error('[marquerPresences] Erreur envoi notification:', error);
+              });
+            }
+          }
+        }
       }
     }
 
@@ -521,6 +562,114 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération de l\'historique',
+    };
+  }
+}
+
+/**
+ * Récupère toutes les classes de l'organisation du professeur
+ * (pas seulement ses classes affectées)
+ */
+export async function getToutesClassesOrganisation(): Promise<ActionResult<Classe[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs et administrateurs' };
+    }
+
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.organisation_id) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const { data, error } = await supabase
+      .from('classes')
+      .select('*')
+      .eq('organisation_id', account.organisation_id)
+      .eq('actif', true)
+      .order('nom', { ascending: true });
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data as Classe[],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des classes',
+    };
+  }
+}
+
+/**
+ * Changer la classe d'un élève
+ * Le professeur peut déplacer un élève vers n'importe quelle classe de son organisation
+ */
+export async function changerClasseEleve(
+  eleveId: string,
+  nouvelleClasseId: string
+): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs et administrateurs' };
+    }
+
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    // Vérifier que l'élève existe et appartient à la bonne organisation
+    const { data: eleve, error: eleveError } = await supabase
+      .from('eleves')
+      .select('id, organisation_id, classe_id')
+      .eq('id', eleveId)
+      .single();
+
+    if (eleveError || !eleve) {
+      return { success: false, error: 'Élève introuvable' };
+    }
+
+    if (eleve.organisation_id !== account?.organisation_id) {
+      return { success: false, error: 'Élève d\'une autre organisation' };
+    }
+
+    // Vérifier que la nouvelle classe existe et appartient à la bonne organisation
+    const { data: classe, error: classeError } = await supabase
+      .from('classes')
+      .select('id, organisation_id')
+      .eq('id', nouvelleClasseId)
+      .single();
+
+    if (classeError || !classe) {
+      return { success: false, error: 'Classe introuvable' };
+    }
+
+    if (classe.organisation_id !== account?.organisation_id) {
+      return { success: false, error: 'Classe d\'une autre organisation' };
+    }
+
+    // Mettre à jour la classe de l'élève
+    const { error: updateError } = await supabase
+      .from('eleves')
+      .update({ classe_id: nouvelleClasseId })
+      .eq('id', eleveId);
+
+    if (updateError) throw updateError;
+
+    revalidatePath('/prof/eleves');
+    revalidatePath(`/prof/eleves/${eleveId}`);
+
+    return {
+      success: true,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors du changement de classe',
     };
   }
 }

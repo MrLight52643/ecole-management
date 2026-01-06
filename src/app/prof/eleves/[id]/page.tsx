@@ -3,9 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
+import { getMesClasses, getElevesClasse, getToutesClassesOrganisation } from '@/lib/actions/professeur';
 import { createClient } from '@/lib/supabase/server';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
+import ChangerClasse from './changer-classe';
 
 export default async function ProfEleveDetailPage({
   params,
@@ -52,6 +53,10 @@ export default async function ProfEleveDetailPage({
     .order('date', { ascending: false });
 
   const presences = presencesData as Array<{ statut: string; [key: string]: any }> | null;
+
+  // Récupérer toutes les classes de l'organisation pour le sélecteur
+  const toutesClassesResult = await getToutesClassesOrganisation();
+  const toutesClasses = toutesClassesResult.data || [];
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;
@@ -224,7 +229,19 @@ export default async function ProfEleveDetailPage({
           </CardContent>
         </Card>
 
-        {/* 4. Historique Récent */}
+        {/* 4. Changer de Classe */}
+        <Card className="md:col-span-2">
+          <CardContent className="pt-6">
+            <ChangerClasse
+              eleveId={eleve.id}
+              classeActuelleId={eleve.classe_id}
+              classeActuelleNom={classeEleve.nom}
+              toutesClasses={toutesClasses}
+            />
+          </CardContent>
+        </Card>
+
+        {/* 5. Historique Récent */}
         <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

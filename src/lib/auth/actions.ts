@@ -433,7 +433,10 @@ export type ProfesseurAccount = {
   id: string;
   user_id: string;
   professeur_id: string;
+  organisation_id: string;
   role: string;
+  roles?: string[] | null;
+  active_role?: string | null;
   actif: boolean;
   accepte_prise_en_charge?: boolean | null;
   created_at: string;

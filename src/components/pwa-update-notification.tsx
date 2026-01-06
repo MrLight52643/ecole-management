@@ -24,34 +24,39 @@ export function PWAUpdateNotification() {
             newWorker.state === 'installed' &&
             navigator.serviceWorker.controller
           ) {
-            // Afficher notification de mise à jour
-            toast.info('Nouvelle version disponible', {
-              description: 'Une mise à jour de l\'application est prête.',
-              duration: Infinity, // Toast reste affiché
-              action: {
-                label: 'Mettre à jour',
-                onClick: () => {
-                  // Recharger la page pour activer la nouvelle version
-                  window.location.reload();
-                },
-              },
-              cancel: {
-                label: 'Plus tard',
-                onClick: () => {
-                  toast.dismiss();
-                },
-              },
+            // MISE À JOUR INSTANTANÉE AUTOMATIQUE
+            console.log('[PWA] Nouvelle version détectée - Rechargement automatique...');
+
+            // Notification flash (2 secondes)
+            toast.info('Mise à jour en cours...', {
+              description: 'Application en cours de mise à jour',
+              duration: 2000,
             });
+
+            // Recharger automatiquement après 2 secondes
+            setTimeout(() => {
+              window.location.reload();
+            }, 2000);
           }
         });
       });
 
-      // Vérifier périodiquement les mises à jour (toutes les heures)
+      // Vérifier périodiquement les mises à jour (toutes les 5 minutes)
       setInterval(() => {
         registration.update();
-      }, 60 * 60 * 1000); // 1 heure
+      }, 5 * 60 * 1000); // 5 minutes
+
+      // Vérification immédiate au chargement
+      registration.update();
     }).catch((error) => {
       console.error('Erreur lors de l\'enregistrement du Service Worker:', error);
+    });
+
+    // Écouter les messages du Service Worker (pour skipWaiting)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Le nouveau SW a pris le contrôle → recharger
+      console.log('[PWA] Nouveau Service Worker activé - Rechargement...');
+      window.location.reload();
     });
   }, []);
 
