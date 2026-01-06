@@ -118,36 +118,33 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          {/* Bouton principal - plus grand sur mobile */}
+        <div className="flex items-center gap-3">
           <Button
             type="button"
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="gap-2 min-h-[48px] px-4 py-3 text-base sm:text-sm sm:min-h-0 sm:py-2 w-full sm:w-auto"
+            className="gap-2"
           >
             {uploading ? (
               <>
-                <Upload className="h-5 w-5 sm:h-4 sm:w-4 animate-spin" />
+                <Upload className="h-4 w-4 animate-spin" />
                 Upload en cours...
               </>
             ) : (
               <>
-                <Camera className="h-5 w-5 sm:h-4 sm:w-4" />
-                Choisir ou prendre une photo
+                <Camera className="h-4 w-4" />
+                Choisir une photo
               </>
             )}
           </Button>
-          {/* Input file - sans capture pour permettre le choix galerie/caméra */}
           <input
             ref={fileInputRef}
             id="photo-upload"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/jpg,image/png,image/webp"
             onChange={handleFileSelect}
-            className="sr-only"
-            aria-label="Sélectionner ou prendre une photo"
+            className="hidden"
           />
           <span className="text-xs text-gray-500">
             JPG, PNG ou WebP - Max 5 MB
