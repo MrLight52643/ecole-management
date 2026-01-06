@@ -118,39 +118,51 @@ export function InscriptionWizardAdulte() {
   };
 
   const onSubmit = (data: AdulteFormData) => {
-    console.log('🔴 [Adulte] onSubmit - assuranceUrl:', assuranceUrl);
-    console.log('🔴 [Adulte] onSubmit - data:', data);
+    console.log('🟢 [SUBMIT ADULTE] ========== DÉBUT onSubmit ==========');
+    console.log('🟢 [SUBMIT ADULTE] photoUrl state:', photoUrl);
+    console.log('🟢 [SUBMIT ADULTE] assuranceUrl state:', assuranceUrl);
+    console.log('🟢 [SUBMIT ADULTE] data complète:', JSON.stringify(data, null, 2));
+    console.log('🟢 [SUBMIT ADULTE] data.assurance_url:', data.assurance_url);
+    console.log('🟢 [SUBMIT ADULTE] data.photo_url:', data.photo_url);
 
     // Effacer les erreurs de validation précédentes
     setValidationErrors([]);
 
+    const payload = {
+      nom: data.nom,
+      prenom: data.prenom,
+      date_naissance: data.date_naissance,
+      lieu_naissance: data.lieu_naissance || null,
+      sexe: data.sexe,
+      telephone_principal: data.telephone_principal,
+      email: data.email,
+      adresse: data.adresse,
+      code_postal: data.code_postal || null,
+      ville: data.ville || null,
+      situation_personnelle: data.situation_personnelle || null,
+      handicap: data.handicap || null,
+      allergies: data.allergies || null,
+      autorisation_photo: data.autorisation_photo,
+      besoin_prise_en_charge: data.besoin_prise_en_charge,
+      accepte_prise_en_charge: data.accepte_prise_en_charge,
+      formule_inscription: data.formule_inscription,
+      classe_id: data.classe_id || null,
+      photo_url: photoUrl || null,
+      assurance_url: assuranceUrl,
+    };
+
+    console.log('🟢 [SUBMIT ADULTE] Payload préparé:', JSON.stringify(payload, null, 2));
+
     startTransition(async () => {
-      const result = await createInscriptionAdulte({
-        nom: data.nom,
-        prenom: data.prenom,
-        date_naissance: data.date_naissance,
-        lieu_naissance: data.lieu_naissance || null,
-        sexe: data.sexe,
-        telephone_principal: data.telephone_principal,
-        email: data.email,
-        adresse: data.adresse,
-        code_postal: data.code_postal || null,
-        ville: data.ville || null,
-        situation_personnelle: data.situation_personnelle || null,
-        handicap: data.handicap || null,
-        allergies: data.allergies || null,
-        autorisation_photo: data.autorisation_photo,
-        besoin_prise_en_charge: data.besoin_prise_en_charge,
-        accepte_prise_en_charge: data.accepte_prise_en_charge,
-        formule_inscription: data.formule_inscription,
-        classe_id: data.classe_id || null,
-        photo_url: photoUrl || null,
-        assurance_url: assuranceUrl,
-      });
+      console.log('🟢 [SUBMIT ADULTE] Appel createInscriptionAdulte...');
+      const result = await createInscriptionAdulte(payload);
+      console.log('🟢 [SUBMIT ADULTE] Résultat:', JSON.stringify(result, null, 2));
 
       if (result.success) {
+        console.log('✅ [SUBMIT ADULTE] Succès!');
         setIsSuccess(true);
       } else {
+        console.error('❌ [SUBMIT ADULTE] Erreur:', result.error);
         toast.error(result.error || 'Erreur lors de l\'inscription');
       }
     });
@@ -222,19 +234,17 @@ export function InscriptionWizardAdulte() {
             <div key={step.id} className="flex-1">
               <div className="flex items-center">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-semibold ${
-                    currentStep >= step.id
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-semibold ${currentStep >= step.id
                       ? 'border-green-600 bg-green-600 text-white'
                       : 'border-gray-300 bg-white text-gray-500'
-                  }`}
+                    }`}
                 >
                   {step.id}
                 </div>
                 {index < STEPS.length - 1 && (
                   <div
-                    className={`h-1 flex-1 ${
-                      currentStep > step.id ? 'bg-green-600' : 'bg-gray-300'
-                    }`}
+                    className={`h-1 flex-1 ${currentStep > step.id ? 'bg-green-600' : 'bg-gray-300'
+                      }`}
                   />
                 )}
               </div>

@@ -643,29 +643,43 @@ export async function createInscriptionAdulte(
     assurance_url: string | null;
   }
 ): Promise<ActionResult<Inscription>> {
+  console.log('🟦 [ADULTE] ========== DÉBUT createInscriptionAdulte ==========');
+  console.log('🟦 [ADULTE] formData reçu:', JSON.stringify(formData, null, 2));
+
   try {
     const supabase = await createClient();
+    console.log('✅ [ADULTE] Client Supabase créé');
 
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
-    const { data: organisations } = await supabase
+    const { data: organisations, error: orgError } = await supabase
       .from('organisations')
       .select('id, nom');
 
+    console.log('🟦 [ADULTE] Organisations récupérées:', organisations?.length, 'Error:', orgError);
+
     if (organisations && organisations.length > 0) {
       const formule = formData.formule_inscription?.toLowerCase() || '';
+      console.log('🟦 [ADULTE] Formule (lowercase):', formule);
 
       if (formule.includes('arabe')) {
         const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
         organisationId = orgArabe?.id || null;
+        console.log('🟦 [ADULTE] Organisation Arabe trouvée:', orgArabe?.nom, orgArabe?.id);
       } else {
         const orgQoran = organisations.find(o =>
           o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
         );
         organisationId = orgQoran?.id || null;
+        console.log('🟦 [ADULTE] Organisation Qoran trouvée:', orgQoran?.nom, orgQoran?.id);
       }
     }
+
+    // Générer l'avatar si pas de photo
+    const generatedPhotoUrl = formData.photo_url || generateAvatarUrl(formData.prenom, formData.nom);
+    console.log('🟦 [ADULTE] Photo URL originale:', formData.photo_url);
+    console.log('🟦 [ADULTE] Photo URL finale (avec avatar si besoin):', generatedPhotoUrl);
 
     // Mapper les champs adulte vers les champs BDD
     const dataToInsert: InscriptionInsert = {
@@ -694,6 +708,11 @@ export async function createInscriptionAdulte(
       nombre_freres_soeurs: 0,
       autorisation_sortie: false, // N/A pour adultes
 
+      // WhatsApp: au moins un doit être true (contrainte DB)
+      // Pour les adultes, on utilise le téléphone principal comme WhatsApp
+      whatsapp_pere: true,
+      whatsapp_maman: false,
+
       // Informations spécifiques
       handicap: formData.handicap,
       allergies: formData.allergies,
@@ -703,7 +722,7 @@ export async function createInscriptionAdulte(
       // Formule, classe et photo
       formule_inscription: formData.formule_inscription,
       classe_id: formData.classe_id || undefined,
-      photo_url: formData.photo_url || generateAvatarUrl(formData.prenom, formData.nom),
+      photo_url: generatedPhotoUrl,
       assurance_url: formData.assurance_url,
 
       // Métadonnées
@@ -712,17 +731,29 @@ export async function createInscriptionAdulte(
       type_inscrit: 'adulte', // ← IMPORTANT : Marquer comme inscription adulte
     };
 
+    console.log('🟦 [ADULTE] dataToInsert préparé:', JSON.stringify(dataToInsert, null, 2));
+
     const { data, error } = await supabase
       .from('inscriptions')
       .insert(dataToInsert)
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('❌ [ADULTE] Erreur Supabase insert:', error);
+      console.error('❌ [ADULTE] Code erreur:', error.code);
+      console.error('❌ [ADULTE] Message:', error.message);
+      console.error('❌ [ADULTE] Details:', error.details);
+      console.error('❌ [ADULTE] Hint:', error.hint);
+      throw error;
+    }
+
+    console.log('✅ [ADULTE] Inscription créée avec succès, ID:', (data as any)?.id);
 
     // Envoyer email de confirmation (avec le nom/prénom de l'adulte lui-même)
     if (formData.email) {
       try {
+        console.log('📧 [ADULTE] Envoi email de confirmation à:', formData.email);
         await sendEmail({
           to: formData.email,
           subject: 'Confirmation de réception de votre inscription',
@@ -732,17 +763,24 @@ export async function createInscriptionAdulte(
             formule: formData.formule_inscription || 'Non spécifiée',
           }),
         });
-        console.log('✅ Email de confirmation envoyé (adulte)');
+        console.log('✅ [ADULTE] Email de confirmation envoyé');
       } catch (emailError) {
-        console.error('❌ Erreur envoi email confirmation:', emailError);
+        console.error('❌ [ADULTE] Erreur envoi email confirmation:', emailError);
       }
     }
 
     revalidatePath('/admin/inscriptions');
+    console.log('🟦 [ADULTE] ========== FIN createInscriptionAdulte (SUCCÈS) ==========');
 
     return { success: true, data };
   } catch (error) {
-    console.error('Erreur createInscriptionAdulte:', error);
+    console.error('❌ [ADULTE] ========== ERREUR createInscriptionAdulte ==========');
+    console.error('❌ [ADULTE] Type erreur:', typeof error);
+    console.error('❌ [ADULTE] Erreur complète:', error);
+    if (error instanceof Error) {
+      console.error('❌ [ADULTE] Message:', error.message);
+      console.error('❌ [ADULTE] Stack:', error.stack);
+    }
     return {
       success: false,
       error: "Erreur lors de l'enregistrement de l'inscription adulte",

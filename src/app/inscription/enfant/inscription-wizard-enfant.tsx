@@ -37,7 +37,7 @@ export function InscriptionWizardEnfant() {
       formule_inscription: data.formule_inscription,
       classe_id: data.classe_id || null, // Classe/groupe choisie lors de l'inscription
       // Photo
-      photo_url: photoUrl || null ,
+      photo_url: photoUrl,
       // Assurance
       assurance_url: assuranceUrl, // Obligatoire, validé avant
     });
