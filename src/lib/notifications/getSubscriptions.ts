@@ -1,7 +1,5 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-
 export type NotificationSubscription = {
   id: string;
   user_id: string;
@@ -19,7 +17,9 @@ export type NotificationSubscription = {
  */
 export async function getUserSubscriptions(userId: string): Promise<NotificationSubscription[]> {
   try {
-    const supabase = await createClient();
+    // Utiliser service role pour bypasser RLS
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const supabase = createAdminClient();
 
     const { data, error } = await supabase
       .from('notification_subscriptions')
@@ -44,7 +44,9 @@ export async function getUserSubscriptions(userId: string): Promise<Notification
  */
 export async function getParentSubscriptionsForEleve(eleveId: string): Promise<NotificationSubscription[]> {
   try {
-    const supabase = await createClient();
+    // Utiliser service role pour bypasser RLS
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const supabase = createAdminClient();
 
     // 1. Récupérer les parent_account_id liés à cet élève
     const { data: liaisons, error: liaisonsError } = await supabase
@@ -98,7 +100,9 @@ export async function getParentSubscriptionsForEleve(eleveId: string): Promise<N
  */
 export async function getAdminSubscriptionsForOrganisation(organisationId: string): Promise<NotificationSubscription[]> {
   try {
-    const supabase = await createClient();
+    // Utiliser service role pour bypasser RLS
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const supabase = createAdminClient();
 
     // 1. Récupérer les user_id des admins de cette organisation
     const { data: adminAccounts, error: adminsError } = await supabase
