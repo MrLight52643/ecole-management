@@ -139,13 +139,12 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
               </>
             )}
           </Button>
-          {/* Input file avec support caméra mobile */}
+          {/* Input file - sans capture pour permettre le choix galerie/caméra */}
           <input
             ref={fileInputRef}
             id="photo-upload"
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={handleFileSelect}
             className="sr-only"
             aria-label="Sélectionner ou prendre une photo"
