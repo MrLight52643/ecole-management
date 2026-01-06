@@ -51,14 +51,25 @@ export async function getUserProfile(): Promise<{
 
     // Si professeur, récupérer ses données métier
     let professeurData = null
-    if (account.professeur_id) {
-      const { data: professeur } = await supabase
-        .from('professeurs')
-        .select('nom, prenom, telephone, email')
-        .eq('id', account.professeur_id)
-        .single()
+    if (activeRole === 'professeur' || account.roles?.includes('professeur')) {
+      if (account.professeur_id) {
+        const { data: professeur } = await supabase
+          .from('professeurs')
+          .select('nom, prenom, telephone, email')
+          .eq('id', account.professeur_id)
+          .single()
 
-      professeurData = professeur
+        professeurData = professeur
+      } else {
+        // Compte professeur sans fiche professeur liée
+        // Utiliser les métadonnées utilisateur comme fallback
+        professeurData = {
+          nom: user.user_metadata?.nom || '',
+          prenom: user.user_metadata?.prenom || '',
+          telephone: user.user_metadata?.telephone || null,
+          email: user.email!,
+        }
+      }
     }
 
     // Si parent, récupérer les données depuis user_metadata
