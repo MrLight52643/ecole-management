@@ -744,23 +744,76 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
 
     const profAccountData = profAccount as any;
 
-    // 5. Supprimer le professeur_accounts
+    // 5. Vérifier les rôles multiples AVANT de supprimer
     if (profAccountData) {
-      await supabase
+      // Récupérer le professeur_account avec ses rôles
+      const { data: accountWithRoles } = await supabase
         .from('professeur_accounts')
-        .delete()
-        .eq('professeur_id', professeurId);
+        .select('roles, role')
+        .eq('id', profAccountData.id)
+        .single();
 
-      // 6. Supprimer le compte auth si c'était un professeur uniquement
-      // (si le compte a d'autres rôles, on le garde)
-      const { data: otherAccounts } = await supabase
-        .from('professeur_accounts')
-        .select('id')
-        .eq('user_id', profAccountData.user_id);
+      const hasMultipleRoles = accountWithRoles && accountWithRoles.roles && accountWithRoles.roles.length > 1;
+      const currentRoles = accountWithRoles?.roles || [];
 
-      if (!otherAccounts || otherAccounts.length === 0) {
-        // Aucun autre compte, on peut supprimer l'auth
-        await supabaseAdmin.auth.admin.deleteUser(profAccountData.user_id);
+      console.log('[deleteProfesseurPermanently] Rôles actuels:', currentRoles);
+
+      if (hasMultipleRoles) {
+        // L'utilisateur a plusieurs rôles (admin, parent, etc.)
+        // On supprime uniquement le rôle "professeur" et on garde le compte
+        console.log('[deleteProfesseurPermanently] Multi-rôles détectés → Conservation du compte');
+
+        const newRoles = currentRoles.filter((r: string) => r !== 'professeur');
+        const newActiveRole = newRoles.includes('admin') ? 'admin' : newRoles[0];
+
+        // Si d'autres rôles existent, on met à jour au lieu de supprimer
+        await supabase
+          .from('professeur_accounts')
+          .update({
+            professeur_id: null, // Délier du professeur
+            roles: newRoles,
+            active_role: newActiveRole,
+          })
+          .eq('id', profAccountData.id);
+
+        console.log('[deleteProfesseurPermanently] Compte mis à jour avec nouveaux rôles:', newRoles);
+      } else {
+        // L'utilisateur n'a que le rôle professeur
+        // Vérifier s'il est aussi parent (via parent_eleves)
+        const { data: parentLinks } = await supabase
+          .from('parent_eleves')
+          .select('parent_account_id')
+          .eq('parent_account_id', profAccountData.id)
+          .limit(1);
+
+        const isAlsoParent = parentLinks && parentLinks.length > 0;
+
+        if (isAlsoParent) {
+          // L'utilisateur est aussi parent → Convertir en compte parent uniquement
+          console.log('[deleteProfesseurPermanently] Aussi parent → Conversion en compte parent');
+          await supabase
+            .from('professeur_accounts')
+            .update({
+              professeur_id: null,
+              roles: ['parent'],
+              active_role: 'parent',
+              role: 'parent',
+            })
+            .eq('id', profAccountData.id);
+
+        } else {
+          // L'utilisateur n'a aucun autre rôle → Suppression totale
+          console.log('[deleteProfesseurPermanently] Aucun autre rôle → Suppression complète');
+
+          await supabase
+            .from('professeur_accounts')
+            .delete()
+            .eq('professeur_id', professeurId);
+
+          // Supprimer le compte auth
+          await supabaseAdmin.auth.admin.deleteUser(profAccountData.user_id);
+          console.log('[deleteProfesseurPermanently] ✅ Compte auth supprimé');
+        }
       }
     }
 
