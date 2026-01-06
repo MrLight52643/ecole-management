@@ -13,9 +13,11 @@ export function EleveFormWizard({ onSuccess }: Props) {
   const router = useRouter();
 
   const handleSubmit = async (data: EleveFormData, photoUrl: string, assuranceUrl: string) => {
+    // Pour les enfants, la photo est obligatoire (validation dans le schéma)
+    // Pas de fallback avatar - l'utilisateur DOIT uploader une photo
     const eleveData = {
       ...data,
-      photo_url: photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.prenom + ' ' + data.nom)}&size=200&background=3b82f6&color=fff`,
+      photo_url: photoUrl, // Obligatoire pour les enfants
       assurance_url: assuranceUrl, // Obligatoire, validé avant
     };
 

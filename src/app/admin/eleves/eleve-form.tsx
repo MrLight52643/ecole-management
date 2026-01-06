@@ -63,7 +63,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       classe_id: eleve.classe_id,
       actif: eleve.actif ?? true,
       accepte_reglement: true, // Toujours true dans l'interface admin
-      photo_url: eleve.photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(eleve.prenom + ' ' + eleve.nom)}&size=200&background=3b82f6&color=fff`,
+      photo_url: eleve.photo_url || '', // Obligatoire - sera validé par le schéma
     } : {
       ...eleveDefaultValues,
       accepte_reglement: true, // Toujours true dans l'interface admin
@@ -214,8 +214,8 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
         <PhotoUpload
           value={watch('photo_url')}
           onChange={(url) => {
-            const finalUrl = url || `https://ui-avatars.com/api/?name=${encodeURIComponent(watch('prenom') + ' ' + watch('nom'))}&size=200&background=3b82f6&color=fff`;
-            setValue('photo_url', finalUrl);
+            // Pour les enfants, la photo est obligatoire - pas de fallback avatar
+            setValue('photo_url', url || '');
           }}
           disabled={isPending}
         />

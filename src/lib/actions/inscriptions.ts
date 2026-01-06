@@ -15,6 +15,7 @@ import {
 } from '@/lib/email/templates';
 import { getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { generateAvatarUrl } from '@/lib/utils/avatar';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -702,7 +703,7 @@ export async function createInscriptionAdulte(
       // Formule, classe et photo
       formule_inscription: formData.formule_inscription,
       classe_id: formData.classe_id || undefined,
-      photo_url: formData.photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.prenom + ' ' + formData.nom)}&size=200&background=10b981&color=fff`,
+      photo_url: formData.photo_url || generateAvatarUrl(formData.prenom, formData.nom),
       assurance_url: formData.assurance_url,
 
       // Métadonnées
