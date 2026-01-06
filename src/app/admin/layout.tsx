@@ -37,7 +37,7 @@ export default async function AdminLayout({
   console.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-background">
       <AdminSidebar user={user} organisationType={organisationType} />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto py-6 px-4 max-w-7xl">

@@ -58,12 +58,12 @@ export default function ParentSidebar() {
   return (
     <div
       className={cn(
-        'flex flex-col h-screen bg-white dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 transition-all duration-300',
+        'flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
       {/* Header */}
-      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-slate-700">
+      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-white">
         {!isCollapsed && (
           <Link href="/parent/dashboard" className="flex items-center space-x-2">
             <span className="text-2xl">👨‍👩‍👧‍👦</span>
@@ -104,7 +104,7 @@ export default function ParentSidebar() {
                   'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                   active
                     ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white',
+                    : 'text-gray-700 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white',
                   isCollapsed && 'justify-center'
                 )}
                 title={isCollapsed ? item.label : undefined}
@@ -118,13 +118,13 @@ export default function ParentSidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-gray-200 dark:border-slate-700">
+      <div className="border-t border-gray-200 dark:border-white">
         {/* User Info */}
-        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700', isCollapsed && 'text-center')}>
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-white', isCollapsed && 'text-center')}>
           {!isCollapsed ? (
             <>
               <p className="text-sm font-medium text-gray-900 dark:text-white">Parent</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Espace Famille</p>
+              <p className="text-xs text-gray-500 dark:text-white">Espace Famille</p>
             </>
           ) : (
             <div className="flex justify-center">
@@ -136,21 +136,21 @@ export default function ParentSidebar() {
         </div>
 
         {/* Actions (Role Switcher + Notifications + Theme) */}
-        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-slate-700 flex gap-2', isCollapsed && 'justify-center')}>
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-white flex gap-2', isCollapsed && 'justify-center')}>
           <RoleSwitcher compact />
           <PushNotificationSetup />
           <ThemeToggle />
         </div>
 
         {/* Logout Button */}
-        <div className="px-3 py-3 border-t border-gray-200 dark:border-slate-700">
+        <div className="px-3 py-3 border-t border-gray-200 dark:border-white">
           <Button
             variant="ghost"
             size="sm"
             onClick={handleLogout}
             disabled={isPending}
             className={cn(
-              'w-full justify-start text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white',
+              'w-full justify-start text-gray-700 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white',
               isCollapsed && 'justify-center px-2'
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}

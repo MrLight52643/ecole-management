@@ -36,13 +36,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <head>
         {/* Preconnect to Supabase for faster image loading */}
         <link rel="preconnect" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
         <link rel="dns-prefetch" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
       </head>
-      <body className={inter.className}>
+      <body className={inter.className} suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

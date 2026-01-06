@@ -16,20 +16,20 @@ export default async function InscriptionPage() {
 
   if (!inscriptionsActives) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 py-12 px-4 sm:px-6 lg:px-8">
+      <main className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl">
-          <div className="rounded-lg border border-orange-200 bg-white p-8 shadow-lg">
+          <div className="rounded-lg border border-orange-200 bg-card p-8 shadow-lg">
             <div className="flex flex-col items-center text-center space-y-4">
-              <div className="rounded-full bg-orange-100 p-4">
-                <AlertCircle className="h-12 w-12 text-orange-600" />
+              <div className="rounded-full bg-orange-100 dark:bg-orange-900/30 p-4">
+                <AlertCircle className="h-12 w-12 text-orange-600 dark:text-orange-500" />
               </div>
-              <h1 className="text-3xl font-bold text-gray-900">
+              <h1 className="text-3xl font-bold text-foreground">
                 Inscriptions fermées
               </h1>
-              <p className="text-lg text-gray-600">
+              <p className="text-lg text-muted-foreground">
                 Les inscriptions ne sont pas ouvertes pour le moment.
               </p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Veuillez revenir ultérieurement ou contacter l'administration pour plus d'informations.
               </p>
               <div className="mt-6">
@@ -47,7 +47,7 @@ export default async function InscriptionPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 py-12 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         {/* Bouton Retour */}
         <div className="mb-8">
@@ -72,10 +72,10 @@ export default async function InscriptionPage() {
               className="object-contain"
             />
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
+          <h1 className="text-4xl font-bold text-foreground mb-4">
             Inscription
           </h1>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Choisissez le type d'inscription qui vous correspond
           </p>
         </div>
@@ -85,7 +85,7 @@ export default async function InscriptionPage() {
 
         {/* Note importante */}
         <div className="mt-12 text-center">
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             Tous les champs marqués d'un astérisque (*) sont obligatoires
           </p>
         </div>

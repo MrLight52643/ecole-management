@@ -13,7 +13,7 @@ import {
   rendezVousFixeTemplate,
   inscriptionRefuseeTemplate,
 } from '@/lib/email/templates';
-import { getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
+import { getAdminSubscriptionsForOrganisation, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { generateAvatarUrl } from '@/lib/utils/avatar';
 
@@ -461,6 +461,47 @@ export async function validerInscription(
       throw new Error(`Erreur mise à jour inscription: ${updateError.message} (code: ${updateError.code})`);
     }
 
+    // Envoyer notification push au parent (si email parent fourni)
+    if (inscriptionData.email_tuteur) {
+      console.log('📤 [validerInscription] Préparation notification pour email:', inscriptionData.email_tuteur);
+
+      try {
+        // Récupérer le user_id depuis l'email
+        const { data: authUser } = await supabase.auth.admin.listUsers();
+        const parentUser = authUser?.users?.find(u => u.email === inscriptionData.email_tuteur);
+
+        if (parentUser) {
+          const subscriptions = await getUserSubscriptions(parentUser.id);
+          console.log(`📤 [validerInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
+
+          if (subscriptions.length > 0) {
+            const studentName = `${inscriptionData.prenom} ${inscriptionData.nom}`;
+            const notifBody = `Inscription approuvée ✅ - ${inscriptionData.formule_inscription || 'Inscription validée'}`;
+
+            const result = await sendPushToSubscriptions(subscriptions, {
+              title: `Inscription de ${studentName}`,
+              body: notifBody,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'inscription',
+                eleveId: (eleve as any).id,
+                url: `/parent/enfants/${(eleve as any).id}`,
+              },
+            }).catch((error) => {
+              console.error('❌ [validerInscription] Erreur envoi notification:', error);
+              return { sent: 0, failed: subscriptions.length };
+            });
+
+            console.log(`✅ [validerInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+          }
+        } else {
+          console.log('⚠️ [validerInscription] User auth non trouvé pour email:', inscriptionData.email_tuteur);
+        }
+      } catch (error) {
+        console.error('❌ [validerInscription] Erreur récupération subscriptions:', error);
+      }
+    }
+
     revalidatePath('/admin/inscriptions');
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/prises-en-charge');
@@ -520,9 +561,10 @@ export async function refuserInscription(
 
     if (error) throw error;
 
-    // Envoyer email de refus
+    // Envoyer email ET notification push au parent
     const inscData = inscriptionInfo as any;
     if (inscData?.email_tuteur) {
+      // 1. Email (existant - garder)
       try {
         await sendEmail({
           to: inscData.email_tuteur,
@@ -536,7 +578,41 @@ export async function refuserInscription(
         console.log('✅ Email de refus envoyé');
       } catch (emailError) {
         console.error('❌ Erreur envoi email refus:', emailError);
-        // Ne pas bloquer si l'email échoue
+      }
+
+      // 2. Notification push (NOUVEAU)
+      try {
+        console.log('📤 [refuserInscription] Préparation notification pour email:', inscData.email_tuteur);
+
+        const { data: authUser } = await supabase.auth.admin.listUsers();
+        const parentUser = authUser?.users?.find(u => u.email === inscData.email_tuteur);
+
+        if (parentUser) {
+          const subscriptions = await getUserSubscriptions(parentUser.id);
+          console.log(`📤 [refuserInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
+
+          if (subscriptions.length > 0) {
+            const studentName = `${inscData.prenom} ${inscData.nom}`;
+            const notifBody = `Inscription refusée ❌ - ${raison}`;
+
+            const result = await sendPushToSubscriptions(subscriptions, {
+              title: `Inscription de ${studentName}`,
+              body: notifBody,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'inscription',
+                url: '/parent/dashboard',
+              },
+            }).catch((error) => {
+              console.error('❌ [refuserInscription] Erreur envoi notification:', error);
+              return { sent: 0, failed: subscriptions.length };
+            });
+
+            console.log(`✅ [refuserInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+          }
+        }
+      } catch (error) {
+        console.error('❌ [refuserInscription] Erreur récupération subscriptions:', error);
       }
     }
 

@@ -13,7 +13,7 @@ export default async function ProfLayout({
   await requireRole(['professeur']);
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-background">
       <ProfSidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="container mx-auto py-6 px-4 max-w-7xl">

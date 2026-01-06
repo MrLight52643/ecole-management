@@ -17,7 +17,7 @@ export default async function InscriptionAdultePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-green-50 via-white to-blue-50 py-12 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
         {/* Bouton retour */}
         <div className="mb-6">
@@ -41,13 +41,13 @@ export default async function InscriptionAdultePage() {
               className="object-contain"
             />
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
+          <h1 className="text-4xl font-bold text-foreground mb-2">
             Inscription Adulte
           </h1>
-          <p className="text-lg text-gray-600">
+          <p className="text-lg text-muted-foreground">
             Remplissez le formulaire ci-dessous pour votre inscription
           </p>
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="text-sm text-muted-foreground mt-2">
             Tous les champs marqués d&apos;un astérisque (*) sont obligatoires
           </p>
         </div>

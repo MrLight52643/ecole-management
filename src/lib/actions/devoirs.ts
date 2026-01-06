@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { DevoirFormData, MarquerDevoirVuData } from '@/lib/validations/devoir';
 import { devoirSchema, marquerDevoirVuSchema } from '@/lib/validations/devoir';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 type ActionResult = {
   success: boolean;
@@ -86,6 +88,52 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
     if (error) {
       console.error('Erreur création devoir:', error);
       return { success: false, error: 'Erreur lors de la création du devoir' };
+    }
+
+    // Envoyer notification push aux parents de tous les élèves de la classe
+    if (data.classe_id) {
+      console.log('📤 [createDevoir] Préparation notifications pour classe:', data.classe_id);
+
+      try {
+        // Récupérer tous les élèves de la classe
+        const { data: eleves } = await supabase
+          .from('eleves')
+          .select('id, nom, prenom')
+          .eq('classe_id', data.classe_id)
+          .eq('actif', true);
+
+        if (eleves && eleves.length > 0) {
+          console.log(`📤 [createDevoir] ${eleves.length} élève(s) dans la classe`);
+
+          // Envoyer une notification à chaque parent
+          for (const eleve of eleves) {
+            const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+            const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
+
+            if (subscriptions.length > 0) {
+              const notifBody = `Nouveau devoir : ${data.titre}`;
+
+              await sendPushToSubscriptions(subscriptions, {
+                title: eleveNom,
+                body: notifBody,
+                icon: '/icon-192x192.png',
+                data: {
+                  type: 'deduction', // Pas de type "devoir" pour l'instant
+                  eleveId: eleve.id,
+                  url: `/parent/devoirs`,
+                },
+              }).catch((error) => {
+                console.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
+              });
+            }
+          }
+
+          console.log('✅ [createDevoir] Notifications envoyées');
+        }
+      } catch (error) {
+        console.error('❌ [createDevoir] Erreur envoi notifications:', error);
+        // Ne pas bloquer la création du devoir si les notifications échouent
+      }
     }
 
     revalidatePath('/admin/devoirs');

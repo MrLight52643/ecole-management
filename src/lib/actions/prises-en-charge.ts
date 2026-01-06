@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
+import { getParentSubscriptionsForEleve, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -313,6 +315,40 @@ export async function assignerPriseEnCharge(data: {
       // Ne pas bloquer l'opération si cette mise à jour échoue
     }
 
+    // Envoyer notification au parent de l'enfant
+    console.log('📤 [assignerPriseEnCharge] Préparation notification pour élève:', data.eleveId);
+
+    const { data: eleveNotif } = await supabase
+      .from('eleves')
+      .select('nom, prenom')
+      .eq('id', data.eleveId)
+      .single();
+
+    if (eleveNotif) {
+      const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+
+      if (subscriptions.length > 0) {
+        const notifBody = `Un parent bénévole a été assigné pour la prise en charge`;
+
+        const result = await sendPushToSubscriptions(subscriptions, {
+          title: eleveNom,
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'deduction',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          console.error('❌ [assignerPriseEnCharge] Erreur envoi notification:', error);
+          return { sent: 0, failed: subscriptions.length };
+        });
+
+        console.log(`✅ [assignerPriseEnCharge] Résultat: ${result.sent} envoyées`);
+      }
+    }
+
     revalidatePath('/admin/prises-en-charge');
     revalidatePath(`/admin/eleves/${data.eleveId}`);
 
@@ -577,6 +613,45 @@ export async function repondrePriseEnCharge(
       .eq('id', priseEnChargeId);
 
     if (updateError) throw updateError;
+
+    // Notifier le parent de l'élève pris en charge
+    console.log('📤 [repondrePriseEnCharge] Préparation notification');
+
+    // Récupérer les infos de la prise en charge
+    const { data: priseEnChargeNotif } = await supabase
+      .from('prises_en_charge')
+      .select('eleve_id, eleve:eleves!eleve_id(id, nom, prenom)')
+      .eq('id', priseEnChargeId)
+      .single();
+
+    if (priseEnChargeNotif?.eleve_id) {
+      const eleve = (priseEnChargeNotif.eleve as any);
+      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+
+      const subscriptions = await getParentSubscriptionsForEleve(priseEnChargeNotif.eleve_id);
+
+      if (subscriptions.length > 0) {
+        const notifBody = accepte
+          ? `Prise en charge acceptée pour ${eleveNom} ✅`
+          : `Prise en charge refusée pour ${eleveNom} ❌`;
+
+        const result = await sendPushToSubscriptions(subscriptions, {
+          title: 'Réponse prise en charge',
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'deduction',
+            eleveId: eleve.id,
+            url: '/parent/dashboard',
+          },
+        }).catch((error) => {
+          console.error('❌ [repondrePriseEnCharge] Erreur envoi notification:', error);
+          return { sent: 0, failed: subscriptions.length };
+        });
+
+        console.log(`✅ [repondrePriseEnCharge] Résultat: ${result.sent} envoyées`);
+      }
+    }
 
     revalidatePath('/parent/prises-en-charge');
     revalidatePath('/parent/dashboard');

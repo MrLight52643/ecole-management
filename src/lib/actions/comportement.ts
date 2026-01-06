@@ -314,6 +314,8 @@ export async function creerDeduction(data: {
     if (error) throw error;
 
     // Envoyer notification push aux parents
+    console.log('📤 [creerDeduction] Préparation notification pour élève:', data.eleveId);
+
     const { data: eleve } = await supabase
       .from('eleves')
       .select('nom, prenom')
@@ -322,7 +324,10 @@ export async function creerDeduction(data: {
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+      console.log('📤 [creerDeduction] Élève trouvé:', eleveNom);
+
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+      console.log(`📤 [creerDeduction] ${subscriptions.length} subscription(s) trouvée(s)`);
 
       if (subscriptions.length > 0) {
         let notifBody = `a perdu ${data.pointsDeduits} point(s) - ${data.motif}`;
@@ -330,7 +335,11 @@ export async function creerDeduction(data: {
           notifBody += ` (Punition: ${data.punition})`;
         }
 
-        await sendPushToSubscriptions(subscriptions, {
+        console.log('📤 [creerDeduction] Envoi notification...');
+        console.log('📤 [creerDeduction] Title:', eleveNom);
+        console.log('📤 [creerDeduction] Body:', notifBody);
+
+        const result = await sendPushToSubscriptions(subscriptions, {
           title: eleveNom,
           body: notifBody,
           icon: '/icon-192x192.png',
@@ -340,9 +349,16 @@ export async function creerDeduction(data: {
             url: `/parent/enfants/${data.eleveId}`,
           },
         }).catch((error) => {
-          console.error('[creerDeduction] Erreur envoi notification:', error);
+          console.error('❌ [creerDeduction] Erreur envoi notification:', error);
+          return { sent: 0, failed: subscriptions.length };
         });
+
+        console.log(`✅ [creerDeduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+      } else {
+        console.log('⚠️ [creerDeduction] Aucune subscription, notification non envoyée');
       }
+    } else {
+      console.log('⚠️ [creerDeduction] Élève non trouvé, notification non envoyée');
     }
 
     revalidatePath('/prof/comportement');
@@ -770,6 +786,54 @@ export async function ajusterPointsAdmin(data: {
     });
 
     if (error) throw error;
+
+    // Envoyer notification push aux parents (comme dans creerDeduction)
+    console.log('📤 [ajusterPointsAdmin] Préparation notification pour élève:', data.eleveId);
+
+    const { data: eleveNotif } = await supabase
+      .from('eleves')
+      .select('nom, prenom')
+      .eq('id', data.eleveId)
+      .single();
+
+    if (eleveNotif) {
+      const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;
+      console.log('📤 [ajusterPointsAdmin] Élève trouvé:', eleveNom);
+
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+      console.log(`📤 [ajusterPointsAdmin] ${subscriptions.length} subscription(s) trouvée(s)`);
+
+      if (subscriptions.length > 0) {
+        const notifBody =
+          data.type === 'ajout'
+            ? `a reçu ${data.points} point(s) - ${data.motif}`
+            : `a perdu ${data.points} point(s) - ${data.motif}`;
+
+        console.log('📤 [ajusterPointsAdmin] Envoi notification...');
+        console.log('📤 [ajusterPointsAdmin] Title:', eleveNom);
+        console.log('📤 [ajusterPointsAdmin] Body:', notifBody);
+
+        const result = await sendPushToSubscriptions(subscriptions, {
+          title: eleveNom,
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'deduction',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          console.error('❌ [ajusterPointsAdmin] Erreur envoi notification:', error);
+          return { sent: 0, failed: subscriptions.length };
+        });
+
+        console.log(`✅ [ajusterPointsAdmin] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+      } else {
+        console.log('⚠️ [ajusterPointsAdmin] Aucune subscription, notification non envoyée');
+      }
+    } else {
+      console.log('⚠️ [ajusterPointsAdmin] Élève non trouvé pour notification');
+    }
 
     revalidatePath('/admin/comportements');
     revalidatePath(`/admin/eleves/${data.eleveId}`);
