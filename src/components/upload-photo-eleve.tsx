@@ -118,13 +118,11 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="gap-2"
+        <div className="flex flex-col gap-3">
+          {/* Label cliquable qui déclenche l'input file nativement (fonctionne sur mobile) */}
+          <label
+            htmlFor="photo-upload"
+            className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
           >
             {uploading ? (
               <>
@@ -137,7 +135,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
                 Choisir une photo
               </>
             )}
-          </Button>
+          </label>
           <input
             ref={fileInputRef}
             id="photo-upload"
@@ -145,6 +143,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
             accept="image/jpeg,image/jpg,image/png,image/webp"
             onChange={handleFileSelect}
             className="hidden"
+            disabled={uploading}
           />
           <span className="text-xs text-gray-500">
             JPG, PNG ou WebP - Max 5 MB
