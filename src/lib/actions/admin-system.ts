@@ -75,21 +75,33 @@ export async function getAllAccounts(): Promise<{
 
     // Récupérer tous les comptes de la même organisation
     // Si organisation_id est NULL, le SuperAdmin voit TOUS les comptes (super-super-admin)
-    let query = supabase
+    console.log('[getAllAccounts] Current user:', currentUser.user.email)
+    console.log('[getAllAccounts] Organisation ID:', currentOrgId)
+
+    // Utiliser le client admin pour bypass RLS sur professeur_accounts
+    const supabaseAdmin = createAdminClient()
+
+    let query = supabaseAdmin
       .from('professeur_accounts')
       .select('*, professeur:professeurs(*)')
       .order('created_at', { ascending: false })
 
     if (currentOrgId) {
+      console.log('[getAllAccounts] Filtrage par organisation:', currentOrgId)
       query = query.eq('organisation_id', currentOrgId)
+    } else {
+      console.log('[getAllAccounts] Aucun filtre organisation (super-super-admin)')
     }
 
     const { data: accounts, error } = await query
 
+    console.log('[getAllAccounts] Résultat query:')
+    console.log('  - Nombre de comptes:', accounts?.length || 0)
+    console.log('  - Erreur:', error?.message || 'aucune')
+
     if (error) throw error
 
     // Enrichir avec les user_metadata pour les parents
-    const supabaseAdmin = createAdminClient()
     const enrichedAccounts = await Promise.all(
       (accounts || []).map(async (account) => {
         const activeRole = account.active_role || account.roles?.[0] || account.role

@@ -44,23 +44,38 @@ export default function RoleSwitcher({ compact = false }: RoleSwitcherProps) {
   }
 
   const handleRoleSwitch = async (newRole: UserRole) => {
-    if (newRole === activeRole) return
+    console.log('[RoleSwitcher] 🔄 handleRoleSwitch DÉBUT - Rôle demandé:', newRole)
+    console.log('[RoleSwitcher] Rôle actif actuel:', activeRole)
 
+    if (newRole === activeRole) {
+      console.log('[RoleSwitcher] ⚠️ Même rôle, abandon')
+      return
+    }
+
+    console.log('[RoleSwitcher] 1. setLoading(true)')
     setLoading(true)
+
+    console.log('[RoleSwitcher] 2. Appel switchActiveRole...')
+    const startTime = Date.now()
     const result = await switchActiveRole(newRole)
+    console.log('[RoleSwitcher] switchActiveRole terminé en', Date.now() - startTime, 'ms')
+    console.log('[RoleSwitcher] Résultat:', result)
 
     if (result.success) {
+      console.log('[RoleSwitcher] ✅ Succès - Mise à jour état local')
       setActiveRole(newRole)
       toast.success(`Interface changée vers ${getRoleLabel(newRole)}`)
 
       // Rediriger vers le dashboard correspondant
       const dashboardUrl = getRoleDashboardUrl(newRole)
+      console.log('[RoleSwitcher] 3. Redirection vers:', dashboardUrl)
       window.location.href = dashboardUrl // Hard redirect pour forcer le rechargement
     } else {
+      console.log('[RoleSwitcher] ❌ Échec:', result.error)
       toast.error(result.error || 'Erreur lors du changement de rôle')
+      console.log('[RoleSwitcher] 4. setLoading(false)')
+      setLoading(false)
     }
-
-    setLoading(false)
   }
 
   // Si l'utilisateur n'a qu'un seul rôle, ne pas afficher le switcher

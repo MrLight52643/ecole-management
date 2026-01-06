@@ -30,37 +30,51 @@ export async function getUserProfile(): Promise<{
 
   try {
     // Récupérer l'utilisateur connecté
+    console.log('[getUserProfile] 1. Récupération utilisateur...')
     const { data: { user }, error: userError } = await supabase.auth.getUser()
+    console.log('[getUserProfile] User:', user?.email, 'Error:', userError?.message)
+
     if (userError || !user) {
+      console.log('[getUserProfile] ❌ Non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
 
     // Récupérer le compte professeur_accounts
+    console.log('[getUserProfile] 2. Récupération compte pour user_id:', user.id)
     const { data: account, error: accountError } = await supabase
       .from('professeur_accounts')
       .select('role, roles, active_role, professeur_id')
       .eq('user_id', user.id)
       .single()
 
+    console.log('[getUserProfile] Account:', account, 'Error:', accountError?.message)
+
     if (accountError || !account) {
+      console.log('[getUserProfile] ❌ Compte introuvable')
       return { success: false, error: 'Compte introuvable' }
     }
 
     // Déterminer le rôle actif
     const activeRole = account.active_role || account.roles?.[0] || account.role
+    console.log('[getUserProfile] 3. Rôle actif:', activeRole, 'professeur_id:', account.professeur_id)
 
     // Si professeur, récupérer ses données métier
     let professeurData = null
     if (activeRole === 'professeur' || account.roles?.includes('professeur')) {
+      console.log('[getUserProfile] 4. Utilisateur est professeur')
+
       if (account.professeur_id) {
+        console.log('[getUserProfile] 5a. Récupération fiche professeur:', account.professeur_id)
         const { data: professeur } = await supabase
           .from('professeurs')
           .select('nom, prenom, telephone, email')
           .eq('id', account.professeur_id)
           .single()
 
+        console.log('[getUserProfile] Professeur trouvé:', professeur)
         professeurData = professeur
       } else {
+        console.log('[getUserProfile] 5b. Fallback user_metadata')
         // Compte professeur sans fiche professeur liée
         // Utiliser les métadonnées utilisateur comme fallback
         professeurData = {
@@ -69,6 +83,7 @@ export async function getUserProfile(): Promise<{
           telephone: user.user_metadata?.telephone || null,
           email: user.email!,
         }
+        console.log('[getUserProfile] professeurData fallback:', professeurData)
       }
     }
 
@@ -82,7 +97,7 @@ export async function getUserProfile(): Promise<{
       }
     }
 
-    return {
+    const result = {
       success: true,
       data: {
         email: user.email!,
@@ -91,8 +106,17 @@ export async function getUserProfile(): Promise<{
         parent: parentData,
       },
     }
+
+    console.log('[getUserProfile] ✅ Résultat final:', {
+      email: user.email,
+      role: activeRole,
+      hasProfesseur: !!professeurData,
+      hasParent: !!parentData,
+    })
+
+    return result
   } catch (error: any) {
-    console.error('[getUserProfile] Erreur:', error)
+    console.error('[getUserProfile] ❌ Exception:', error)
     return { success: false, error: error.message }
   }
 }
