@@ -142,13 +142,11 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="gap-2"
+        <div className="flex flex-col gap-3">
+          {/* Label cliquable qui déclenche l'input file nativement (fonctionne sur mobile) */}
+          <label
+            htmlFor="assurance-upload"
+            className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
           >
             {uploading ? (
               <>
@@ -161,7 +159,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
                 Choisir un fichier
               </>
             )}
-          </Button>
+          </label>
           <input
             ref={fileInputRef}
             id="assurance-upload"
@@ -169,6 +167,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
             accept="application/pdf,image/jpeg,image/jpg,image/png"
             onChange={handleFileSelect}
             className="hidden"
+            disabled={uploading}
           />
           <span className="text-xs text-gray-500">
             PDF, JPG ou PNG - Max 5 MB
