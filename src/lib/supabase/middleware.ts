@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database.types";
-import { isRateLimited, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit";
+// ✅ Utilisation de la version Edge-compatible du rate limiter
+import { isRateLimited, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit-edge";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
