@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Upload, X, Loader2 } from 'lucide-react';
+import { logger } from '@/lib/utils/logger';
 
 interface PhotoUploadProps {
   value?: string | null;
@@ -52,7 +53,7 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
         });
 
       if (uploadError) {
-        console.error('Erreur upload:', uploadError);
+        logger.error('Erreur upload:', uploadError);
         alert('Erreur lors de l\'upload de la photo');
         return;
       }
@@ -66,7 +67,7 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
       onChange(publicUrl);
 
     } catch (error) {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       alert('Erreur lors de l\'upload');
     } finally {
       setUploading(false);

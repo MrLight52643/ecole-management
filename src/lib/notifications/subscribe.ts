@@ -1,6 +1,7 @@
 'use client';
 
 import { getPublicVapidKey } from './vapid';
+import { logger } from '@/lib/utils/logger';
 
 export type SubscribeResult = {
   success: boolean;
@@ -28,12 +29,12 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
  */
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (!('Notification' in window)) {
-    console.error('❌ [Notifications] Non supportées par ce navigateur');
+    logger.error('❌ [Notifications] Non supportées par ce navigateur');
     return 'denied';
   }
 
   const permission = await Notification.requestPermission();
-  console.log(`🔔 [Notification] Permission: ${permission}`);
+  logger.log(`🔔 [Notification] Permission: ${permission}`);
   return permission;
 }
 
@@ -95,10 +96,10 @@ export async function subscribeToPushNotifications(): Promise<SubscribeResult> {
       throw new Error(errorData.error || 'Erreur lors de l\'enregistrement');
     }
 
-    console.log('✅ [Subscribe] Abonnement réussi');
+    logger.log('✅ [Subscribe] Abonnement réussi');
     return { success: true };
   } catch (error) {
-    console.error('❌ [Subscribe] Erreur:', error);
+    logger.error('❌ [Subscribe] Erreur:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -137,10 +138,10 @@ export async function unsubscribeFromPushNotifications(): Promise<SubscribeResul
       }),
     });
 
-    console.log('✅ [Unsubscribe] Désabonnement réussi');
+    logger.log('✅ [Unsubscribe] Désabonnement réussi');
     return { success: true };
   } catch (error) {
-    console.error('❌ [Unsubscribe] Erreur:', error);
+    logger.error('❌ [Unsubscribe] Erreur:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -162,7 +163,7 @@ export async function checkSubscriptionStatus(): Promise<boolean> {
 
     return subscription !== null;
   } catch (error) {
-    console.error('❌ [CheckStatus] Erreur:', error);
+    logger.error('❌ [CheckStatus] Erreur:', error);
     return false;
   }
 }

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { sendEmail } from '@/lib/email/send-email';
 import { passwordChangedTemplate, resetPasswordTemplate } from '@/lib/email/templates';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -56,9 +57,9 @@ export async function changePassword(
           userName: user.email!,
         }),
       });
-      console.log('✅ Email de notification changement mot de passe envoyé');
+      logger.log('✅ Email de notification changement mot de passe envoyé');
     } catch (emailError) {
-      console.error('❌ Erreur envoi email notification:', emailError);
+      logger.error('❌ Erreur envoi email notification:', emailError);
       // Ne pas bloquer si l'email échoue
     }
 
@@ -78,26 +79,26 @@ export async function changePassword(
  * Demander la réinitialisation du mot de passe (envoyer email via Supabase)
  */
 export async function requestPasswordReset(email: string): Promise<ActionResult> {
-  console.log('🔐 [requestPasswordReset] START', { email });
+  logger.log('🔐 [requestPasswordReset] START', { email });
 
   try {
     const supabase = await createClient();
-    console.log('✅ [requestPasswordReset] Supabase client créé');
+    logger.log('✅ [requestPasswordReset] Supabase client créé');
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
-    console.log('🌐 [requestPasswordReset] App URL:', appUrl);
+    logger.log('🌐 [requestPasswordReset] App URL:', appUrl);
 
     // Générer le lien de réinitialisation
     // Supabase envoie automatiquement l'email avec le template personnalisé
-    console.log('📧 [requestPasswordReset] Appel resetPasswordForEmail...');
+    logger.log('📧 [requestPasswordReset] Appel resetPasswordForEmail...');
     const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${appUrl}/reset-password`,
     });
 
-    console.log('📧 [requestPasswordReset] Résultat:', { data, error });
+    logger.log('📧 [requestPasswordReset] Résultat:', { data, error });
 
     if (error) {
-      console.error('❌ [requestPasswordReset] Erreur Supabase:', {
+      logger.error('❌ [requestPasswordReset] Erreur Supabase:', {
         message: error.message,
         status: error.status,
         name: error.name,
@@ -105,13 +106,13 @@ export async function requestPasswordReset(email: string): Promise<ActionResult>
       return { success: false, error: error.message };
     }
 
-    console.log('✅ [requestPasswordReset] Email envoyé avec succès');
+    logger.log('✅ [requestPasswordReset] Email envoyé avec succès');
     return {
       success: true,
       message: 'Un email de réinitialisation a été envoyé à votre adresse',
     };
   } catch (error) {
-    console.error('❌ [requestPasswordReset] Exception:', error);
+    logger.error('❌ [requestPasswordReset] Exception:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la demande',

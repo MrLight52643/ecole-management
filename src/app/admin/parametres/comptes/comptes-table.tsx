@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { logger } from '@/lib/utils/logger';
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Edit, Trash2, UserX, UserCheck } from 'lucide-react'
@@ -114,10 +115,10 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
             ) : (
               accounts.map((account) => {
                 if (!account.id) {
-                  console.error('[ComptesTable] Compte sans ID:', account)
+                  logger.error('[ComptesTable] Compte sans ID:', account)
                   return null
                 }
-                console.log('[ComptesTable] Account ID:', account.id)
+                logger.log('[ComptesTable] Account ID:', account.id)
                 return (
                 <TableRow key={account.id}>
                   <TableCell className="font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>

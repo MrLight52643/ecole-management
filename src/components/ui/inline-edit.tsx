@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Check, X, Edit2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { logger } from '@/lib/utils/logger';
 
 interface InlineEditProps {
   value: string;
@@ -49,7 +50,7 @@ export function InlineEdit({
       await onSave(editValue);
       setIsEditing(false);
     } catch (error) {
-      console.error('Erreur lors de la sauvegarde:', error);
+      logger.error('Erreur lors de la sauvegarde:', error);
       setEditValue(value);
     } finally {
       setIsLoading(false);

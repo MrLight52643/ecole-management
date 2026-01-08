@@ -1,6 +1,7 @@
 'use server';
 
 import * as brevo from '@getbrevo/brevo';
+import { logger } from '@/lib/utils/logger';
 
 type Role = 'admin' | 'professeur' | 'parent';
 
@@ -22,10 +23,10 @@ export async function sendCredentialsEmail(params: {
   role: Role;
 }): Promise<{ success: boolean; error?: string }> {
   try {
-    console.log(`📧 Envoi identifiants ${params.role} à ${params.to} (BREVO)`);
+    logger.log(`📧 Envoi identifiants ${params.role} à ${params.to} (BREVO)`);
 
     if (!process.env.BREVO_API_KEY) {
-      console.error('❌ BREVO_API_KEY non configurée');
+      logger.error('❌ BREVO_API_KEY non configurée');
       return { success: false, error: 'Configuration email manquante' };
     }
 
@@ -94,10 +95,10 @@ export async function sendCredentialsEmail(params: {
 
     await apiInstance.sendTransacEmail(sendSmtpEmail);
 
-    console.log('✅ Email envoyé via Brevo');
+    logger.log('✅ Email envoyé via Brevo');
     return { success: true };
   } catch (error: any) {
-    console.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur Brevo:', error);
     return {
       success: false,
       error: error.message || 'Erreur inconnue',

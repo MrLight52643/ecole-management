@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateSecurePassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Crée ou lie un compte parent (nouveau système avec professeur_accounts)
@@ -80,12 +81,12 @@ export async function createOrLinkParentAccountNew(
               });
 
             if (liaisonError) {
-              console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+              logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
               return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
             }
-            console.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
+            logger.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
           } else {
-            console.log(`ℹ️  Liaison parent-élève existe déjà (compte existant, eleve: ${eleveId}, account: ${account.id})`);
+            logger.log(`ℹ️  Liaison parent-élève existe déjà (compte existant, eleve: ${eleveId}, account: ${account.id})`);
           }
         }
 
@@ -126,10 +127,10 @@ export async function createOrLinkParentAccountNew(
             });
 
           if (liaisonError) {
-            console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+            logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
             return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
           }
-          console.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
+          logger.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
         }
 
         return {
@@ -198,10 +199,10 @@ export async function createOrLinkParentAccountNew(
         });
 
       if (liaisonError) {
-        console.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
+        logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
         return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
       }
-      console.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
+      logger.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
     }
 
     return {
@@ -212,7 +213,7 @@ export async function createOrLinkParentAccountNew(
       isNewAccount: true,
     };
   } catch (error) {
-    console.error('[createOrLinkParentAccountNew] Erreur:', error);
+    logger.error('[createOrLinkParentAccountNew] Erreur:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',

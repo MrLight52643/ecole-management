@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: Request) {
   try {
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {
-    console.error('[toggle-status] Erreur:', error);
+    logger.error('[toggle-status] Erreur:', error);
     return NextResponse.json(
       { success: false, error: error.message || 'Erreur serveur' },
       { status: 500 }

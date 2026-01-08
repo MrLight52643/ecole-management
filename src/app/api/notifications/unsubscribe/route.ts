@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -34,14 +35,14 @@ export async function POST(request: NextRequest) {
       .eq('endpoint', endpoint);
 
     if (error) {
-      console.error('❌ [API Unsubscribe] Erreur:', error);
+      logger.error('❌ [API Unsubscribe] Erreur:', error);
       return NextResponse.json({ error: 'Erreur lors de la désactivation' }, { status: 500 });
     }
 
-    console.log(`✅ [API Unsubscribe] Subscription désactivée pour user: ${user.id}`);
+    logger.log(`✅ [API Unsubscribe] Subscription désactivée pour user: ${user.id}`);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('❌ [API Unsubscribe] Exception:', error);
+    logger.error('❌ [API Unsubscribe] Exception:', error);
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });
   }
 }

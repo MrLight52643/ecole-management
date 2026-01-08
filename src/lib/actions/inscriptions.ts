@@ -13,6 +13,7 @@ import {
   rendezVousFixeTemplate,
   inscriptionRefuseeTemplate,
 } from '@/lib/email/templates';
+import { logger } from '@/lib/utils/logger';
 import { getAdminSubscriptionsForOrganisation, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { generateAvatarUrl } from '@/lib/utils/avatar';
@@ -53,7 +54,7 @@ export async function getInscriptions(): Promise<ActionResult<Inscription[]>> {
 
     return { success: true, data: data || [] };
   } catch (error) {
-    console.error('Erreur getInscriptions:', error);
+    logger.error('Erreur getInscriptions:', error);
     return {
       success: false,
       error: 'Impossible de récupérer les inscriptions',
@@ -89,7 +90,7 @@ export async function getInscriptionById(
 
     return { success: true, data };
   } catch (error) {
-    console.error('Erreur getInscriptionById:', error);
+    logger.error('Erreur getInscriptionById:', error);
     return {
       success: false,
       error: 'Inscription introuvable',
@@ -159,9 +160,9 @@ export async function createInscription(
             formule: formData.formule_inscription || 'Non spécifiée',
           }),
         });
-        console.log('✅ Email de confirmation envoyé');
+        logger.log('✅ Email de confirmation envoyé');
       } catch (emailError) {
-        console.error('❌ Erreur envoi email confirmation:', emailError);
+        logger.error('❌ Erreur envoi email confirmation:', emailError);
         // Ne pas bloquer la création même si l'email échoue
       }
     }
@@ -185,10 +186,10 @@ export async function createInscription(
             },
           });
 
-          console.log('✅ Notification push admin envoyée');
+          logger.log('✅ Notification push admin envoyée');
         }
       } catch (notifError) {
-        console.error('❌ Erreur envoi notification admin:', notifError);
+        logger.error('❌ Erreur envoi notification admin:', notifError);
         // Ne pas bloquer la création même si la notification échoue
       }
     }
@@ -197,7 +198,7 @@ export async function createInscription(
 
     return { success: true, data };
   } catch (error) {
-    console.error('Erreur createInscription:', error);
+    logger.error('Erreur createInscription:', error);
     return {
       success: false,
       error: "Erreur lors de l'enregistrement de l'inscription",
@@ -270,7 +271,7 @@ export async function updateInscriptionStatut(
                 notes,
               }),
             });
-            console.log('✅ Email "contacté" envoyé');
+            logger.log('✅ Email "contacté" envoyé');
             break;
 
           case 'rdv_fixe':
@@ -285,12 +286,12 @@ export async function updateInscriptionStatut(
                   notes,
                 }),
               });
-              console.log('✅ Email "rendez-vous fixé" envoyé');
+              logger.log('✅ Email "rendez-vous fixé" envoyé');
             }
             break;
         }
       } catch (emailError) {
-        console.error('❌ Erreur envoi email changement statut:', emailError);
+        logger.error('❌ Erreur envoi email changement statut:', emailError);
         // Ne pas bloquer si l'email échoue
       }
     }
@@ -299,7 +300,7 @@ export async function updateInscriptionStatut(
 
     return { success: true, data };
   } catch (error) {
-    console.error('Erreur updateInscriptionStatut:', error);
+    logger.error('Erreur updateInscriptionStatut:', error);
     return {
       success: false,
       error: 'Erreur lors de la mise à jour du statut',
@@ -367,8 +368,8 @@ export async function validerInscription(
     }
 
     // Debug: Vérifier la valeur de situation_parents et classe_id
-    console.log('🔍 situation_parents brute:', inscriptionData.situation_parents, 'Type:', typeof inscriptionData.situation_parents);
-    console.log('🎓 classe_id de l\'inscription:', inscriptionData.classe_id, 'Type:', typeof inscriptionData.classe_id);
+    logger.log('🔍 situation_parents brute:', inscriptionData.situation_parents, 'Type:', typeof inscriptionData.situation_parents);
+    logger.log('🎓 classe_id de l\'inscription:', inscriptionData.classe_id, 'Type:', typeof inscriptionData.classe_id);
 
     const eleveData: TablesInsert<'eleves'> = {
       nom: inscriptionData.nom,
@@ -403,7 +404,7 @@ export async function validerInscription(
       date_inscription: new Date().toISOString().split('T')[0],
     };
 
-    console.log('📝 Données élève à créer - classe_id:', eleveData.classe_id);
+    logger.log('📝 Données élève à créer - classe_id:', eleveData.classe_id);
 
     const { data: eleve, error: createError } = await supabase
       .from('eleves')
@@ -412,11 +413,11 @@ export async function validerInscription(
       .single();
 
     if (createError) {
-      console.error('Erreur création élève:', createError);
+      logger.error('Erreur création élève:', createError);
       throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
     }
 
-    console.log('✅ Élève créé avec succès - ID:', (eleve as any)?.id, 'classe_id:', (eleve as any)?.classe_id);
+    logger.log('✅ Élève créé avec succès - ID:', (eleve as any)?.id, 'classe_id:', (eleve as any)?.classe_id);
 
     // 3. Créer ou lier le compte parent automatiquement (avec liaison automatique)
     if (inscriptionData.email_tuteur) {
@@ -434,13 +435,13 @@ export async function validerInscription(
         );
 
         if (accountResult.success) {
-          console.log(`✅ Compte parent créé/lié et liaison parent-élève créée pour ${inscriptionData.email_tuteur}`);
+          logger.log(`✅ Compte parent créé/lié et liaison parent-élève créée pour ${inscriptionData.email_tuteur}`);
         } else {
-          console.error('[validerInscription] ERREUR CRITIQUE - Impossible de créer/lier le compte parent:', accountResult.error);
+          logger.error('[validerInscription] ERREUR CRITIQUE - Impossible de créer/lier le compte parent:', accountResult.error);
           throw new Error(`Erreur lors de la liaison du compte parent: ${accountResult.error}`);
         }
       } catch (error) {
-        console.error('Erreur lors de la création du compte parent:', error);
+        logger.error('Erreur lors de la création du compte parent:', error);
         throw error; // Remonter l'erreur pour bloquer la validation
       }
     }
@@ -457,13 +458,13 @@ export async function validerInscription(
       .eq('id', inscriptionId);
 
     if (updateError) {
-      console.error('Erreur mise à jour inscription:', updateError);
+      logger.error('Erreur mise à jour inscription:', updateError);
       throw new Error(`Erreur mise à jour inscription: ${updateError.message} (code: ${updateError.code})`);
     }
 
     // Envoyer notification push au parent (si email parent fourni)
     if (inscriptionData.email_tuteur) {
-      console.log('📤 [validerInscription] Préparation notification pour email:', inscriptionData.email_tuteur);
+      logger.log('📤 [validerInscription] Préparation notification pour email:', inscriptionData.email_tuteur);
 
       try {
         // Récupérer le user_id depuis l'email
@@ -472,7 +473,7 @@ export async function validerInscription(
 
         if (parentUser) {
           const subscriptions = await getUserSubscriptions(parentUser.id);
-          console.log(`📤 [validerInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
+          logger.log(`📤 [validerInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
 
           if (subscriptions.length > 0) {
             const studentName = `${inscriptionData.prenom} ${inscriptionData.nom}`;
@@ -488,17 +489,17 @@ export async function validerInscription(
                 url: `/parent/enfants/${(eleve as any).id}`,
               },
             }).catch((error) => {
-              console.error('❌ [validerInscription] Erreur envoi notification:', error);
+              logger.error('❌ [validerInscription] Erreur envoi notification:', error);
               return { sent: 0, failed: subscriptions.length };
             });
 
-            console.log(`✅ [validerInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+            logger.log(`✅ [validerInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
           }
         } else {
-          console.log('⚠️ [validerInscription] User auth non trouvé pour email:', inscriptionData.email_tuteur);
+          logger.log('⚠️ [validerInscription] User auth non trouvé pour email:', inscriptionData.email_tuteur);
         }
       } catch (error) {
-        console.error('❌ [validerInscription] Erreur récupération subscriptions:', error);
+        logger.error('❌ [validerInscription] Erreur récupération subscriptions:', error);
       }
     }
 
@@ -509,7 +510,7 @@ export async function validerInscription(
 
     return { success: true, data: eleve };
   } catch (error) {
-    console.error('Erreur validerInscription:', error);
+    logger.error('Erreur validerInscription:', error);
     return {
       success: false,
       error: "Erreur lors de la validation de l'inscription",
@@ -575,21 +576,21 @@ export async function refuserInscription(
             raison,
           }),
         });
-        console.log('✅ Email de refus envoyé');
+        logger.log('✅ Email de refus envoyé');
       } catch (emailError) {
-        console.error('❌ Erreur envoi email refus:', emailError);
+        logger.error('❌ Erreur envoi email refus:', emailError);
       }
 
       // 2. Notification push (NOUVEAU)
       try {
-        console.log('📤 [refuserInscription] Préparation notification pour email:', inscData.email_tuteur);
+        logger.log('📤 [refuserInscription] Préparation notification pour email:', inscData.email_tuteur);
 
         const { data: authUser } = await supabase.auth.admin.listUsers();
         const parentUser = authUser?.users?.find(u => u.email === inscData.email_tuteur);
 
         if (parentUser) {
           const subscriptions = await getUserSubscriptions(parentUser.id);
-          console.log(`📤 [refuserInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
+          logger.log(`📤 [refuserInscription] ${subscriptions.length} subscription(s) trouvée(s)`);
 
           if (subscriptions.length > 0) {
             const studentName = `${inscData.prenom} ${inscData.nom}`;
@@ -604,15 +605,15 @@ export async function refuserInscription(
                 url: '/parent/dashboard',
               },
             }).catch((error) => {
-              console.error('❌ [refuserInscription] Erreur envoi notification:', error);
+              logger.error('❌ [refuserInscription] Erreur envoi notification:', error);
               return { sent: 0, failed: subscriptions.length };
             });
 
-            console.log(`✅ [refuserInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+            logger.log(`✅ [refuserInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
           }
         }
       } catch (error) {
-        console.error('❌ [refuserInscription] Erreur récupération subscriptions:', error);
+        logger.error('❌ [refuserInscription] Erreur récupération subscriptions:', error);
       }
     }
 
@@ -620,7 +621,7 @@ export async function refuserInscription(
 
     return { success: true };
   } catch (error) {
-    console.error('Erreur refuserInscription:', error);
+    logger.error('Erreur refuserInscription:', error);
     return {
       success: false,
       error: "Erreur lors du refus de l'inscription",
@@ -636,7 +637,7 @@ export async function updateInscriptionClasse(
   classeId: string | null
 ): Promise<ActionResult> {
   try {
-    console.log('[updateInscriptionClasse] DÉBUT - inscriptionId:', inscriptionId, 'classeId:', classeId);
+    logger.log('[updateInscriptionClasse] DÉBUT - inscriptionId:', inscriptionId, 'classeId:', classeId);
     const supabase = await createClient();
 
     // Récupérer l'organisation de l'utilisateur
@@ -663,7 +664,7 @@ export async function updateInscriptionClasse(
       }
     }
 
-    console.log('[updateInscriptionClasse] Mise à jour classe_id:', classeId, 'pour inscription:', inscriptionId);
+    logger.log('[updateInscriptionClasse] Mise à jour classe_id:', classeId, 'pour inscription:', inscriptionId);
     const { error } = await supabase
       .from('inscriptions')
       .update({
@@ -673,17 +674,17 @@ export async function updateInscriptionClasse(
       .eq('id', inscriptionId);
 
     if (error) {
-      console.error('[updateInscriptionClasse] ERREUR lors de la mise à jour:', error);
+      logger.error('[updateInscriptionClasse] ERREUR lors de la mise à jour:', error);
       throw error;
     }
 
-    console.log('[updateInscriptionClasse] ✅ Mise à jour réussie - classe_id:', classeId);
+    logger.log('[updateInscriptionClasse] ✅ Mise à jour réussie - classe_id:', classeId);
     revalidatePath('/admin/inscriptions');
     revalidatePath(`/admin/inscriptions/${inscriptionId}`);
 
     return { success: true };
   } catch (error) {
-    console.error('Erreur updateInscriptionClasse:', error);
+    logger.error('Erreur updateInscriptionClasse:', error);
     return {
       success: false,
       error: "Erreur lors de la mise à jour de la classe",
@@ -719,12 +720,12 @@ export async function createInscriptionAdulte(
     assurance_url: string | null;
   }
 ): Promise<ActionResult<Inscription>> {
-  console.log('🟦 [ADULTE] ========== DÉBUT createInscriptionAdulte ==========');
-  console.log('🟦 [ADULTE] formData reçu:', JSON.stringify(formData, null, 2));
+  logger.log('🟦 [ADULTE] ========== DÉBUT createInscriptionAdulte ==========');
+  logger.log('🟦 [ADULTE] formData reçu:', JSON.stringify(formData, null, 2));
 
   try {
     const supabase = await createClient();
-    console.log('✅ [ADULTE] Client Supabase créé');
+    logger.log('✅ [ADULTE] Client Supabase créé');
 
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
@@ -733,29 +734,29 @@ export async function createInscriptionAdulte(
       .from('organisations')
       .select('id, nom');
 
-    console.log('🟦 [ADULTE] Organisations récupérées:', organisations?.length, 'Error:', orgError);
+    logger.log('🟦 [ADULTE] Organisations récupérées:', organisations?.length, 'Error:', orgError);
 
     if (organisations && organisations.length > 0) {
       const formule = formData.formule_inscription?.toLowerCase() || '';
-      console.log('🟦 [ADULTE] Formule (lowercase):', formule);
+      logger.log('🟦 [ADULTE] Formule (lowercase):', formule);
 
       if (formule.includes('arabe')) {
         const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
         organisationId = orgArabe?.id || null;
-        console.log('🟦 [ADULTE] Organisation Arabe trouvée:', orgArabe?.nom, orgArabe?.id);
+        logger.log('🟦 [ADULTE] Organisation Arabe trouvée:', orgArabe?.nom, orgArabe?.id);
       } else {
         const orgQoran = organisations.find(o =>
           o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
         );
         organisationId = orgQoran?.id || null;
-        console.log('🟦 [ADULTE] Organisation Qoran trouvée:', orgQoran?.nom, orgQoran?.id);
+        logger.log('🟦 [ADULTE] Organisation Qoran trouvée:', orgQoran?.nom, orgQoran?.id);
       }
     }
 
     // Générer l'avatar si pas de photo
     const generatedPhotoUrl = formData.photo_url || generateAvatarUrl(formData.prenom, formData.nom);
-    console.log('🟦 [ADULTE] Photo URL originale:', formData.photo_url);
-    console.log('🟦 [ADULTE] Photo URL finale (avec avatar si besoin):', generatedPhotoUrl);
+    logger.log('🟦 [ADULTE] Photo URL originale:', formData.photo_url);
+    logger.log('🟦 [ADULTE] Photo URL finale (avec avatar si besoin):', generatedPhotoUrl);
 
     // Mapper les champs adulte vers les champs BDD
     const dataToInsert: InscriptionInsert = {
@@ -807,7 +808,7 @@ export async function createInscriptionAdulte(
       type_inscrit: 'adulte', // ← IMPORTANT : Marquer comme inscription adulte
     };
 
-    console.log('🟦 [ADULTE] dataToInsert préparé:', JSON.stringify(dataToInsert, null, 2));
+    logger.log('🟦 [ADULTE] dataToInsert préparé:', JSON.stringify(dataToInsert, null, 2));
 
     const { data, error } = await supabase
       .from('inscriptions')
@@ -816,20 +817,20 @@ export async function createInscriptionAdulte(
       .single();
 
     if (error) {
-      console.error('❌ [ADULTE] Erreur Supabase insert:', error);
-      console.error('❌ [ADULTE] Code erreur:', error.code);
-      console.error('❌ [ADULTE] Message:', error.message);
-      console.error('❌ [ADULTE] Details:', error.details);
-      console.error('❌ [ADULTE] Hint:', error.hint);
+      logger.error('❌ [ADULTE] Erreur Supabase insert:', error);
+      logger.error('❌ [ADULTE] Code erreur:', error.code);
+      logger.error('❌ [ADULTE] Message:', error.message);
+      logger.error('❌ [ADULTE] Details:', error.details);
+      logger.error('❌ [ADULTE] Hint:', error.hint);
       throw error;
     }
 
-    console.log('✅ [ADULTE] Inscription créée avec succès, ID:', (data as any)?.id);
+    logger.log('✅ [ADULTE] Inscription créée avec succès, ID:', (data as any)?.id);
 
     // Envoyer email de confirmation (avec le nom/prénom de l'adulte lui-même)
     if (formData.email) {
       try {
-        console.log('📧 [ADULTE] Envoi email de confirmation à:', formData.email);
+        logger.log('📧 [ADULTE] Envoi email de confirmation à:', formData.email);
         await sendEmail({
           to: formData.email,
           subject: 'Confirmation de réception de votre inscription',
@@ -839,23 +840,23 @@ export async function createInscriptionAdulte(
             formule: formData.formule_inscription || 'Non spécifiée',
           }),
         });
-        console.log('✅ [ADULTE] Email de confirmation envoyé');
+        logger.log('✅ [ADULTE] Email de confirmation envoyé');
       } catch (emailError) {
-        console.error('❌ [ADULTE] Erreur envoi email confirmation:', emailError);
+        logger.error('❌ [ADULTE] Erreur envoi email confirmation:', emailError);
       }
     }
 
     revalidatePath('/admin/inscriptions');
-    console.log('🟦 [ADULTE] ========== FIN createInscriptionAdulte (SUCCÈS) ==========');
+    logger.log('🟦 [ADULTE] ========== FIN createInscriptionAdulte (SUCCÈS) ==========');
 
     return { success: true, data };
   } catch (error) {
-    console.error('❌ [ADULTE] ========== ERREUR createInscriptionAdulte ==========');
-    console.error('❌ [ADULTE] Type erreur:', typeof error);
-    console.error('❌ [ADULTE] Erreur complète:', error);
+    logger.error('❌ [ADULTE] ========== ERREUR createInscriptionAdulte ==========');
+    logger.error('❌ [ADULTE] Type erreur:', typeof error);
+    logger.error('❌ [ADULTE] Erreur complète:', error);
     if (error instanceof Error) {
-      console.error('❌ [ADULTE] Message:', error.message);
-      console.error('❌ [ADULTE] Stack:', error.stack);
+      logger.error('❌ [ADULTE] Message:', error.message);
+      logger.error('❌ [ADULTE] Stack:', error.stack);
     }
     return {
       success: false,
@@ -915,7 +916,7 @@ export async function supprimerInscription(
 
     return { success: true };
   } catch (error) {
-    console.error('Erreur supprimerInscription:', error);
+    logger.error('Erreur supprimerInscription:', error);
     return {
       success: false,
       error: "Erreur lors de la suppression de l'inscription",
@@ -967,7 +968,7 @@ export async function supprimerToutesLesInscriptions(): Promise<ActionResult<{
       data: { count: count || 0 },
     };
   } catch (error) {
-    console.error('Erreur supprimerToutesLesInscriptions:', error);
+    logger.error('Erreur supprimerToutesLesInscriptions:', error);
     return {
       success: false,
       error: 'Erreur lors de la suppression des inscriptions',

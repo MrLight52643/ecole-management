@@ -179,9 +179,15 @@ export default function ComportementSolde({ eleveId }: Props) {
                         })}
                       </div>
                     </div>
-                    <Badge variant="destructive" className="ml-2 flex-shrink-0">
-                      -{deduction.points_deduits} pts
-                    </Badge>
+                    {deduction.points_deduits > 0 ? (
+                      <Badge className="bg-red-600 text-white hover:bg-red-700 ml-2 flex-shrink-0">
+                        -{deduction.points_deduits} pts
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-green-600 text-white hover:bg-green-700 ml-2 flex-shrink-0">
+                        +{Math.abs(deduction.points_deduits)} pts
+                      </Badge>
+                    )}
                   </div>
                 </div>
               ))}

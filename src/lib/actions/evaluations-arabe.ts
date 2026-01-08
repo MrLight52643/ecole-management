@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { TablesInsert, TablesUpdate } from '@/types/database.types';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Appreciation } from '@/lib/constants/evaluations-arabe';
+import { logger } from '@/lib/utils/logger';
 
 export type EvaluationArabeInsert = TablesInsert<'evaluations_arabe'>;
 export type EvaluationArabeUpdate = TablesUpdate<'evaluations_arabe'>;
@@ -55,7 +56,7 @@ export async function creerEvaluationArabe(
 
     return { success: true, data: evaluation };
   } catch (error: any) {
-    console.error('Erreur creerEvaluationArabe:', error);
+    logger.error('Erreur creerEvaluationArabe:', error);
     return {
       success: false,
       error: error.message || "Erreur lors de la création de l'évaluation",
@@ -93,7 +94,7 @@ export async function getEvaluationsEleve(
 
     return { success: true, data: data || [] };
   } catch (error: any) {
-    console.error('Erreur getEvaluationsEleve:', error);
+    logger.error('Erreur getEvaluationsEleve:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de la récupération des évaluations',
@@ -132,7 +133,7 @@ export async function getEvaluationsClasse(
 
     return { success: true, data: data || [] };
   } catch (error: any) {
-    console.error('Erreur getEvaluationsClasse:', error);
+    logger.error('Erreur getEvaluationsClasse:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de la récupération des évaluations',
@@ -170,7 +171,7 @@ export async function modifierEvaluationArabe(
 
     return { success: true, data };
   } catch (error: any) {
-    console.error('Erreur modifierEvaluationArabe:', error);
+    logger.error('Erreur modifierEvaluationArabe:', error);
     return {
       success: false,
       error: error.message || "Erreur lors de la modification de l'évaluation",
@@ -200,7 +201,7 @@ export async function supprimerEvaluationArabe(
 
     return { success: true };
   } catch (error: any) {
-    console.error('Erreur supprimerEvaluationArabe:', error);
+    logger.error('Erreur supprimerEvaluationArabe:', error);
     return {
       success: false,
       error: error.message || "Erreur lors de la suppression de l'évaluation",
@@ -236,7 +237,7 @@ export async function getToutesLesEvaluations(): Promise<ActionResult<any[]>> {
 
     return { success: true, data: data || [] };
   } catch (error: any) {
-    console.error('Erreur getToutesLesEvaluations:', error);
+    logger.error('Erreur getToutesLesEvaluations:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de la récupération des évaluations',

@@ -57,7 +57,10 @@ export default function ParentNotifications() {
 
     // Déductions de points
     deductions.forEach((deduction: any) => {
-      let message = `a perdu ${deduction.points_deduits} point(s) - ${deduction.motif}`;
+      let message = deduction.points_deduits > 0
+        ? `a perdu ${deduction.points_deduits} point(s) - ${deduction.motif}`
+        : `a reçu ${Math.abs(deduction.points_deduits)} point(s) - ${deduction.motif}`;
+
       if (deduction.punition) {
         message += ` | Punition: ${deduction.punition}`;
       }

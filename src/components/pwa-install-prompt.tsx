@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { X, Share, Plus } from 'lucide-react';
+import { logger } from '@/lib/utils/logger';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -23,7 +24,7 @@ export function PWAInstallPrompt() {
       || (window.navigator as any).standalone
       || document.referrer.includes('android-app://');
 
-    console.log('🔍 PWA Install Prompt - Debug:', {
+    logger.log('🔍 PWA Install Prompt - Debug:', {
       isStandalone,
       isIOS: isIOSDevice,
       displayMode: window.matchMedia('(display-mode: standalone)').matches,
@@ -34,24 +35,24 @@ export function PWAInstallPrompt() {
 
     // Vérifier si l'utilisateur a déjà refusé l'installation
     const hasDeclined = localStorage.getItem('pwa-install-declined');
-    console.log('🔍 PWA declined before?', hasDeclined);
+    logger.log('🔍 PWA declined before?', hasDeclined);
 
     if (isStandalone) {
-      console.log('✅ App déjà en mode standalone - popup désactivé');
+      logger.log('✅ App déjà en mode standalone - popup désactivé');
       return;
     }
 
     if (hasDeclined) {
-      console.log('⚠️ User a déjà refusé l\'installation - popup désactivé');
+      logger.log('⚠️ User a déjà refusé l\'installation - popup désactivé');
       return;
     }
 
-    console.log('✅ Prêt à écouter beforeinstallprompt...');
+    logger.log('✅ Prêt à écouter beforeinstallprompt...');
 
     // Si c'est iOS, afficher les instructions manuelles après 2 secondes
     if (isIOSDevice) {
       setTimeout(() => {
-        console.log('📱 Affichage des instructions iOS...');
+        logger.log('📱 Affichage des instructions iOS...');
         setShowPrompt(true);
       }, 2000);
       return;
@@ -59,13 +60,13 @@ export function PWAInstallPrompt() {
 
     // Pour Chrome/Android, capturer l'événement beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
-      console.log('🎉 beforeinstallprompt event reçu !', e);
+      logger.log('🎉 beforeinstallprompt event reçu !', e);
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
 
       // Afficher le prompt après 2 secondes
       setTimeout(() => {
-        console.log('📱 Affichage du popup PWA...');
+        logger.log('📱 Affichage du popup PWA...');
         setShowPrompt(true);
       }, 2000);
     };
@@ -87,7 +88,7 @@ export function PWAInstallPrompt() {
     const { outcome } = await deferredPrompt.userChoice;
 
     if (outcome === 'accepted') {
-      console.log('PWA installée avec succès');
+      logger.log('PWA installée avec succès');
     }
 
     // Cacher le prompt personnalisé

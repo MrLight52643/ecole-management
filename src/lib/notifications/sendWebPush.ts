@@ -3,6 +3,7 @@
 import webpush from 'web-push';
 import { vapidConfig, validateVapidConfig } from './vapid';
 import type { NotificationSubscription } from './getSubscriptions';
+import { logger } from '@/lib/utils/logger';
 
 export type PushNotificationPayload = {
   title: string;
@@ -56,18 +57,18 @@ export async function sendPushToSubscription(
     // Envoyer la notification
     await webpush.sendNotification(pushSubscription, JSON.stringify(finalPayload));
 
-    console.log(`✅ [sendPush] Notification envoyée: ${subscription.endpoint.substring(0, 50)}...`);
+    logger.log(`✅ [sendPush] Notification envoyée: ${subscription.endpoint.substring(0, 50)}...`);
     return true;
   } catch (error: any) {
     // Gérer les erreurs spécifiques
     if (error.statusCode === 410 || error.statusCode === 404) {
       // Subscription expirée ou invalide
-      console.warn(`⚠️ [sendPush] Subscription expirée (${error.statusCode}), désactivation...`);
+      logger.warn(`⚠️ [sendPush] Subscription expirée (${error.statusCode}), désactivation...`);
       await markSubscriptionInactive(subscription.id);
       return false;
     }
 
-    console.error('❌ [sendPush] Erreur envoi:', error);
+    logger.error('❌ [sendPush] Erreur envoi:', error);
     return false;
   }
 }
@@ -80,7 +81,7 @@ export async function sendPushToSubscriptions(
   payload: PushNotificationPayload
 ): Promise<{ sent: number; failed: number }> {
   if (subscriptions.length === 0) {
-    console.log('ℹ️ [sendPushToMultiple] Aucune subscription à notifier');
+    logger.log('ℹ️ [sendPushToMultiple] Aucune subscription à notifier');
     return { sent: 0, failed: 0 };
   }
 
@@ -91,7 +92,7 @@ export async function sendPushToSubscriptions(
   const sent = results.filter((r) => r.status === 'fulfilled' && r.value === true).length;
   const failed = results.length - sent;
 
-  console.log(`📊 [sendPushToMultiple] Résultat: ${sent} envoyées, ${failed} échouées`);
+  logger.log(`📊 [sendPushToMultiple] Résultat: ${sent} envoyées, ${failed} échouées`);
   return { sent, failed };
 }
 
@@ -109,11 +110,11 @@ async function markSubscriptionInactive(subscriptionId: string): Promise<void> {
       .eq('id', subscriptionId);
 
     if (error) {
-      console.error('❌ [markInactive] Erreur:', error);
+      logger.error('❌ [markInactive] Erreur:', error);
     } else {
-      console.log(`✅ [markInactive] Subscription ${subscriptionId} désactivée`);
+      logger.log(`✅ [markInactive] Subscription ${subscriptionId} désactivée`);
     }
   } catch (error) {
-    console.error('❌ [markInactive] Exception:', error);
+    logger.error('❌ [markInactive] Exception:', error);
   }
 }

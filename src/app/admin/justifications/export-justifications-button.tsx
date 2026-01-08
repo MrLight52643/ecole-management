@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 import { exportJustificationsExcel } from '@/lib/utils/excel-export';
+import { logger } from '@/lib/utils/logger';
 
 type JustificationAvecDetails = {
   id: string;
@@ -28,7 +29,7 @@ export function ExportJustificationsButton({ justifications, fileName }: ExportJ
     try {
       exportJustificationsExcel(justifications, { fileName });
     } catch (error) {
-      console.error('Erreur export:', error);
+      logger.error('Erreur export:', error);
       alert('Erreur lors de l\'export Excel');
     } finally {
       setLoading(false);

@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
+import { logger } from '@/lib/utils/logger';
 
 type Props = {
   onPhotoUploaded: (url: string) => void;
@@ -57,7 +58,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
         });
 
       if (uploadError) {
-        console.error('Erreur upload:', uploadError);
+        logger.error('Erreur upload:', uploadError);
         toast.error(`Erreur lors de l'upload: ${uploadError.message}`);
         return;
       }
@@ -74,7 +75,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
       toast.success('Photo uploadée avec succès !');
 
     } catch (error) {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       toast.error('Erreur lors de l\'upload de la photo');
     } finally {
       setUploading(false);

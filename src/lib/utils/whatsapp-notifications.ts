@@ -1,4 +1,5 @@
 import { generateWhatsAppLink } from './whatsapp';
+import { logger } from '@/lib/utils/logger';
 
 // =====================================================
 // CONFIGURATION
@@ -114,7 +115,7 @@ export function generateWhatsAppNotificationLink(notif: NotificationData): strin
  */
 export function openWhatsAppNotification(notif: NotificationData): void {
   if (typeof window === 'undefined') {
-    console.warn('openWhatsAppNotification ne peut être appelé que côté client');
+    logger.warn('openWhatsAppNotification ne peut être appelé que côté client');
     return;
   }
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Test d'envoi de notification de déduction
@@ -35,13 +36,13 @@ export async function GET(request: Request) {
 
     const eleveNom = `${eleve.prenom} ${eleve.nom}`;
 
-    console.log(`🔍 [Test Déduction] Élève: ${eleveNom} (${eleveId})`);
+    logger.log(`🔍 [Test Déduction] Élève: ${eleveNom} (${eleveId})`);
 
     // 2. Récupérer les subscriptions des parents (comme dans le vrai code)
-    console.log('🔍 [Test Déduction] Récupération subscriptions...');
+    logger.log('🔍 [Test Déduction] Récupération subscriptions...');
     const subscriptions = await getParentSubscriptionsForEleve(eleveId);
 
-    console.log(`🔍 [Test Déduction] ${subscriptions.length} subscription(s) trouvée(s)`);
+    logger.log(`🔍 [Test Déduction] ${subscriptions.length} subscription(s) trouvée(s)`);
 
     if (subscriptions.length === 0) {
       return NextResponse.json({
@@ -56,9 +57,9 @@ export async function GET(request: Request) {
     // 3. Simuler l'envoi EXACT comme dans creerDeduction()
     const notifBody = `a perdu 5 point(s) - Test déduction (simulation)`;
 
-    console.log('📤 [Test Déduction] Envoi notification...');
-    console.log('📤 [Test Déduction] Title:', eleveNom);
-    console.log('📤 [Test Déduction] Body:', notifBody);
+    logger.log('📤 [Test Déduction] Envoi notification...');
+    logger.log('📤 [Test Déduction] Title:', eleveNom);
+    logger.log('📤 [Test Déduction] Body:', notifBody);
 
     const result = await sendPushToSubscriptions(subscriptions, {
       title: eleveNom,
@@ -71,7 +72,7 @@ export async function GET(request: Request) {
       },
     });
 
-    console.log(`✅ [Test Déduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+    logger.log(`✅ [Test Déduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
 
     return NextResponse.json({
       success: true,
@@ -88,7 +89,7 @@ export async function GET(request: Request) {
       })),
     });
   } catch (error) {
-    console.error('❌ [Test Déduction] Erreur:', error);
+    logger.error('❌ [Test Déduction] Erreur:', error);
     return NextResponse.json(
       {
         success: false,

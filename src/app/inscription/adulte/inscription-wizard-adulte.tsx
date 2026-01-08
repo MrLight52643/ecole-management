@@ -16,8 +16,19 @@ import { UploadPhotoEleve } from '@/components/upload-photo-eleve';
 import { UploadAssuranceEleve } from '@/components/upload-assurance-eleve';
 import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { getClassesByFormule } from '@/lib/actions/eleves';
 import { toast } from 'sonner';
+import { AlertTriangle } from 'lucide-react';
+import { logger } from '@/lib/utils/logger';
 
 const STEPS = [
   { id: 1, title: 'Identité', description: 'Vos informations personnelles' },
@@ -28,7 +39,7 @@ const STEPS = [
 ];
 
 export function InscriptionWizardAdulte() {
-  console.log('🟦 [COMPOSANT] InscriptionWizardAdulte chargé');
+  logger.log('🟦 [COMPOSANT] InscriptionWizardAdulte chargé');
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -38,6 +49,7 @@ export function InscriptionWizardAdulte() {
   const [availableClasses, setAvailableClasses] = useState<any[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [showErrorDialog, setShowErrorDialog] = useState(false);
 
   const {
     register,
@@ -54,10 +66,10 @@ export function InscriptionWizardAdulte() {
 
   // Surveiller les erreurs de validation et les afficher
   useEffect(() => {
-    console.log('👀 [DEBUG] useEffect errors déclenché, nombre erreurs:', Object.keys(errors).length);
-    console.log('👀 [DEBUG] Contenu errors:', errors);
+    logger.log('👀 [DEBUG] useEffect errors déclenché, nombre erreurs:', Object.keys(errors).length);
+    logger.log('👀 [DEBUG] Contenu errors:', errors);
     if (Object.keys(errors).length > 0) {
-      console.log('🔴 [VALIDATION] Erreurs détectées dans formState:', errors);
+      logger.log('🔴 [VALIDATION] Erreurs détectées dans formState:', errors);
       onError(errors);
     }
   }, [errors]);
@@ -68,14 +80,14 @@ export function InscriptionWizardAdulte() {
   useEffect(() => {
     if (formuleValue) {
       setLoadingClasses(true);
-      console.log('🔍 [Adulte] Formule sélectionnée:', formuleValue);
+      logger.log('🔍 [Adulte] Formule sélectionnée:', formuleValue);
       getClassesByFormule(formuleValue).then((result) => {
-        console.log('📊 [Adulte] Résultat getClassesByFormule:', result);
+        logger.log('📊 [Adulte] Résultat getClassesByFormule:', result);
         if (result.success && result.data) {
-          console.log('✅ [Adulte] Classes trouvées:', result.data.length);
+          logger.log('✅ [Adulte] Classes trouvées:', result.data.length);
           setAvailableClasses(result.data);
         } else {
-          console.log('❌ [Adulte] Erreur ou pas de classes:', result.error);
+          logger.log('❌ [Adulte] Erreur ou pas de classes:', result.error);
           setAvailableClasses([]);
         }
         setLoadingClasses(false);
@@ -86,7 +98,7 @@ export function InscriptionWizardAdulte() {
   }, [formuleValue]);
 
   const onError = (errors: any) => {
-    console.log('🔴 [VALIDATION] onError appelé avec:', errors);
+    logger.log('🔴 [VALIDATION] onError appelé avec:', errors);
 
     // Construire la liste des champs manquants
     const champsManquants: string[] = [];
@@ -106,24 +118,58 @@ export function InscriptionWizardAdulte() {
       assurance_url: 'Attestation d\'assurance',
     };
 
+    // Map des champs vers leur étape
+    const stepMap: Record<string, number> = {
+      nom: 1,
+      prenom: 1,
+      date_naissance: 1,
+      sexe: 1,
+      telephone_principal: 2,
+      email: 2,
+      adresse: 2,
+      code_postal: 2,
+      ville: 2,
+      situation_personnelle: 3,
+      handicap: 3,
+      allergies: 3,
+      formule_inscription: 4,
+      classe_id: 4,
+      accepte_reglement: 5,
+      assurance_url: 5,
+    };
+
+    let premiereEtapeErreur = 5;
     Object.keys(errors).forEach((key) => {
       const label = labelMap[key] || key;
       champsManquants.push(label);
+      const etape = stepMap[key] || 5;
+      if (etape < premiereEtapeErreur) {
+        premiereEtapeErreur = etape;
+      }
     });
 
     // Stocker les erreurs dans le state pour affichage
-    console.log('🔴 [VALIDATION] Champs manquants détectés:', champsManquants);
+    logger.log('🔴 [VALIDATION] Champs manquants détectés:', champsManquants);
     setValidationErrors(champsManquants);
-    console.log('🔴 [VALIDATION] State mis à jour avec', champsManquants.length, 'erreurs');
+    logger.log('🔴 [VALIDATION] State mis à jour avec', champsManquants.length, 'erreurs');
+
+    // 1. Ouvrir la pop-up d'erreur
+    setShowErrorDialog(true);
+
+    // 2. Scroll vers le haut
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // 3. Retour à la première étape avec erreur
+    setCurrentStep(premiereEtapeErreur);
   };
 
   const onSubmit = (data: AdulteFormData) => {
-    console.log('🟢 [SUBMIT ADULTE] ========== DÉBUT onSubmit ==========');
-    console.log('🟢 [SUBMIT ADULTE] photoUrl state:', photoUrl);
-    console.log('🟢 [SUBMIT ADULTE] assuranceUrl state:', assuranceUrl);
-    console.log('🟢 [SUBMIT ADULTE] data complète:', JSON.stringify(data, null, 2));
-    console.log('🟢 [SUBMIT ADULTE] data.assurance_url:', data.assurance_url);
-    console.log('🟢 [SUBMIT ADULTE] data.photo_url:', data.photo_url);
+    logger.log('🟢 [SUBMIT ADULTE] ========== DÉBUT onSubmit ==========');
+    logger.log('🟢 [SUBMIT ADULTE] photoUrl state:', photoUrl);
+    logger.log('🟢 [SUBMIT ADULTE] assuranceUrl state:', assuranceUrl);
+    logger.log('🟢 [SUBMIT ADULTE] data complète:', JSON.stringify(data, null, 2));
+    logger.log('🟢 [SUBMIT ADULTE] data.assurance_url:', data.assurance_url);
+    logger.log('🟢 [SUBMIT ADULTE] data.photo_url:', data.photo_url);
 
     // Effacer les erreurs de validation précédentes
     setValidationErrors([]);
@@ -151,18 +197,18 @@ export function InscriptionWizardAdulte() {
       assurance_url: assuranceUrl,
     };
 
-    console.log('🟢 [SUBMIT ADULTE] Payload préparé:', JSON.stringify(payload, null, 2));
+    logger.log('🟢 [SUBMIT ADULTE] Payload préparé:', JSON.stringify(payload, null, 2));
 
     startTransition(async () => {
-      console.log('🟢 [SUBMIT ADULTE] Appel createInscriptionAdulte...');
+      logger.log('🟢 [SUBMIT ADULTE] Appel createInscriptionAdulte...');
       const result = await createInscriptionAdulte(payload);
-      console.log('🟢 [SUBMIT ADULTE] Résultat:', JSON.stringify(result, null, 2));
+      logger.log('🟢 [SUBMIT ADULTE] Résultat:', JSON.stringify(result, null, 2));
 
       if (result.success) {
-        console.log('✅ [SUBMIT ADULTE] Succès!');
+        logger.log('✅ [SUBMIT ADULTE] Succès!');
         setIsSuccess(true);
       } else {
-        console.error('❌ [SUBMIT ADULTE] Erreur:', result.error);
+        logger.error('❌ [SUBMIT ADULTE] Erreur:', result.error);
         toast.error(result.error || 'Erreur lors de l\'inscription');
       }
     });
@@ -171,14 +217,46 @@ export function InscriptionWizardAdulte() {
   // Wrapper pour capturer les erreurs de validation manuellement
   const handleFormValidation = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('🚀 [SUBMIT] Formulaire soumis');
+    logger.log('🚀 [SUBMIT] Formulaire soumis');
 
     // Déclencher la validation react-hook-form (SANS await)
     // Catcher la Promise pour éviter "Uncaught in promise"
     handleSubmit(onSubmit, onError)().catch((error) => {
-      console.error('❌ [SUBMIT] Promise rejetée catchée:', error);
+      logger.error('\n❌❌❌ [SUBMIT] PROMISE REJETÉE (ZodError) ❌❌❌');
+      logger.error('Type erreur:', typeof error);
+      logger.error('Erreur.name:', error?.name);
+      logger.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+
+      // Si c'est une ZodError, parser les erreurs et appeler onError manuellement
+      if (error?.name === 'ZodError' && error?.issues) {
+        logger.log('🔍 [SUBMIT] ZodError détectée, extraction des erreurs...');
+
+        // Convertir les issues Zod en format react-hook-form
+        const formErrors: any = {};
+        error.issues.forEach((issue: any) => {
+          const fieldName = issue.path[0];
+          if (fieldName && !formErrors[fieldName]) {
+            formErrors[fieldName] = {
+              type: issue.code,
+              message: issue.message,
+            };
+          }
+        });
+
+        logger.log('📋 [SUBMIT] Erreurs formatées:', formErrors);
+        logger.log('🚀 [SUBMIT] Appel de onError avec les erreurs formatées...');
+
+        // Appeler onError manuellement avec les erreurs formatées
+        onError(formErrors);
+      } else {
+        // Autre type d'erreur
+        logger.error('Erreur non-Zod:', error);
+        toast.error('Erreur de validation', {
+          description: error?.message || 'Veuillez vérifier le formulaire',
+        });
+      }
     });
-    console.log('✅ [SUBMIT] handleSubmit appelé');
+    logger.log('✅ [SUBMIT] handleSubmit appelé');
   };
 
   const nextStep = () => {
@@ -226,7 +304,52 @@ export function InscriptionWizardAdulte() {
   }
 
   return (
-    <form onSubmit={handleFormValidation}>
+    <>
+      {/* Pop-up d'erreurs de validation */}
+      <AlertDialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
+                <AlertTriangle className="h-6 w-6 text-red-600" />
+              </div>
+              <AlertDialogTitle className="text-xl">
+                {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-base">
+              Veuillez remplir tous les champs obligatoires avant de soumettre le formulaire.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="my-4">
+            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
+              <p className="text-sm font-semibold text-red-800 mb-2">
+                {validationErrors.length} champ{validationErrors.length > 1 ? 's' : ''} à compléter :
+              </p>
+              <ul className="space-y-1.5">
+                {validationErrors.map((error, index) => (
+                  <li key={index} className="text-sm text-red-700 flex items-start gap-2">
+                    <span className="text-red-500 font-bold mt-0.5">•</span>
+                    <span>{error}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogAction
+              onClick={() => setShowErrorDialog(false)}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Compris, je corrige
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <form onSubmit={handleFormValidation}>
       {/* Progress Steps */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -558,11 +681,11 @@ export function InscriptionWizardAdulte() {
             <CardContent>
               <UploadAssuranceEleve
                 onAssuranceUploaded={(url) => {
-                  console.log('🔵 [Adulte] Assurance uploadée, URL reçue:', url);
+                  logger.log('🔵 [Adulte] Assurance uploadée, URL reçue:', url);
                   setAssuranceUrl(url);
                   // IMPORTANT: Mettre à jour le champ du formulaire pour la validation Zod
                   setValue('assurance_url', url, { shouldValidate: true });
-                  console.log('🔵 [Adulte] setValue assurance_url appelé avec:', url);
+                  logger.log('🔵 [Adulte] setValue assurance_url appelé avec:', url);
                 }}
                 initialAssuranceUrl={assuranceUrl}
               />
@@ -608,31 +731,6 @@ export function InscriptionWizardAdulte() {
         </div>
       )}
 
-      {/* Message d'erreur de validation */}
-      {validationErrors.length > 0 && (
-        <div className="mt-6 bg-red-50 border-2 border-red-500 text-red-800 px-6 py-4 rounded-lg">
-          <div className="flex items-start">
-            <div className="flex-shrink-0">
-              <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <div className="ml-3">
-              <h3 className="text-lg font-semibold text-red-800">
-                {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
-              </h3>
-              <div className="mt-2 text-sm text-red-700">
-                <ul className="list-disc list-inside space-y-1">
-                  {validationErrors.map((error, index) => (
-                    <li key={index}>{error}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Navigation Buttons */}
       <div className="mt-8 flex items-center justify-between">
         {currentStep === 1 ? (
@@ -673,5 +771,6 @@ export function InscriptionWizardAdulte() {
         )}
       </div>
     </form>
+    </>
   );
 }

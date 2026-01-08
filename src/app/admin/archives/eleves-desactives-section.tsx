@@ -11,6 +11,7 @@ import { reactiverMultipleEleves, deleteElevePermanently, deleteMultipleElevesPe
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import type { Tables } from '@/types/database.types';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -230,8 +231,37 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
                   </TableCell>
                   <TableCell>{eleve.classe?.nom || <span className="text-muted-foreground">N/A</span>}</TableCell>
                   <TableCell>
-                    <div>{eleve.prenom_tuteur} {eleve.nom_tuteur}</div>
-                    <div className="text-xs text-muted-foreground font-mono">{eleve.telephone_tuteur}</div>
+                    <div className="mb-2">{eleve.prenom_tuteur} {eleve.nom_tuteur}</div>
+                    <div className="flex flex-col gap-2">
+                      {eleve.telephone_tuteur && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-blue-600 text-xs">Papa:</span>
+                          <span className="text-xs font-mono">{eleve.telephone_tuteur}</span>
+                          <WhatsAppButton
+                            phoneNumber={eleve.telephone_tuteur}
+                            message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                            variant="ghost"
+                            size="sm"
+                            showText={false}
+                            className="h-6 w-6 p-0"
+                          />
+                        </div>
+                      )}
+                      {eleve.telephone_maman && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-pink-600 text-xs">Maman:</span>
+                          <span className="text-xs font-mono">{eleve.telephone_maman}</span>
+                          <WhatsAppButton
+                            phoneNumber={eleve.telephone_maman}
+                            message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                            variant="ghost"
+                            size="sm"
+                            showText={false}
+                            className="h-6 w-6 p-0"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">

@@ -5,6 +5,7 @@ import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
 import { Users, Eye, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -128,49 +129,42 @@ export default async function ProfElevesPage() {
                               </Badge>
                             </td>
                             <td className="py-3 px-4">
-                              {(() => {
-                                // Déterminer quel numéro afficher selon WhatsApp sélectionné
-                                const whatsappNumbers = [];
-                                if (eleve.whatsapp_pere && eleve.telephone_tuteur) {
-                                  whatsappNumbers.push({ label: 'Papa', number: eleve.telephone_tuteur });
-                                }
-                                if (eleve.whatsapp_maman && eleve.telephone_maman) {
-                                  whatsappNumbers.push({ label: 'Maman', number: eleve.telephone_maman });
-                                }
-
-                                if (whatsappNumbers.length === 0) {
-                                  return <span className="text-gray-400 text-sm">Non renseigné</span>;
-                                }
-
-                                return (
-                                  <div className="flex flex-col gap-1.5">
-                                    {whatsappNumbers.map((contact, idx) => (
-                                      <div key={idx} className="flex items-center gap-2">
-                                        <div className="flex items-center gap-1 text-sm">
-                                          <Phone className="h-3.5 w-3.5 text-gray-500" />
-                                          <span className="font-semibold text-blue-600 text-xs">{contact.label}:</span>
-                                          <span className="font-mono text-gray-700">{contact.number}</span>
-                                        </div>
-                                        <a
-                                          href={`https://wa.me/${contact.number.replace(/[^\d+]/g, '')}`}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center justify-center hover:opacity-80 transition-opacity"
-                                          title={`Contacter ${contact.label} sur WhatsApp`}
-                                        >
-                                          <Image
-                                            src="/whatsapp-icon.svg"
-                                            alt="WhatsApp"
-                                            width={20}
-                                            height={20}
-                                            className="hover:scale-110 transition-transform"
-                                          />
-                                        </a>
-                                      </div>
-                                    ))}
+                              <div className="flex flex-col gap-2">
+                                {/* Téléphone Papa */}
+                                {eleve.telephone_tuteur && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-blue-600 text-xs">Papa:</span>
+                                    <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
+                                    <WhatsAppButton
+                                      phoneNumber={eleve.telephone_tuteur}
+                                      message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                                      variant="ghost"
+                                      size="sm"
+                                      showText={false}
+                                      className="h-8 w-8 p-0"
+                                    />
                                   </div>
-                                );
-                              })()}
+                                )}
+                                {/* Téléphone Maman */}
+                                {eleve.telephone_maman && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-pink-600 text-xs">Maman:</span>
+                                    <span className="text-sm font-mono">{eleve.telephone_maman}</span>
+                                    <WhatsAppButton
+                                      phoneNumber={eleve.telephone_maman}
+                                      message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                                      variant="ghost"
+                                      size="sm"
+                                      showText={false}
+                                      className="h-8 w-8 p-0"
+                                    />
+                                  </div>
+                                )}
+                                {/* Aucun téléphone */}
+                                {!eleve.telephone_tuteur && !eleve.telephone_maman && (
+                                  <span className="text-gray-400 text-sm">Non renseigné</span>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-4 text-right">
                               <Link href={`/prof/eleves/${eleve.id}`}>

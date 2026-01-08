@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { logger } from '@/lib/utils/logger';
 
 type EleveAvecClasse = {
   id: string;
@@ -23,10 +24,10 @@ type Props = {
 export default function EnfantCard({ enfant }: Props) {
   useEffect(() => {
     // Debug: Afficher les données dans la console
-    console.log('🔍 EnfantCard DEBUG:');
-    console.log('  - classe_id:', enfant.classe_id);
-    console.log('  - classe object:', enfant.classe);
-    console.log('  - Toutes les données:', enfant);
+    logger.log('🔍 EnfantCard DEBUG:');
+    logger.log('  - classe_id:', enfant.classe_id);
+    logger.log('  - classe object:', enfant.classe);
+    logger.log('  - Toutes les données:', enfant);
   }, [enfant]);
 
   const age = enfant.date_naissance

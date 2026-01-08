@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { generateAbsenceMessage } from '@/lib/utils/whatsapp-messages';
+import { logger } from '@/lib/utils/logger';
 
 type AbsenceAvecDetails = {
   id: string;
@@ -57,7 +58,7 @@ export default function ProfPresencesPage() {
         setAbsences(absencesResult.data);
       }
     } catch (error) {
-      console.error('Erreur chargement:', error);
+      logger.error('Erreur chargement:', error);
     } finally {
       setLoading(false);
     }
@@ -229,13 +230,13 @@ export default function ProfPresencesPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {/* Boutons WhatsApp selon les numéros sélectionnés */}
+                              {/* Boutons WhatsApp pour tous les téléphones */}
                               {(() => {
                                 const whatsappNumbers = [];
-                                if (absence.eleve?.whatsapp_pere && absence.eleve?.telephone_tuteur) {
+                                if (absence.eleve?.telephone_tuteur) {
                                   whatsappNumbers.push({ label: 'Papa', number: absence.eleve.telephone_tuteur });
                                 }
-                                if (absence.eleve?.whatsapp_maman && absence.eleve?.telephone_maman) {
+                                if (absence.eleve?.telephone_maman) {
                                   whatsappNumbers.push({ label: 'Maman', number: absence.eleve.telephone_maman });
                                 }
 

@@ -6,6 +6,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -487,7 +488,7 @@ export async function validerJustification(
     if (presenceError) throw presenceError;
 
     // Envoyer notification push au parent
-    console.log('📤 [validerJustification] Préparation notification');
+    logger.log('📤 [validerJustification] Préparation notification');
 
     // Récupérer l'élève depuis la présence
     const { data: presenceData } = await supabase
@@ -499,10 +500,10 @@ export async function validerJustification(
     if (presenceData?.eleve) {
       const eleve = presenceData.eleve as any;
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-      console.log('📤 [validerJustification] Élève trouvé:', eleveNom);
+      logger.log('📤 [validerJustification] Élève trouvé:', eleveNom);
 
       const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-      console.log(`📤 [validerJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
+      logger.log(`📤 [validerJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
 
       if (subscriptions.length > 0) {
         const notifBody = `Justification d'absence validée ✅`;
@@ -517,11 +518,11 @@ export async function validerJustification(
             url: `/parent/enfants/${eleve.id}`,
           },
         }).catch((error) => {
-          console.error('❌ [validerJustification] Erreur envoi notification:', error);
+          logger.error('❌ [validerJustification] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [validerJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        logger.log(`✅ [validerJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
       }
     }
 
@@ -600,7 +601,7 @@ export async function refuserJustification(
     if (updateError) throw updateError;
 
     // Envoyer notification push au parent
-    console.log('📤 [refuserJustification] Préparation notification');
+    logger.log('📤 [refuserJustification] Préparation notification');
 
     // Récupérer la justification complète avec l'élève
     const { data: justifComplete } = await supabase
@@ -612,10 +613,10 @@ export async function refuserJustification(
     if (justifComplete?.presence?.eleve) {
       const eleve = (justifComplete.presence as any).eleve;
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-      console.log('📤 [refuserJustification] Élève trouvé:', eleveNom);
+      logger.log('📤 [refuserJustification] Élève trouvé:', eleveNom);
 
       const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-      console.log(`📤 [refuserJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
+      logger.log(`📤 [refuserJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
 
       if (subscriptions.length > 0) {
         const notifBody = `Justification d'absence refusée ❌ - ${raisonRefus}`;
@@ -630,11 +631,11 @@ export async function refuserJustification(
             url: `/parent/enfants/${eleve.id}`,
           },
         }).catch((error) => {
-          console.error('❌ [refuserJustification] Erreur envoi notification:', error);
+          logger.error('❌ [refuserJustification] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [refuserJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        logger.log(`✅ [refuserJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
       }
     }
 

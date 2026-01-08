@@ -6,6 +6,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -281,7 +282,7 @@ export async function marquerPresences(
                   url: `/parent/enfants/${absence.eleve_id}`,
                 },
               }).catch((error) => {
-                console.error('[marquerPresences] Erreur envoi notification:', error);
+                logger.error('[marquerPresences] Erreur envoi notification:', error);
               });
             }
           }
@@ -297,7 +298,50 @@ export async function marquerPresences(
         .eq('id', update.id);
 
       if (updateError) {
-        console.error('Erreur update présence:', updateError);
+        logger.error('Erreur update présence:', updateError);
+      }
+
+      // Envoyer notification si changement vers absence
+      if (update.statut === 'absent') {
+        try {
+          // Récupérer l'eleve_id et la date depuis la présence existante
+          const { data: presence } = await supabase
+            .from('presences')
+            .select('eleve_id, date')
+            .eq('id', update.id)
+            .single();
+
+          if (presence) {
+            const { data: eleve } = await supabase
+              .from('eleves')
+              .select('nom, prenom')
+              .eq('id', presence.eleve_id)
+              .single();
+
+            if (eleve) {
+              const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+              const dateFormatted = new Date(presence.date).toLocaleDateString('fr-FR');
+              const subscriptions = await getParentSubscriptionsForEleve(presence.eleve_id);
+
+              if (subscriptions.length > 0) {
+                await sendPushToSubscriptions(subscriptions, {
+                  title: `Absence - ${eleveNom}`,
+                  body: `${eleveNom} a été marqué(e) absent(e) le ${dateFormatted}`,
+                  icon: '/icon-192x192.png',
+                  data: {
+                    type: 'absence',
+                    eleveId: presence.eleve_id,
+                    url: `/parent/enfants/${presence.eleve_id}`,
+                  },
+                }).catch((error) => {
+                  logger.error('[marquerPresences] Erreur envoi notification update:', error);
+                });
+              }
+            }
+          }
+        } catch (error) {
+          logger.error('[marquerPresences] Erreur notification update:', error);
+        }
       }
     }
 
@@ -356,9 +400,44 @@ export async function modifierPresence(
       };
     }
 
+    // Envoyer notification si changement vers absence
+    if (nouveauStatut === 'absent') {
+      try {
+        const { data: eleve } = await supabase
+          .from('eleves')
+          .select('nom, prenom')
+          .eq('id', (presence as any).eleve_id)
+          .single();
+
+        if (eleve) {
+          const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+          const dateFormatted = new Date((presence as any).date).toLocaleDateString('fr-FR');
+          const subscriptions = await getParentSubscriptionsForEleve((presence as any).eleve_id);
+
+          if (subscriptions.length > 0) {
+            await sendPushToSubscriptions(subscriptions, {
+              title: `Absence - ${eleveNom}`,
+              body: `${eleveNom} a été marqué(e) absent(e) le ${dateFormatted}`,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'absence',
+                eleveId: (presence as any).eleve_id,
+                url: `/parent/enfants/${(presence as any).eleve_id}`,
+              },
+            }).catch((error) => {
+              logger.error('[modifierPresence] Erreur envoi notification:', error);
+            });
+          }
+        }
+      } catch (error) {
+        logger.error('[modifierPresence] Erreur notification:', error);
+      }
+    }
+
     revalidatePath('/prof');
     revalidatePath('/admin/presences');
     revalidatePath('/admin/dashboard');
+    revalidatePath(`/parent/enfants/${(presence as any).eleve_id}`);
 
     return {
       success: true,

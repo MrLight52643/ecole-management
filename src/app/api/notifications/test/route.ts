@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/actions';
 import { getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscription } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Route de test pour vérifier les notifications push
@@ -15,12 +16,12 @@ export async function GET() {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
     }
 
-    console.log('🔍 [Test Notif] User ID:', user.id);
+    logger.log('🔍 [Test Notif] User ID:', user.id);
 
     // 2. Récupérer les subscriptions de cet utilisateur
     const subscriptions = await getUserSubscriptions(user.id);
 
-    console.log(`🔍 [Test Notif] ${subscriptions.length} subscription(s) trouvée(s)`);
+    logger.log(`🔍 [Test Notif] ${subscriptions.length} subscription(s) trouvée(s)`);
 
     if (subscriptions.length === 0) {
       return NextResponse.json({
@@ -64,7 +65,7 @@ export async function GET() {
     const successCount = results.filter((r) => r.sent).length;
     const failedCount = results.length - successCount;
 
-    console.log(`✅ [Test Notif] ${successCount} envoyées, ${failedCount} échouées`);
+    logger.log(`✅ [Test Notif] ${successCount} envoyées, ${failedCount} échouées`);
 
     return NextResponse.json({
       success: true,
@@ -74,7 +75,7 @@ export async function GET() {
       results,
     });
   } catch (error) {
-    console.error('❌ [Test Notif] Erreur:', error);
+    logger.error('❌ [Test Notif] Erreur:', error);
     return NextResponse.json(
       {
         success: false,

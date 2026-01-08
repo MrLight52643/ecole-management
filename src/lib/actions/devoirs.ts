@@ -6,6 +6,7 @@ import type { DevoirFormData, MarquerDevoirVuData } from '@/lib/validations/devo
 import { devoirSchema, marquerDevoirVuSchema } from '@/lib/validations/devoir';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 type ActionResult = {
   success: boolean;
@@ -86,13 +87,13 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
       .single();
 
     if (error) {
-      console.error('Erreur création devoir:', error);
+      logger.error('Erreur création devoir:', error);
       return { success: false, error: 'Erreur lors de la création du devoir' };
     }
 
     // Envoyer notification push aux parents de tous les élèves de la classe
     if (data.classe_id) {
-      console.log('📤 [createDevoir] Préparation notifications pour classe:', data.classe_id);
+      logger.log('📤 [createDevoir] Préparation notifications pour classe:', data.classe_id);
 
       try {
         // Récupérer tous les élèves de la classe
@@ -103,7 +104,7 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
           .eq('actif', true);
 
         if (eleves && eleves.length > 0) {
-          console.log(`📤 [createDevoir] ${eleves.length} élève(s) dans la classe`);
+          logger.log(`📤 [createDevoir] ${eleves.length} élève(s) dans la classe`);
 
           // Envoyer une notification à chaque parent
           for (const eleve of eleves) {
@@ -123,15 +124,15 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
                   url: `/parent/devoirs`,
                 },
               }).catch((error) => {
-                console.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
+                logger.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
               });
             }
           }
 
-          console.log('✅ [createDevoir] Notifications envoyées');
+          logger.log('✅ [createDevoir] Notifications envoyées');
         }
       } catch (error) {
-        console.error('❌ [createDevoir] Erreur envoi notifications:', error);
+        logger.error('❌ [createDevoir] Erreur envoi notifications:', error);
         // Ne pas bloquer la création du devoir si les notifications échouent
       }
     }
@@ -142,7 +143,7 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
 
     return { success: true, data: devoir };
   } catch (error: any) {
-    console.error('Erreur createDevoir:', error);
+    logger.error('Erreur createDevoir:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -208,7 +209,7 @@ export async function updateDevoir(
       .eq('id', devoirId);
 
     if (error) {
-      console.error('Erreur update devoir:', error);
+      logger.error('Erreur update devoir:', error);
       return { success: false, error: 'Erreur lors de la mise à jour' };
     }
 
@@ -218,7 +219,7 @@ export async function updateDevoir(
 
     return { success: true };
   } catch (error: any) {
-    console.error('Erreur updateDevoir:', error);
+    logger.error('Erreur updateDevoir:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -262,7 +263,7 @@ export async function deleteDevoir(devoirId: string): Promise<ActionResult> {
       .eq('id', devoirId);
 
     if (error) {
-      console.error('Erreur delete devoir:', error);
+      logger.error('Erreur delete devoir:', error);
       return { success: false, error: 'Erreur lors de la suppression' };
     }
 
@@ -272,7 +273,7 @@ export async function deleteDevoir(devoirId: string): Promise<ActionResult> {
 
     return { success: true };
   } catch (error: any) {
-    console.error('Erreur deleteDevoir:', error);
+    logger.error('Erreur deleteDevoir:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -300,13 +301,13 @@ export async function getDevoirs(): Promise<ActionResult> {
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('Erreur fetch devoirs:', error);
+      logger.error('Erreur fetch devoirs:', error);
       return { success: false, error: 'Erreur lors de la récupération' };
     }
 
     return { success: true, data: devoirs };
   } catch (error: any) {
-    console.error('Erreur getDevoirs:', error);
+    logger.error('Erreur getDevoirs:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -335,13 +336,13 @@ export async function getDevoirsForParent(): Promise<ActionResult> {
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.error('Erreur fetch devoirs parent:', error);
+      logger.error('Erreur fetch devoirs parent:', error);
       return { success: false, error: 'Erreur lors de la récupération' };
     }
 
     return { success: true, data: devoirs };
   } catch (error: any) {
-    console.error('Erreur getDevoirsForParent:', error);
+    logger.error('Erreur getDevoirsForParent:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -397,7 +398,7 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       });
 
     if (error) {
-      console.error('Erreur marquer devoir vu:', error);
+      logger.error('Erreur marquer devoir vu:', error);
       return { success: false, error: 'Erreur lors du marquage' };
     }
 
@@ -405,7 +406,7 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
 
     return { success: true };
   } catch (error: any) {
-    console.error('Erreur marquerDevoirVu:', error);
+    logger.error('Erreur marquerDevoirVu:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }
@@ -445,7 +446,7 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
       .single();
 
     if (devoirError) {
-      console.error('Erreur fetch devoir statuts:', devoirError);
+      logger.error('Erreur fetch devoir statuts:', devoirError);
       return { success: false, error: 'Erreur lors de la récupération' };
     }
 
@@ -467,7 +468,7 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
 
     return { success: true, data: { devoir, eleves } };
   } catch (error: any) {
-    console.error('Erreur getDevoirStatutsVus:', error);
+    logger.error('Erreur getDevoirStatutsVus:', error);
     return { success: false, error: error.message || 'Erreur inconnue' };
   }
 }

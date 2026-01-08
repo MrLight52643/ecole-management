@@ -191,18 +191,32 @@ export default async function InscriptionDetailPage({
               </dd>
             </div>
             <div>
-              <dt className="text-sm font-medium text-gray-500">Téléphone principal</dt>
-              <dd className="mt-1 font-mono text-sm text-gray-900">
-                {inscription.telephone_tuteur}
+              <dt className="text-sm font-medium text-gray-500">Téléphone principal (Papa)</dt>
+              <dd className="mt-1 flex items-center gap-2">
+                <span className="font-mono text-sm text-gray-900">{inscription.telephone_tuteur}</span>
+                <WhatsAppButton
+                  phoneNumber={inscription.telephone_tuteur}
+                  message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
+                  variant="outline"
+                  size="sm"
+                  showText={true}
+                />
               </dd>
             </div>
             {inscription.telephone_tuteur_2 && (
               <div>
                 <dt className="text-sm font-medium text-gray-500">
-                  Téléphone secondaire
+                  Téléphone secondaire (Papa)
                 </dt>
-                <dd className="mt-1 font-mono text-sm text-gray-900">
-                  {inscription.telephone_tuteur_2}
+                <dd className="mt-1 flex items-center gap-2">
+                  <span className="font-mono text-sm text-gray-900">{inscription.telephone_tuteur_2}</span>
+                  <WhatsAppButton
+                    phoneNumber={inscription.telephone_tuteur_2}
+                    message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
+                    variant="outline"
+                    size="sm"
+                    showText={true}
+                  />
                 </dd>
               </div>
             )}
@@ -211,8 +225,15 @@ export default async function InscriptionDetailPage({
                 <dt className="text-sm font-medium text-gray-500">
                   Téléphone maman
                 </dt>
-                <dd className="mt-1 font-mono text-sm text-gray-900">
-                  {inscription.telephone_maman}
+                <dd className="mt-1 flex items-center gap-2">
+                  <span className="font-mono text-sm text-gray-900">{inscription.telephone_maman}</span>
+                  <WhatsAppButton
+                    phoneNumber={inscription.telephone_maman}
+                    message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
+                    variant="outline"
+                    size="sm"
+                    showText={true}
+                  />
                 </dd>
               </div>
             )}

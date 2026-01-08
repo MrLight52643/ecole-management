@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
+import { logger } from '@/lib/utils/logger';
 import {
   Popover,
   PopoverContent,
@@ -48,7 +49,7 @@ export function Combobox({
 
   // Debug log
   React.useEffect(() => {
-    console.log('Combobox options:', options.length, 'items');
+    logger.log('Combobox options:', options.length, 'items');
   }, [options]);
 
   return (

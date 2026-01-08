@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { CACHE_SHORT } from '@/lib/utils/cache-headers';
+import { logger } from '@/lib/utils/logger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,13 +37,13 @@ export async function GET(request: NextRequest) {
       .limit(10);
 
     if (error) {
-      console.error('Erreur recherche élèves:', error);
+      logger.error('Erreur recherche élèves:', error);
       return NextResponse.json({ error: 'Erreur lors de la recherche' }, { status: 500 });
     }
 
     return NextResponse.json(eleves || [], { headers: CACHE_SHORT });
   } catch (error) {
-    console.error('Erreur API search:', error);
+    logger.error('Erreur API search:', error);
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });
   }
 }

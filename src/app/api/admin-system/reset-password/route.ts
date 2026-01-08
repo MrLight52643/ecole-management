@@ -3,6 +3,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateSecurePassword } from '@/lib/utils/password'
 import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
+import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -57,13 +58,13 @@ export async function POST(request: NextRequest) {
     })
 
     if (error) {
-      console.error('[reset-password] Erreur:', error)
+      logger.error('[reset-password] Erreur:', error)
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })
     }
 
     // Envoyer l'email si demandé
     if (sendEmail) {
-      console.log('[reset-password] sendEmail=true, récupération infos compte...')
+      logger.log('[reset-password] sendEmail=true, récupération infos compte...')
 
       // Récupérer les infos du compte pour l'email
       const { data: accountData, error: accountError } = await supabase
@@ -72,14 +73,14 @@ export async function POST(request: NextRequest) {
         .eq('user_id', userId)
         .single()
 
-      console.log('[reset-password] accountData:', JSON.stringify(accountData, null, 2))
-      console.log('[reset-password] accountError:', accountError)
+      logger.log('[reset-password] accountData:', JSON.stringify(accountData, null, 2))
+      logger.log('[reset-password] accountError:', accountError)
 
       if (accountData?.professeurs) {
         const professeur = accountData.professeurs as { nom: string; prenom: string; email: string }
         const professeurName = `${professeur.prenom} ${professeur.nom}`
 
-        console.log('[reset-password] Envoi email à:', professeur.email)
+        logger.log('[reset-password] Envoi email à:', professeur.email)
 
         const emailResult = await sendProfesseurCredentials(
           professeur.email,
@@ -87,10 +88,10 @@ export async function POST(request: NextRequest) {
           professeurName
         )
 
-        console.log('[reset-password] Résultat email:', emailResult)
+        logger.log('[reset-password] Résultat email:', emailResult)
 
         if (!emailResult.success) {
-          console.error('[reset-password] Erreur envoi email:', emailResult.error)
+          logger.error('[reset-password] Erreur envoi email:', emailResult.error)
           return NextResponse.json({
             success: true,
             newPassword,
@@ -101,15 +102,15 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ success: true, newPassword, emailSent: true })
       } else {
-        console.log('[reset-password] Pas de données professeur trouvées')
+        logger.log('[reset-password] Pas de données professeur trouvées')
       }
     } else {
-      console.log('[reset-password] sendEmail=false, pas d\'envoi email')
+      logger.log('[reset-password] sendEmail=false, pas d\'envoi email')
     }
 
     return NextResponse.json({ success: true, newPassword, emailSent: false })
   } catch (error: any) {
-    console.error('[reset-password] Erreur:', error)
+    logger.error('[reset-password] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }

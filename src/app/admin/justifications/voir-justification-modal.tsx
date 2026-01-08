@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { logger } from '@/lib/utils/logger';
 import { Calendar, User, FileText, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
 
 type JustificationAvecDetails = {
@@ -160,7 +161,7 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
                 try {
                   piecesJointes = JSON.parse(justification.pieces_jointes);
                 } catch (e) {
-                  console.error('Erreur parsing pieces_jointes:', e);
+                  logger.error('Erreur parsing pieces_jointes:', e);
                 }
               }
             }

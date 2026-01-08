@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
+import { logger } from '@/lib/utils/logger';
 
 type ProfesseurAccount = Tables<'professeur_accounts'>
 type Professeur = Tables<'professeurs'>
@@ -75,8 +76,8 @@ export async function getAllAccounts(): Promise<{
 
     // Récupérer tous les comptes de la même organisation
     // Si organisation_id est NULL, le SuperAdmin voit TOUS les comptes (super-super-admin)
-    console.log('[getAllAccounts] Current user:', currentUser.user.email)
-    console.log('[getAllAccounts] Organisation ID:', currentOrgId)
+    logger.log('[getAllAccounts] Current user:', currentUser.user.email)
+    logger.log('[getAllAccounts] Organisation ID:', currentOrgId)
 
     // Utiliser le client admin pour bypass RLS sur professeur_accounts
     const supabaseAdmin = createAdminClient()
@@ -87,17 +88,17 @@ export async function getAllAccounts(): Promise<{
       .order('created_at', { ascending: false })
 
     if (currentOrgId) {
-      console.log('[getAllAccounts] Filtrage par organisation:', currentOrgId)
+      logger.log('[getAllAccounts] Filtrage par organisation:', currentOrgId)
       query = query.eq('organisation_id', currentOrgId)
     } else {
-      console.log('[getAllAccounts] Aucun filtre organisation (super-super-admin)')
+      logger.log('[getAllAccounts] Aucun filtre organisation (super-super-admin)')
     }
 
     const { data: accounts, error } = await query
 
-    console.log('[getAllAccounts] Résultat query:')
-    console.log('  - Nombre de comptes:', accounts?.length || 0)
-    console.log('  - Erreur:', error?.message || 'aucune')
+    logger.log('[getAllAccounts] Résultat query:')
+    logger.log('  - Nombre de comptes:', accounts?.length || 0)
+    logger.log('  - Erreur:', error?.message || 'aucune')
 
     if (error) throw error
 
@@ -119,7 +120,7 @@ export async function getAllAccounts(): Promise<{
               },
             }
           } catch (err) {
-            console.error('[getAllAccounts] Erreur récupération metadata:', err)
+            logger.error('[getAllAccounts] Erreur récupération metadata:', err)
             return account
           }
         }
@@ -130,7 +131,7 @@ export async function getAllAccounts(): Promise<{
 
     return { success: true, data: enrichedAccounts as AccountWithDetails[] }
   } catch (error: any) {
-    console.error('[getAllAccounts] Erreur:', error)
+    logger.error('[getAllAccounts] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -207,7 +208,7 @@ export async function createAccount(
     revalidatePath('/admin-system/comptes')
     return { success: true, accountId: newAccount.id }
   } catch (error: any) {
-    console.error('[createAccount] Erreur:', error)
+    logger.error('[createAccount] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -270,7 +271,7 @@ export async function changeUserRole(
     revalidatePath('/admin-system/comptes')
     return { success: true }
   } catch (error: any) {
-    console.error('[changeUserRole] Erreur:', error)
+    logger.error('[changeUserRole] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -324,7 +325,7 @@ export async function resetUserPassword(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[resetUserPassword] Erreur:', error)
+    logger.error('[resetUserPassword] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -385,7 +386,7 @@ export async function toggleAccountStatus(
     revalidatePath('/admin-system/comptes')
     return { success: true }
   } catch (error: any) {
-    console.error('[toggleAccountStatus] Erreur:', error)
+    logger.error('[toggleAccountStatus] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -444,7 +445,7 @@ export async function deleteAccount(
     // SUPPRESSION COMPLÈTE DU COMPTE
     // ========================================
     const userId = targetAccount.user_id
-    console.log('[deleteAccount] Début suppression complète pour user_id:', userId)
+    logger.log('[deleteAccount] Début suppression complète pour user_id:', userId)
 
     // 1. Supprimer les affectations professeur-classe
     await supabase.from('affectations_profs_classes').delete().eq('professeur_id', userId)
@@ -470,7 +471,7 @@ export async function deleteAccount(
       .eq('user_id', userId)
 
     if (professeurAccountError) {
-      console.error('[deleteAccount] Erreur suppression professeur_account:', professeurAccountError)
+      logger.error('[deleteAccount] Erreur suppression professeur_account:', professeurAccountError)
       return { success: false, error: professeurAccountError.message }
     }
 
@@ -490,15 +491,15 @@ export async function deleteAccount(
     const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (authError) {
-      console.error('[deleteAccount] Erreur suppression auth:', authError)
+      logger.error('[deleteAccount] Erreur suppression auth:', authError)
       return { success: false, error: authError.message }
     }
 
-    console.log('[deleteAccount] ✅ Suppression complète réussie pour user_id:', userId)
+    logger.log('[deleteAccount] ✅ Suppression complète réussie pour user_id:', userId)
     revalidatePath('/admin/parametres/comptes')
     return { success: true }
   } catch (error: any) {
-    console.error('[deleteAccount] Erreur:', error)
+    logger.error('[deleteAccount] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -511,10 +512,10 @@ export async function getAccountById(accountId: string): Promise<{
   data?: AccountWithDetails
   error?: string
 }> {
-  console.log('[getAccountById] Called with accountId:', accountId, 'type:', typeof accountId)
+  logger.log('[getAccountById] Called with accountId:', accountId, 'type:', typeof accountId)
 
   if (!accountId || accountId === 'undefined') {
-    console.error('[getAccountById] Invalid accountId received')
+    logger.error('[getAccountById] Invalid accountId received')
     return { success: false, error: 'ID de compte invalide' }
   }
 
@@ -542,7 +543,7 @@ export async function getAccountById(accountId: string): Promise<{
       account?.active_role === 'admin'
 
     if (!isAdminSystem) {
-      console.error('[getAccountById] Accès refusé - rôle:', account?.role, 'roles:', account?.roles, 'active_role:', account?.active_role)
+      logger.error('[getAccountById] Accès refusé - rôle:', account?.role, 'roles:', account?.roles, 'active_role:', account?.active_role)
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
@@ -563,7 +564,7 @@ export async function getAccountById(accountId: string): Promise<{
     const { data, error } = await query.maybeSingle()
 
     if (error) {
-      console.error('[getAccountById] Erreur Supabase:', JSON.stringify(error, null, 2))
+      logger.error('[getAccountById] Erreur Supabase:', JSON.stringify(error, null, 2))
       throw error
     }
     if (!data) {
@@ -591,7 +592,7 @@ export async function getAccountById(accountId: string): Promise<{
         authEmail = userData?.user?.email || null
       }
     } catch (err) {
-      console.error('[getAccountById] Erreur récupération email auth:', err)
+      logger.error('[getAccountById] Erreur récupération email auth:', err)
     }
 
     return {
@@ -602,7 +603,7 @@ export async function getAccountById(accountId: string): Promise<{
       } as AccountWithDetails
     }
   } catch (error: any) {
-    console.error('[getAccountById] Erreur complète:', error)
+    logger.error('[getAccountById] Erreur complète:', error)
     return { success: false, error: error.message || 'Erreur lors de la récupération du compte' }
   }
 }
@@ -614,7 +615,7 @@ export async function updateUserEmail(
   userId: string,
   newEmail: string
 ): Promise<ActionResult> {
-  console.log('[updateUserEmail] Called with userId:', userId, 'newEmail:', newEmail)
+  logger.log('[updateUserEmail] Called with userId:', userId, 'newEmail:', newEmail)
 
   const supabase = await createClient()
 
@@ -665,15 +666,15 @@ export async function updateUserEmail(
     })
 
     if (updateError) {
-      console.error('[updateUserEmail] Erreur mise à jour email:', updateError)
+      logger.error('[updateUserEmail] Erreur mise à jour email:', updateError)
       return { success: false, error: updateError.message }
     }
 
-    console.log('[updateUserEmail] ✅ Email mis à jour avec succès')
+    logger.log('[updateUserEmail] ✅ Email mis à jour avec succès')
     revalidatePath('/admin/parametres/comptes')
     return { success: true }
   } catch (error: any) {
-    console.error('[updateUserEmail] Erreur:', error)
+    logger.error('[updateUserEmail] Erreur:', error)
     return { success: false, error: error.message }
   }
 }

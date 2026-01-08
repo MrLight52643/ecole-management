@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { Shield, User, Loader2, Eye } from 'lucide-react'
 import type { UserRole } from '@/lib/utils/role-utils'
 import AccountDetailsDialog from './account-details-dialog'
+import { logger } from '@/lib/utils/logger';
 
 interface PermissionsManagerProps {
   accounts: AccountWithDetails[]
@@ -51,14 +52,14 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
       return;
     }
 
-    console.log('🔧 [PERMISSIONS] Saving roles for account:', accountId);
-    console.log('🔧 [PERMISSIONS] Roles to save:', roles);
+    logger.log('🔧 [PERMISSIONS] Saving roles for account:', accountId);
+    logger.log('🔧 [PERMISSIONS] Roles to save:', roles);
 
     setEditingAccount(accountId);
 
     try {
       const payload = { accountId, roles };
-      console.log('🔧 [PERMISSIONS] Sending payload:', JSON.stringify(payload));
+      logger.log('🔧 [PERMISSIONS] Sending payload:', JSON.stringify(payload));
 
       const response = await fetch('/api/admin-system/update-roles', {
         method: 'POST',
@@ -66,10 +67,10 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
         body: JSON.stringify(payload),
       });
 
-      console.log('🔧 [PERMISSIONS] Response status:', response.status);
+      logger.log('🔧 [PERMISSIONS] Response status:', response.status);
 
       const result = await response.json();
-      console.log('🔧 [PERMISSIONS] Response data:', result);
+      logger.log('🔧 [PERMISSIONS] Response data:', result);
 
       if (result.success) {
         // Construire le message de notification selon les actions

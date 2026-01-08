@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { logger } from '@/lib/utils/logger';
 import { DevoirForm } from '@/components/devoirs/devoir-form';
 import { DevoirsList } from '@/components/devoirs/devoirs-list';
 import { DevoirStatutsVus } from '@/components/devoirs/devoir-statuts-vus';
@@ -49,9 +50,9 @@ export default function AdminDevoirsPage() {
       .order('nom');
 
     if (elevesError) {
-      console.error('Erreur récupération élèves:', elevesError);
+      logger.error('Erreur récupération élèves:', elevesError);
     } else {
-      console.log('Élèves récupérés:', elevesData?.length || 0);
+      logger.log('Élèves récupérés:', elevesData?.length || 0);
     }
 
     const { data: classesData, error: classesError } = await supabase
@@ -61,9 +62,9 @@ export default function AdminDevoirsPage() {
       .order('nom');
 
     if (classesError) {
-      console.error('Erreur récupération classes:', classesError);
+      logger.error('Erreur récupération classes:', classesError);
     } else {
-      console.log('Classes récupérées:', classesData?.length || 0);
+      logger.log('Classes récupérées:', classesData?.length || 0);
     }
 
     setEleves(elevesData || []);

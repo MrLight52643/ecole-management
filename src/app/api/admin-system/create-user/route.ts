@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
+import { logger } from '@/lib/utils/logger';
 
 // Service role client pour admin operations
 const supabaseAdmin = createClient(
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (authError || !newUser.user) {
-      console.error('[create-user] Erreur création auth:', authError)
+      logger.error('[create-user] Erreur création auth:', authError)
       return NextResponse.json({ success: false, error: authError?.message }, { status: 400 })
     }
 
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
         .single()
 
       if (profError) {
-        console.error('[create-user] Erreur création professeur:', profError)
+        logger.error('[create-user] Erreur création professeur:', profError)
         // Supprimer l'utilisateur créé
         await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
         return NextResponse.json({ success: false, error: profError.message }, { status: 400 })
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (accountError) {
-      console.error('[create-user] Erreur création account:', accountError)
+      logger.error('[create-user] Erreur création account:', accountError)
       // Rollback: supprimer l'utilisateur et le professeur
       await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
       if (professeurId) {
@@ -121,16 +122,16 @@ export async function POST(request: NextRequest) {
       const emailResult = await sendProfesseurCredentials(email, password, professeurName)
 
       if (!emailResult.success) {
-        console.error('[create-user] Erreur envoi email:', emailResult.error)
+        logger.error('[create-user] Erreur envoi email:', emailResult.error)
         // On ne bloque pas la création si l'email échoue, on log juste l'erreur
       } else {
-        console.log('[create-user] Email envoyé avec succès au professeur')
+        logger.log('[create-user] Email envoyé avec succès au professeur')
       }
     }
 
     return NextResponse.json({ success: true, accountId: (account as { id: string })?.id })
   } catch (error: any) {
-    console.error('[create-user] Erreur:', error)
+    logger.error('[create-user] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }

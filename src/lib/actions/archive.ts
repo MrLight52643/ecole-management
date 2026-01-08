@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -155,7 +156,7 @@ export async function toggleInscriptionsOuvertes(
         : 'Inscriptions fermées',
     };
   } catch (error) {
-    console.error('Erreur toggleInscriptionsOuvertes:', error);
+    logger.error('Erreur toggleInscriptionsOuvertes:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -180,7 +181,7 @@ export async function areInscriptionsOuvertes(): Promise<boolean> {
 
     return data && data.length > 0;
   } catch (error) {
-    console.error('Erreur areInscriptionsOuvertes:', error);
+    logger.error('Erreur areInscriptionsOuvertes:', error);
     return false;
   }
 }

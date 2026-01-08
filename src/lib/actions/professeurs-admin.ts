@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -95,19 +96,19 @@ export async function createProfesseur(formData: {
   telephone?: string;
 }): Promise<ActionResult<Professeur>> {
   try {
-    console.log('🚀 [createProfesseur] Début création professeur:', formData);
+    logger.log('🚀 [createProfesseur] Début création professeur:', formData);
 
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
-    console.log('🔍 [createProfesseur] Organisation ID récupéré:', organisationId);
+    logger.log('🔍 [createProfesseur] Organisation ID récupéré:', organisationId);
 
     if (!organisationId) {
-      console.error('❌ [createProfesseur] Organisation non trouvée');
+      logger.error('❌ [createProfesseur] Organisation non trouvée');
       return { success: false, error: 'Organisation non trouvée' };
     }
 
     // Vérifier si l'email existe déjà DANS CETTE ORGANISATION
-    console.log('🔍 [createProfesseur] Vérification email existant...', formData.email);
+    logger.log('🔍 [createProfesseur] Vérification email existant...', formData.email);
     const { data: existing } = await supabase
       .from('professeurs')
       .select('id')
@@ -115,10 +116,10 @@ export async function createProfesseur(formData: {
       .eq('organisation_id', organisationId)
       .maybeSingle();
 
-    console.log('🔍 [createProfesseur] Email existant?', existing ? 'Oui' : 'Non');
+    logger.log('🔍 [createProfesseur] Email existant?', existing ? 'Oui' : 'Non');
 
     if (existing) {
-      console.error('❌ [createProfesseur] Email déjà existant');
+      logger.error('❌ [createProfesseur] Email déjà existant');
       return { success: false, error: 'Un professeur avec cet email existe déjà dans votre organisation' };
     }
 
@@ -131,9 +132,9 @@ export async function createProfesseur(formData: {
       organisation_id: organisationId,
       actif: true,
     };
-    console.log('📝 [createProfesseur] Données à insérer:', insertData);
+    logger.log('📝 [createProfesseur] Données à insérer:', insertData);
 
-    console.log('⏳ [createProfesseur] Insertion dans Supabase...');
+    logger.log('⏳ [createProfesseur] Insertion dans Supabase...');
     const { data, error } = await (supabase
       .from('professeurs') as any)
       .insert(insertData)
@@ -141,15 +142,15 @@ export async function createProfesseur(formData: {
       .single();
 
     if (error) {
-      console.error('❌ [createProfesseur] Erreur insertion Supabase:', error);
-      console.error('❌ [createProfesseur] Détails erreur:', JSON.stringify(error, null, 2));
+      logger.error('❌ [createProfesseur] Erreur insertion Supabase:', error);
+      logger.error('❌ [createProfesseur] Détails erreur:', JSON.stringify(error, null, 2));
       return { success: false, error: error.message };
     }
 
-    console.log('✅ [createProfesseur] Professeur créé dans DB:', data);
+    logger.log('✅ [createProfesseur] Professeur créé dans DB:', data);
 
     // Créer ou lier le compte auth
-    console.log('⏳ [createProfesseur] Création/liaison compte auth...');
+    logger.log('⏳ [createProfesseur] Création/liaison compte auth...');
     const accountResult = await createOrLinkProfesseurAccount(
       formData.email,
       organisationId,
@@ -159,10 +160,10 @@ export async function createProfesseur(formData: {
       }
     );
 
-    console.log('🔍 [createProfesseur] Résultat compte auth:', accountResult);
+    logger.log('🔍 [createProfesseur] Résultat compte auth:', accountResult);
 
     if (!accountResult.success) {
-      console.error('❌ [createProfesseur] Échec création compte, rollback...');
+      logger.error('❌ [createProfesseur] Échec création compte, rollback...');
       // Rollback: supprimer le professeur créé
       await (supabase.from('professeurs') as any).delete().eq('id', data.id);
       return { success: false, error: accountResult.error };
@@ -174,7 +175,7 @@ export async function createProfesseur(formData: {
       ? `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Un email avec les identifiants a été envoyé à ${formData.email}.`
       : `Professeur ${formData.prenom} ${formData.nom} créé avec succès. Le compte existant a été lié.`;
 
-    console.log('✅ [createProfesseur] Création complète réussie!', message);
+    logger.log('✅ [createProfesseur] Création complète réussie!', message);
 
     return {
       success: true,
@@ -182,7 +183,7 @@ export async function createProfesseur(formData: {
       message,
     };
   } catch (error) {
-    console.error('💥 [createProfesseur] Exception capturée:', error);
+    logger.error('💥 [createProfesseur] Exception capturée:', error);
     if (error instanceof Error) {
       return { success: false, error: error.message };
     }
@@ -756,12 +757,12 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
       const hasMultipleRoles = accountWithRoles && accountWithRoles.roles && accountWithRoles.roles.length > 1;
       const currentRoles = accountWithRoles?.roles || [];
 
-      console.log('[deleteProfesseurPermanently] Rôles actuels:', currentRoles);
+      logger.log('[deleteProfesseurPermanently] Rôles actuels:', currentRoles);
 
       if (hasMultipleRoles) {
         // L'utilisateur a plusieurs rôles (admin, parent, etc.)
         // On supprime uniquement le rôle "professeur" et on garde le compte
-        console.log('[deleteProfesseurPermanently] Multi-rôles détectés → Conservation du compte');
+        logger.log('[deleteProfesseurPermanently] Multi-rôles détectés → Conservation du compte');
 
         const newRoles = currentRoles.filter((r: string) => r !== 'professeur');
         const newActiveRole = newRoles.includes('admin') ? 'admin' : newRoles[0];
@@ -776,7 +777,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
           })
           .eq('id', profAccountData.id);
 
-        console.log('[deleteProfesseurPermanently] Compte mis à jour avec nouveaux rôles:', newRoles);
+        logger.log('[deleteProfesseurPermanently] Compte mis à jour avec nouveaux rôles:', newRoles);
       } else {
         // L'utilisateur n'a que le rôle professeur
         // Vérifier s'il est aussi parent (via parent_eleves)
@@ -790,7 +791,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
 
         if (isAlsoParent) {
           // L'utilisateur est aussi parent → Convertir en compte parent uniquement
-          console.log('[deleteProfesseurPermanently] Aussi parent → Conversion en compte parent');
+          logger.log('[deleteProfesseurPermanently] Aussi parent → Conversion en compte parent');
           await supabase
             .from('professeur_accounts')
             .update({
@@ -803,7 +804,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
 
         } else {
           // L'utilisateur n'a aucun autre rôle → Suppression totale
-          console.log('[deleteProfesseurPermanently] Aucun autre rôle → Suppression complète');
+          logger.log('[deleteProfesseurPermanently] Aucun autre rôle → Suppression complète');
 
           await supabase
             .from('professeur_accounts')
@@ -812,7 +813,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
 
           // Supprimer le compte auth
           await supabaseAdmin.auth.admin.deleteUser(profAccountData.user_id);
-          console.log('[deleteProfesseurPermanently] ✅ Compte auth supprimé');
+          logger.log('[deleteProfesseurPermanently] ✅ Compte auth supprimé');
         }
       }
     }

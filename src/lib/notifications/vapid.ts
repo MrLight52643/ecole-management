@@ -1,3 +1,5 @@
+
+import { logger } from '@/lib/utils/logger';
 /**
  * Configuration VAPID pour Web Push
  */
@@ -13,7 +15,7 @@ export const vapidConfig = {
  */
 export function validateVapidConfig(): boolean {
   if (!vapidConfig.publicKey || !vapidConfig.privateKey) {
-    console.error('❌ [VAPID] Clés VAPID non configurées. Exécutez: node scripts/generate-vapid-keys.js');
+    logger.error('❌ [VAPID] Clés VAPID non configurées. Exécutez: node scripts/generate-vapid-keys.js');
     return false;
   }
   return true;

@@ -375,7 +375,7 @@ export default function AjusterPointsSection() {
                         <SelectItem key={m.id} value={m.id}>
                           <div className="flex items-center justify-between w-full gap-2">
                             <span>{m.motif}</span>
-                            <Badge variant="destructive" className="ml-2">
+                            <Badge className="bg-red-600 text-white hover:bg-red-700 ml-2">
                               -{m.points_deduits} pts
                             </Badge>
                           </div>
@@ -392,7 +392,7 @@ export default function AjusterPointsSection() {
                   <p className="text-sm font-medium text-blue-900">Motif sélectionné :</p>
                   <p className="text-sm text-blue-800 mt-1">{motif}</p>
                   <div className="mt-2">
-                    <Badge variant="destructive">
+                    <Badge className="bg-red-600 text-white hover:bg-red-700">
                       -{points} points
                     </Badge>
                   </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Liste les élèves récents avec déductions
@@ -17,7 +18,7 @@ export async function GET() {
       .limit(10);
 
     if (dedError) {
-      console.error('Erreur déductions:', dedError);
+      logger.error('Erreur déductions:', dedError);
     }
 
     // Récupérer les infos des élèves
@@ -29,7 +30,7 @@ export async function GET() {
       .in('id', eleveIds);
 
     if (elevesError) {
-      console.error('Erreur élèves:', elevesError);
+      logger.error('Erreur élèves:', elevesError);
     }
 
     // Mapper
@@ -53,7 +54,7 @@ export async function GET() {
       help: 'Copie un eleve_id et va sur: /api/notifications/debug-eleve?eleve_id=XXX',
     });
   } catch (error) {
-    console.error('❌ [List Eleves] Erreur:', error);
+    logger.error('❌ [List Eleves] Erreur:', error);
     return NextResponse.json(
       {
         success: false,

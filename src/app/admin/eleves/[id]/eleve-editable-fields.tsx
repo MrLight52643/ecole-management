@@ -5,6 +5,7 @@ import { InlineEdit } from '@/components/ui/inline-edit';
 import { updateEleve } from '@/lib/actions/eleves';
 import { useToast } from '@/hooks/use-toast';
 import type { Tables } from '@/types/database.types';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 
 type Eleve = Tables<'eleves'>;
 
@@ -60,33 +61,66 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
           </div>
 
           <div>
-            <div className="text-sm font-medium text-muted-foreground">Téléphone principal</div>
-            <InlineEdit
-              value={eleve.telephone_tuteur || ''}
-              onSave={(val) => handleUpdate('telephone_tuteur', val)}
-              placeholder="Téléphone"
-              className="font-mono"
-            />
+            <div className="text-sm font-medium text-muted-foreground mb-2">Téléphone principal (Père)</div>
+            <div className="flex items-center gap-2">
+              <InlineEdit
+                value={eleve.telephone_tuteur || ''}
+                onSave={(val) => handleUpdate('telephone_tuteur', val)}
+                placeholder="Téléphone"
+                className="font-mono flex-1"
+              />
+              {eleve.telephone_tuteur && (
+                <WhatsAppButton
+                  phoneNumber={eleve.telephone_tuteur}
+                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                  variant="outline"
+                  size="sm"
+                  showText={true}
+                />
+              )}
+            </div>
           </div>
 
           <div>
-            <div className="text-sm font-medium text-muted-foreground">Téléphone secondaire</div>
-            <InlineEdit
-              value={eleve.telephone_tuteur_2 || ''}
-              onSave={(val) => handleUpdate('telephone_tuteur_2', val)}
-              placeholder="Téléphone secondaire (optionnel)"
-              className="font-mono"
-            />
+            <div className="text-sm font-medium text-muted-foreground mb-2">Téléphone secondaire (Père)</div>
+            <div className="flex items-center gap-2">
+              <InlineEdit
+                value={eleve.telephone_tuteur_2 || ''}
+                onSave={(val) => handleUpdate('telephone_tuteur_2', val)}
+                placeholder="Téléphone secondaire (optionnel)"
+                className="font-mono flex-1"
+              />
+              {eleve.telephone_tuteur_2 && (
+                <WhatsAppButton
+                  phoneNumber={eleve.telephone_tuteur_2}
+                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                  variant="outline"
+                  size="sm"
+                  showText={true}
+                />
+              )}
+            </div>
           </div>
 
           <div>
-            <div className="text-sm font-medium text-muted-foreground">Téléphone maman</div>
-            <InlineEdit
-              value={eleve.telephone_maman || ''}
-              onSave={(val) => handleUpdate('telephone_maman', val)}
-              placeholder="Téléphone maman (optionnel)"
-              className="font-mono"
-            />
+            <div className="text-sm font-medium text-muted-foreground mb-2">Téléphone maman</div>
+            <div className="flex items-center gap-2">
+              <InlineEdit
+                value={eleve.telephone_maman || ''}
+                onSave={(val) => handleUpdate('telephone_maman', val)}
+                placeholder="Téléphone maman (optionnel)"
+                className="font-mono flex-1"
+              />
+              {eleve.telephone_maman && (
+                <WhatsAppButton
+                  phoneNumber={eleve.telephone_maman}
+                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                  variant="outline"
+                  size="sm"
+                  showText={true}
+                />
+              )}
+            </div>
           </div>
 
           <div>

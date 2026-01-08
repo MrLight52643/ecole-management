@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { logger } from '@/lib/utils/logger';
 
 export type UploadResult = {
   success: boolean;
@@ -61,7 +62,7 @@ export async function uploadFile(
       });
 
     if (error) {
-      console.error('Erreur upload:', error);
+      logger.error('Erreur upload:', error);
       return {
         success: false,
         error: `Erreur lors de l'upload: ${error.message}`,
@@ -78,7 +79,7 @@ export async function uploadFile(
       url: urlData.publicUrl,
     };
   } catch (error) {
-    console.error('Erreur upload:', error);
+    logger.error('Erreur upload:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de l\'upload',

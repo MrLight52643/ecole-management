@@ -6,6 +6,7 @@ import { getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -314,7 +315,7 @@ export async function creerDeduction(data: {
     if (error) throw error;
 
     // Envoyer notification push aux parents
-    console.log('📤 [creerDeduction] Préparation notification pour élève:', data.eleveId);
+    logger.log('📤 [creerDeduction] Préparation notification pour élève:', data.eleveId);
 
     const { data: eleve } = await supabase
       .from('eleves')
@@ -324,10 +325,10 @@ export async function creerDeduction(data: {
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-      console.log('📤 [creerDeduction] Élève trouvé:', eleveNom);
+      logger.log('📤 [creerDeduction] Élève trouvé:', eleveNom);
 
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
-      console.log(`📤 [creerDeduction] ${subscriptions.length} subscription(s) trouvée(s)`);
+      logger.log(`📤 [creerDeduction] ${subscriptions.length} subscription(s) trouvée(s)`);
 
       if (subscriptions.length > 0) {
         let notifBody = `a perdu ${data.pointsDeduits} point(s) - ${data.motif}`;
@@ -335,9 +336,9 @@ export async function creerDeduction(data: {
           notifBody += ` (Punition: ${data.punition})`;
         }
 
-        console.log('📤 [creerDeduction] Envoi notification...');
-        console.log('📤 [creerDeduction] Title:', eleveNom);
-        console.log('📤 [creerDeduction] Body:', notifBody);
+        logger.log('📤 [creerDeduction] Envoi notification...');
+        logger.log('📤 [creerDeduction] Title:', eleveNom);
+        logger.log('📤 [creerDeduction] Body:', notifBody);
 
         const result = await sendPushToSubscriptions(subscriptions, {
           title: eleveNom,
@@ -349,16 +350,16 @@ export async function creerDeduction(data: {
             url: `/parent/enfants/${data.eleveId}`,
           },
         }).catch((error) => {
-          console.error('❌ [creerDeduction] Erreur envoi notification:', error);
+          logger.error('❌ [creerDeduction] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [creerDeduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        logger.log(`✅ [creerDeduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
       } else {
-        console.log('⚠️ [creerDeduction] Aucune subscription, notification non envoyée');
+        logger.log('⚠️ [creerDeduction] Aucune subscription, notification non envoyée');
       }
     } else {
-      console.log('⚠️ [creerDeduction] Élève non trouvé, notification non envoyée');
+      logger.log('⚠️ [creerDeduction] Élève non trouvé, notification non envoyée');
     }
 
     revalidatePath('/prof/comportement');
@@ -788,7 +789,7 @@ export async function ajusterPointsAdmin(data: {
     if (error) throw error;
 
     // Envoyer notification push aux parents (comme dans creerDeduction)
-    console.log('📤 [ajusterPointsAdmin] Préparation notification pour élève:', data.eleveId);
+    logger.log('📤 [ajusterPointsAdmin] Préparation notification pour élève:', data.eleveId);
 
     const { data: eleveNotif } = await supabase
       .from('eleves')
@@ -798,10 +799,10 @@ export async function ajusterPointsAdmin(data: {
 
     if (eleveNotif) {
       const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;
-      console.log('📤 [ajusterPointsAdmin] Élève trouvé:', eleveNom);
+      logger.log('📤 [ajusterPointsAdmin] Élève trouvé:', eleveNom);
 
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
-      console.log(`📤 [ajusterPointsAdmin] ${subscriptions.length} subscription(s) trouvée(s)`);
+      logger.log(`📤 [ajusterPointsAdmin] ${subscriptions.length} subscription(s) trouvée(s)`);
 
       if (subscriptions.length > 0) {
         const notifBody =
@@ -809,9 +810,9 @@ export async function ajusterPointsAdmin(data: {
             ? `a reçu ${data.points} point(s) - ${data.motif}`
             : `a perdu ${data.points} point(s) - ${data.motif}`;
 
-        console.log('📤 [ajusterPointsAdmin] Envoi notification...');
-        console.log('📤 [ajusterPointsAdmin] Title:', eleveNom);
-        console.log('📤 [ajusterPointsAdmin] Body:', notifBody);
+        logger.log('📤 [ajusterPointsAdmin] Envoi notification...');
+        logger.log('📤 [ajusterPointsAdmin] Title:', eleveNom);
+        logger.log('📤 [ajusterPointsAdmin] Body:', notifBody);
 
         const result = await sendPushToSubscriptions(subscriptions, {
           title: eleveNom,
@@ -823,16 +824,16 @@ export async function ajusterPointsAdmin(data: {
             url: `/parent/enfants/${data.eleveId}`,
           },
         }).catch((error) => {
-          console.error('❌ [ajusterPointsAdmin] Erreur envoi notification:', error);
+          logger.error('❌ [ajusterPointsAdmin] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [ajusterPointsAdmin] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        logger.log(`✅ [ajusterPointsAdmin] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
       } else {
-        console.log('⚠️ [ajusterPointsAdmin] Aucune subscription, notification non envoyée');
+        logger.log('⚠️ [ajusterPointsAdmin] Aucune subscription, notification non envoyée');
       }
     } else {
-      console.log('⚠️ [ajusterPointsAdmin] Élève non trouvé pour notification');
+      logger.log('⚠️ [ajusterPointsAdmin] Élève non trouvé pour notification');
     }
 
     revalidatePath('/admin/comportements');

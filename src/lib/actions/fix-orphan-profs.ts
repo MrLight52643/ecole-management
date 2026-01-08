@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { sendEmail } from '@/lib/email/send-email';
+import { logger } from '@/lib/utils/logger';
 
 type OrphanProf = {
   id: string;
@@ -75,11 +76,11 @@ export async function fixAliMehedbhi(): Promise<ActionResult> {
       return { success: false, error: `Erreur mise à jour: ${updateError.message}` };
     }
 
-    console.log('✅ Ali Mehedbhi: rôle professeur ajouté');
+    logger.log('✅ Ali Mehedbhi: rôle professeur ajouté');
     return { success: true, fixed: 1 };
 
   } catch (error) {
-    console.error('❌ Erreur fixAliMehedbhi:', error);
+    logger.error('❌ Erreur fixAliMehedbhi:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -126,12 +127,12 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
         });
 
         if (authError || !authData.user) {
-          console.error(`❌ Erreur création user ${prof.email}:`, authError);
+          logger.error(`❌ Erreur création user ${prof.email}:`, authError);
           results.push({ email: prof.email, error: authError?.message || 'Erreur inconnue' });
           continue;
         }
 
-        console.log(`✅ User créé: ${prof.email} (${authData.user.id})`);
+        logger.log(`✅ User créé: ${prof.email} (${authData.user.id})`);
 
         // Récupérer l'organisation (pour l'instant on prend la première)
         const { data: orgs } = await supabase
@@ -155,12 +156,12 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
           });
 
         if (accountError) {
-          console.error(`❌ Erreur création account ${prof.email}:`, accountError);
+          logger.error(`❌ Erreur création account ${prof.email}:`, accountError);
           results.push({ email: prof.email, error: accountError.message });
           continue;
         }
 
-        console.log(`✅ Account créé pour: ${prof.email}`);
+        logger.log(`✅ Account créé pour: ${prof.email}`);
 
         // Envoyer email avec identifiants
         try {
@@ -176,9 +177,9 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
               <p><em>Pensez à changer votre mot de passe dès votre première connexion.</em></p>
             `,
           });
-          console.log(`✅ Email envoyé à: ${prof.email}`);
+          logger.log(`✅ Email envoyé à: ${prof.email}`);
         } catch (emailError) {
-          console.error(`⚠️ Erreur envoi email ${prof.email}:`, emailError);
+          logger.error(`⚠️ Erreur envoi email ${prof.email}:`, emailError);
           // Continue même si l'email échoue
         }
 
@@ -186,7 +187,7 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
         created++;
 
       } catch (error) {
-        console.error(`❌ Erreur globale pour ${prof.email}:`, error);
+        logger.error(`❌ Erreur globale pour ${prof.email}:`, error);
         results.push({
           email: prof.email,
           error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -194,8 +195,8 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
       }
     }
 
-    console.log('📊 Résumé:', { total: orphanProfs.length, created, errors: results.filter(r => r.error).length });
-    console.log('📋 Détails:', results);
+    logger.log('📊 Résumé:', { total: orphanProfs.length, created, errors: results.filter(r => r.error).length });
+    logger.log('📋 Détails:', results);
 
     return {
       success: true,
@@ -206,7 +207,7 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
     };
 
   } catch (error) {
-    console.error('❌ Erreur createOrphanProfsAccounts:', error);
+    logger.error('❌ Erreur createOrphanProfsAccounts:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -220,15 +221,15 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
 export async function fixAllOrphanProfs(): Promise<ActionResult> {
   try {
     // 1. Réparer Ali Mehedbhi
-    console.log('🔧 Étape 1: Réparation Ali Mehedbhi...');
+    logger.log('🔧 Étape 1: Réparation Ali Mehedbhi...');
     const aliResult = await fixAliMehedbhi();
 
     if (!aliResult.success) {
-      console.error('❌ Échec réparation Ali:', aliResult.error);
+      logger.error('❌ Échec réparation Ali:', aliResult.error);
     }
 
     // 2. Créer les comptes orphelins
-    console.log('🔧 Étape 2: Création comptes orphelins...');
+    logger.log('🔧 Étape 2: Création comptes orphelins...');
     const orphansResult = await createOrphanProfsAccounts();
 
     return {
@@ -239,7 +240,7 @@ export async function fixAllOrphanProfs(): Promise<ActionResult> {
     };
 
   } catch (error) {
-    console.error('❌ Erreur fixAllOrphanProfs:', error);
+    logger.error('❌ Erreur fixAllOrphanProfs:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',

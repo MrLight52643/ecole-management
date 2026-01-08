@@ -1,5 +1,7 @@
 'use server';
 
+
+import { logger } from '@/lib/utils/logger';
 export type NotificationSubscription = {
   id: string;
   user_id: string;
@@ -28,13 +30,13 @@ export async function getUserSubscriptions(userId: string): Promise<Notification
       .eq('actif', true);
 
     if (error) {
-      console.error('❌ [getSubscriptions] Erreur:', error);
+      logger.error('❌ [getSubscriptions] Erreur:', error);
       return [];
     }
 
     return data as NotificationSubscription[];
   } catch (error) {
-    console.error('❌ [getSubscriptions] Exception:', error);
+    logger.error('❌ [getSubscriptions] Exception:', error);
     return [];
   }
 }
@@ -56,7 +58,7 @@ export async function getParentSubscriptionsForEleve(eleveId: string): Promise<N
       .eq('actif', true);
 
     if (liaisonsError || !liaisons || liaisons.length === 0) {
-      console.log(`ℹ️ [getParentSubscriptions] Aucun parent trouvé pour élève: ${eleveId}`);
+      logger.log(`ℹ️ [getParentSubscriptions] Aucun parent trouvé pour élève: ${eleveId}`);
       return [];
     }
 
@@ -69,7 +71,7 @@ export async function getParentSubscriptionsForEleve(eleveId: string): Promise<N
       .in('id', parentAccountIds);
 
     if (accountsError || !accounts || accounts.length === 0) {
-      console.log(`ℹ️ [getParentSubscriptions] Aucun compte auth trouvé pour les parents`);
+      logger.log(`ℹ️ [getParentSubscriptions] Aucun compte auth trouvé pour les parents`);
       return [];
     }
 
@@ -83,14 +85,14 @@ export async function getParentSubscriptionsForEleve(eleveId: string): Promise<N
       .eq('actif', true);
 
     if (subsError) {
-      console.error('❌ [getParentSubscriptions] Erreur subscriptions:', subsError);
+      logger.error('❌ [getParentSubscriptions] Erreur subscriptions:', subsError);
       return [];
     }
 
-    console.log(`✅ [getParentSubscriptions] ${subscriptions?.length || 0} subscription(s) trouvée(s) pour élève ${eleveId}`);
+    logger.log(`✅ [getParentSubscriptions] ${subscriptions?.length || 0} subscription(s) trouvée(s) pour élève ${eleveId}`);
     return subscriptions as NotificationSubscription[];
   } catch (error) {
-    console.error('❌ [getParentSubscriptions] Exception:', error);
+    logger.error('❌ [getParentSubscriptions] Exception:', error);
     return [];
   }
 }
@@ -113,7 +115,7 @@ export async function getAdminSubscriptionsForOrganisation(organisationId: strin
       .eq('actif', true);
 
     if (adminsError || !adminAccounts || adminAccounts.length === 0) {
-      console.log(`ℹ️ [getAdminSubscriptions] Aucun admin trouvé pour org: ${organisationId}`);
+      logger.log(`ℹ️ [getAdminSubscriptions] Aucun admin trouvé pour org: ${organisationId}`);
       return [];
     }
 
@@ -127,14 +129,14 @@ export async function getAdminSubscriptionsForOrganisation(organisationId: strin
       .eq('actif', true);
 
     if (subsError) {
-      console.error('❌ [getAdminSubscriptions] Erreur subscriptions:', subsError);
+      logger.error('❌ [getAdminSubscriptions] Erreur subscriptions:', subsError);
       return [];
     }
 
-    console.log(`✅ [getAdminSubscriptions] ${subscriptions?.length || 0} subscription(s) admin trouvée(s) pour org ${organisationId}`);
+    logger.log(`✅ [getAdminSubscriptions] ${subscriptions?.length || 0} subscription(s) admin trouvée(s) pour org ${organisationId}`);
     return subscriptions as NotificationSubscription[];
   } catch (error) {
-    console.error('❌ [getAdminSubscriptions] Exception:', error);
+    logger.error('❌ [getAdminSubscriptions] Exception:', error);
     return [];
   }
 }

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { logger } from '@/lib/utils/logger';
 
 // Service role client pour admin operations
 const supabaseAdmin = createClient(
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     // SUPPRESSION COMPLÈTE DU COMPTE
     // ========================================
 
-    console.log('[delete-user] Début suppression complète pour user_id:', userId)
+    logger.log('[delete-user] Début suppression complète pour user_id:', userId)
 
     // 1. Supprimer les affectations professeur-classe
     const { error: affectationsError } = await supabase
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
       .eq('professeur_id', userId)
 
     if (affectationsError) {
-      console.warn('[delete-user] Erreur suppression affectations:', affectationsError)
+      logger.warn('[delete-user] Erreur suppression affectations:', affectationsError)
       // On continue quand même
     }
 
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
       .eq('user_id', userId)
 
     if (professeurError) {
-      console.warn('[delete-user] Erreur suppression professeur:', professeurError)
+      logger.warn('[delete-user] Erreur suppression professeur:', professeurError)
       // On continue quand même
     }
 
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
         .eq('parent_account_id', accountToDelete.id)
 
       if (parentElevesError) {
-        console.warn('[delete-user] Erreur suppression liens parent-élève:', parentElevesError)
+        logger.warn('[delete-user] Erreur suppression liens parent-élève:', parentElevesError)
         // On continue quand même
       }
     }
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
       .eq('user_id', userId)
 
     if (professeurAccountError) {
-      console.error('[delete-user] Erreur suppression professeur_account:', professeurAccountError)
+      logger.error('[delete-user] Erreur suppression professeur_account:', professeurAccountError)
       return NextResponse.json({ success: false, error: professeurAccountError.message }, { status: 400 })
     }
 
@@ -115,14 +116,14 @@ export async function POST(request: NextRequest) {
     const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (authError) {
-      console.error('[delete-user] Erreur suppression auth:', authError)
+      logger.error('[delete-user] Erreur suppression auth:', authError)
       return NextResponse.json({ success: false, error: authError.message }, { status: 400 })
     }
 
-    console.log('[delete-user] ✅ Suppression complète réussie pour user_id:', userId)
+    logger.log('[delete-user] ✅ Suppression complète réussie pour user_id:', userId)
     return NextResponse.json({ success: true })
   } catch (error: any) {
-    console.error('[delete-user] Erreur:', error)
+    logger.error('[delete-user] Erreur:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }

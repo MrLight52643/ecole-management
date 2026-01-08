@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { logger } from '@/lib/utils/logger';
 
 export function PWAUpdateNotification() {
   useEffect(() => {
@@ -25,7 +26,7 @@ export function PWAUpdateNotification() {
             navigator.serviceWorker.controller
           ) {
             // MISE À JOUR INSTANTANÉE AUTOMATIQUE
-            console.log('[PWA] Nouvelle version détectée - Rechargement automatique...');
+            logger.log('[PWA] Nouvelle version détectée - Rechargement automatique...');
 
             // Notification flash (2 secondes)
             toast.info('Mise à jour en cours...', {
@@ -49,13 +50,13 @@ export function PWAUpdateNotification() {
       // Vérification immédiate au chargement
       registration.update();
     }).catch((error) => {
-      console.error('Erreur lors de l\'enregistrement du Service Worker:', error);
+      logger.error('Erreur lors de l\'enregistrement du Service Worker:', error);
     });
 
     // Écouter les messages du Service Worker (pour skipWaiting)
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       // Le nouveau SW a pris le contrôle → recharger
-      console.log('[PWA] Nouveau Service Worker activé - Rechargement...');
+      logger.log('[PWA] Nouveau Service Worker activé - Rechargement...');
       window.location.reload();
     });
   }, []);

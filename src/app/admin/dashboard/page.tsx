@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { getDashboardStats, getPresencesEvolution, getAbsencesParClasse, getRepartitionFormules, getAlertes } from '@/lib/actions/dashboard';
 import { AlertesSection } from './alertes-section';
 import { Users, GraduationCap, BookOpen, FileText, TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { logger } from '@/lib/utils/logger';
 
 // Dynamic imports pour les charts (recharts est lourd ~100KB)
 const PresencesEvolutionChart = dynamicImport(() => import('./presences-evolution-chart').then(mod => ({ default: mod.PresencesEvolutionChart })), {
@@ -25,10 +26,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
   const pageStart = Date.now();
-  console.log('📄 [DASHBOARD PAGE] START');
+  logger.log('📄 [DASHBOARD PAGE] START');
 
   // Récupérer toutes les données en parallèle
-  console.log('🔄 [DASHBOARD PAGE] Fetching all data in parallel...');
+  logger.log('🔄 [DASHBOARD PAGE] Fetching all data in parallel...');
   const promiseStart = Date.now();
   const [statsResult, evolutionResult, absencesResult, formulesResult, alertesResult] = await Promise.all([
     getDashboardStats(),
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
     getRepartitionFormules(),
     getAlertes(),
   ]);
-  console.log(`⏱️  [DASHBOARD PAGE] Promise.all took ${Date.now() - promiseStart}ms`);
+  logger.log(`⏱️  [DASHBOARD PAGE] Promise.all took ${Date.now() - promiseStart}ms`);
 
   const stats = statsResult.data;
   const evolution = evolutionResult.data || [];
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   const formules = formulesResult.data || [];
   const alertes = alertesResult.data || [];
 
-  console.log(`✅ [DASHBOARD PAGE] DONE in ${Date.now() - pageStart}ms`);
+  logger.log(`✅ [DASHBOARD PAGE] DONE in ${Date.now() - pageStart}ms`);
 
   return (
     <div className="space-y-6">

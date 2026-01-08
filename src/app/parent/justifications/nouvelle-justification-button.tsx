@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { logger } from '@/lib/utils/logger';
 import {
   Select,
   SelectContent,
@@ -88,7 +89,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
       const result = await uploadFile(file, 'justifications', parentAccountId);
 
       if (!result.success) {
-        console.error('Erreur upload fichier:', result.error);
+        logger.error('Erreur upload fichier:', result.error);
         setError(`Erreur upload ${file.name}: ${result.error}`);
         continue;
       }

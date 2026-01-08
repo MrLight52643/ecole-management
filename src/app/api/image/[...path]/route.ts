@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/utils/logger';
 
 export async function GET(
   request: NextRequest,
@@ -33,7 +34,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Error proxying image:', error);
+    logger.error('Error proxying image:', error);
     return NextResponse.json({ error: 'Failed to fetch image' }, { status: 500 });
   }
 }

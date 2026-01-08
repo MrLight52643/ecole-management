@@ -6,6 +6,7 @@ import { generateSecurePassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { syncRoleEntities, type RoleSyncResult } from '@/lib/helpers/role-sync';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { logger } from '@/lib/utils/logger';
 
 type UserRole = 'admin' | 'professeur' | 'parent';
 
@@ -86,7 +87,7 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
     const syncResult = await syncRoleEntities(newAccount.id, data.roles, organisationId);
 
     if (!syncResult.success) {
-      console.error('[createNewAccount] Sync warning:', syncResult.error);
+      logger.error('[createNewAccount] Sync warning:', syncResult.error);
     }
 
     // Envoyer email avec identifiants (rôle principal)
@@ -105,7 +106,7 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
       syncActions: syncResult.actions,
     };
   } catch (error) {
-    console.error('[createNewAccount] Erreur:', error);
+    logger.error('[createNewAccount] Erreur:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',

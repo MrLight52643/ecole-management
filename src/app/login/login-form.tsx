@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { login, getCurrentUserRole } from '@/lib/auth/actions';
 import { Eye, EyeOff } from 'lucide-react';
 import { ForgotPasswordDialog } from '@/components/forgot-password-dialog';
+import { logger } from '@/lib/utils/logger';
 
 export function LoginForm() {
   const router = useRouter();
@@ -23,51 +24,51 @@ export function LoginForm() {
     e.preventDefault();
     setError(null);
 
-    console.log('🔐 [LOGIN FORM] Starting login...');
+    logger.log('🔐 [LOGIN FORM] Starting login...');
     const formStart = Date.now();
 
     startTransition(async () => {
-      console.log('🔐 [LOGIN FORM] Calling login action...');
+      logger.log('🔐 [LOGIN FORM] Calling login action...');
       const loginStart = Date.now();
       const result = await login(email, password);
-      console.log(`⏱️  [LOGIN FORM] login() took ${Date.now() - loginStart}ms`);
+      logger.log(`⏱️  [LOGIN FORM] login() took ${Date.now() - loginStart}ms`);
 
       if (result.success) {
-        console.log('✅ [LOGIN FORM] Login successful, getting role...');
+        logger.log('✅ [LOGIN FORM] Login successful, getting role...');
 
         // Récupérer le rôle et rediriger intelligemment
         const roleStart = Date.now();
         const role = await getCurrentUserRole();
-        console.log(`⏱️  [LOGIN FORM] getCurrentUserRole() took ${Date.now() - roleStart}ms - Role: ${role}`);
+        logger.log(`⏱️  [LOGIN FORM] getCurrentUserRole() took ${Date.now() - roleStart}ms - Role: ${role}`);
 
         // Déterminer l'URL de redirection selon le rôle
         let redirectUrl = '/admin/dashboard';
 
         if (role === 'admin_system') {
-          console.log('🔀 [LOGIN FORM] Redirecting to /admin-system');
+          logger.log('🔀 [LOGIN FORM] Redirecting to /admin-system');
           redirectUrl = '/admin-system';
         } else if (role === 'admin') {
-          console.log('🔀 [LOGIN FORM] Redirecting to /admin/dashboard');
+          logger.log('🔀 [LOGIN FORM] Redirecting to /admin/dashboard');
           redirectUrl = '/admin/dashboard';
         } else if (role === 'professeur') {
-          console.log('🔀 [LOGIN FORM] Redirecting to /prof/dashboard');
+          logger.log('🔀 [LOGIN FORM] Redirecting to /prof/dashboard');
           redirectUrl = '/prof/dashboard';
         } else if (role === 'parent') {
-          console.log('🔀 [LOGIN FORM] Redirecting to /parent/dashboard');
+          logger.log('🔀 [LOGIN FORM] Redirecting to /parent/dashboard');
           redirectUrl = '/parent/dashboard';
         } else {
-          console.log('⚠️  [LOGIN FORM] No role, redirecting to /admin/dashboard by default');
+          logger.log('⚠️  [LOGIN FORM] No role, redirecting to /admin/dashboard by default');
           redirectUrl = '/admin/dashboard';
         }
 
         // Utiliser window.location.href pour forcer un rechargement complet
         // Cela garantit que les cookies Supabase sont synchronisés
-        console.log(`🔄 [LOGIN FORM] Hard redirect to ${redirectUrl}`);
+        logger.log(`🔄 [LOGIN FORM] Hard redirect to ${redirectUrl}`);
         window.location.href = redirectUrl;
 
-        console.log(`✅ [LOGIN FORM] Total form submit took ${Date.now() - formStart}ms`);
+        logger.log(`✅ [LOGIN FORM] Total form submit took ${Date.now() - formStart}ms`);
       } else {
-        console.error('❌ [LOGIN FORM] Login failed:', result.error);
+        logger.error('❌ [LOGIN FORM] Login failed:', result.error);
         setError(result.error || 'Erreur de connexion');
       }
     });

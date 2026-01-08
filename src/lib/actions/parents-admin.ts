@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Récupère tous les comptes parents avec leurs informations
@@ -30,7 +31,7 @@ export async function getAllParents(): Promise<{
       .order('created_at', { ascending: false })
 
     if (accountsError) {
-      console.error('[getAllParents] Erreur récupération comptes:', accountsError)
+      logger.error('[getAllParents] Erreur récupération comptes:', accountsError)
       return { success: false, error: accountsError.message }
     }
 
@@ -60,7 +61,7 @@ export async function getAllParents(): Promise<{
 
     return { success: true, parents: parentsWithDetails }
   } catch (error: any) {
-    console.error('[getAllParents] Erreur:', error)
+    logger.error('[getAllParents] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -84,7 +85,7 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       .single()
 
     if (accountError) {
-      console.error('[getParentDetails] Erreur récupération compte:', accountError)
+      logger.error('[getParentDetails] Erreur récupération compte:', accountError)
       return { success: false, error: accountError.message }
     }
 
@@ -121,7 +122,7 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       .order('created_at', { ascending: false })
 
     if (enfantsError) {
-      console.error('[getParentDetails] Erreur récupération enfants:', enfantsError)
+      logger.error('[getParentDetails] Erreur récupération enfants:', enfantsError)
     }
 
     return {
@@ -133,7 +134,7 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       },
     }
   } catch (error: any) {
-    console.error('[getParentDetails] Erreur:', error)
+    logger.error('[getParentDetails] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -184,7 +185,7 @@ export async function updateParentEmail(
     )
 
     if (updateError) {
-      console.error('[updateParentEmail] Erreur mise à jour email:', updateError)
+      logger.error('[updateParentEmail] Erreur mise à jour email:', updateError)
       return { success: false, error: updateError.message }
     }
 
@@ -199,7 +200,7 @@ export async function updateParentEmail(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[updateParentEmail] Erreur:', error)
+    logger.error('[updateParentEmail] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -250,7 +251,7 @@ export async function resetParentPassword(
     )
 
     if (updateError) {
-      console.error('[resetParentPassword] Erreur mise à jour password:', updateError)
+      logger.error('[resetParentPassword] Erreur mise à jour password:', updateError)
       return { success: false, error: updateError.message }
     }
 
@@ -259,7 +260,7 @@ export async function resetParentPassword(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[resetParentPassword] Erreur:', error)
+    logger.error('[resetParentPassword] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -301,7 +302,7 @@ export async function addEnfantToParent(
       })
 
     if (insertError) {
-      console.error('[addEnfantToParent] Erreur insertion:', insertError)
+      logger.error('[addEnfantToParent] Erreur insertion:', insertError)
       return { success: false, error: insertError.message }
     }
 
@@ -310,7 +311,7 @@ export async function addEnfantToParent(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[addEnfantToParent] Erreur:', error)
+    logger.error('[addEnfantToParent] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -331,7 +332,7 @@ export async function removeEnfantFromParent(
       .eq('id', relationId)
 
     if (updateError) {
-      console.error('[removeEnfantFromParent] Erreur mise à jour:', updateError)
+      logger.error('[removeEnfantFromParent] Erreur mise à jour:', updateError)
       return { success: false, error: updateError.message }
     }
 
@@ -339,7 +340,7 @@ export async function removeEnfantFromParent(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[removeEnfantFromParent] Erreur:', error)
+    logger.error('[removeEnfantFromParent] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -363,7 +364,7 @@ export async function updateParentEleveRelation(
       .eq('id', relationId)
 
     if (updateError) {
-      console.error('[updateParentEleveRelation] Erreur mise à jour:', updateError)
+      logger.error('[updateParentEleveRelation] Erreur mise à jour:', updateError)
       return { success: false, error: updateError.message }
     }
 
@@ -371,7 +372,7 @@ export async function updateParentEleveRelation(
 
     return { success: true }
   } catch (error: any) {
-    console.error('[updateParentEleveRelation] Erreur:', error)
+    logger.error('[updateParentEleveRelation] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -406,7 +407,7 @@ export async function toggleParentStatus(
       .eq('id', parentAccountId)
 
     if (updateError) {
-      console.error('[toggleParentStatus] Erreur mise à jour:', updateError)
+      logger.error('[toggleParentStatus] Erreur mise à jour:', updateError)
       return { success: false, error: updateError.message }
     }
 
@@ -415,7 +416,7 @@ export async function toggleParentStatus(
 
     return { success: true, newStatus }
   } catch (error: any) {
-    console.error('[toggleParentStatus] Erreur:', error)
+    logger.error('[toggleParentStatus] Erreur:', error)
     return { success: false, error: error.message }
   }
 }

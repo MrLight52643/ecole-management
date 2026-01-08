@@ -1,6 +1,7 @@
 'use server';
 
 import * as brevo from '@getbrevo/brevo';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Envoie un email au professeur avec ses identifiants de connexion via Brevo
@@ -11,15 +12,15 @@ export async function sendProfesseurCredentials(
   professeurName: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    console.log('='.repeat(60));
-    console.log('📧 ENVOI EMAIL AU PROFESSEUR (BREVO)');
-    console.log('='.repeat(60));
-    console.log(`Destinataire: ${email}`);
-    console.log(`Nom: ${professeurName}`);
-    console.log('─'.repeat(60));
+    logger.log('='.repeat(60));
+    logger.log('📧 ENVOI EMAIL AU PROFESSEUR (BREVO)');
+    logger.log('='.repeat(60));
+    logger.log(`Destinataire: ${email}`);
+    logger.log(`Nom: ${professeurName}`);
+    logger.log('─'.repeat(60));
 
     if (!process.env.BREVO_API_KEY) {
-      console.error('❌ BREVO_API_KEY non configurée');
+      logger.error('❌ BREVO_API_KEY non configurée');
       return {
         success: false,
         error: 'Configuration email manquante (BREVO_API_KEY)',
@@ -90,12 +91,12 @@ export async function sendProfesseurCredentials(
 
     await apiInstance.sendTransacEmail(sendSmtpEmail);
 
-    console.log('✅ Email envoyé avec succès via Brevo');
-    console.log('='.repeat(60));
+    logger.log('✅ Email envoyé avec succès via Brevo');
+    logger.log('='.repeat(60));
 
     return { success: true };
   } catch (error: any) {
-    console.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur Brevo:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de l\'envoi de l\'email',
@@ -112,15 +113,15 @@ export async function sendParentCredentials(
   parentName: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    console.log('='.repeat(60));
-    console.log('📧 ENVOI EMAIL AU PARENT (BREVO)');
-    console.log('='.repeat(60));
-    console.log(`Destinataire: ${email}`);
-    console.log(`Nom: ${parentName}`);
-    console.log('─'.repeat(60));
+    logger.log('='.repeat(60));
+    logger.log('📧 ENVOI EMAIL AU PARENT (BREVO)');
+    logger.log('='.repeat(60));
+    logger.log(`Destinataire: ${email}`);
+    logger.log(`Nom: ${parentName}`);
+    logger.log('─'.repeat(60));
 
     if (!process.env.BREVO_API_KEY) {
-      console.error('❌ BREVO_API_KEY non configurée');
+      logger.error('❌ BREVO_API_KEY non configurée');
       return {
         success: false,
         error: 'Configuration email manquante (BREVO_API_KEY)',
@@ -191,12 +192,12 @@ export async function sendParentCredentials(
 
     await apiInstance.sendTransacEmail(sendSmtpEmail);
 
-    console.log('✅ Email envoyé avec succès via Brevo');
-    console.log('='.repeat(60));
+    logger.log('✅ Email envoyé avec succès via Brevo');
+    logger.log('='.repeat(60));
 
     return { success: true };
   } catch (error: any) {
-    console.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur Brevo:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de l\'envoi de l\'email',

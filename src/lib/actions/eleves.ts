@@ -6,6 +6,7 @@ import { eleveSchema, type EleveFormData } from '@/lib/validations/eleve';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { createOrLinkParentAccount, updateAccountEmail } from '@/lib/helpers/account-management';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -108,8 +109,8 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
 
     // Vérifier l'utilisateur connecté
     const { data: { user } } = await supabase.auth.getUser();
-    console.log('[getEleveById] User:', user?.email || 'Non connecté');
-    console.log('[getEleveById] ID recherché:', id);
+    logger.log('[getEleveById] User:', user?.email || 'Non connecté');
+    logger.log('[getEleveById] ID recherché:', id);
 
     let query = supabase
       .from('eleves')
@@ -126,10 +127,10 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
 
     const { data, error } = await query.single();
 
-    console.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
+    logger.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
 
     if (error) {
-      console.error('[getEleveById] Erreur Supabase:', error);
+      logger.error('[getEleveById] Erreur Supabase:', error);
       return { success: false, error: error.message };
     }
 
@@ -139,7 +140,7 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
 
     return { success: true, data: data as Eleve };
   } catch (error) {
-    console.error('[getEleveById] Exception:', error);
+    logger.error('[getEleveById] Exception:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération de l\'élève',
@@ -151,17 +152,17 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
  * Créer un nouvel élève
  */
 export async function createEleve(formData: EleveFormData): Promise<ActionResult<Eleve>> {
-  console.log('📝 [createEleve] START with data:', formData);
+  logger.log('📝 [createEleve] START with data:', formData);
   try {
     // Valider les données
     const validatedData = eleveSchema.parse(formData);
-    console.log('✅ [createEleve] Data validated');
+    logger.log('✅ [createEleve] Data validated');
 
     const supabase = await createClient();
 
     // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
-    console.log('🔐 [createEleve] Organisation ID:', orgId);
+    logger.log('🔐 [createEleve] Organisation ID:', orgId);
 
     // Préparer les données pour l'insertion
     const insertData: TablesInsert<'eleves'> = {
@@ -194,7 +195,7 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       organisation_id: orgId || undefined,
     };
 
-    console.log('💾 [createEleve] Inserting data:', insertData);
+    logger.log('💾 [createEleve] Inserting data:', insertData);
 
     const { data, error } = await supabase
       .from('eleves')
@@ -202,14 +203,14 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       .select()
       .single();
 
-    console.log('📊 [createEleve] Insert result:', { hasData: !!data, error });
+    logger.log('📊 [createEleve] Insert result:', { hasData: !!data, error });
 
     if (error) {
-      console.error('❌ [createEleve] Database error:', error);
+      logger.error('❌ [createEleve] Database error:', error);
       return { success: false, error: error.message };
     }
 
-    console.log('✅ [createEleve] Élève créé avec succès:', data.id);
+    logger.log('✅ [createEleve] Élève créé avec succès:', data.id);
 
     // Créer ou lier le compte parent si email fourni
     let accountMessage = '';
@@ -323,7 +324,7 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       );
 
       if (!accountResult.success) {
-        console.error('[updateEleve] Erreur création/liaison compte parent:', accountResult.error);
+        logger.error('[updateEleve] Erreur création/liaison compte parent:', accountResult.error);
         // Ne pas bloquer la mise à jour de l'élève si le compte parent échoue
       }
     }
@@ -642,7 +643,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
             .remove([photoPath]);
         }
       } catch (err) {
-        console.error('Erreur lors de la suppression de la photo:', err);
+        logger.error('Erreur lors de la suppression de la photo:', err);
         // On continue même si la suppression de la photo échoue
       }
     }
@@ -670,7 +671,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
     await supabase.from('prises_en_charge').delete().eq('eleve_id', eleveId);
 
     // 8. Gérer les comptes parents avant de supprimer les liaisons
-    console.log('[deleteElevePermanently] Vérification des parents liés à l\'élève:', eleveId);
+    logger.log('[deleteElevePermanently] Vérification des parents liés à l\'élève:', eleveId);
 
     // Récupérer tous les parents liés à cet élève
     const { data: parentLinks } = await supabase
@@ -679,7 +680,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
       .eq('eleve_id', eleveId);
 
     if (parentLinks && parentLinks.length > 0) {
-      console.log('[deleteElevePermanently] Nombre de parents liés:', parentLinks.length);
+      logger.log('[deleteElevePermanently] Nombre de parents liés:', parentLinks.length);
 
       // Pour chaque parent, vérifier ses rôles et ses autres enfants
       for (const link of parentLinks) {
@@ -693,7 +694,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
           .single();
 
         if (!parentAccount) {
-          console.error('[deleteElevePermanently] Compte parent introuvable:', parentAccountId);
+          logger.error('[deleteElevePermanently] Compte parent introuvable:', parentAccountId);
           continue;
         }
 
@@ -706,7 +707,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
 
         if (hasAdminOrProfRole) {
           // NE PAS supprimer le compte, seulement la liaison parent-élève
-          console.log('[deleteElevePermanently] Parent a un rôle admin/professeur → Conservation du compte');
+          logger.log('[deleteElevePermanently] Parent a un rôle admin/professeur → Conservation du compte');
           await supabase
             .from('parent_eleves')
             .delete()
@@ -721,17 +722,17 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
           .select('eleve_id', { count: 'exact' })
           .eq('parent_account_id', parentAccountId);
 
-        console.log('[deleteElevePermanently] Parent', parentAccountId, 'a', count, 'enfant(s)');
+        logger.log('[deleteElevePermanently] Parent', parentAccountId, 'a', count, 'enfant(s)');
 
         // Si c'est le dernier enfant, supprimer le compte parent complet
         if (count === 1) {
-          console.log('[deleteElevePermanently] Dernier enfant → Suppression du compte parent', parentAccountId);
+          logger.log('[deleteElevePermanently] Dernier enfant → Suppression du compte parent', parentAccountId);
 
           const { createAdminClient } = await import('@/lib/supabase/admin');
           const adminClient = createAdminClient();
 
           // Supprimer d'abord la liaison parent_eleves (avant le compte)
-          console.log('[deleteElevePermanently] Suppression liaison parent-élève pour parent:', parentAccountId);
+          logger.log('[deleteElevePermanently] Suppression liaison parent-élève pour parent:', parentAccountId);
           await supabase
             .from('parent_eleves')
             .delete()
@@ -739,32 +740,32 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
             .eq('eleve_id', eleveId);
 
           // Supprimer le compte professeur_accounts
-          console.log('[deleteElevePermanently] Suppression professeur_account:', parentAccountId);
+          logger.log('[deleteElevePermanently] Suppression professeur_account:', parentAccountId);
           const { error: accountDeleteError } = await adminClient
             .from('professeur_accounts')
             .delete()
             .eq('id', parentAccountId);
 
           if (accountDeleteError) {
-            console.error('[deleteElevePermanently] Erreur suppression professeur_account:', accountDeleteError);
+            logger.error('[deleteElevePermanently] Erreur suppression professeur_account:', accountDeleteError);
           } else {
-            console.log('[deleteElevePermanently] Professeur_account supprimé');
+            logger.log('[deleteElevePermanently] Professeur_account supprimé');
           }
 
           // Supprimer le compte auth en dernier
-          console.log('[deleteElevePermanently] Suppression compte auth:', parentAccount.user_id);
+          logger.log('[deleteElevePermanently] Suppression compte auth:', parentAccount.user_id);
           const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(
             parentAccount.user_id
           );
 
           if (authDeleteError) {
-            console.error('[deleteElevePermanently] Erreur suppression auth:', authDeleteError);
+            logger.error('[deleteElevePermanently] Erreur suppression auth:', authDeleteError);
           } else {
-            console.log('[deleteElevePermanently] ✅ Compte parent supprimé complètement');
+            logger.log('[deleteElevePermanently] ✅ Compte parent supprimé complètement');
           }
         } else {
           // Parent a d'autres enfants → supprimer uniquement la liaison avec cet élève
-          console.log('[deleteElevePermanently] Parent a d\'autres enfants → Suppression uniquement de la liaison');
+          logger.log('[deleteElevePermanently] Parent a d\'autres enfants → Suppression uniquement de la liaison');
           await supabase
             .from('parent_eleves')
             .delete()
@@ -829,7 +830,7 @@ export async function archiveMultipleEleves(ids: string[]): Promise<ActionResult
     const { error } = await query;
 
     if (error) {
-      console.error("Erreur lors de l'archivage multiple:", error);
+      logger.error("Erreur lors de l'archivage multiple:", error);
       return { success: false, error: error.message };
     }
 
@@ -838,7 +839,7 @@ export async function archiveMultipleEleves(ids: string[]): Promise<ActionResult
     return { success: true, message: `${ids.length} élève(s) archivé(s) avec succès.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Une erreur inattendue est survenue.';
-    console.error("Exception lors de l'archivage multiple:", message);
+    logger.error("Exception lors de l'archivage multiple:", message);
     return { success: false, error: message };
   }
 }
@@ -865,7 +866,7 @@ export async function archiveAllEleves(): Promise<ActionResult<{ count: number }
     const { data, error } = await query;
 
     if (error) {
-      console.error("Erreur lors de l'archivage de tous les élèves:", error);
+      logger.error("Erreur lors de l'archivage de tous les élèves:", error);
       return { success: false, error: error.message };
     }
 
@@ -875,7 +876,7 @@ export async function archiveAllEleves(): Promise<ActionResult<{ count: number }
     return { success: true, data: { count: data.length }, message: `${data.length} élève(s) archivé(s) avec succès.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Une erreur inattendue est survenue.';
-    console.error("Exception lors de l'archivage de tous les élèves:", message);
+    logger.error("Exception lors de l'archivage de tous les élèves:", message);
     return { success: false, error: message };
   }
 }
@@ -905,7 +906,7 @@ export async function reactiverMultipleEleves(ids: string[]): Promise<ActionResu
     const { error } = await query;
 
     if (error) {
-      console.error("Erreur lors de la réactivation multiple:", error);
+      logger.error("Erreur lors de la réactivation multiple:", error);
       return { success: false, error: error.message };
     }
 
@@ -915,7 +916,7 @@ export async function reactiverMultipleEleves(ids: string[]): Promise<ActionResu
     return { success: true, message: `${ids.length} élève(s) réactivé(s) avec succès.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Une erreur inattendue est survenue.';
-    console.error("Exception lors de la réactivation multiple:", message);
+    logger.error("Exception lors de la réactivation multiple:", message);
     return { success: false, error: message };
   }
 }
@@ -942,7 +943,7 @@ export async function reactiverTousLesEleves(): Promise<ActionResult<{ count: nu
     const { data, error } = await query;
 
     if (error) {
-      console.error("Erreur lors de la réactivation de tous les élèves:", error);
+      logger.error("Erreur lors de la réactivation de tous les élèves:", error);
       return { success: false, error: error.message };
     }
 
@@ -952,7 +953,7 @@ export async function reactiverTousLesEleves(): Promise<ActionResult<{ count: nu
     return { success: true, data: { count: data.length }, message: `${data.length} élève(s) réactivé(s) avec succès.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Une erreur inattendue est survenue.';
-    console.error("Exception lors de la réactivation de tous les élèves:", message);
+    logger.error("Exception lors de la réactivation de tous les élèves:", message);
     return { success: false, error: message };
   }
 }
@@ -974,7 +975,7 @@ export async function deleteMultipleElevesPermanently(ids: string[]): Promise<Ac
       } else {
         // En cas d'erreur sur un élève, on peut soit arrêter, soit continuer.
         // Ici, on log l'erreur et on continue.
-        console.error(`Erreur lors de la suppression de l'élève ${id}:`, result.error);
+        logger.error(`Erreur lors de la suppression de l'élève ${id}:`, result.error);
       }
     }
 
@@ -987,7 +988,7 @@ export async function deleteMultipleElevesPermanently(ids: string[]): Promise<Ac
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Une erreur inattendue est survenue lors de la suppression multiple.';
-    console.error("Exception lors de la suppression multiple:", message);
+    logger.error("Exception lors de la suppression multiple:", message);
     return { success: false, error: message };
   }
 }

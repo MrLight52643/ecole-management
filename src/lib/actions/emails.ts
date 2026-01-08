@@ -3,6 +3,7 @@
 import { sendEmail } from '@/lib/email/mailer';
 import { generateRendezVousEmail, generateRendezVousSubject } from '@/lib/email/templates/rendez-vous';
 import type { Tables } from '@/types/database.types';
+import { logger } from '@/lib/utils/logger';
 
 type Inscription = Tables<'inscriptions'>;
 
@@ -23,7 +24,7 @@ export async function sendRendezVousEmail({
   try {
     // Vérifier que l'email du tuteur est présent
     if (!inscription.email_tuteur) {
-      console.warn('⚠️ Email tuteur manquant pour l\'inscription:', inscription.id);
+      logger.warn('⚠️ Email tuteur manquant pour l\'inscription:', inscription.id);
       return {
         success: false,
         error: 'Aucun email renseigné pour le tuteur. Email non envoyé.',
@@ -51,20 +52,20 @@ export async function sendRendezVousEmail({
     });
 
     if (result.success) {
-      console.log(`✅ Email de RDV envoyé à ${inscription.email_tuteur} pour ${inscription.prenom} ${inscription.nom}`);
+      logger.log(`✅ Email de RDV envoyé à ${inscription.email_tuteur} pour ${inscription.prenom} ${inscription.nom}`);
       return {
         success: true,
         message: `Email envoyé avec succès à ${inscription.email_tuteur}`,
       };
     } else {
-      console.error('❌ Échec envoi email:', result.error);
+      logger.error('❌ Échec envoi email:', result.error);
       return {
         success: false,
         error: `Erreur lors de l'envoi de l'email : ${result.error}`,
       };
     }
   } catch (error) {
-    console.error('❌ Erreur dans sendRendezVousEmail:', error);
+    logger.error('❌ Erreur dans sendRendezVousEmail:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue lors de l\'envoi de l\'email',

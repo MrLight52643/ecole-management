@@ -32,6 +32,7 @@ type JustificationAvecDetails = {
     nom_tuteur?: string;
     prenom_tuteur?: string;
     telephone_tuteur?: string;
+    telephone_maman?: string;
   } | null;
 };
 
@@ -84,7 +85,8 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
   const dateAbsence = justification.presence?.date
     ? format(new Date(justification.presence.date), 'dd/MM/yyyy')
     : '';
-  const phoneNumber = justification.eleve?.telephone_tuteur;
+  const phonePapa = justification.eleve?.telephone_tuteur;
+  const phoneMaman = justification.eleve?.telephone_maman;
 
   return (
     <Dialog open={true} onOpenChange={handleClose}>
@@ -127,22 +129,45 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
               </p>
             </div>
 
-            {phoneNumber && (
+            {(phonePapa || phoneMaman) && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <p className="text-sm text-blue-800 font-medium mb-3">
                   💬 Informer le parent par WhatsApp
                 </p>
-                <WhatsAppButton
-                  phoneNumber={phoneNumber}
-                  message={generateJustificationValideeMessage(
-                    eleveNom,
-                    parentNom,
-                    dateAbsence,
-                    noteValideur.trim() || undefined
+                <div className="flex flex-col gap-2">
+                  {phonePapa && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-blue-600 text-xs">Papa:</span>
+                      <WhatsAppButton
+                        phoneNumber={phonePapa}
+                        message={generateJustificationValideeMessage(
+                          eleveNom,
+                          parentNom,
+                          dateAbsence,
+                          noteValideur.trim() || undefined
+                        )}
+                        variant="default"
+                        className="flex-1 bg-green-600 hover:bg-green-700"
+                      />
+                    </div>
                   )}
-                  variant="default"
-                  className="w-full bg-green-600 hover:bg-green-700"
-                />
+                  {phoneMaman && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-pink-600 text-xs">Maman:</span>
+                      <WhatsAppButton
+                        phoneNumber={phoneMaman}
+                        message={generateJustificationValideeMessage(
+                          eleveNom,
+                          parentNom,
+                          dateAbsence,
+                          noteValideur.trim() || undefined
+                        )}
+                        variant="default"
+                        className="flex-1 bg-green-600 hover:bg-green-700"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

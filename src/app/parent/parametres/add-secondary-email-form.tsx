@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { UserPlus, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { addSecondaryParentAccount } from '@/lib/actions/parent'
+import { logger } from '@/lib/utils/logger';
 
 export default function AddSecondaryEmailForm() {
   const [nom, setNom] = useState('')
@@ -62,7 +63,7 @@ export default function AddSecondaryEmailForm() {
         toast.error(result.error || 'Erreur lors de la création du compte')
       }
     } catch (error) {
-      console.error('Erreur ajout compte secondaire:', error)
+      logger.error('Erreur ajout compte secondaire:', error)
       toast.error('Une erreur est survenue')
     } finally {
       setIsLoading(false)

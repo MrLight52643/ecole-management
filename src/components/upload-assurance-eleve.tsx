@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { FileText, X, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { logger } from '@/lib/utils/logger';
 
 type Props = {
   onAssuranceUploaded: (url: string) => void;
@@ -19,14 +20,14 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  console.log('🟡 [UploadAssurance] Render - assuranceUrl:', assuranceUrl);
-  console.log('🟡 [UploadAssurance] Render - initialAssuranceUrl (prop):', initialAssuranceUrl);
+  logger.log('🟡 [UploadAssurance] Render - assuranceUrl:', assuranceUrl);
+  logger.log('🟡 [UploadAssurance] Render - initialAssuranceUrl (prop):', initialAssuranceUrl);
 
   // Ne PAS écraser le state local si on a déjà une URL uploadée
   // Seulement synchroniser si initialAssuranceUrl change et qu'on n'a pas encore d'URL locale
   useEffect(() => {
     if (initialAssuranceUrl && !assuranceUrl) {
-      console.log('📥 [UploadAssurance] Synchro initialAssuranceUrl:', initialAssuranceUrl);
+      logger.log('📥 [UploadAssurance] Synchro initialAssuranceUrl:', initialAssuranceUrl);
       setAssuranceUrl(initialAssuranceUrl);
     }
   }, [initialAssuranceUrl, assuranceUrl]);
@@ -68,7 +69,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
         });
 
       if (uploadError) {
-        console.error('Erreur upload:', uploadError);
+        logger.error('Erreur upload:', uploadError);
         toast.error(`Erreur lors de l'upload: ${uploadError.message}`);
         return;
       }
@@ -80,16 +81,16 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
 
       const publicUrl = urlData.publicUrl;
 
-      console.log('✅ [UploadAssurance] URL générée:', publicUrl);
-      console.log('✅ [UploadAssurance] Appel setAssuranceUrl avec:', publicUrl);
+      logger.log('✅ [UploadAssurance] URL générée:', publicUrl);
+      logger.log('✅ [UploadAssurance] Appel setAssuranceUrl avec:', publicUrl);
       setAssuranceUrl(publicUrl);
       setFileName(file.name);
-      console.log('✅ [UploadAssurance] Appel onAssuranceUploaded avec:', publicUrl);
+      logger.log('✅ [UploadAssurance] Appel onAssuranceUploaded avec:', publicUrl);
       onAssuranceUploaded(publicUrl);
       toast.success('Assurance uploadée avec succès !');
 
     } catch (error) {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       toast.error('Erreur lors de l\'upload de l\'assurance');
     } finally {
       setUploading(false);

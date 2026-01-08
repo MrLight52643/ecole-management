@@ -7,6 +7,7 @@ import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -300,7 +301,7 @@ export async function assignerPriseEnCharge(data: {
       .single();
 
     if (createError) {
-      console.error('Erreur création prise en charge:', createError);
+      logger.error('Erreur création prise en charge:', createError);
       throw createError;
     }
 
@@ -311,12 +312,12 @@ export async function assignerPriseEnCharge(data: {
       .eq('id', data.eleveId);
 
     if (updateEleveError) {
-      console.error('Erreur mise à jour élève:', updateEleveError);
+      logger.error('Erreur mise à jour élève:', updateEleveError);
       // Ne pas bloquer l'opération si cette mise à jour échoue
     }
 
     // Envoyer notification au parent de l'enfant
-    console.log('📤 [assignerPriseEnCharge] Préparation notification pour élève:', data.eleveId);
+    logger.log('📤 [assignerPriseEnCharge] Préparation notification pour élève:', data.eleveId);
 
     const { data: eleveNotif } = await supabase
       .from('eleves')
@@ -341,11 +342,11 @@ export async function assignerPriseEnCharge(data: {
             url: `/parent/enfants/${data.eleveId}`,
           },
         }).catch((error) => {
-          console.error('❌ [assignerPriseEnCharge] Erreur envoi notification:', error);
+          logger.error('❌ [assignerPriseEnCharge] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [assignerPriseEnCharge] Résultat: ${result.sent} envoyées`);
+        logger.log(`✅ [assignerPriseEnCharge] Résultat: ${result.sent} envoyées`);
       }
     }
 
@@ -357,7 +358,7 @@ export async function assignerPriseEnCharge(data: {
       data: priseEnCharge,
     };
   } catch (error) {
-    console.error('Erreur assignerPriseEnCharge:', error);
+    logger.error('Erreur assignerPriseEnCharge:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de l\'assignation',
@@ -408,7 +409,7 @@ export async function terminerPriseEnCharge(
       .eq('id', priseData.eleve_id);
 
     if (updateEleveError) {
-      console.error('Erreur mise à jour élève:', updateEleveError);
+      logger.error('Erreur mise à jour élève:', updateEleveError);
       // Ne pas bloquer l'opération si cette mise à jour échoue
     }
 
@@ -615,7 +616,7 @@ export async function repondrePriseEnCharge(
     if (updateError) throw updateError;
 
     // Notifier le parent de l'élève pris en charge
-    console.log('📤 [repondrePriseEnCharge] Préparation notification');
+    logger.log('📤 [repondrePriseEnCharge] Préparation notification');
 
     // Récupérer les infos de la prise en charge
     const { data: priseEnChargeNotif } = await supabase
@@ -645,11 +646,11 @@ export async function repondrePriseEnCharge(
             url: '/parent/dashboard',
           },
         }).catch((error) => {
-          console.error('❌ [repondrePriseEnCharge] Erreur envoi notification:', error);
+          logger.error('❌ [repondrePriseEnCharge] Erreur envoi notification:', error);
           return { sent: 0, failed: subscriptions.length };
         });
 
-        console.log(`✅ [repondrePriseEnCharge] Résultat: ${result.sent} envoyées`);
+        logger.log(`✅ [repondrePriseEnCharge] Résultat: ${result.sent} envoyées`);
       }
     }
 

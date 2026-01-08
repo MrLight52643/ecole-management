@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Clock, DoorOpen, DoorClosed, CheckCircle, AlertCircle } from 'lucide-react';
+import { logger } from '@/lib/utils/logger';
 
 type CoursWidgetProps = {
   coursAujourdhui: any[];
@@ -48,7 +49,7 @@ export function CoursWidget({ coursAujourdhui }: CoursWidgetProps) {
         alert(error.error || 'Erreur lors du démarrage de la session');
       }
     } catch (error) {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       alert('Erreur lors du démarrage de la session');
     }
   };
@@ -72,7 +73,7 @@ export function CoursWidget({ coursAujourdhui }: CoursWidgetProps) {
         alert(error.error || 'Erreur lors de la fin de la session');
       }
     } catch (error) {
-      console.error('Erreur:', error);
+      logger.error('Erreur:', error);
       alert('Erreur lors de la fin de la session');
     }
   };

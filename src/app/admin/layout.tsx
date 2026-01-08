@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { AdminSidebar } from './admin-sidebar';
+import { logger } from '@/lib/utils/logger';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -12,29 +13,29 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const layoutStart = Date.now();
-  console.log('🏗️  [ADMIN LAYOUT] START');
+  logger.log('🏗️  [ADMIN LAYOUT] START');
 
   // Vérifier l'authentification
-  console.log('🔐 [ADMIN LAYOUT] Checking authentication...');
+  logger.log('🔐 [ADMIN LAYOUT] Checking authentication...');
   const authStart = Date.now();
   const user = await getCurrentUser();
-  console.log(`⏱️  [ADMIN LAYOUT] getCurrentUser took ${Date.now() - authStart}ms`);
+  logger.log(`⏱️  [ADMIN LAYOUT] getCurrentUser took ${Date.now() - authStart}ms`);
 
   if (!user) {
-    console.log('⚠️  [ADMIN LAYOUT] No user, redirecting to login');
+    logger.log('⚠️  [ADMIN LAYOUT] No user, redirecting to login');
     redirect('/login');
   }
 
   // Vérifier que l'utilisateur est admin
-  console.log('🔐 [ADMIN LAYOUT] Checking admin role...');
+  logger.log('🔐 [ADMIN LAYOUT] Checking admin role...');
   const roleStart = Date.now();
   await requireRole(['admin']);
-  console.log(`⏱️  [ADMIN LAYOUT] requireRole took ${Date.now() - roleStart}ms`);
+  logger.log(`⏱️  [ADMIN LAYOUT] requireRole took ${Date.now() - roleStart}ms`);
 
   // Récupérer le type d'organisation
   const organisationType = await getCurrentUserOrganisationType();
 
-  console.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
+  logger.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
     <div className="flex h-screen bg-background">

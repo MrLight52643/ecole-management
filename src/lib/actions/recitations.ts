@@ -6,6 +6,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -68,17 +69,17 @@ export async function creerRecitation(data: {
   remarque?: string;
 }): Promise<ActionResult<Recitation>> {
   try {
-    console.log('🚀 [creerRecitation] Début création récitation:', data);
+    logger.log('🚀 [creerRecitation] Début création récitation:', data);
 
     const account = await getCurrentAccount();
     if (!account) {
-      console.error('❌ [creerRecitation] Non authentifié');
+      logger.error('❌ [creerRecitation] Non authentifié');
       return { success: false, error: 'Non authentifié' };
     }
-    console.log('🔍 [creerRecitation] Account:', account);
+    logger.log('🔍 [creerRecitation] Account:', account);
 
     const role = await getCurrentUserRole();
-    console.log('🔍 [creerRecitation] Role:', role);
+    logger.log('🔍 [creerRecitation] Role:', role);
 
     if (role !== 'professeur' && role !== 'admin') {
       return { success: false, error: 'Accès réservé aux professeurs' };
@@ -88,10 +89,10 @@ export async function creerRecitation(data: {
 
     // Utiliser directement professeur_id de professeur_accounts
     const professeurId = account.professeur_id;
-    console.log('🔍 [creerRecitation] Professeur ID (depuis account):', professeurId);
+    logger.log('🔍 [creerRecitation] Professeur ID (depuis account):', professeurId);
 
     if (!professeurId && role === 'professeur') {
-      console.error('❌ [creerRecitation] professeur_id manquant dans professeur_accounts');
+      logger.error('❌ [creerRecitation] professeur_id manquant dans professeur_accounts');
       return { success: false, error: 'Profil professeur non trouvé' };
     }
 
@@ -105,10 +106,10 @@ export async function creerRecitation(data: {
         .eq('actif', true)
         .maybeSingle();
 
-      console.log('🔍 [creerRecitation] Affectation:', affectation);
+      logger.log('🔍 [creerRecitation] Affectation:', affectation);
 
       if (!affectation) {
-        console.error('❌ [creerRecitation] Pas affecté à cette classe');
+        logger.error('❌ [creerRecitation] Pas affecté à cette classe');
         return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
       }
     }
@@ -141,7 +142,7 @@ export async function creerRecitation(data: {
 
     // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
-    console.log('🔍 [creerRecitation] Organisation ID:', organisationId);
+    logger.log('🔍 [creerRecitation] Organisation ID:', organisationId);
 
     const insertData = {
       eleve_id: data.eleveId,
@@ -157,10 +158,10 @@ export async function creerRecitation(data: {
       remarque: data.remarque || null,
       organisation_id: organisationId || undefined,
     };
-    console.log('📝 [creerRecitation] Données à insérer:', insertData);
+    logger.log('📝 [creerRecitation] Données à insérer:', insertData);
 
     // Créer la récitation
-    console.log('⏳ [creerRecitation] Insertion dans Supabase...');
+    logger.log('⏳ [creerRecitation] Insertion dans Supabase...');
     const { data: recitation, error } = await (supabase
       .from('recitations_coran') as any)
       .insert(insertData)
@@ -168,11 +169,11 @@ export async function creerRecitation(data: {
       .single();
 
     if (error) {
-      console.error('❌ [creerRecitation] Erreur insertion:', error);
+      logger.error('❌ [creerRecitation] Erreur insertion:', error);
       throw error;
     }
 
-    console.log('✅ [creerRecitation] Récitation créée:', recitation);
+    logger.log('✅ [creerRecitation] Récitation créée:', recitation);
 
     // Envoyer notification push aux parents
     const { data: eleve } = await supabase
@@ -198,7 +199,7 @@ export async function creerRecitation(data: {
             url: `/parent/enfants/${data.eleveId}`,
           },
         }).catch((error) => {
-          console.error('[creerRecitation] Erreur envoi notification:', error);
+          logger.error('[creerRecitation] Erreur envoi notification:', error);
         });
       }
     }

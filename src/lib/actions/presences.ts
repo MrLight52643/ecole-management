@@ -3,6 +3,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -30,6 +33,7 @@ export type Presence = {
     prenom_tuteur?: string;
     telephone_tuteur?: string;
     telephone_tuteur_2?: string;
+    telephone_maman?: string;
     classe?: {
       nom: string;
     };
@@ -55,6 +59,7 @@ export async function getPresencesByDate(date: string): Promise<ActionResult<Pre
           prenom_tuteur,
           telephone_tuteur,
           telephone_tuteur_2,
+          telephone_maman,
           classe:classes(nom)
         )
       `)
@@ -68,7 +73,7 @@ export async function getPresencesByDate(date: string): Promise<ActionResult<Pre
       data: data as any,
     };
   } catch (error) {
-    console.error('Erreur getPresencesByDate:', error);
+    logger.error('Erreur getPresencesByDate:', error);
     return {
       success: false,
       error: 'Impossible de récupérer les présences',
@@ -129,14 +134,53 @@ export async function marquerPresence(
       if (error) throw error;
     }
 
+    // Envoyer notification push aux parents si absence
+    if (statut === 'absent') {
+      try {
+        const { data: eleve } = await supabase
+          .from('eleves')
+          .select('nom, prenom')
+          .eq('id', eleveId)
+          .single();
+
+        if (eleve) {
+          const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+          const subscriptions = await getParentSubscriptionsForEleve(eleveId);
+
+          if (subscriptions.length > 0) {
+            logger.log(`📤 [marquerPresence] Envoi notification absence pour ${eleveNom}`);
+
+            await sendPushToSubscriptions(subscriptions, {
+              title: `Absence - ${eleveNom}`,
+              body: `${eleveNom} a été marqué(e) absent(e) le ${new Date(datePresence).toLocaleDateString('fr-FR')}`,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'absence',
+                eleveId: eleveId,
+                url: `/parent/enfants/${eleveId}`,
+              },
+            }).catch((error) => {
+              logger.error('[marquerPresence] Erreur envoi notification:', error);
+            });
+          } else {
+            logger.log('⚠️ [marquerPresence] Aucune subscription, notification non envoyée');
+          }
+        }
+      } catch (error) {
+        logger.error('❌ [marquerPresence] Erreur notification:', error);
+        // Ne pas bloquer la création de la présence si la notification échoue
+      }
+    }
+
     revalidatePath('/admin/presences');
     revalidatePath('/admin/dashboard');
+    revalidatePath(`/parent/enfants/${eleveId}`);
 
     return {
       success: true,
     };
   } catch (error) {
-    console.error('Erreur marquerPresence:', error);
+    logger.error('Erreur marquerPresence:', error);
     return {
       success: false,
       error: 'Impossible de marquer la présence',
@@ -173,7 +217,7 @@ export async function justifierAbsence(
       success: true,
     };
   } catch (error) {
-    console.error('Erreur justifierAbsence:', error);
+    logger.error('Erreur justifierAbsence:', error);
     return {
       success: false,
       error: 'Impossible de justifier l\'absence',
@@ -202,7 +246,7 @@ export async function getPresencesEleve(eleveId: string): Promise<ActionResult<P
       data: data as any,
     };
   } catch (error) {
-    console.error('Erreur getPresencesEleve:', error);
+    logger.error('Erreur getPresencesEleve:', error);
     return {
       success: false,
       error: 'Impossible de récupérer l\'historique',

@@ -9,6 +9,7 @@ import RecitationsStats from './recitations-stats';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
+import { logger } from '@/lib/utils/logger';
 
 // Revalidation automatique toutes les 10 secondes (données fréquemment modifiées)
 export const revalidate = 10;
@@ -127,7 +128,7 @@ export default async function RecitationsPage() {
     </div>
   );
   } catch (error) {
-    console.error('❌ [RecitationsPage] Erreur:', error);
+    logger.error('❌ [RecitationsPage] Erreur:', error);
     return (
       <div className="container mx-auto p-6">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6">

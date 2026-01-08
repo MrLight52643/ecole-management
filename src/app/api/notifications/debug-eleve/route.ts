@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Debug : vérifier pourquoi un élève ne reçoit pas de notifications
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
       .eq('eleve_id', eleveId);
 
     if (liaisonsError) {
-      console.error('Erreur liaisons:', liaisonsError);
+      logger.error('Erreur liaisons:', liaisonsError);
     }
 
     const liaisonsActives = liaisons?.filter((l: any) => l.actif) || [];
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
       .in('id', parentAccountIds);
 
     if (accountsError) {
-      console.error('Erreur accounts:', accountsError);
+      logger.error('Erreur accounts:', accountsError);
     }
 
     const userIds = accounts?.map((a: any) => a.user_id) || [];
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
       .in('user_id', userIds);
 
     if (subsError) {
-      console.error('Erreur subscriptions:', subsError);
+      logger.error('Erreur subscriptions:', subsError);
     }
 
     const subsActives = subscriptions?.filter((s: any) => s.actif) || [];
@@ -106,7 +107,7 @@ export async function GET(request: Request) {
           : '❌ Aucune subscription active. Les parents doivent cliquer sur Bell dans la navbar.',
     });
   } catch (error) {
-    console.error('❌ [Debug Eleve] Erreur:', error);
+    logger.error('❌ [Debug Eleve] Erreur:', error);
     return NextResponse.json(
       {
         success: false,

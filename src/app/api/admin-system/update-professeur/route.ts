@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { professeurId, accountId, userId, nom, prenom, telephone } = body;
 
-    console.log('[update-professeur] Body reçu:', { professeurId, accountId, userId, nom, prenom, telephone });
+    logger.log('[update-professeur] Body reçu:', { professeurId, accountId, userId, nom, prenom, telephone });
 
     if (!nom || !prenom) {
-      console.error('[update-professeur] Erreur: nom ou prenom manquant');
+      logger.error('[update-professeur] Erreur: nom ou prenom manquant');
       return NextResponse.json(
         { success: false, error: 'nom et prenom requis' },
         { status: 400 }
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     if (!professeurId && !accountId) {
-      console.error('[update-professeur] Erreur: professeurId et accountId manquants');
+      logger.error('[update-professeur] Erreur: professeurId et accountId manquants');
       return NextResponse.json(
         { success: false, error: 'professeurId ou accountId requis' },
         { status: 400 }
@@ -49,14 +50,14 @@ export async function POST(request: Request) {
       account?.active_role === 'admin';
 
     if (!isAdminSystem) {
-      console.error('[update-professeur] Accès refusé:', account);
+      logger.error('[update-professeur] Accès refusé:', account);
       return NextResponse.json(
         { success: false, error: 'Accès réservé aux admin' },
         { status: 403 }
       );
     }
 
-    console.log('[update-professeur] Auth OK, professeurId:', professeurId);
+    logger.log('[update-professeur] Auth OK, professeurId:', professeurId);
 
     let data, error;
 
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       data = result.data;
       error = result.error;
     } else {
-      console.log('[update-professeur] Création nouveau professeur pour userId:', userId);
+      logger.log('[update-professeur] Création nouveau professeur pour userId:', userId);
 
       // Créer un nouveau professeur
       // Récupérer l'email depuis auth avec service role
@@ -100,14 +101,14 @@ export async function POST(request: Request) {
 
           const { data: userData } = await adminClient.auth.admin.getUserById(userId);
           email = userData?.user?.email || null;
-          console.log('[update-professeur] Email récupéré depuis auth:', email);
+          logger.log('[update-professeur] Email récupéré depuis auth:', email);
         } catch (authError) {
-          console.error('[update-professeur] Erreur récupération email auth:', authError);
+          logger.error('[update-professeur] Erreur récupération email auth:', authError);
         }
       }
 
       const emailToUse = email || `${prenom.toLowerCase()}.${nom.toLowerCase()}@temp.local`;
-      console.log('[update-professeur] Email à utiliser:', emailToUse);
+      logger.log('[update-professeur] Email à utiliser:', emailToUse);
 
       // Utiliser service role pour bypasser RLS
       if (!serviceRoleKey) {
@@ -143,11 +144,11 @@ export async function POST(request: Request) {
       data = insertResult.data;
       error = insertResult.error;
 
-      console.log('[update-professeur] Résultat insertion:', { data, error });
+      logger.log('[update-professeur] Résultat insertion:', { data, error });
 
       // Mettre à jour le compte pour lier le professeur
       if (!error && data && accountId) {
-        console.log('[update-professeur] Mise à jour professeur_id dans account:', accountId);
+        logger.log('[update-professeur] Mise à jour professeur_id dans account:', accountId);
         const updateResult = await (adminClient
           .from('professeur_accounts') as any)
           .update({
@@ -156,7 +157,7 @@ export async function POST(request: Request) {
           })
           .eq('id', accountId);
 
-        console.log('[update-professeur] Résultat update account:', updateResult);
+        logger.log('[update-professeur] Résultat update account:', updateResult);
       }
     }
 
@@ -169,7 +170,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {
-    console.error('[update-professeur] Erreur:', error);
+    logger.error('[update-professeur] Erreur:', error);
     return NextResponse.json(
       { success: false, error: error.message || 'Erreur serveur' },
       { status: 500 }

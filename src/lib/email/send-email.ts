@@ -1,6 +1,7 @@
 'use server';
 
 import * as brevo from '@getbrevo/brevo';
+import { logger } from '@/lib/utils/logger';
 
 export type EmailResult = {
   success: boolean;
@@ -19,7 +20,7 @@ export async function sendEmail(params: {
   try {
     // Vérifier la configuration
     if (!process.env.BREVO_API_KEY) {
-      console.error('❌ BREVO_API_KEY non configurée');
+      logger.error('❌ BREVO_API_KEY non configurée');
       return {
         success: false,
         error: 'Configuration email manquante',
@@ -33,7 +34,7 @@ export async function sendEmail(params: {
     const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
 
     // Log pour debug
-    console.log('📧 Envoi email (BREVO):', {
+    logger.log('📧 Envoi email (BREVO):', {
       to: params.to,
       subject: params.subject,
       from: `${fromName} <${fromEmail}>`,
@@ -48,13 +49,13 @@ export async function sendEmail(params: {
     // Envoyer l'email
     await apiInstance.sendTransacEmail(sendSmtpEmail);
 
-    console.log('✅ Email envoyé via Brevo');
+    logger.log('✅ Email envoyé via Brevo');
 
     return {
       success: true,
     };
   } catch (error: any) {
-    console.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur Brevo:', error);
     return {
       success: false,
       error: error.message || 'Erreur inconnue',

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 import { exportPresencesExcel } from '@/lib/utils/excel-export';
+import { logger } from '@/lib/utils/logger';
 
 type Presence = {
   id: string;
@@ -35,7 +36,7 @@ export function ExportPresencesButton({ presences, fileName }: ExportPresencesBu
     try {
       exportPresencesExcel(presences, { fileName });
     } catch (error) {
-      console.error('Erreur export:', error);
+      logger.error('Erreur export:', error);
       alert('Erreur lors de l\'export Excel');
     } finally {
       setLoading(false);

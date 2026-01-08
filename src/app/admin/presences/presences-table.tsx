@@ -129,35 +129,82 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      {/* Bouton WhatsApp pour absence */}
-                      {presence.statut === 'absent' && presence.eleve?.telephone_tuteur && (
-                        <WhatsAppButton
-                          phoneNumber={presence.eleve.telephone_tuteur}
-                          message={generateAbsenceMessage(
-                            `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                            `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                            format(new Date(presence.date), 'dd/MM/yyyy')
+                      {/* Boutons WhatsApp pour absence - Papa et Maman */}
+                      {presence.statut === 'absent' && (
+                        <>
+                          {presence.eleve?.telephone_tuteur && (
+                            <div className="flex flex-col items-end">
+                              <span className="text-xs text-gray-500 font-medium">Papa</span>
+                              <WhatsAppButton
+                                phoneNumber={presence.eleve.telephone_tuteur}
+                                message={generateAbsenceMessage(
+                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                                  format(new Date(presence.date), 'dd/MM/yyyy')
+                                )}
+                                variant="outline"
+                                size="sm"
+                                showText={false}
+                              />
+                            </div>
                           )}
-                          variant="outline"
-                          size="sm"
-                          showText={false}
-                        />
+                          {presence.eleve?.telephone_maman && (
+                            <div className="flex flex-col items-end">
+                              <span className="text-xs text-gray-500 font-medium">Maman</span>
+                              <WhatsAppButton
+                                phoneNumber={presence.eleve.telephone_maman}
+                                message={generateAbsenceMessage(
+                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                                  format(new Date(presence.date), 'dd/MM/yyyy')
+                                )}
+                                variant="outline"
+                                size="sm"
+                                showText={false}
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
 
-                      {/* Bouton WhatsApp pour retard */}
-                      {presence.statut === 'retard' && presence.eleve?.telephone_tuteur && (
-                        <WhatsAppButton
-                          phoneNumber={presence.eleve.telephone_tuteur}
-                          message={generateRetardMessage(
-                            `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                            `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                            format(new Date(presence.date), 'dd/MM/yyyy')
+                      {/* Boutons WhatsApp pour retard - Papa et Maman */}
+                      {presence.statut === 'retard' && (
+                        <>
+                          {presence.eleve?.telephone_tuteur && (
+                            <div className="flex flex-col items-end">
+                              <span className="text-xs text-gray-500 font-medium">Papa</span>
+                              <WhatsAppButton
+                                phoneNumber={presence.eleve.telephone_tuteur}
+                                message={generateRetardMessage(
+                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                                  format(new Date(presence.date), 'dd/MM/yyyy')
+                                )}
+                                variant="outline"
+                                size="sm"
+                                showText={false}
+                                className="border-orange-300 hover:bg-orange-50"
+                              />
+                            </div>
                           )}
-                          variant="outline"
-                          size="sm"
-                          showText={false}
-                          className="border-orange-300 hover:bg-orange-50"
-                        />
+                          {presence.eleve?.telephone_maman && (
+                            <div className="flex flex-col items-end">
+                              <span className="text-xs text-gray-500 font-medium">Maman</span>
+                              <WhatsAppButton
+                                phoneNumber={presence.eleve.telephone_maman}
+                                message={generateRetardMessage(
+                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
+                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
+                                  format(new Date(presence.date), 'dd/MM/yyyy')
+                                )}
+                                variant="outline"
+                                size="sm"
+                                showText={false}
+                                className="border-orange-300 hover:bg-orange-50"
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
 
                       {/* Bouton Justifier (seulement pour absences non justifiées) */}

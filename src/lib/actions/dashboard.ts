@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -57,12 +58,12 @@ export type Alerte = {
  */
 export async function getDashboardStats(): Promise<ActionResult<DashboardStats>> {
   const startTime = Date.now();
-  console.log('📊 [DASHBOARD] getDashboardStats - START');
+  logger.log('📊 [DASHBOARD] getDashboardStats - START');
 
   try {
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
-    console.log(`⏱️  [DASHBOARD] createClient took ${Date.now() - startTime}ms`);
+    logger.log(`⏱️  [DASHBOARD] createClient took ${Date.now() - startTime}ms`);
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
@@ -71,53 +72,53 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
     const aujourdhui = new Date().toISOString().split('T')[0];
 
     // Total élèves actifs (filtrés par organisation)
-    console.log('🔍 [DASHBOARD] Querying eleves...');
+    logger.log('🔍 [DASHBOARD] Querying eleves...');
     let queryStart = Date.now();
     const { count: totalEleves } = await supabase
       .from('eleves')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true)
       .eq('organisation_id', organisationId);
-    console.log(`⏱️  [DASHBOARD] eleves query took ${Date.now() - queryStart}ms - Count: ${totalEleves}`);
+    logger.log(`⏱️  [DASHBOARD] eleves query took ${Date.now() - queryStart}ms - Count: ${totalEleves}`);
 
     // Total classes actives (filtrées par organisation)
-    console.log('🔍 [DASHBOARD] Querying classes...');
+    logger.log('🔍 [DASHBOARD] Querying classes...');
     queryStart = Date.now();
     const { count: totalClasses } = await supabase
       .from('classes')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true)
       .eq('organisation_id', organisationId);
-    console.log(`⏱️  [DASHBOARD] classes query took ${Date.now() - queryStart}ms - Count: ${totalClasses}`);
+    logger.log(`⏱️  [DASHBOARD] classes query took ${Date.now() - queryStart}ms - Count: ${totalClasses}`);
 
     // Total professeurs actifs (filtrés par organisation)
-    console.log('🔍 [DASHBOARD] Querying professeurs...');
+    logger.log('🔍 [DASHBOARD] Querying professeurs...');
     queryStart = Date.now();
     const { count: totalProfesseurs } = await supabase
       .from('professeurs')
       .select('*', { count: 'exact', head: true })
       .eq('actif', true)
       .eq('organisation_id', organisationId);
-    console.log(`⏱️  [DASHBOARD] professeurs query took ${Date.now() - queryStart}ms - Count: ${totalProfesseurs}`);
+    logger.log(`⏱️  [DASHBOARD] professeurs query took ${Date.now() - queryStart}ms - Count: ${totalProfesseurs}`);
 
     // Inscriptions en attente (filtrées par organisation)
-    console.log('🔍 [DASHBOARD] Querying inscriptions...');
+    logger.log('🔍 [DASHBOARD] Querying inscriptions...');
     queryStart = Date.now();
     const { count: inscriptionsEnAttente } = await supabase
       .from('inscriptions')
       .select('*', { count: 'exact', head: true })
       .eq('organisation_id', organisationId)
       .in('statut', ['en_attente', 'contacte', 'rdv_fixe']);
-    console.log(`⏱️  [DASHBOARD] inscriptions query took ${Date.now() - queryStart}ms - Count: ${inscriptionsEnAttente}`);
+    logger.log(`⏱️  [DASHBOARD] inscriptions query took ${Date.now() - queryStart}ms - Count: ${inscriptionsEnAttente}`);
 
     // Présences aujourd'hui
-    console.log('🔍 [DASHBOARD] Querying presences...');
+    logger.log('🔍 [DASHBOARD] Querying presences...');
     queryStart = Date.now();
     const { data: presencesData } = await supabase
       .from('presences')
       .select('statut')
       .eq('date', aujourdhui);
-    console.log(`⏱️  [DASHBOARD] presences query took ${Date.now() - queryStart}ms - Rows: ${presencesData?.length || 0}`);
+    logger.log(`⏱️  [DASHBOARD] presences query took ${Date.now() - queryStart}ms - Rows: ${presencesData?.length || 0}`);
 
     const presents = presencesData?.filter((p: any) => p.statut === 'present').length || 0;
     const absents = presencesData?.filter((p: any) => p.statut === 'absent').length || 0;
@@ -144,7 +145,7 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
       },
     };
   } catch (error) {
-    console.error('Erreur getDashboardStats:', error);
+    logger.error('Erreur getDashboardStats:', error);
     return {
       success: false,
       error: 'Impossible de récupérer les statistiques',
@@ -156,7 +157,7 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
  * Récupère l'évolution des présences sur les 30 derniers jours
  */
 export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJour[]>> {
-  console.log('📊 [getPresencesEvolution] START');
+  logger.log('📊 [getPresencesEvolution] START');
   try {
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
@@ -168,7 +169,7 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
     const dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
     const dateFin = format(new Date(), 'yyyy-MM-dd');
 
-    console.log('📅 [getPresencesEvolution] Date range:', { dateDebut, dateFin });
+    logger.log('📅 [getPresencesEvolution] Date range:', { dateDebut, dateFin });
 
     // Filtrer les présences via JOIN avec élèves pour isoler par organisation
     const { data, error } = await supabase
@@ -179,10 +180,10 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
       .eq('eleve.organisation_id', organisationId)
       .order('date', { ascending: true });
 
-    console.log('📊 [getPresencesEvolution] Query result:', { rowCount: data?.length, error });
+    logger.log('📊 [getPresencesEvolution] Query result:', { rowCount: data?.length, error });
 
     if (error) {
-      console.error('❌ [getPresencesEvolution] Query error details:', error);
+      logger.error('❌ [getPresencesEvolution] Query error details:', error);
       throw error;
     }
 
@@ -213,7 +214,7 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
       data: result,
     };
   } catch (error) {
-    console.error('Erreur getPresencesEvolution:', error);
+    logger.error('Erreur getPresencesEvolution:', error);
     // Retourner un tableau vide au lieu d'une erreur
     return {
       success: true,
@@ -226,7 +227,7 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
  * Récupère le nombre d'absences par classe du mois en cours
  */
 export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParClasse[]>> {
-  console.log('📊 [getAbsencesParClasse] START');
+  logger.log('📊 [getAbsencesParClasse] START');
   try {
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
@@ -238,7 +239,7 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
     const dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = format(endOfMonth(new Date()), 'yyyy-MM-dd');
 
-    console.log('📅 [getAbsencesParClasse] Date range:', { dateDebut, dateFin });
+    logger.log('📅 [getAbsencesParClasse] Date range:', { dateDebut, dateFin });
 
     // Filtrer via JOIN avec élèves pour isoler par organisation
     const { data, error } = await supabase
@@ -253,10 +254,10 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
       .lte('date', dateFin)
       .eq('eleve.organisation_id', organisationId);
 
-    console.log('📊 [getAbsencesParClasse] Query result:', { rowCount: data?.length, error });
+    logger.log('📊 [getAbsencesParClasse] Query result:', { rowCount: data?.length, error });
 
     if (error) {
-      console.error('❌ [getAbsencesParClasse] Query error details:', error);
+      logger.error('❌ [getAbsencesParClasse] Query error details:', error);
       throw error;
     }
 
@@ -277,7 +278,7 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
       data: result,
     };
   } catch (error) {
-    console.error('Erreur getAbsencesParClasse:', error);
+    logger.error('Erreur getAbsencesParClasse:', error);
     // Retourner un tableau vide au lieu d'une erreur
     return {
       success: true,
@@ -290,7 +291,7 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
  * Récupère la répartition des élèves par formule d'inscription
  */
 export async function getRepartitionFormules(): Promise<ActionResult<RepartitionFormules[]>> {
-  console.log('📊 [getRepartitionFormules] START');
+  logger.log('📊 [getRepartitionFormules] START');
   try {
     const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
@@ -305,10 +306,10 @@ export async function getRepartitionFormules(): Promise<ActionResult<Repartition
       .eq('actif', true)
       .eq('organisation_id', organisationId);
 
-    console.log('📊 [getRepartitionFormules] Query result:', { rowCount: data?.length, error });
+    logger.log('📊 [getRepartitionFormules] Query result:', { rowCount: data?.length, error });
 
     if (error) {
-      console.error('❌ [getRepartitionFormules] Query error details:', error);
+      logger.error('❌ [getRepartitionFormules] Query error details:', error);
       throw error;
     }
 
@@ -329,7 +330,7 @@ export async function getRepartitionFormules(): Promise<ActionResult<Repartition
       data: result,
     };
   } catch (error) {
-    console.error('Erreur getRepartitionFormules:', error);
+    logger.error('Erreur getRepartitionFormules:', error);
     // Retourner un tableau vide au lieu d'une erreur
     return {
       success: true,
@@ -425,7 +426,7 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
       data: alertes,
     };
   } catch (error) {
-    console.error('Erreur getAlertes:', error);
+    logger.error('Erreur getAlertes:', error);
     return {
       success: false,
       error: 'Impossible de récupérer les alertes',

@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { logger } from '@/lib/utils/logger';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,16 +30,16 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
     setMessage(null);
     setIsLoading(true);
 
-    console.log('🔑 [ForgotPasswordDialog] Début réinitialisation pour:', email);
+    logger.log('🔑 [ForgotPasswordDialog] Début réinitialisation pour:', email);
 
     const result = await requestPasswordReset(email);
 
-    console.log('🔑 [ForgotPasswordDialog] Résultat reçu:', result);
+    logger.log('🔑 [ForgotPasswordDialog] Résultat reçu:', result);
 
     setIsLoading(false);
 
     if (result.success) {
-      console.log('✅ [ForgotPasswordDialog] Succès');
+      logger.log('✅ [ForgotPasswordDialog] Succès');
       setMessage({
         type: 'success',
         text: result.message || 'Un email de réinitialisation a été envoyé à votre adresse.',
@@ -51,7 +52,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
         setMessage(null);
       }, 3000);
     } else {
-      console.error('❌ [ForgotPasswordDialog] Erreur:', result.error);
+      logger.error('❌ [ForgotPasswordDialog] Erreur:', result.error);
       setMessage({
         type: 'error',
         text: result.error || 'Une erreur est survenue.',

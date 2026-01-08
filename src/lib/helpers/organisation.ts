@@ -1,12 +1,15 @@
 'use server'
 
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 
 /**
  * Récupère l'organisation_id de l'utilisateur connecté
  * Retourne NULL si l'utilisateur est un super-admin avec accès à toutes les organisations
+ *
+ * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP au lieu de ~50
  */
-export async function getCurrentUserOrganisationId(): Promise<string | null | undefined> {
+export const getCurrentUserOrganisationId = cache(async (): Promise<string | null | undefined> => {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -21,12 +24,14 @@ export async function getCurrentUserOrganisationId(): Promise<string | null | un
     .single()
 
   return accountData?.organisation_id ?? undefined
-}
+})
 
 /**
  * Vérifie si l'utilisateur est admin
+ *
+ * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP
  */
-export async function isAdmin(): Promise<boolean> {
+export const isAdmin = cache(async (): Promise<boolean> => {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -49,13 +54,15 @@ export async function isAdmin(): Promise<boolean> {
     accountData.roles?.includes('admin') ||
     accountData.active_role === 'admin'
   )
-}
+})
 
 /**
  * Récupère le type d'organisation de l'utilisateur connecté
  * Retourne 'coran' si l'organisation contient 'Coran', 'arabe' si contient 'Arabe', null sinon
+ *
+ * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP
  */
-export async function getCurrentUserOrganisationType(): Promise<'coran' | 'arabe' | null> {
+export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 'arabe' | null> => {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -92,4 +99,4 @@ export async function getCurrentUserOrganisationType(): Promise<'coran' | 'arabe
   }
 
   return null
-}
+})

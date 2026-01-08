@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Mail, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateUserEmail } from '@/lib/actions/admin-system'
+import { logger } from '@/lib/utils/logger';
 
 interface EditEmailSectionProps {
   userId: string
@@ -42,7 +43,7 @@ export function EditEmailSection({ userId, currentEmail, userName }: EditEmailSe
         toast.error(result.error || 'Erreur lors de la modification de l\'email')
       }
     } catch (error) {
-      console.error('Erreur modification email:', error)
+      logger.error('Erreur modification email:', error)
       toast.error('Une erreur est survenue')
     } finally {
       setIsLoading(false)

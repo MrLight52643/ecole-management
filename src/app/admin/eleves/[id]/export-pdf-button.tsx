@@ -6,6 +6,7 @@ import { FileDown, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { genererBilanElevePDF } from '@/lib/pdf/eleve-bilan';
 import { createClient } from '@/lib/supabase/client';
+import { logger } from '@/lib/utils/logger';
 
 type Props = {
   eleveId: string;
@@ -84,7 +85,7 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         description: 'Le bilan a été téléchargé avec succès',
       });
     } catch (error) {
-      console.error('Erreur export PDF:', error);
+      logger.error('Erreur export PDF:', error);
       toast({
         variant: 'destructive',
         title: 'Erreur',

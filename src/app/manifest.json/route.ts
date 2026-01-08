@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { logger } from '@/lib/utils/logger';
 
 export async function GET() {
   try {
@@ -20,7 +21,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error('Erreur lecture manifest:', error);
+    logger.error('Erreur lecture manifest:', error);
     return new NextResponse('Manifest non trouvé', { status: 404 });
   }
 }

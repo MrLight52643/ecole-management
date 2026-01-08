@@ -13,6 +13,7 @@ import { eleveSchema, eleveDefaultValues, type EleveFormData } from '@/lib/valid
 import { createEleve, updateEleve, getClasses } from '@/lib/actions/eleves';
 import type { Tables } from '@/types/database.types';
 import { toast } from 'sonner';
+import { logger } from '@/lib/utils/logger';
 
 type Eleve = Tables<'eleves'>;
 
@@ -72,10 +73,10 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
 
   // Surveiller les erreurs de validation et les afficher
   useEffect(() => {
-    console.log('👀 [DEBUG ELEVE] useEffect errors déclenché, nombre:', Object.keys(errors).length);
-    console.log('👀 [DEBUG ELEVE] Contenu errors:', errors);
+    logger.log('👀 [DEBUG ELEVE] useEffect errors déclenché, nombre:', Object.keys(errors).length);
+    logger.log('👀 [DEBUG ELEVE] Contenu errors:', errors);
     if (Object.keys(errors).length > 0) {
-      console.log('🔴 [VALIDATION ELEVE] Erreurs détectées dans formState:', errors);
+      logger.log('🔴 [VALIDATION ELEVE] Erreurs détectées dans formState:', errors);
       onError(errors);
     }
   }, [errors]);
@@ -90,25 +91,25 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   }, []);
 
   const onSubmit = (data: EleveFormData) => {
-    console.log('🎯 [EleveForm] onSubmit called with data:', data);
+    logger.log('🎯 [EleveForm] onSubmit called with data:', data);
 
     // Effacer les erreurs de validation précédentes
     setValidationErrors([]);
 
     startTransition(async () => {
-      console.log('🚀 [EleveForm] Starting transition...');
+      logger.log('🚀 [EleveForm] Starting transition...');
       const result = eleve
         ? await updateEleve(eleve.id, data)
         : await createEleve(data);
 
-      console.log('📋 [EleveForm] Result:', result);
+      logger.log('📋 [EleveForm] Result:', result);
 
       if (result.success) {
-        console.log('✅ [EleveForm] Success, refreshing...');
+        logger.log('✅ [EleveForm] Success, refreshing...');
         router.refresh();
         onSuccess?.();
       } else {
-        console.error('❌ [EleveForm] Error:', result.error);
+        logger.error('❌ [EleveForm] Error:', result.error);
         toast.error(result.error || 'Une erreur est survenue');
       }
     });
@@ -117,16 +118,16 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
   // Wrapper pour capturer les erreurs de validation manuellement
   const handleFormValidation = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('🚀 [SUBMIT ELEVE] Formulaire soumis');
+    logger.log('🚀 [SUBMIT ELEVE] Formulaire soumis');
 
     // Déclencher la validation react-hook-form
     const isValid = await handleSubmit(onSubmit, onError)();
-    console.log('✅ [SUBMIT ELEVE] Validation terminée, isValid:', isValid);
+    logger.log('✅ [SUBMIT ELEVE] Validation terminée, isValid:', isValid);
   };
 
   const onError = (errors: any) => {
-    console.log('🔴 [VALIDATION ELEVE] onError appelé avec:', errors);
-    console.error('❌ [EleveForm] Validation errors:', errors);
+    logger.log('🔴 [VALIDATION ELEVE] onError appelé avec:', errors);
+    logger.error('❌ [EleveForm] Validation errors:', errors);
 
     // Construire la liste des champs manquants avec des labels lisibles
     const champsManquants: string[] = [];
@@ -155,9 +156,9 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
     });
 
     // Stocker les erreurs dans le state pour affichage dans la page
-    console.log('🔴 [VALIDATION ELEVE] Champs manquants:', champsManquants);
+    logger.log('🔴 [VALIDATION ELEVE] Champs manquants:', champsManquants);
     setValidationErrors(champsManquants);
-    console.log('🔴 [VALIDATION ELEVE] State mis à jour avec', champsManquants.length, 'erreurs');
+    logger.log('🔴 [VALIDATION ELEVE] State mis à jour avec', champsManquants.length, 'erreurs');
   };
 
   return (

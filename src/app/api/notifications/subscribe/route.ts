@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -51,11 +52,11 @@ export async function POST(request: NextRequest) {
         .eq('id', existing.id);
 
       if (updateError) {
-        console.error('❌ [API Subscribe] Erreur update:', updateError);
+        logger.error('❌ [API Subscribe] Erreur update:', updateError);
         return NextResponse.json({ error: 'Erreur lors de la mise à jour' }, { status: 500 });
       }
 
-      console.log(`✅ [API Subscribe] Subscription mise à jour pour user: ${user.id}`);
+      logger.log(`✅ [API Subscribe] Subscription mise à jour pour user: ${user.id}`);
       return NextResponse.json({ success: true, action: 'updated' });
     }
 
@@ -72,14 +73,14 @@ export async function POST(request: NextRequest) {
       });
 
     if (insertError) {
-      console.error('❌ [API Subscribe] Erreur insert:', insertError);
+      logger.error('❌ [API Subscribe] Erreur insert:', insertError);
       return NextResponse.json({ error: 'Erreur lors de la création' }, { status: 500 });
     }
 
-    console.log(`✅ [API Subscribe] Nouvelle subscription créée pour user: ${user.id}`);
+    logger.log(`✅ [API Subscribe] Nouvelle subscription créée pour user: ${user.id}`);
     return NextResponse.json({ success: true, action: 'created' });
   } catch (error) {
-    console.error('❌ [API Subscribe] Exception:', error);
+    logger.error('❌ [API Subscribe] Exception:', error);
     return NextResponse.json(
       { error: 'Erreur serveur' },
       { status: 500 }

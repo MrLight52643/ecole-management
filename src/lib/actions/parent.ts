@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -116,10 +117,22 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
 
     const supabase = await createClient();
 
-    // Récupérer les enfants du parent via la table de liaison
+    // ✅ OPTIMISÉ : 1 seule requête au lieu de 2
+    // Récupérer directement les enfants via la table de liaison avec join
     const { data: liaisons, error: liaisonsError } = await supabase
       .from('parent_eleves')
-      .select('eleve_id')
+      .select(`
+        eleves!parent_eleves_eleve_id_fkey(
+          id,
+          prenom,
+          nom,
+          date_naissance,
+          formule_inscription,
+          classe_id,
+          actif,
+          classes!eleves_classe_id_fkey(nom, niveau)
+        )
+      `)
       .eq('parent_account_id', account.id)
       .eq('actif', true);
 
@@ -128,25 +141,11 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
       return { success: true, data: [] };
     }
 
-    const eleveIds = liaisons.map((l: any) => l.eleve_id);
-
-    // Récupérer les détails des enfants avec leur classe
-    const { data: enfants, error: enfantsError } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        prenom,
-        nom,
-        date_naissance,
-        formule_inscription,
-        classe_id,
-        classes!eleves_classe_id_fkey(nom, niveau)
-      `)
-      .in('id', eleveIds)
-      .eq('actif', true)
-      .order('prenom');
-
-    if (enfantsError) throw enfantsError;
+    // Extraire les enfants depuis les liaisons et filtrer les actifs
+    const enfants = liaisons
+      .map((l: any) => l.eleves)
+      .filter((e: any) => e && e.actif)
+      .sort((a: any, b: any) => a.prenom.localeCompare(b.prenom));
 
     // Transformer les données pour renommer 'classes' en 'classe'
     const enfantsFormates = enfants?.map((e: any) => ({
@@ -196,30 +195,26 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
       return { success: false, error: 'Enfant non trouvé ou accès refusé' };
     }
 
-    // Récupérer les infos de l'enfant avec classe
+    // ✅ OPTIMISÉ : 1 seule requête au lieu de 2
+    // Récupérer l'enfant avec classe ET présences en une seule requête
     const { data: enfant, error: enfantError } = await supabase
       .from('eleves')
       .select(`
         *,
-        classe:classes!eleves_classe_id_fkey(nom, niveau)
+        classe:classes!eleves_classe_id_fkey(nom, niveau),
+        presences(statut, justifie)
       `)
       .eq('id', enfantId)
       .single();
 
     if (enfantError) throw enfantError;
 
-    // Calculer les statistiques de présence
-    const { data: presences, error: presencesError } = await supabase
-      .from('presences')
-      .select('statut, justifie')
-      .eq('eleve_id', enfantId);
-
-    if (presencesError) throw presencesError;
-
-    const presents_uniquement = presences?.filter((p: any) => p.statut === 'present').length || 0;
-    const total_absences = presences?.filter((p: any) => p.statut === 'absent').length || 0;
-    const total_retards = presences?.filter((p: any) => p.statut === 'retard').length || 0;
-    const absences_non_justifiees = presences?.filter((p: any) => p.statut === 'absent' && !p.justifie).length || 0;
+    // Calculer les statistiques directement depuis les présences jointes
+    const presences = (enfant as any).presences || [];
+    const presents_uniquement = presences.filter((p: any) => p.statut === 'present').length || 0;
+    const total_absences = presences.filter((p: any) => p.statut === 'absent').length || 0;
+    const total_retards = presences.filter((p: any) => p.statut === 'retard').length || 0;
+    const absences_non_justifiees = presences.filter((p: any) => p.statut === 'absent' && !p.justifie).length || 0;
 
     // Un retard = présent, donc total_presences = present + retard
     const total_presences = presents_uniquement + total_retards;
@@ -775,22 +770,22 @@ export async function addSecondaryParentAccount(data: {
   const supabase = await createClient()
 
   try {
-    console.log('[addSecondaryParentAccount] DÉBUT - Données reçues:', { nom: data.nom, prenom: data.prenom, email: data.email })
+    logger.log('[addSecondaryParentAccount] DÉBUT - Données reçues:', { nom: data.nom, prenom: data.prenom, email: data.email })
 
     // Normaliser l'email (lowercase + trim)
     const normalizedEmail = data.email.toLowerCase().trim()
-    console.log('[addSecondaryParentAccount] Email normalisé:', normalizedEmail)
+    logger.log('[addSecondaryParentAccount] Email normalisé:', normalizedEmail)
 
     // 1. Vérifier que l'utilisateur est connecté et récupérer son compte parent
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-      console.error('[addSecondaryParentAccount] ERREUR: Utilisateur non authentifié')
+      logger.error('[addSecondaryParentAccount] ERREUR: Utilisateur non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
-    console.log('[addSecondaryParentAccount] Utilisateur connecté:', user.id)
+    logger.log('[addSecondaryParentAccount] Utilisateur connecté:', user.id)
 
     // 2. Récupérer le compte parent actuel
-    console.log('[addSecondaryParentAccount] Recherche compte parent pour user_id:', user.id)
+    logger.log('[addSecondaryParentAccount] Recherche compte parent pour user_id:', user.id)
     const { data: currentParentAccount, error: accountError } = await supabase
       .from('professeur_accounts')
       .select('id, organisation_id')
@@ -798,39 +793,39 @@ export async function addSecondaryParentAccount(data: {
       .single()
 
     if (accountError) {
-      console.error('[addSecondaryParentAccount] ERREUR récupération compte parent:', accountError)
+      logger.error('[addSecondaryParentAccount] ERREUR récupération compte parent:', accountError)
       return { success: false, error: `Erreur récupération compte: ${accountError.message}` }
     }
 
     if (!currentParentAccount) {
-      console.error('[addSecondaryParentAccount] ERREUR: Compte parent introuvable pour user_id:', user.id)
+      logger.error('[addSecondaryParentAccount] ERREUR: Compte parent introuvable pour user_id:', user.id)
       return { success: false, error: 'Compte parent introuvable' }
     }
-    console.log('[addSecondaryParentAccount] Compte parent trouvé:', currentParentAccount.id, 'org:', currentParentAccount.organisation_id)
+    logger.log('[addSecondaryParentAccount] Compte parent trouvé:', currentParentAccount.id, 'org:', currentParentAccount.organisation_id)
 
     // 3. Récupérer TOUS les enfants du parent actuel
-    console.log('[addSecondaryParentAccount] Recherche enfants pour parent_account_id:', currentParentAccount.id)
+    logger.log('[addSecondaryParentAccount] Recherche enfants pour parent_account_id:', currentParentAccount.id)
     const { data: currentChildren, error: childrenError } = await supabase
       .from('parent_eleves')
       .select('eleve_id')
       .eq('parent_account_id', currentParentAccount.id)
 
     if (childrenError) {
-      console.error('[addSecondaryParentAccount] ERREUR récupération enfants:', childrenError)
+      logger.error('[addSecondaryParentAccount] ERREUR récupération enfants:', childrenError)
       return { success: false, error: `Erreur récupération enfants: ${childrenError.message}` }
     }
 
     if (!currentChildren || currentChildren.length === 0) {
-      console.error('[addSecondaryParentAccount] ERREUR: Aucun enfant lié au compte parent:', currentParentAccount.id)
+      logger.error('[addSecondaryParentAccount] ERREUR: Aucun enfant lié au compte parent:', currentParentAccount.id)
       return { success: false, error: 'Aucun enfant lié à votre compte' }
     }
-    console.log('[addSecondaryParentAccount] Nombre d\'enfants trouvés:', currentChildren.length)
+    logger.log('[addSecondaryParentAccount] Nombre d\'enfants trouvés:', currentChildren.length)
 
     // 4. Vérifier si l'email existe déjà dans auth.users
-    console.log('[addSecondaryParentAccount] Création client admin...')
+    logger.log('[addSecondaryParentAccount] Création client admin...')
     const adminClient = createAdminClient()
 
-    console.log('[addSecondaryParentAccount] Vérification si email existe déjà:', normalizedEmail)
+    logger.log('[addSecondaryParentAccount] Vérification si email existe déjà:', normalizedEmail)
     const { data: users } = await adminClient.auth.admin.listUsers()
     const existingAuthUser = users?.users.find(u => u.email?.toLowerCase() === normalizedEmail)
 
@@ -839,22 +834,22 @@ export async function addSecondaryParentAccount(data: {
 
     if (existingAuthUser) {
       // Compte auth existe déjà
-      console.log('[addSecondaryParentAccount] Compte auth existant trouvé:', existingAuthUser.id)
+      logger.log('[addSecondaryParentAccount] Compte auth existant trouvé:', existingAuthUser.id)
       finalUserId = existingAuthUser.id
 
       // Mettre à jour le mot de passe si fourni
-      console.log('[addSecondaryParentAccount] Mise à jour du mot de passe du compte existant')
+      logger.log('[addSecondaryParentAccount] Mise à jour du mot de passe du compte existant')
       const { error: updateError } = await adminClient.auth.admin.updateUserById(existingAuthUser.id, {
         password: data.password,
       })
 
       if (updateError) {
-        console.error('[addSecondaryParentAccount] ERREUR mise à jour mot de passe:', updateError)
+        logger.error('[addSecondaryParentAccount] ERREUR mise à jour mot de passe:', updateError)
         // Ne pas bloquer, continuer quand même
       }
     } else {
       // Créer un nouveau compte auth
-      console.log('[addSecondaryParentAccount] Création nouveau compte auth pour:', normalizedEmail)
+      logger.log('[addSecondaryParentAccount] Création nouveau compte auth pour:', normalizedEmail)
       const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
         email: normalizedEmail,
         password: data.password,
@@ -867,22 +862,22 @@ export async function addSecondaryParentAccount(data: {
       })
 
       if (authError) {
-        console.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
+        logger.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
         return { success: false, error: `Erreur création compte: ${authError.message}` }
       }
 
       if (!newAuthUser || !newAuthUser.user) {
-        console.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
+        logger.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
         return { success: false, error: 'Erreur création compte utilisateur' }
       }
 
       finalUserId = newAuthUser.user.id
       isNewAuthAccount = true
-      console.log('[addSecondaryParentAccount] Compte auth créé avec succès:', finalUserId)
+      logger.log('[addSecondaryParentAccount] Compte auth créé avec succès:', finalUserId)
     }
 
     // 5. Vérifier si professeur_accounts existe déjà
-    console.log('[addSecondaryParentAccount] Vérification professeur_accounts pour user_id:', finalUserId)
+    logger.log('[addSecondaryParentAccount] Vérification professeur_accounts pour user_id:', finalUserId)
     const { data: existingAccount } = await adminClient
       .from('professeur_accounts')
       .select('id, roles')
@@ -893,13 +888,13 @@ export async function addSecondaryParentAccount(data: {
 
     if (existingAccount) {
       // Compte professeur_accounts existe
-      console.log('[addSecondaryParentAccount] Professeur_account existant trouvé:', existingAccount.id)
+      logger.log('[addSecondaryParentAccount] Professeur_account existant trouvé:', existingAccount.id)
       finalAccountId = existingAccount.id
 
       // Vérifier si le rôle "parent" est déjà présent
       const currentRoles = (existingAccount.roles as string[]) || []
       if (!currentRoles.includes('parent')) {
-        console.log('[addSecondaryParentAccount] Ajout du rôle "parent" au compte existant')
+        logger.log('[addSecondaryParentAccount] Ajout du rôle "parent" au compte existant')
         const newRoles = [...currentRoles, 'parent']
 
         const { error: updateRoleError } = await adminClient
@@ -911,13 +906,13 @@ export async function addSecondaryParentAccount(data: {
           .eq('id', existingAccount.id)
 
         if (updateRoleError) {
-          console.error('[addSecondaryParentAccount] ERREUR ajout rôle parent:', updateRoleError)
+          logger.error('[addSecondaryParentAccount] ERREUR ajout rôle parent:', updateRoleError)
           // Ne pas bloquer, continuer quand même
         }
       }
     } else {
       // Créer professeur_accounts
-      console.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', finalUserId)
+      logger.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', finalUserId)
       const { data: newParentAccount, error: profAccountError } = await adminClient
         .from('professeur_accounts')
         .insert({
@@ -932,17 +927,17 @@ export async function addSecondaryParentAccount(data: {
         .single()
 
       if (profAccountError) {
-        console.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
+        logger.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
         // Rollback: Supprimer le compte auth seulement si on vient de le créer
         if (isNewAuthAccount) {
-          console.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', finalUserId)
+          logger.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', finalUserId)
           await adminClient.auth.admin.deleteUser(finalUserId)
         }
         return { success: false, error: `Erreur création compte parent: ${profAccountError.message}` }
       }
 
       if (!newParentAccount) {
-        console.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
+        logger.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
         // Rollback
         if (isNewAuthAccount) {
           await adminClient.auth.admin.deleteUser(finalUserId)
@@ -951,11 +946,11 @@ export async function addSecondaryParentAccount(data: {
       }
 
       finalAccountId = newParentAccount.id
-      console.log('[addSecondaryParentAccount] Professeur_account créé:', finalAccountId)
+      logger.log('[addSecondaryParentAccount] Professeur_account créé:', finalAccountId)
     }
 
     // 6. Lier le parent à TOUS les enfants du parent actuel (éviter les doublons)
-    console.log('[addSecondaryParentAccount] Vérification des liaisons existantes')
+    logger.log('[addSecondaryParentAccount] Vérification des liaisons existantes')
 
     // Récupérer les liaisons existantes pour ce parent
     const { data: existingLinks } = await adminClient
@@ -976,27 +971,27 @@ export async function addSecondaryParentAccount(data: {
       }))
 
     if (newLinks.length > 0) {
-      console.log('[addSecondaryParentAccount] Création', newLinks.length, 'nouvelles liaisons parent-enfants')
+      logger.log('[addSecondaryParentAccount] Création', newLinks.length, 'nouvelles liaisons parent-enfants')
       const { error: linkError } = await adminClient
         .from('parent_eleves')
         .insert(newLinks)
 
       if (linkError) {
-        console.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
+        logger.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
         // Rollback uniquement si on a créé le compte
         if (isNewAuthAccount && existingAccount === null) {
-          console.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
+          logger.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
           await adminClient.from('professeur_accounts').delete().eq('id', finalAccountId)
           await adminClient.auth.admin.deleteUser(finalUserId)
         }
         return { success: false, error: `Erreur liaison enfants: ${linkError.message}` }
       }
     } else {
-      console.log('[addSecondaryParentAccount] Toutes les liaisons existent déjà, aucune création nécessaire')
+      logger.log('[addSecondaryParentAccount] Toutes les liaisons existent déjà, aucune création nécessaire')
     }
 
     const totalLinks = existingEleveIds.size + newLinks.length
-    console.log(`✅ [addSecondaryParentAccount] SUCCÈS - ${totalLinks} enfant(s) lié(s) (${newLinks.length} nouveaux)`)
+    logger.log(`✅ [addSecondaryParentAccount] SUCCÈS - ${totalLinks} enfant(s) lié(s) (${newLinks.length} nouveaux)`)
 
     revalidatePath('/parent/parametres')
 
@@ -1009,7 +1004,7 @@ export async function addSecondaryParentAccount(data: {
       }
     }
   } catch (error: any) {
-    console.error('[addSecondaryParentAccount] EXCEPTION NON GÉRÉE:', error)
+    logger.error('[addSecondaryParentAccount] EXCEPTION NON GÉRÉE:', error)
     return { success: false, error: error.message || 'Erreur inconnue lors de la création du compte' }
   }
 }
@@ -1061,56 +1056,63 @@ export async function getNotificationsRecentes(): Promise<ActionResult<{
     dateLimite.setHours(dateLimite.getHours() - 48);
     const dateStr = dateLimite.toISOString();
 
-    // 1. Absences récentes (48h)
-    const { data: absences, error: absencesError } = await supabase
-      .from('presences')
-      .select(`
-        id,
-        date,
-        statut,
-        justifie,
-        eleve:eleves!eleve_id(prenom, nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .eq('statut', 'absent')
-      .gte('date', dateStr.split('T')[0])
-      .order('date', { ascending: false });
+    // ✅ OPTIMISÉ : Exécuter les 3 requêtes en parallèle avec Promise.all
+    // Réduit la latence de ~300ms (3x100ms séquentiel) à ~100ms (parallèle)
+    const [
+      { data: absences, error: absencesError },
+      { data: recitations, error: recitationsError },
+      { data: deductions, error: deductionsError }
+    ] = await Promise.all([
+      // 1. Absences récentes (48h)
+      supabase
+        .from('presences')
+        .select(`
+          id,
+          date,
+          statut,
+          justifie,
+          eleve:eleves!eleve_id(prenom, nom)
+        `)
+        .in('eleve_id', eleveIds)
+        .eq('statut', 'absent')
+        .gte('date', dateStr.split('T')[0])
+        .order('date', { ascending: false }),
 
+      // 2. Récitations récentes (48h)
+      supabase
+        .from('recitations_coran')
+        .select(`
+          id,
+          date_recitation,
+          sourate,
+          juzz,
+          hizb,
+          note,
+          eleve:eleves!eleve_id(prenom, nom)
+        `)
+        .in('eleve_id', eleveIds)
+        .gte('date_recitation', dateStr)
+        .order('date_recitation', { ascending: false }),
+
+      // 3. Déductions de points récentes (48h)
+      supabase
+        .from('deductions_points')
+        .select(`
+          id,
+          date_deduction,
+          motif,
+          points_deduits,
+          punition,
+          eleve:eleves!eleve_id(prenom, nom)
+        `)
+        .in('eleve_id', eleveIds)
+        .gte('date_deduction', dateStr)
+        .order('date_deduction', { ascending: false})
+    ]);
+
+    // Vérifier les erreurs après Promise.all
     if (absencesError) throw absencesError;
-
-    // 2. Récitations récentes (48h)
-    const { data: recitations, error: recitationsError } = await supabase
-      .from('recitations_coran')
-      .select(`
-        id,
-        date_recitation,
-        sourate,
-        juzz,
-        hizb,
-        note,
-        eleve:eleves!eleve_id(prenom, nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .gte('date_recitation', dateStr)
-      .order('date_recitation', { ascending: false });
-
     if (recitationsError) throw recitationsError;
-
-    // 3. Déductions de points récentes (48h)
-    const { data: deductions, error: deductionsError } = await supabase
-      .from('deductions_points')
-      .select(`
-        id,
-        date_deduction,
-        motif,
-        points_deduits,
-        punition,
-        eleve:eleves!eleve_id(prenom, nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .gte('date_deduction', dateStr)
-      .order('date_deduction', { ascending: false });
-
     if (deductionsError) throw deductionsError;
 
     return {

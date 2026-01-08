@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -90,7 +91,7 @@ export async function getClassesProfesseurAvecEleves(): Promise<
 
     return { success: true, data: classesAvecEleves };
   } catch (error: any) {
-    console.error('Erreur getClassesProfesseurAvecEleves:', error);
+    logger.error('Erreur getClassesProfesseurAvecEleves:', error);
     return {
       success: false,
       error:

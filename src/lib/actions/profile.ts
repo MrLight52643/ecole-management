@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { logger } from '@/lib/utils/logger';
 
 /**
  * Récupère les informations du profil utilisateur
@@ -30,51 +31,51 @@ export async function getUserProfile(): Promise<{
 
   try {
     // Récupérer l'utilisateur connecté
-    console.log('[getUserProfile] 1. Récupération utilisateur...')
+    logger.log('[getUserProfile] 1. Récupération utilisateur...')
     const { data: { user }, error: userError } = await supabase.auth.getUser()
-    console.log('[getUserProfile] User:', user?.email, 'Error:', userError?.message)
+    logger.log('[getUserProfile] User:', user?.email, 'Error:', userError?.message)
 
     if (userError || !user) {
-      console.log('[getUserProfile] ❌ Non authentifié')
+      logger.log('[getUserProfile] ❌ Non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
 
     // Récupérer le compte professeur_accounts
-    console.log('[getUserProfile] 2. Récupération compte pour user_id:', user.id)
+    logger.log('[getUserProfile] 2. Récupération compte pour user_id:', user.id)
     const { data: account, error: accountError } = await supabase
       .from('professeur_accounts')
       .select('role, roles, active_role, professeur_id')
       .eq('user_id', user.id)
       .single()
 
-    console.log('[getUserProfile] Account:', account, 'Error:', accountError?.message)
+    logger.log('[getUserProfile] Account:', account, 'Error:', accountError?.message)
 
     if (accountError || !account) {
-      console.log('[getUserProfile] ❌ Compte introuvable')
+      logger.log('[getUserProfile] ❌ Compte introuvable')
       return { success: false, error: 'Compte introuvable' }
     }
 
     // Déterminer le rôle actif
     const activeRole = account.active_role || account.roles?.[0] || account.role
-    console.log('[getUserProfile] 3. Rôle actif:', activeRole, 'professeur_id:', account.professeur_id)
+    logger.log('[getUserProfile] 3. Rôle actif:', activeRole, 'professeur_id:', account.professeur_id)
 
     // Si professeur, récupérer ses données métier
     let professeurData = null
     if (activeRole === 'professeur' || account.roles?.includes('professeur')) {
-      console.log('[getUserProfile] 4. Utilisateur est professeur')
+      logger.log('[getUserProfile] 4. Utilisateur est professeur')
 
       if (account.professeur_id) {
-        console.log('[getUserProfile] 5a. Récupération fiche professeur:', account.professeur_id)
+        logger.log('[getUserProfile] 5a. Récupération fiche professeur:', account.professeur_id)
         const { data: professeur } = await supabase
           .from('professeurs')
           .select('nom, prenom, telephone, email')
           .eq('id', account.professeur_id)
           .single()
 
-        console.log('[getUserProfile] Professeur trouvé:', professeur)
+        logger.log('[getUserProfile] Professeur trouvé:', professeur)
         professeurData = professeur
       } else {
-        console.log('[getUserProfile] 5b. Fallback user_metadata')
+        logger.log('[getUserProfile] 5b. Fallback user_metadata')
         // Compte professeur sans fiche professeur liée
         // Utiliser les métadonnées utilisateur comme fallback
         professeurData = {
@@ -83,7 +84,7 @@ export async function getUserProfile(): Promise<{
           telephone: user.user_metadata?.telephone || null,
           email: user.email!,
         }
-        console.log('[getUserProfile] professeurData fallback:', professeurData)
+        logger.log('[getUserProfile] professeurData fallback:', professeurData)
       }
     }
 
@@ -107,7 +108,7 @@ export async function getUserProfile(): Promise<{
       },
     }
 
-    console.log('[getUserProfile] ✅ Résultat final:', {
+    logger.log('[getUserProfile] ✅ Résultat final:', {
       email: user.email,
       role: activeRole,
       hasProfesseur: !!professeurData,
@@ -116,7 +117,7 @@ export async function getUserProfile(): Promise<{
 
     return result
   } catch (error: any) {
-    console.error('[getUserProfile] ❌ Exception:', error)
+    logger.error('[getUserProfile] ❌ Exception:', error)
     return { success: false, error: error.message }
   }
 }
@@ -158,7 +159,7 @@ export async function updatePassword(data: {
 
     return { success: true }
   } catch (error: any) {
-    console.error('[updatePassword] Erreur:', error)
+    logger.error('[updatePassword] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -212,7 +213,7 @@ export async function updateProfesseurProfile(data: {
 
     return { success: true }
   } catch (error: any) {
-    console.error('[updateProfesseurProfile] Erreur:', error)
+    logger.error('[updateProfesseurProfile] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -266,7 +267,7 @@ export async function updateParentProfile(data: {
 
     return { success: true }
   } catch (error: any) {
-    console.error('[updateParentProfile] Erreur:', error)
+    logger.error('[updateParentProfile] Erreur:', error)
     return { success: false, error: error.message }
   }
 }

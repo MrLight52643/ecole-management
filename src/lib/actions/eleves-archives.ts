@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -59,7 +60,7 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
 
     return { success: true, data: data as EleveArchive[] };
   } catch (error) {
-    console.error('Erreur getElevesArchives:', error);
+    logger.error('Erreur getElevesArchives:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',
@@ -157,7 +158,7 @@ export async function getEleveArchiveDetails(eleveId: string) {
       },
     };
   } catch (error) {
-    console.error('Erreur getEleveArchiveDetails:', error);
+    logger.error('Erreur getEleveArchiveDetails:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur inconnue',

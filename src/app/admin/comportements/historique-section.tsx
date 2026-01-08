@@ -211,7 +211,11 @@ export default function HistoriqueSection() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="destructive">-{deduction.points_deduits}</Badge>
+                      {deduction.points_deduits > 0 ? (
+                        <Badge className="bg-red-600 text-white hover:bg-red-700">-{deduction.points_deduits}</Badge>
+                      ) : (
+                        <Badge className="bg-green-600 text-white hover:bg-green-700">+{Math.abs(deduction.points_deduits)}</Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2 text-sm text-gray-600">

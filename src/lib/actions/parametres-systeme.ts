@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { logger } from '@/lib/utils/logger';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -63,13 +64,13 @@ export async function isInscriptionsActives(): Promise<boolean> {
       .limit(1);
 
     if (error) {
-      console.error('Erreur vérification inscriptions actives:', error);
+      logger.error('Erreur vérification inscriptions actives:', error);
       return false;
     }
 
     return data && data.length > 0;
   } catch (error) {
-    console.error('Erreur vérification inscriptions actives:', error);
+    logger.error('Erreur vérification inscriptions actives:', error);
     return false;
   }
 }
