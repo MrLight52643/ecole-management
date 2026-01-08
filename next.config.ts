@@ -49,15 +49,17 @@ const nextConfig: NextConfig = {
         pathname: '/storage/v1/object/public/**',
       },
     ],
-    dangerouslyAllowSVG: true,
+    // ✅ Sécurité renforcée : SVG désactivés pour éviter les risques XSS
+    dangerouslyAllowSVG: false,
     contentDispositionType: 'attachment',
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     unoptimized: false,
-    // Formats d'images modernes (WebP, AVIF)
+    // ✅ Formats d'images modernes : AVIF + WebP (-50% de poids)
     formats: ['image/avif', 'image/webp'],
-    // Tailles d'images optimisées
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // ✅ Optimisé : 4 breakpoints au lieu de 8 (-50% de variants)
+    deviceSizes: [640, 828, 1200, 1920],
+    // ✅ Optimisé : 3 tailles au lieu de 8 (-62% de variants)
+    imageSizes: [32, 96, 256],
     // Cache minimum 60 secondes
     minimumCacheTTL: 60,
   },
