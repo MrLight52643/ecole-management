@@ -27,7 +27,7 @@ export default async function Home() {
         <h1 className="text-4xl font-bold mb-4">
           Mosquée Omar
         </h1>
-        <p className="text-xl text-muted-foreground">
+        <p className="text-xl text-gray-500 dark:text-gray-400">
           Accueil
         </p>
 

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind v4: utiliser la classe .dark au lieu de prefers-color-scheme */
+@variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --background: 0 0% 100%;
@@ -56,8 +59,19 @@
     --chart-5: 340 75% 55%;
   }
 
+  html {
+    color-scheme: light dark;
+  }
+
   body {
     font-family: inherit;
+    background-color: white;
+    color: #111827;
+  }
+
+  .dark body {
+    background-color: black;
+    color: white;
   }
 }
 

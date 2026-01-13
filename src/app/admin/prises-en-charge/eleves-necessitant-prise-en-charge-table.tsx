@@ -84,7 +84,7 @@ export function ElevesNecessitantPriseEnChargeTable({ eleves, parentsDisponibles
   };
 
   return (
-    <div className="rounded-lg border bg-white">
+    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
       <Table>
         <TableHeader>
           <TableRow>
@@ -100,7 +100,7 @@ export function ElevesNecessitantPriseEnChargeTable({ eleves, parentsDisponibles
         <TableBody>
           {eleves.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={7} className="text-center text-gray-500">
+              <TableCell colSpan={7} className="text-center text-gray-500 dark:text-gray-400">
                 Aucun élève nécessitant une prise en charge
               </TableCell>
             </TableRow>
@@ -115,7 +115,7 @@ export function ElevesNecessitantPriseEnChargeTable({ eleves, parentsDisponibles
                 </TableCell>
                 <TableCell>
                   {eleve.classe?.nom || (
-                    <span className="text-sm text-gray-400">Non affecté</span>
+                    <span className="text-sm text-gray-400 dark:text-gray-500">Non affecté</span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -123,11 +123,11 @@ export function ElevesNecessitantPriseEnChargeTable({ eleves, parentsDisponibles
                 </TableCell>
                 <TableCell>
                   {eleve.a_prise_en_charge_active ? (
-                    <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-700">
+                    <Badge variant="outline" className="border-orange-300 dark:border-orange-700 bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
                       En attente réponse
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">
+                    <Badge variant="outline" className="border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300">
                       <AlertCircle className="mr-1 h-3 w-3" />
                       À assigner
                     </Badge>
@@ -146,7 +146,7 @@ export function ElevesNecessitantPriseEnChargeTable({ eleves, parentsDisponibles
                       </SelectTrigger>
                       <SelectContent>
                         {parentsDisponibles.length === 0 ? (
-                          <div className="p-2 text-center text-sm text-gray-500">
+                          <div className="p-2 text-center text-sm text-gray-500 dark:text-gray-400">
                             Aucun parent volontaire
                           </div>
                         ) : (

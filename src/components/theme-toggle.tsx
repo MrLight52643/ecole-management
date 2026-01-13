@@ -6,7 +6,7 @@ import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = React.useState(false)
 
   // Éviter hydration mismatch
@@ -22,17 +22,20 @@ export function ThemeToggle() {
     )
   }
 
+  // resolvedTheme donne le thème effectif (résout "system" en "dark" ou "light")
+  const isDark = resolvedTheme === 'dark'
+
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      title={isDark ? 'Mode clair' : 'Mode sombre'}
     >
-      {theme === 'dark' ? (
+      {isDark ? (
         <Sun className="h-5 w-5 text-yellow-400" />
       ) : (
-        <Moon className="h-5 w-5 text-slate-700 dark:text-slate-300" />
+        <Moon className="h-5 w-5 text-slate-700" />
       )}
     </Button>
   )

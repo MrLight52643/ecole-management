@@ -92,11 +92,11 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
   const getStatutBadge = (statut: string) => {
     switch (statut) {
       case 'en_attente':
-        return <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-700">En attente</Badge>;
+        return <Badge variant="outline" className="border-orange-300 dark:border-orange-700 bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300">En attente</Badge>;
       case 'accepte':
-        return <Badge variant="outline" className="border-green-300 bg-green-50 text-green-700">Prise en charge</Badge>;
+        return <Badge variant="outline" className="border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300">Prise en charge</Badge>;
       case 'termine':
-        return <Badge variant="outline" className="border-gray-300 bg-gray-50 text-gray-700">Terminée</Badge>;
+        return <Badge variant="outline" className="border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300">Terminée</Badge>;
       default:
         return <Badge variant="outline">{statut}</Badge>;
     }
@@ -105,14 +105,14 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
   return (
     <div className="space-y-4">
       {/* Filtres */}
-      <div className="flex flex-col gap-4 rounded-lg border bg-white p-4 sm:flex-row">
+      <div className="flex flex-col gap-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 sm:flex-row">
         <div className="flex-1">
           <input
             type="text"
             placeholder="Rechercher un élève..."
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-500 dark:placeholder:text-gray-400"
           />
         </div>
         <div className="flex gap-2">
@@ -134,7 +134,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border bg-white">
+      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <Table>
           <TableHeader>
             <TableRow>
@@ -151,7 +151,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
           <TableBody>
             {prisesFiltrees.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-gray-500">
+                <TableCell colSpan={8} className="text-center text-gray-500 dark:text-gray-400">
                   Aucune prise en charge trouvée
                 </TableCell>
               </TableRow>
@@ -163,7 +163,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
                   </TableCell>
                   <TableCell>
                     {pc.eleve.classe?.nom || (
-                      <span className="text-sm text-gray-400">Non affecté</span>
+                      <span className="text-sm text-gray-400 dark:text-gray-500">Non affecté</span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -175,7 +175,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
                         Parent de {pc.parent_eleve.prenom} {pc.parent_eleve.nom}
                       </span>
                     ) : (
-                      <span className="text-sm text-gray-400">Non spécifié</span>
+                      <span className="text-sm text-gray-400 dark:text-gray-500">Non spécifié</span>
                     )}
                   </TableCell>
                   <TableCell>{getStatutBadge(pc.statut)}</TableCell>
@@ -186,7 +186,7 @@ export function PrisesEnChargeTable({ prisesEnCharge }: Props) {
                     {pc.date_reponse ? (
                       format(new Date(pc.date_reponse), 'dd MMM yyyy', { locale: fr })
                     ) : (
-                      <span className="text-sm text-gray-400">-</span>
+                      <span className="text-sm text-gray-400 dark:text-gray-500">-</span>
                     )}
                   </TableCell>
                   <TableCell>

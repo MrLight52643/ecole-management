@@ -25,8 +25,8 @@ export default async function PrisesEnChargePage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Prises en charge d&apos;élèves</h1>
-          <p className="mt-2 text-sm text-gray-600">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Prises en charge d&apos;élèves</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             Assignez des élèves nécessitant une prise en charge à des parents volontaires
           </p>
         </div>
@@ -34,28 +34,28 @@ export default async function PrisesEnChargePage() {
 
       {/* Info importante */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-4">
           <div className="flex items-center gap-3">
-            <Users className="h-6 w-6 text-blue-600" />
+            <Users className="h-6 w-6 text-blue-600 dark:text-blue-400" />
             <div>
-              <p className="text-sm font-medium text-blue-900">
+              <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
                 {parentsDisponibles.length} parent{parentsDisponibles.length > 1 ? 's' : ''} volontaire{parentsDisponibles.length > 1 ? 's' : ''}
               </p>
-              <p className="text-xs text-blue-700">
+              <p className="text-xs text-blue-700 dark:text-blue-300">
                 Acceptant de prendre en charge des élèves
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+        <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-4">
           <div className="flex items-center gap-3">
-            <AlertCircle className="h-6 w-6 text-red-600" />
+            <AlertCircle className="h-6 w-6 text-red-600 dark:text-red-400" />
             <div>
-              <p className="text-sm font-medium text-red-900">
+              <p className="text-sm font-medium text-red-900 dark:text-red-100">
                 {stats.elevesNecessitant} élève{stats.elevesNecessitant > 1 ? 's' : ''} à assigner
               </p>
-              <p className="text-xs text-red-700">
+              <p className="text-xs text-red-700 dark:text-red-300">
                 Marqué{stats.elevesNecessitant > 1 ? 's' : ''} comme nécessitant une prise en charge
               </p>
             </div>
@@ -65,12 +65,12 @@ export default async function PrisesEnChargePage() {
 
       {/* Statistiques */}
       <div className="grid grid-cols-1 gap-4">
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+        <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 p-4">
           <div className="flex items-center justify-between">
-            <UserCheck className="h-8 w-8 text-green-600" />
+            <UserCheck className="h-8 w-8 text-green-600 dark:text-green-400" />
             <div className="text-right">
-              <p className="text-2xl font-bold text-green-900">{stats.accepte}</p>
-              <p className="text-xs text-green-700">Prises en charge actives</p>
+              <p className="text-2xl font-bold text-green-900 dark:text-green-100">{stats.accepte}</p>
+              <p className="text-xs text-green-700 dark:text-green-300">Prises en charge actives</p>
             </div>
           </div>
         </div>
@@ -79,7 +79,7 @@ export default async function PrisesEnChargePage() {
       {/* Table des élèves nécessitant une prise en charge */}
       {elevesNecessitantPriseEnCharge.length > 0 && (
         <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-gray-900">
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             Élèves à assigner à un parent volontaire
           </h2>
           <ElevesNecessitantPriseEnChargeTable
@@ -91,7 +91,7 @@ export default async function PrisesEnChargePage() {
 
       {/* Table des prises en charge existantes */}
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-gray-900">
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
           Prises en charge en cours
         </h2>
         <PrisesEnChargeTable prisesEnCharge={prisesEnCharge} />
