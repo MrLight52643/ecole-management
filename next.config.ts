@@ -1,45 +1,53 @@
 import type { NextConfig } from "next";
-const withPWA = require('@ducanh2912/next-pwa').default({
-  dest: 'public',
-  disable: process.env.NODE_ENV === 'development',
-  register: true,
-  skipWaiting: true,
-  clientsClaim: true, // ← Force prise de contrôle immédiate
-  scope: '/',
-  sw: 'sw.js',
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
-  fallbacks: {
-    document: '/offline',
-  },
-  // Stratégie de cache optimisée pour mises à jour
-  workboxOptions: {
-    // Importer le handler push personnalisé
-    importScripts: ['/sw-push-handler.js'],
-    runtimeCaching: [
-      {
-        urlPattern: /^https?.*/, // Toutes les requêtes HTTP(S)
-        handler: 'NetworkFirst', // ← Réseau prioritaire
-        options: {
-          cacheName: 'offline-cache',
-          networkTimeoutSeconds: 3,
-          expiration: {
-            maxEntries: 200,
-            maxAgeSeconds: 7 * 24 * 60 * 60, // 7 jours
-          },
-        },
+
+// ✅ Lazy load des plugins : chargés uniquement quand nécessaires
+const isProd = process.env.NODE_ENV === 'production';
+const isAnalyze = process.env.ANALYZE === 'true';
+
+// PWA : chargé uniquement en production
+const withPWA = isProd
+  ? require('@ducanh2912/next-pwa').default({
+      dest: 'public',
+      disable: false,
+      register: true,
+      skipWaiting: true,
+      clientsClaim: true,
+      scope: '/',
+      sw: 'sw.js',
+      cacheOnFrontEndNav: true,
+      aggressiveFrontEndNavCaching: true,
+      reloadOnOnline: true,
+      fallbacks: {
+        document: '/offline',
       },
-    ],
-  },
-});
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
-});
+      workboxOptions: {
+        importScripts: ['/sw-push-handler.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /^https?.*/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'offline-cache',
+              networkTimeoutSeconds: 3,
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
+      },
+    })
+  : (config: NextConfig) => config;
+
+// Bundle Analyzer : chargé uniquement si ANALYZE=true
+const withBundleAnalyzer = isAnalyze
+  ? require('@next/bundle-analyzer')({ enabled: true })
+  : (config: NextConfig) => config;
 
 const nextConfig: NextConfig = {
-  // Force webpack (next-pwa ne supporte pas Turbopack)
-  turbopack: {},
+  // ✅ Turbopack activé en dev via --turbo flag (PWA utilise webpack en prod)
+  // Pas besoin de config ici, on utilise le flag CLI
   images: {
     remotePatterns: [
       {

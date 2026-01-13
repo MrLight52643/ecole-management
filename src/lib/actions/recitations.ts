@@ -49,6 +49,31 @@ export type DerniereProgression = {
   dernier_verset_fin: number;
 };
 
+// Types pour les évaluations arabe
+export type EvaluationArabe = {
+  id: string;
+  eleve_id: string;
+  professeur_id: string;
+  classe_id: string;
+  date_evaluation: string;
+  appreciation: string;
+  commentaire: string | null;
+  created_at: string;
+  updated_at: string;
+  organisation_id: string | null;
+};
+
+export type EvaluationArabeAvecDetails = EvaluationArabe & {
+  eleve: { prenom: string; nom: string } | null;
+  professeur: { nom: string; prenom: string } | null;
+  classe: { nom: string } | null;
+};
+
+// Type unifié pour affichage
+export type RecitationOuEvaluation =
+  | (RecitationAvecDetails & { type: 'coran' })
+  | (EvaluationArabeAvecDetails & { type: 'arabe' });
+
 // =====================================================
 // CRÉATION RÉCITATION (Professeur)
 // =====================================================
@@ -547,12 +572,379 @@ export async function supprimerRecitation(recitationId: string): Promise<ActionR
     if (error) throw error;
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/admin/recitations');
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}
+
+// =====================================================
+// ÉVALUATIONS ARABE - CRUD
+// =====================================================
+
+/**
+ * Créer une évaluation arabe
+ */
+export async function creerEvaluationArabe(data: {
+  eleveId: string;
+  classeId: string;
+  appreciation: string;
+  commentaire?: string;
+  dateEvaluation?: string;
+}): Promise<ActionResult<EvaluationArabe>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+    const professeurId = account.professeur_id;
+
+    if (!professeurId && role === 'professeur') {
+      return { success: false, error: 'Profil professeur non trouvé' };
+    }
+
+    // Vérifier affectation si professeur
+    if (role === 'professeur') {
+      const { data: affectation } = await supabase
+        .from('affectations_profs_classes')
+        .select('id')
+        .eq('professeur_id', professeurId)
+        .eq('classe_id', data.classeId)
+        .eq('actif', true)
+        .maybeSingle();
+
+      if (!affectation) {
+        return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
+      }
+    }
+
+    const organisationId = await getCurrentUserOrganisationId();
+
+    const insertData = {
+      eleve_id: data.eleveId,
+      professeur_id: professeurId || account.professeur_id!,
+      classe_id: data.classeId,
+      appreciation: data.appreciation,
+      commentaire: data.commentaire || null,
+      date_evaluation: data.dateEvaluation || new Date().toISOString().split('T')[0],
+      organisation_id: organisationId || undefined,
+    };
+
+    const { data: evaluation, error } = await supabase
+      .from('evaluations_arabe')
+      .insert(insertData)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/admin/recitations');
+
+    return {
+      success: true,
+      data: evaluation as EvaluationArabe,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la création',
+    };
+  }
+}
+
+/**
+ * Modifier une évaluation arabe
+ */
+export async function modifierEvaluationArabe(
+  evaluationId: string,
+  data: {
+    appreciation?: string;
+    commentaire?: string;
+    dateEvaluation?: string;
+  }
+): Promise<ActionResult<EvaluationArabe>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier appartenance si professeur
+    if (role === 'professeur') {
+      const { data: evaluation } = await supabase
+        .from('evaluations_arabe')
+        .select('professeur_id')
+        .eq('id', evaluationId)
+        .single();
+
+      const evalData = evaluation as any;
+      if (!evalData || evalData.professeur_id !== account.professeur_id) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    const updateData: any = {};
+    if (data.appreciation) updateData.appreciation = data.appreciation;
+    if (data.commentaire !== undefined) updateData.commentaire = data.commentaire;
+    if (data.dateEvaluation) updateData.date_evaluation = data.dateEvaluation;
+
+    const { data: updated, error } = await supabase
+      .from('evaluations_arabe')
+      .update(updateData)
+      .eq('id', evaluationId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    revalidatePath('/admin/recitations');
+
+    return {
+      success: true,
+      data: updated as EvaluationArabe,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification',
+    };
+  }
+}
+
+/**
+ * Supprimer une évaluation arabe
+ */
+export async function supprimerEvaluationArabe(evaluationId: string): Promise<ActionResult<void>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const supabase = await createClient();
+
+    // Vérifier appartenance si professeur
+    if (role === 'professeur') {
+      const { data: evaluation } = await supabase
+        .from('evaluations_arabe')
+        .select('professeur_id')
+        .eq('id', evaluationId)
+        .single();
+
+      const evalData = evaluation as any;
+      if (!evalData || evalData.professeur_id !== account.professeur_id) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    const { error } = await supabase
+      .from('evaluations_arabe')
+      .delete()
+      .eq('id', evaluationId);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/recitations');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}
+
+// =====================================================
+// RÉCUPÉRATION PAR DATE (ADMIN)
+// =====================================================
+
+/**
+ * Récupérer toutes les récitations et évaluations pour une date donnée
+ * Groupées par classe
+ */
+export async function getRecitationsParDate(
+  date: string
+): Promise<ActionResult<Record<string, RecitationOuEvaluation[]>>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux admins' };
+    }
+
+    const supabase = await createClient();
+
+    // Récitations Coran
+    const { data: recitationsCoran, error: errorCoran } = await supabase
+      .from('recitations_coran')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .eq('date_recitation', date)
+      .order('created_at', { ascending: false });
+
+    if (errorCoran) throw errorCoran;
+
+    // Évaluations Arabe
+    const { data: evaluationsArabe, error: errorArabe } = await supabase
+      .from('evaluations_arabe')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .eq('date_evaluation', date)
+      .order('created_at', { ascending: false });
+
+    if (errorArabe) throw errorArabe;
+
+    // Fusionner et typer
+    const recitationsAvecType: RecitationOuEvaluation[] = [
+      ...(recitationsCoran || []).map(r => ({ ...r, type: 'coran' as const })),
+      ...(evaluationsArabe || []).map(e => ({ ...e, type: 'arabe' as const })),
+    ];
+
+    // Grouper par classe
+    const parClasse: Record<string, RecitationOuEvaluation[]> = {};
+
+    recitationsAvecType.forEach(item => {
+      const classeNom = (item as any).classe?.nom || 'Sans classe';
+      if (!parClasse[classeNom]) {
+        parClasse[classeNom] = [];
+      }
+      parClasse[classeNom].push(item);
+    });
+
+    return {
+      success: true,
+      data: parClasse,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+// =====================================================
+// UTILITAIRES
+// =====================================================
+
+/**
+ * Récupérer toutes les classes
+ */
+export async function getClasses(): Promise<ActionResult<{ id: string; nom: string }[]>> {
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('classes')
+      .select('id, nom')
+      .order('nom');
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur',
+    };
+  }
+}
+
+/**
+ * Récupérer les élèves d'une classe
+ */
+export async function getElevesParClasse(
+  classeId: string
+): Promise<ActionResult<{ id: string; prenom: string; nom: string }[]>> {
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('eleves')
+      .select('id, prenom, nom')
+      .eq('classe_id', classeId)
+      .eq('actif', true)
+      .order('nom');
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur',
+    };
+  }
+}
+
+/**
+ * Récupérer tous les professeurs
+ */
+export async function getProfesseurs(): Promise<
+  ActionResult<{ id: string; prenom: string; nom: string }[]>
+> {
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('professeurs')
+      .select('id, prenom, nom')
+      .eq('actif', true)
+      .order('nom');
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: data || [],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur',
     };
   }
 }

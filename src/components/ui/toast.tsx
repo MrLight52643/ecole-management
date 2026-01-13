@@ -24,10 +24,10 @@ export function Toast({ title, description, variant = 'default', onClose }: Toas
   return (
     <div
       className={cn(
-        'pointer-events-auto w-full max-w-sm overflow-hidden rounded-lg shadow-lg ring-1 ring-black ring-opacity-5',
+        'pointer-events-auto w-full max-w-sm overflow-hidden rounded-lg shadow-lg ring-1 ring-black/10 dark:ring-white/10',
         variant === 'destructive'
-          ? 'bg-red-50 border border-red-200'
-          : 'bg-white border border-gray-200'
+          ? 'bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800'
+          : 'bg-background border border-border'
       )}
     >
       <div className="p-4">
@@ -36,7 +36,7 @@ export function Toast({ title, description, variant = 'default', onClose }: Toas
             <p
               className={cn(
                 'text-sm font-semibold',
-                variant === 'destructive' ? 'text-red-800' : 'text-gray-900'
+                variant === 'destructive' ? 'text-red-800 dark:text-red-200' : 'text-foreground'
               )}
             >
               {title}
@@ -45,7 +45,7 @@ export function Toast({ title, description, variant = 'default', onClose }: Toas
               <p
                 className={cn(
                   'mt-1 text-sm',
-                  variant === 'destructive' ? 'text-red-700' : 'text-gray-500'
+                  variant === 'destructive' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'
                 )}
               >
                 {description}
@@ -54,7 +54,7 @@ export function Toast({ title, description, variant = 'default', onClose }: Toas
           </div>
           <button
             onClick={onClose}
-            className="ml-4 inline-flex text-gray-400 hover:text-gray-500 focus:outline-none"
+            className="ml-4 inline-flex text-muted-foreground hover:text-foreground focus:outline-none"
           >
             <X className="h-5 w-5" />
           </button>

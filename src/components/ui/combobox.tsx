@@ -66,7 +66,7 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[400px] p-0" align="start">
-        <Command shouldFilter={true} className="[&_[cmdk-item]]:text-black [&_[cmdk-item]]:font-semibold">
+        <Command shouldFilter={true}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>
             <CommandEmpty>{emptyText} (Total: {options.length})</CommandEmpty>
@@ -79,15 +79,14 @@ export function Combobox({
                     onValueChange(option.value);
                     setOpen(false);
                   }}
-                  className="text-black font-semibold"
                 >
                   <Check
                     className={cn(
-                      'mr-2 h-4 w-4 text-black',
+                      'mr-2 h-4 w-4',
                       value === option.value ? 'opacity-100' : 'opacity-0'
                     )}
                   />
-                  <span className="text-black font-semibold">{option.label}</span>
+                  <span className="font-semibold">{option.label}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

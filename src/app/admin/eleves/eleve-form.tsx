@@ -242,7 +242,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="telephone_tuteur">Téléphone Principal *</Label>
+            <Label htmlFor="telephone_tuteur">Téléphone Père *</Label>
             <Input id="telephone_tuteur" type="tel" {...register('telephone_tuteur')} disabled={isPending} placeholder="+33612345678" />
             {errors.telephone_tuteur && <p className="text-sm text-red-600">{errors.telephone_tuteur.message}</p>}
           </div>

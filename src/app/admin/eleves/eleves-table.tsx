@@ -177,7 +177,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
               <TableHead>Formule</TableHead>
               <TableHead>Classe</TableHead>
               <TableHead>Tuteur</TableHead>
-              <TableHead>Téléphone Principal</TableHead>
+              <TableHead>Téléphone Père</TableHead>
               <TableHead>Téléphone Maman</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>

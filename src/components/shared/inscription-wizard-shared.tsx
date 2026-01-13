@@ -324,18 +324,18 @@ export function InscriptionWizardShared({
   if (isSuccess) {
     logger.log('✅ [RENDER] Affichage de l\'écran de succès');
     return (
-      <Card className="border-green-200 bg-green-50">
+      <Card className="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-            <CheckCircle className="h-10 w-10 text-green-600" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
+            <CheckCircle className="h-10 w-10 text-green-600 dark:text-green-400" />
           </div>
-          <CardTitle className="text-2xl text-green-900">Inscription enregistrée !</CardTitle>
-          <CardDescription className="text-green-700">
+          <CardTitle className="text-2xl text-green-900 dark:text-green-100">Inscription enregistrée !</CardTitle>
+          <CardDescription className="text-green-700 dark:text-green-300">
             L&apos;inscription a été enregistrée avec succès.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center space-y-4">
-          <p className="text-gray-700">
+          <p className="text-foreground">
             L&apos;élève sera bientôt contacté pour confirmer l&apos;inscription.
           </p>
         </CardContent>
@@ -350,8 +350,8 @@ export function InscriptionWizardShared({
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <div className="flex items-center gap-3 mb-2">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-                <AlertTriangle className="h-6 w-6 text-red-600" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900">
+                <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
               </div>
               <AlertDialogTitle className="text-xl">
                 {validationErrors.length === 1 ? 'Champ manquant' : 'Champs manquants'}
@@ -363,14 +363,14 @@ export function InscriptionWizardShared({
           </AlertDialogHeader>
 
           <div className="my-4">
-            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
-              <p className="text-sm font-semibold text-red-800 mb-2">
+            <div className="bg-red-50 dark:bg-red-950 border-l-4 border-red-500 dark:border-red-400 p-4 rounded">
+              <p className="text-sm font-semibold text-red-800 dark:text-red-200 mb-2">
                 {validationErrors.length} champ{validationErrors.length > 1 ? 's' : ''} à compléter :
               </p>
               <ul className="space-y-1.5">
                 {validationErrors.map((error, index) => (
-                  <li key={index} className="text-sm text-red-700 flex items-start gap-2">
-                    <span className="text-red-500 font-bold mt-0.5">•</span>
+                  <li key={index} className="text-sm text-red-700 dark:text-red-300 flex items-start gap-2">
+                    <span className="text-red-500 dark:text-red-400 font-bold mt-0.5">•</span>
                     <span>{error}</span>
                   </li>
                 ))}
@@ -400,7 +400,7 @@ export function InscriptionWizardShared({
                   className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-semibold ${
                     currentStep >= step.id
                       ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-gray-300 bg-white text-gray-500'
+                      : 'border bg-card text-muted-foreground'
                   }`}
                 >
                   {step.id}
@@ -408,14 +408,14 @@ export function InscriptionWizardShared({
                 {index < STEPS.length - 1 && (
                   <div
                     className={`h-1 flex-1 ${
-                      currentStep > step.id ? 'bg-blue-600' : 'bg-gray-300'
+                      currentStep > step.id ? 'bg-blue-600' : 'bg-border'
                     }`}
                   />
                 )}
               </div>
               <div className="mt-2 text-xs sm:text-sm">
-                <div className="font-medium text-gray-900">{step.title}</div>
-                <div className="text-gray-500 hidden sm:block">{step.description}</div>
+                <div className="font-medium text-foreground">{step.title}</div>
+                <div className="text-muted-foreground hidden sm:block">{step.description}</div>
               </div>
             </div>
           ))}
@@ -568,7 +568,7 @@ export function InscriptionWizardShared({
                   <input
                     type="checkbox"
                     id="whatsapp_pere"
-                    className="h-4 w-4 rounded border-gray-300"
+                    className="h-4 w-4 rounded border"
                     {...register('whatsapp_pere')}
                   />
                   <Label htmlFor="whatsapp_pere" className="font-normal cursor-pointer flex-1">
@@ -580,7 +580,7 @@ export function InscriptionWizardShared({
                   <input
                     type="checkbox"
                     id="whatsapp_maman"
-                    className="h-4 w-4 rounded border-gray-300"
+                    className="h-4 w-4 rounded border"
                     {...register('whatsapp_maman')}
                   />
                   <Label htmlFor="whatsapp_maman" className="font-normal cursor-pointer flex-1">
@@ -704,7 +704,7 @@ export function InscriptionWizardShared({
                 <input
                   type="checkbox"
                   id="autorisation_sortie"
-                  className="h-4 w-4 rounded border-gray-300"
+                  className="h-4 w-4 rounded border-input"
                   {...register('autorisation_sortie')}
                 />
                 <Label htmlFor="autorisation_sortie" className="font-normal cursor-pointer">
@@ -716,7 +716,7 @@ export function InscriptionWizardShared({
                 <input
                   type="checkbox"
                   id="autorisation_photo"
-                  className="h-4 w-4 rounded border-gray-300"
+                  className="h-4 w-4 rounded border-input"
                   {...register('autorisation_photo')}
                 />
                 <Label htmlFor="autorisation_photo" className="font-normal cursor-pointer">
@@ -728,7 +728,7 @@ export function InscriptionWizardShared({
                 <input
                   type="checkbox"
                   id="accepte_prise_en_charge"
-                  className="h-4 w-4 rounded border-gray-300"
+                  className="h-4 w-4 rounded border-input"
                   {...register('accepte_prise_en_charge')}
                 />
                 <Label htmlFor="accepte_prise_en_charge" className="font-normal cursor-pointer">
@@ -750,6 +750,9 @@ export function InscriptionWizardShared({
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="formule_inscription">Formule d&apos;inscription *</Label>
+                       <div style={{ color: "red", textTransform: "uppercase" }}>
+      "Choisissez un groupe avant de passer à l'étape suivante pour les anciens élèves "
+    </div>
               <Select
                 value={watch('formule_inscription') || undefined}
                 onValueChange={(value) => setValue('formule_inscription', value as any)}
@@ -800,8 +803,8 @@ export function InscriptionWizardShared({
               </div>
             )}
 
-            <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
-              <p className="text-sm text-blue-900">
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-950 p-4 border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-900 dark:text-blue-100">
                 <strong>Note :</strong> L&apos;inscription sera examinée par l&apos;équipe pédagogique.
               </p>
             </div>
@@ -852,7 +855,7 @@ export function InscriptionWizardShared({
                   >
                     J&apos;ai lu et j&apos;accepte le règlement intérieur de l&apos;établissement *
                   </Label>
-                  <p className="text-sm text-gray-600 mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     En cochant cette case, vous confirmez avoir pris connaissance du règlement intérieur.
                   </p>
                   {errors.accepte_reglement && (

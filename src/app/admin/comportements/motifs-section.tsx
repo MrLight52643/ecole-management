@@ -280,7 +280,7 @@ export default function MotifsSection() {
                   <TableRow key={motif.id}>
                     <TableCell className="font-medium">{motif.motif}</TableCell>
                     <TableCell>
-                      <Badge variant="destructive">-{motif.points_deduits}</Badge>
+                      <Badge className="bg-red-600 text-white hover:bg-red-700">-{motif.points_deduits}</Badge>
                     </TableCell>
                     <TableCell>
                       {motif.categorie ? (

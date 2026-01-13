@@ -191,7 +191,7 @@ export default async function InscriptionDetailPage({
               </dd>
             </div>
             <div>
-              <dt className="text-sm font-medium text-gray-500">Téléphone principal (Papa)</dt>
+              <dt className="text-sm font-medium text-gray-500">Téléphone Père (Papa)</dt>
               <dd className="mt-1 flex items-center gap-2">
                 <span className="font-mono text-sm text-gray-900">{inscription.telephone_tuteur}</span>
                 <WhatsAppButton

@@ -84,7 +84,7 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
       <Label>Photo de l'Élève</Label>
 
       {previewUrl ? (
-        <div className="relative w-40 h-40 rounded-lg overflow-hidden border-2 border-gray-200">
+        <div className="relative w-40 h-40 rounded-lg overflow-hidden border-2 border-border">
           <img
             src={previewUrl}
             alt="Photo élève"
@@ -100,11 +100,11 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
           </button>
         </div>
       ) : (
-        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition">
-          <Upload className="mx-auto h-12 w-12 text-gray-400" />
+        <div className="border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-muted-foreground/50 transition">
+          <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
           <div className="mt-4">
             <Label htmlFor="photo-upload" className="cursor-pointer">
-              <span className="text-blue-600 hover:text-blue-500 font-medium">
+              <span className="text-primary hover:text-primary/80 font-medium">
                 Choisir une photo
               </span>
               <Input
@@ -116,13 +116,13 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
                 disabled={disabled || uploading}
               />
             </Label>
-            <p className="text-xs text-gray-500 mt-2">PNG, JPG, JPEG jusqu'à 5MB</p>
+            <p className="text-xs text-muted-foreground mt-2">PNG, JPG, JPEG jusqu'à 5MB</p>
           </div>
         </div>
       )}
 
       {uploading && (
-        <div className="flex items-center gap-2 text-sm text-gray-600">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           Upload en cours...
         </div>

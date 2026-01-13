@@ -61,7 +61,7 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
           </div>
 
           <div>
-            <div className="text-sm font-medium text-muted-foreground mb-2">Téléphone principal (Père)</div>
+            <div className="text-sm font-medium text-muted-foreground mb-2">Téléphone Père (Père)</div>
             <div className="flex items-center gap-2">
               <InlineEdit
                 value={eleve.telephone_tuteur || ''}

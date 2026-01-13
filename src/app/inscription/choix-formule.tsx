@@ -15,14 +15,14 @@ export function ChoixFormule() {
             <Users className="h-8 w-8 text-blue-600" />
           </div>
           <div>
-            <CardTitle className="text-2xl text-gray-900">Inscription Enfant</CardTitle>
+            <CardTitle className="text-2xl text-foreground">Inscription Enfant</CardTitle>
             <CardDescription className="text-base mt-2">
               Pour inscrire votre enfant aux cours de Coran ou d'Arabe
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2 text-sm text-gray-600">
+          <div className="space-y-2 text-sm text-muted-foreground">
             <p className="flex items-start gap-2">
               <span className="text-blue-600 font-bold mt-0.5">•</span>
               <span>Cours adaptés aux enfants</span>
@@ -52,14 +52,14 @@ export function ChoixFormule() {
             <User className="h-8 w-8 text-green-600" />
           </div>
           <div>
-            <CardTitle className="text-2xl text-gray-900">Inscription Adulte</CardTitle>
+            <CardTitle className="text-2xl text-foreground">Inscription Adulte</CardTitle>
             <CardDescription className="text-base mt-2">
               Pour vous inscrire personnellement aux cours
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2 text-sm text-gray-600">
+          <div className="space-y-2 text-sm text-muted-foreground">
             <p className="flex items-start gap-2">
               <span className="text-green-600 font-bold mt-0.5">•</span>
               <span>Cours pour adultes (hommes et femmes)</span>
