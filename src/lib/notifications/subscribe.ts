@@ -151,6 +151,7 @@ export async function unsubscribeFromPushNotifications(): Promise<SubscribeResul
 
 /**
  * Vérifie si l'utilisateur est actuellement abonné
+ * Attend que le Service Worker soit prêt avant de vérifier
  */
 export async function checkSubscriptionStatus(): Promise<boolean> {
   try {
@@ -162,8 +163,7 @@ export async function checkSubscriptionStatus(): Promise<boolean> {
     const subscription = await registration.pushManager.getSubscription();
 
     return subscription !== null;
-  } catch (error) {
-    logger.error('❌ [CheckStatus] Erreur:', error);
+  } catch {
     return false;
   }
 }

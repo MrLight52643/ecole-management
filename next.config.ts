@@ -77,6 +77,12 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/storage/v1/object/public/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'ui-avatars.com',
+        port: '',
+        pathname: '/api/**',
+      },
     ],
     // ✅ Sécurité renforcée : SVG désactivés pour éviter les risques XSS
     dangerouslyAllowSVG: false,

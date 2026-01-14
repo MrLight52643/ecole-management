@@ -68,10 +68,6 @@ export async function isRateLimited(
   identifier: string,
   config: RateLimitConfig
 ): Promise<boolean> {
-  // 🚨 RATE LIMITING TEMPORAIREMENT DÉSACTIVÉ POUR TESTS RLS 🚨
-  return false;
-
-  /* CODE ORIGINAL (RÉACTIVER APRÈS TESTS)
   const now = Date.now();
   const entry = limitCache.get(identifier);
 
@@ -90,7 +86,6 @@ export async function isRateLimited(
 
   // Vérifier si la limite est dépassée
   return entry.count > config.maxRequests;
-  */
 }
 
 /**
