@@ -1,17 +1,10 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, addDays, subDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { useState } from 'react';
 
 interface DateNavigationProps {
   currentDate: string; // Format YYYY-MM-DD
@@ -19,109 +12,82 @@ interface DateNavigationProps {
 
 export function DateNavigation({ currentDate }: DateNavigationProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [open, setOpen] = useState(false);
 
   const date = new Date(currentDate + 'T00:00:00');
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   const isToday = date.toDateString() === today.toDateString();
-  const formattedDate = format(date, 'EEEE d MMMM yyyy', { locale: fr });
+  const todayStr = format(today, 'yyyy-MM-dd');
 
-  const navigateToDate = (newDate: Date) => {
-    const dateStr = format(newDate, 'yyyy-MM-dd');
-    const params = new URLSearchParams(searchParams.toString());
-
-    // Si c'est aujourd'hui, on supprime le paramètre date
+  const navigateToDate = (dateStr: string) => {
+    const newDate = new Date(dateStr + 'T00:00:00');
     if (newDate.toDateString() === today.toDateString()) {
-      params.delete('date');
+      router.push('/admin/presences');
     } else {
-      params.set('date', dateStr);
+      router.push(`/admin/presences?date=${dateStr}`);
     }
-
-    const queryString = params.toString();
-    router.push(`/admin/presences${queryString ? `?${queryString}` : ''}`);
   };
 
   const goToPreviousDay = () => {
-    navigateToDate(subDays(date, 1));
+    const prevDate = format(subDays(date, 1), 'yyyy-MM-dd');
+    navigateToDate(prevDate);
   };
 
   const goToNextDay = () => {
-    navigateToDate(addDays(date, 1));
+    const nextDate = format(addDays(date, 1), 'yyyy-MM-dd');
+    navigateToDate(nextDate);
   };
 
-  const goToToday = () => {
-    navigateToDate(today);
-  };
-
-  const handleCalendarSelect = (selectedDate: Date | undefined) => {
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedDate = e.target.value;
     if (selectedDate) {
       navigateToDate(selectedDate);
-      setOpen(false);
     }
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
       {/* Flèche gauche - Jour précédent */}
       <Button
+        type="button"
         variant="outline"
         size="icon"
         onClick={goToPreviousDay}
         title="Jour précédent"
+        className="h-10 w-10 rounded-full border-2 hover:bg-muted transition-colors"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="h-5 w-5" />
       </Button>
 
-      {/* Sélecteur de date avec calendrier */}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            className="min-w-[280px] justify-start text-left font-normal"
-          >
-            <CalendarDays className="mr-2 h-4 w-4" />
-            <span className="capitalize">{formattedDate}</span>
-            {isToday && (
-              <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                Aujourd'hui
-              </span>
-            )}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="single"
-            selected={date}
-            onSelect={handleCalendarSelect}
-            defaultMonth={date}
-            locale={fr}
-          />
-          {!isToday && (
-            <div className="border-t p-2">
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={goToToday}
-              >
-                Revenir à aujourd'hui
-              </Button>
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
+      {/* Input date natif visible */}
+      <div className="flex items-center gap-2">
+        <input
+          type="date"
+          value={currentDate}
+          max={todayStr}
+          onChange={handleDateChange}
+          className="h-10 px-3 border-2 rounded-md bg-background text-foreground cursor-pointer hover:bg-muted transition-colors"
+          aria-label="Sélectionner une date"
+        />
+        {isToday && (
+          <span className="rounded-full bg-green-500 px-3 py-1 text-xs text-white font-medium">
+            Aujourd'hui
+          </span>
+        )}
+      </div>
 
       {/* Flèche droite - Jour suivant */}
       <Button
+        type="button"
         variant="outline"
         size="icon"
         onClick={goToNextDay}
         disabled={isToday}
         title="Jour suivant"
+        className="h-10 w-10 rounded-full border-2 hover:bg-muted transition-colors disabled:opacity-40"
       >
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="h-5 w-5" />
       </Button>
     </div>
   );
