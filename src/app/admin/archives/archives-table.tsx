@@ -97,18 +97,18 @@ export function ArchivesTable({ eleves }: Props) {
   return (
     <div className="space-y-4">
       {/* Barre de recherche */}
-      <div className="rounded-lg border bg-white p-4">
+      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
         <input
           type="text"
           placeholder="Rechercher un élève..."
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-500 dark:placeholder:text-gray-400"
         />
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border bg-white">
+      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
         <Table>
           <TableHeader>
             <TableRow>
@@ -124,7 +124,7 @@ export function ArchivesTable({ eleves }: Props) {
           <TableBody>
             {elevesFiltres.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-500">
+                <TableCell colSpan={7} className="text-center text-gray-500 dark:text-gray-400">
                   {recherche ? 'Aucun élève trouvé' : 'Aucun élève archivé'}
                 </TableCell>
               </TableRow>
@@ -140,7 +140,7 @@ export function ArchivesTable({ eleves }: Props) {
                   </TableCell>
                   <TableCell>
                     {eleve.classe?.nom || (
-                      <span className="text-sm text-gray-400">Non affecté</span>
+                      <span className="text-sm text-gray-400 dark:text-gray-500">Non affecté</span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -150,7 +150,7 @@ export function ArchivesTable({ eleves }: Props) {
                     {eleve.date_inscription ? (
                       format(new Date(eleve.date_inscription), 'dd MMM yyyy', { locale: fr })
                     ) : (
-                      <span className="text-sm text-gray-400">-</span>
+                      <span className="text-sm text-gray-400 dark:text-gray-500">-</span>
                     )}
                   </TableCell>
                   <TableCell>

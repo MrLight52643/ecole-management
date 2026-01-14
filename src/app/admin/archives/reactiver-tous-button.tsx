@@ -59,7 +59,7 @@ export function ReactiverTousButton({ totalElevesInactifs }: ReactiverTousButton
             <DialogTitle>Réactiver tous les élèves ?</DialogTitle>
             <DialogDescription>
               Êtes-vous sûr de vouloir réactiver{' '}
-              <strong className="text-green-600">
+              <strong className="text-green-600 dark:text-green-400">
                 {totalElevesInactifs} élève(s)
               </strong>{' '}
               ? Ils réapparaîtront dans la liste des élèves actifs.

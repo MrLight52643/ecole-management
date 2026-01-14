@@ -1,15 +1,22 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getPresencesToday } from '@/lib/actions/presences';
+import { getPresencesByDate } from '@/lib/actions/presences';
 import { PresencesTable } from './presences-table';
 import { ExportPresencesButton } from './export-presences-button';
+import { DateNavigation } from './date-navigation';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { CalendarDays } from 'lucide-react';
 
-export default async function PresencesPage() {
-  const result = await getPresencesToday();
+interface PresencesPageProps {
+  searchParams: Promise<{ date?: string }>;
+}
+
+export default async function PresencesPage({ searchParams }: PresencesPageProps) {
+  const params = await searchParams;
+  const today = new Date().toISOString().split('T')[0];
+  const selectedDate = params.date || today;
+  const isToday = selectedDate === today;
+
+  const result = await getPresencesByDate(selectedDate);
   const presences = result.data || [];
-  const today = format(new Date(), 'EEEE d MMMM yyyy', { locale: fr });
 
   // Calculer les statistiques
   const presents = presences.filter((p) => p.statut === 'present').length;
@@ -22,17 +29,16 @@ export default async function PresencesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Gestion des Présences</h2>
-          <p className="text-muted-foreground flex items-center gap-2 mt-1">
-            <CalendarDays className="h-4 w-4" />
-            {today}
-          </p>
+          <div className="mt-2">
+            <DateNavigation currentDate={selectedDate} />
+          </div>
         </div>
         <ExportPresencesButton
           presences={presences}
-          fileName={`presences_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
+          fileName={`presences_${selectedDate}.xlsx`}
         />
       </div>
 
@@ -88,9 +94,13 @@ export default async function PresencesPage() {
       {/* Table des présences */}
       <Card>
         <CardHeader>
-          <CardTitle>Présences du Jour</CardTitle>
+          <CardTitle>
+            {isToday ? 'Présences du Jour' : `Présences du ${format(new Date(selectedDate + 'T00:00:00'), 'dd/MM/yyyy')}`}
+          </CardTitle>
           <CardDescription>
-            Liste complète des présences, absences et retards enregistrés aujourd'hui
+            {isToday
+              ? "Liste complète des présences, absences et retards enregistrés aujourd'hui"
+              : 'Liste complète des présences, absences et retards enregistrés à cette date'}
           </CardDescription>
         </CardHeader>
         <CardContent>

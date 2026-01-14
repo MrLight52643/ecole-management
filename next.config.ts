@@ -48,6 +48,27 @@ const withBundleAnalyzer = isAnalyze
 const nextConfig: NextConfig = {
   // ✅ Turbopack activé en dev via --turbo flag (PWA utilise webpack en prod)
   // Pas besoin de config ici, on utilise le flag CLI
+
+  // ✅ Fix hot reload sur WSL2 avec fichiers Windows (/mnt/c/...)
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.watchOptions = {
+        poll: 1000, // Vérifie les changements toutes les secondes
+        aggregateTimeout: 300, // Délai avant rebuild
+      };
+    }
+
+    // ✅ Memory optimizations for low-RAM environments (4GB WSL2)
+    if (process.env.LIGHT_BUILD === 'true' && !dev) {
+      // Disable parallel processing to reduce memory
+      config.parallelism = 1;
+      // Disable cache to save memory (trades speed for RAM)
+      config.cache = false;
+    }
+
+    return config;
+  },
+
   images: {
     remotePatterns: [
       {

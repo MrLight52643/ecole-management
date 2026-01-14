@@ -107,21 +107,21 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
 
   if (elevesDesactives.length === 0) {
     return (
-        <div className="rounded-lg border bg-white">
-        <div className="border-b bg-gray-50 px-6 py-4">
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+        <div className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-6 py-4">
           <div className="flex items-center gap-3">
-            <UserX className="h-5 w-5 text-red-600" />
-            <h2 className="text-xl font-semibold text-gray-900">
+            <UserX className="h-5 w-5 text-red-600 dark:text-red-400" />
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
               Élèves désactivés
             </h2>
           </div>
         </div>
         <div className="p-12 text-center">
-          <UserX className="mx-auto h-12 w-12 text-gray-400" />
-          <h3 className="mt-4 text-lg font-semibold text-gray-900">
+          <UserX className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" />
+          <h3 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">
             Aucun élève désactivé
           </h3>
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             Les élèves désactivés apparaîtront ici
           </p>
         </div>
@@ -130,13 +130,13 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
   }
 
   return (
-    <div className="space-y-4 rounded-lg border bg-white">
+    <div className="space-y-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
       {/* Header */}
-      <div className="border-b bg-gray-50 px-6 py-4">
+      <div className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <UserX className="h-5 w-5 text-red-600" />
-            <h2 className="text-xl font-semibold text-gray-900">
+            <UserX className="h-5 w-5 text-red-600 dark:text-red-400" />
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
               Élèves désactivés ({elevesDesactives.length})
             </h2>
           </div>
@@ -167,7 +167,7 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
             <ReactiverTousButton totalElevesInactifs={elevesDesactives.length} />
           </div>
         </div>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           Ces élèves sont désactivés. Vous pouvez les réactiver ou supprimer individuellement ou en masse.
         </p>
       </div>
@@ -214,9 +214,9 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <div className="relative h-10 w-10 rounded-full overflow-hidden bg-gray-200 ring-2 ring-red-200">
-                         {eleve.photo_url ? ( <Image src={getProxiedImageUrl(eleve.photo_url)} alt={`${eleve.prenom} ${eleve.nom}`} fill className="object-cover grayscale" />) 
-                         : (<div className="flex h-full w-full items-center justify-center text-gray-400">{eleve.prenom?.[0]}{eleve.nom?.[0]}</div>)}
+                      <div className="relative h-10 w-10 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 ring-2 ring-red-200 dark:ring-red-800">
+                         {eleve.photo_url ? ( <Image src={getProxiedImageUrl(eleve.photo_url)} alt={`${eleve.prenom} ${eleve.nom}`} fill className="object-cover grayscale" />)
+                         : (<div className="flex h-full w-full items-center justify-center text-gray-400 dark:text-gray-500">{eleve.prenom?.[0]}{eleve.nom?.[0]}</div>)}
                       </div>
                       <div>
                         <div className="font-semibold">{eleve.prenom} {eleve.nom}</div>
@@ -225,7 +225,7 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
                             Né(e) le {new Date(eleve.date_naissance).toLocaleDateString('fr-FR')}
                             </div>
                         )}
-                        <Badge variant="secondary" className="mt-1 bg-red-100 text-red-700">Inactif</Badge>
+                        <Badge variant="secondary" className="mt-1 bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">Inactif</Badge>
                       </div>
                     </div>
                   </TableCell>
@@ -317,12 +317,12 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
            <AlertDialogHeader>
-            <AlertDialogTitle className="text-red-600">⚠️ Suppression définitive</AlertDialogTitle>
+            <AlertDialogTitle className="text-red-600 dark:text-red-400">⚠️ Suppression définitive</AlertDialogTitle>
             <div className="space-y-3 text-sm text-muted-foreground">
-              <p className="font-semibold text-gray-900">
-                Vous êtes sur le point de supprimer définitivement l'élève <span className="text-red-600">{eleveToDelete?.nom}</span>.
+              <p className="font-semibold text-gray-900 dark:text-white">
+                Vous êtes sur le point de supprimer définitivement l'élève <span className="text-red-600 dark:text-red-400">{eleveToDelete?.nom}</span>.
               </p>
-              <p className="font-semibold text-red-600">
+              <p className="font-semibold text-red-600 dark:text-red-400">
                 Êtes-vous absolument certain de vouloir continuer ? Cette action est irréversible.
               </p>
             </div>

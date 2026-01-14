@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "next dev -p 3004 --turbo",
-    "dev:fast": "NODE_OPTIONS='--max-old-space-size=4096' next dev -p 3004 --turbo",
-    "build": "next build --webpack",
+    "dev": "WATCHPACK_POLLING=true next dev -p 3004 --turbo",
+    "dev:fast": "WATCHPACK_POLLING=true NODE_OPTIONS='--max-old-space-size=4096' next dev -p 3004 --turbo",
+    "build": "NODE_OPTIONS='--max-old-space-size=2048' next build --webpack",
+    "build:light": "NODE_OPTIONS='--max-old-space-size=1536 --gc-interval=100' LIGHT_BUILD=true next build --webpack --no-lint",
     "build:analyze": "ANALYZE=true next build --webpack",
     "start": "next start -p 3004",
     "lint": "next lint",

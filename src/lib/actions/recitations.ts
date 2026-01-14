@@ -637,9 +637,9 @@ export async function creerEvaluationArabe(data: {
       professeur_id: professeurId || account.professeur_id!,
       classe_id: data.classeId,
       appreciation: data.appreciation,
-      commentaire: data.commentaire || null,
+      commentaire: data.commentaire || '',
       date_evaluation: data.dateEvaluation || new Date().toISOString().split('T')[0],
-      organisation_id: organisationId || undefined,
+      organisation_id: organisationId!,
     };
 
     const { data: evaluation, error } = await supabase
@@ -833,9 +833,9 @@ export async function getRecitationsParDate(
 
     // Fusionner et typer
     const recitationsAvecType: RecitationOuEvaluation[] = [
-      ...(recitationsCoran || []).map(r => ({ ...r, type: 'coran' as const })),
+      ...(recitationsCoran || []).map(r => ({ ...r, note: r.note as NoteRecitation, type: 'coran' as const })),
       ...(evaluationsArabe || []).map(e => ({ ...e, type: 'arabe' as const })),
-    ];
+    ] as RecitationOuEvaluation[];
 
     // Grouper par classe
     const parClasse: Record<string, RecitationOuEvaluation[]> = {};

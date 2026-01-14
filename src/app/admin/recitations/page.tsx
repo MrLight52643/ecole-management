@@ -52,8 +52,8 @@ import {
 import { toast } from 'sonner';
 import {
   getRecitationsParDate,
-  creerRecitationCoran,
-  modifierRecitationCoran,
+  creerRecitation,
+  modifierRecitation,
   supprimerRecitation,
   creerEvaluationArabe,
   modifierEvaluationArabe,
@@ -208,14 +208,13 @@ export default function AdminRecitationsPage() {
   async function handleCreateCoran(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!formCoran.eleveId || !formCoran.classeId || !formCoran.professeurId || !formCoran.note) {
+    if (!formCoran.eleveId || !formCoran.classeId || !formCoran.note) {
       toast.error('Veuillez remplir tous les champs obligatoires');
       return;
     }
 
-    const result = await creerRecitationCoran({
+    const result = await creerRecitation({
       eleveId: formCoran.eleveId,
-      professeurId: formCoran.professeurId,
       classeId: formCoran.classeId,
       sourateDebutNumero: parseInt(formCoran.sourateDebutNumero),
       sourateDebutNom: formCoran.sourateDebutNom,
@@ -225,7 +224,6 @@ export default function AdminRecitationsPage() {
       versetFin: parseInt(formCoran.versetFin),
       note: formCoran.note as NoteRecitation,
       remarque: formCoran.remarque || undefined,
-      dateRecitation: format(dateSelectionnee, 'yyyy-MM-dd'),
     });
 
     if (result.success) {
@@ -241,14 +239,13 @@ export default function AdminRecitationsPage() {
   async function handleCreateArabe(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!formArabe.eleveId || !formArabe.classeId || !formArabe.professeurId || !formArabe.appreciation) {
+    if (!formArabe.eleveId || !formArabe.classeId || !formArabe.appreciation) {
       toast.error('Veuillez remplir tous les champs obligatoires');
       return;
     }
 
     const result = await creerEvaluationArabe({
       eleveId: formArabe.eleveId,
-      professeurId: formArabe.professeurId,
       classeId: formArabe.classeId,
       appreciation: formArabe.appreciation,
       commentaire: formArabe.commentaire || undefined,

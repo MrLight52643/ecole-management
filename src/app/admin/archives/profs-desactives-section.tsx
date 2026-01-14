@@ -97,27 +97,27 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
   }
 
   return (
-    <div className="rounded-lg border bg-white">
+    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
       {/* Header */}
-      <div className="border-b bg-gray-50 px-6 py-4">
+      <div className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <UserX className="h-5 w-5 text-red-600" />
-            <h2 className="text-xl font-semibold text-gray-900">
+            <UserX className="h-5 w-5 text-red-600 dark:text-red-400" />
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
               Professeurs désactivés
             </h2>
           </div>
-          <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-700">
+          <span className="rounded-full bg-red-100 dark:bg-red-950 px-3 py-1 text-sm font-medium text-red-700 dark:text-red-300">
             {profsDesactives.length} professeur{profsDesactives.length > 1 ? 's' : ''}
           </span>
         </div>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           Ces professeurs sont désactivés et n'apparaissent plus dans les listes actives. Vous pouvez les réactiver à tout moment.
         </p>
       </div>
 
       {/* Liste des professeurs */}
-      <div className="divide-y">
+      <div className="divide-y divide-gray-200 dark:divide-gray-700">
         {profsDesactives.map((prof) => {
           const prenomNom = `${prof.prenom} ${prof.nom}`;
           const isReactivating = reactivatingId === prof.id;
@@ -126,12 +126,12 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
           return (
             <div
               key={prof.id}
-              className="flex items-center justify-between p-6 hover:bg-gray-50 transition-colors"
+              className="flex items-center justify-between p-6 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
               <div className="flex items-center gap-4">
                 {/* Avatar */}
-                <div className="relative h-12 w-12 rounded-full overflow-hidden bg-gray-200 ring-2 ring-red-200 flex items-center justify-center">
-                  <div className="text-gray-400 font-semibold">
+                <div className="relative h-12 w-12 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 ring-2 ring-red-200 dark:ring-red-800 flex items-center justify-center">
+                  <div className="text-gray-400 dark:text-gray-500 font-semibold">
                     {prof.prenom?.[0]}{prof.nom?.[0]}
                   </div>
                 </div>
@@ -139,17 +139,17 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
                 {/* Infos */}
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="font-semibold text-gray-900">
+                    <p className="font-semibold text-gray-900 dark:text-white">
                       {prenomNom}
                     </p>
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+                    <span className="rounded-full bg-red-100 dark:bg-red-950 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
                       Inactif
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 text-sm text-gray-600">
+                  <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                     <span>{prof.email}</span>
                     {prof.telephone && (
-                      <span className="text-blue-600">
+                      <span className="text-blue-600 dark:text-blue-400">
                         Tél: {prof.telephone}
                       </span>
                     )}
@@ -194,13 +194,13 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-red-600">⚠️ Suppression définitive</AlertDialogTitle>
+            <AlertDialogTitle className="text-red-600 dark:text-red-400">⚠️ Suppression définitive</AlertDialogTitle>
             <div className="space-y-3 text-sm text-muted-foreground">
-              <p className="font-semibold text-gray-900">
-                Vous êtes sur le point de supprimer définitivement le professeur <span className="text-red-600">{profToDelete?.nom}</span>.
+              <p className="font-semibold text-gray-900 dark:text-white">
+                Vous êtes sur le point de supprimer définitivement le professeur <span className="text-red-600 dark:text-red-400">{profToDelete?.nom}</span>.
               </p>
               <p>
-                Cette action est <strong className="text-red-600">IRRÉVERSIBLE</strong> et supprimera :
+                Cette action est <strong className="text-red-600 dark:text-red-400">IRRÉVERSIBLE</strong> et supprimera :
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li>Toutes les affectations de classes</li>
@@ -208,7 +208,7 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
                 <li>Le compte utilisateur associé (si aucun autre rôle)</li>
                 <li>Toutes les données liées au professeur</li>
               </ul>
-              <p className="font-semibold text-red-600">
+              <p className="font-semibold text-red-600 dark:text-red-400">
                 Êtes-vous absolument certain de vouloir continuer ?
               </p>
             </div>
