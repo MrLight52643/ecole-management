@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Select,
@@ -26,6 +26,11 @@ export function EleveClasseSelector({ eleveId, classeIdActuel, nomClasseActuel, 
   const [isPending, startTransition] = useTransition();
   const [selectedClasseId, setSelectedClasseId] = useState<string>(classeIdActuel || 'non-affecte');
 
+  // Synchroniser selectedClasseId avec classeIdActuel quand il change (après revalidation)
+  useEffect(() => {
+    setSelectedClasseId(classeIdActuel || 'non-affecte');
+  }, [classeIdActuel]);
+
   const handleClasseChange = (value: string) => {
     const newClasseId = value === 'non-affecte' ? null : value;
 
@@ -33,15 +38,13 @@ export function EleveClasseSelector({ eleveId, classeIdActuel, nomClasseActuel, 
       const result = await updateEleve(eleveId, { classe_id: newClasseId });
 
       if (result.success) {
-        setSelectedClasseId(value);
         toast({
           title: 'Classe mise à jour',
           description: value === 'non-affecte'
             ? 'L\'élève n\'est plus affecté à une classe'
             : 'La classe de l\'élève a été modifiée avec succès',
         });
-        // Rafraîchir la page pour mettre à jour toutes les données
-        window.location.reload();
+        // Le useEffect synchronisera automatiquement l'état après revalidatePath
       } else {
         toast({
           title: 'Erreur',

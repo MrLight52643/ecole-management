@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { updateEleve } from '@/lib/actions/eleves';
 import { useToast } from '@/hooks/use-toast';
@@ -16,20 +16,23 @@ export function EleveStatutToggle({ eleveId, actifInitial }: EleveStatutTogglePr
   const [isPending, startTransition] = useTransition();
   const [actif, setActif] = useState(actifInitial);
 
+  // Synchroniser actif avec actifInitial quand il change (après revalidation)
+  useEffect(() => {
+    setActif(actifInitial);
+  }, [actifInitial]);
+
   const handleToggle = (checked: boolean) => {
     startTransition(async () => {
       const result = await updateEleve(eleveId, { actif: checked });
 
       if (result.success) {
-        setActif(checked);
         toast({
           title: 'Statut mis à jour',
           description: checked
             ? 'L\'élève a été activé avec succès'
             : 'L\'élève a été désactivé avec succès',
         });
-        // Rafraîchir la page pour mettre à jour le badge
-        window.location.reload();
+        // Le useEffect synchronisera automatiquement l'état après revalidatePath
       } else {
         toast({
           title: 'Erreur',

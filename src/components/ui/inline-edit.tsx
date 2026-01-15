@@ -30,6 +30,11 @@ export function InlineEdit({
   const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
+  // Synchroniser editValue avec la prop value quand elle change (après revalidation)
+  useEffect(() => {
+    setEditValue(value);
+  }, [value]);
+
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus();

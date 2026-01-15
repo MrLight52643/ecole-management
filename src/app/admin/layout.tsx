@@ -39,11 +39,11 @@ export default async function AdminLayout({
   logger.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
       <AdminSidebar user={user} organisationType={organisationType} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <AdminMobileHeader user={user} organisationType={organisationType} />
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
           </div>

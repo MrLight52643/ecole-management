@@ -3,7 +3,7 @@
 import { Switch } from '@/components/ui/switch';
 import { updateEleve } from '@/lib/actions/eleves';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Label } from '@/components/ui/label';
 
 interface EleveToggleProps {
@@ -24,6 +24,11 @@ export function EleveToggle({
   const { toast } = useToast();
   const [isChecked, setIsChecked] = useState(initialValue);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Synchroniser isChecked avec initialValue quand il change (après revalidation)
+  useEffect(() => {
+    setIsChecked(initialValue);
+  }, [initialValue]);
 
   const handleToggle = async (checked: boolean) => {
     setIsLoading(true);

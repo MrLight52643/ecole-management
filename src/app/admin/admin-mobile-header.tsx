@@ -35,7 +35,7 @@ export function AdminMobileHeader({ user, organisationType }: AdminMobileHeaderP
   const navItems = getAdminNavItems(organisationType);
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-white dark:bg-black border-gray-200 dark:border-white px-4 md:hidden">
+    <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">
       <MobileNav navItems={navItems} title="Mosquée Omar" emoji="🕌">
         {/* Footer du drawer */}
         <div className="space-y-3">
