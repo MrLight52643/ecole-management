@@ -30,10 +30,31 @@ import {
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+}
+
+// Exporter les items de navigation pour le menu mobile
+export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): NavItem[] {
+  const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
+
+  return [
+    { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/admin/eleves', label: 'Élèves', icon: Users },
+    { href: '/admin/professeurs', label: 'Professeurs', icon: GraduationCap },
+    { href: '/admin/groupes', label: groupesLabel, icon: UserCheck },
+    { href: '/admin/presences', label: 'Présences', icon: ClipboardCheck },
+    { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
+    { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
+    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: HandHeart },
+    { href: '/admin/justifications', label: 'Justifications', icon: MessageSquare },
+    { href: '/admin/comportements', label: 'Comportement', icon: Award },
+    { href: '/admin/devoirs', label: 'Devoirs', icon: BookOpen },
+    { href: '/admin/archives', label: 'Archives', icon: Archive },
+    { href: '/admin/parametres', label: 'Paramètres', icon: Settings },
+  ];
 }
 
 export function AdminSidebar({ user, organisationType }: { user: User; organisationType: 'coran' | 'arabe' | null }) {
@@ -53,24 +74,8 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
     });
   };
 
-  // Déterminer le label pour les groupes/classes selon l'organisation
-  const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
-
-  const navItems: NavItem[] = [
-    { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/admin/eleves', label: 'Élèves', icon: Users },
-    { href: '/admin/professeurs', label: 'Professeurs', icon: GraduationCap },
-    { href: '/admin/groupes', label: groupesLabel, icon: UserCheck },
-    { href: '/admin/presences', label: 'Présences', icon: ClipboardCheck },
-    { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
-    { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
-    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: HandHeart },
-    { href: '/admin/justifications', label: 'Justifications', icon: MessageSquare },
-    { href: '/admin/comportements', label: 'Comportement', icon: Award },
-    { href: '/admin/devoirs', label: 'Devoirs', icon: BookOpen },
-    { href: '/admin/archives', label: 'Archives', icon: Archive },
-    { href: '/admin/parametres', label: 'Paramètres', icon: Settings },
-  ];
+  // Utiliser la fonction exportée pour les navItems
+  const navItems = getAdminNavItems(organisationType);
 
   const isActive = (href: string) => {
     return pathname === href || pathname?.startsWith(`${href}/`);
@@ -79,7 +84,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
   return (
     <div
       className={cn(
-        'flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
+        'hidden md:flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >

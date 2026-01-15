@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { AdminSidebar } from './admin-sidebar';
+import { AdminMobileHeader } from './admin-mobile-header';
 import { logger } from '@/lib/utils/logger';
 
 // Force dynamic rendering (utilise cookies pour auth)
@@ -40,11 +41,14 @@ export default async function AdminLayout({
   return (
     <div className="flex h-screen bg-background">
       <AdminSidebar user={user} organisationType={organisationType} />
-      <main className="flex-1 overflow-y-auto">
-        <div className="container mx-auto py-6 px-4 max-w-7xl">
-          {children}
-        </div>
-      </main>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <AdminMobileHeader user={user} organisationType={organisationType} />
+        <main className="flex-1 overflow-y-auto">
+          <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

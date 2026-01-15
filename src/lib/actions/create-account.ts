@@ -83,6 +83,12 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
       return { success: false, error: accountError.message };
     }
 
+    if (!newAccount) {
+      // Rollback: supprimer auth.users (avec client admin)
+      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
+      return { success: false, error: 'Échec de la création du compte' };
+    }
+
     // Synchroniser les entités liées (professeurs, etc.)
     const syncResult = await syncRoleEntities(newAccount.id, data.roles, organisationId);
 

@@ -1,0 +1,89 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+}
+
+interface MobileNavProps {
+  navItems: NavItem[];
+  title: string;
+  emoji?: string;
+  children?: React.ReactNode; // Pour le footer (logout, etc.)
+}
+
+export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileNavProps) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  const isActive = (href: string) => {
+    return pathname === href || pathname?.startsWith(`${href}/`);
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="md:hidden">
+          <Menu className="h-6 w-6" />
+          <span className="sr-only">Menu</span>
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-72 p-0">
+        <SheetHeader className="border-b p-4">
+          <SheetTitle className="flex items-center gap-2">
+            <span className="text-2xl">{emoji}</span>
+            <span>{title}</span>
+          </SheetTitle>
+        </SheetHeader>
+
+        <nav className="flex-1 overflow-y-auto py-4">
+          <div className="space-y-1 px-3">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    'flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-colors',
+                    active
+                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
+                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                  )}
+                >
+                  <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-green-700 dark:text-green-400')} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Footer avec actions (logout, etc.) */}
+        {children && (
+          <div className="border-t p-4">
+            {children}
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

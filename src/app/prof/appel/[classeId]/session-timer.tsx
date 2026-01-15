@@ -165,7 +165,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
         {/* Session en cours */}
         {session && session.statut === 'en_cours' && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white rounded-lg p-3 border">
                 <div className="text-xs text-slate-600 mb-1">Arrivée</div>
                 <div className="text-xl font-mono font-bold text-slate-900">
@@ -213,7 +213,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
               Session terminée
             </Badge>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white rounded-lg p-3 border">
                 <div className="text-xs text-slate-600 mb-1">Arrivée</div>
                 <div className="text-lg font-mono font-bold text-slate-900">

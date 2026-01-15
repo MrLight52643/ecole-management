@@ -33,7 +33,7 @@ export default async function PrisesEnChargePage() {
       </div>
 
       {/* Info importante */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-4">
           <div className="flex items-center gap-3">
             <Users className="h-6 w-6 text-blue-600 dark:text-blue-400" />

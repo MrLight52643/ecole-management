@@ -156,7 +156,7 @@ export default function AjusterPointsButton({ eleveId, soldeActuel }: Props) {
           {/* Type d'ajustement */}
           <div>
             <Label>Type d'ajustement</Label>
-            <div className="grid grid-cols-2 gap-2 mt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
               <Button
                 type="button"
                 variant={type === 'ajout' ? 'default' : 'outline'}

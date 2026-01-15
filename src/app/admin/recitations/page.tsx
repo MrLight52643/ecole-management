@@ -339,7 +339,7 @@ export default function AdminRecitationsPage() {
                     <DialogDescription>Enregistrer une nouvelle récitation pour un élève</DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleCreateCoran} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label>Classe *</Label>
                         <Select
@@ -395,7 +395,7 @@ export default function AdminRecitationsPage() {
                       </Select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label>Sourate début - N° *</Label>
                         <Input
@@ -418,7 +418,7 @@ export default function AdminRecitationsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label>Sourate fin - N° *</Label>
                         <Input
@@ -441,7 +441,7 @@ export default function AdminRecitationsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label>Verset début *</Label>
                         <Input
@@ -522,7 +522,7 @@ export default function AdminRecitationsPage() {
                     <DialogDescription>Enregistrer une nouvelle évaluation pour un élève</DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleCreateArabe} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <Label>Classe *</Label>
                         <Select

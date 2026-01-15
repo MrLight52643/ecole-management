@@ -91,6 +91,10 @@ export async function getEleveArchiveDetails(eleveId: string) {
 
     if (eleveError) throw eleveError;
 
+    if (!eleve) {
+      return { success: false, error: 'Élève archivé non trouvé' };
+    }
+
     // Récupérer les présences archivées
     let presencesQuery = supabase
       .from('presences')

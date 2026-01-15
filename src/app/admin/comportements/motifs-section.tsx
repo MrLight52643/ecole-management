@@ -263,7 +263,7 @@ export default function MotifsSection() {
             <p className="text-sm mt-2">Créez des motifs pour faciliter le travail des professeurs</p>
           </div>
         ) : (
-          <div className="rounded-md border">
+          <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -88,6 +88,10 @@ export async function getInscriptionById(
 
     if (error) throw error;
 
+    if (!data) {
+      return { success: false, error: 'Inscription introuvable' };
+    }
+
     return { success: true, data };
   } catch (error) {
     logger.error('Erreur getInscriptionById:', error);
@@ -147,6 +151,10 @@ export async function createInscription(
       .maybeSingle();
 
     if (error) throw error;
+
+    if (!data) {
+      return { success: false, error: 'Échec de la création de l\'inscription' };
+    }
 
     // Envoyer email de confirmation de réception
     if (formData.email_tuteur) {
@@ -252,6 +260,10 @@ export async function updateInscriptionStatut(
       .maybeSingle();
 
     if (error) throw error;
+
+    if (!data) {
+      return { success: false, error: 'Inscription non trouvée' };
+    }
 
     // Envoyer email selon le nouveau statut
     const inscriptionData = data as any;
@@ -415,6 +427,10 @@ export async function validerInscription(
     if (createError) {
       logger.error('Erreur création élève:', createError);
       throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
+    }
+
+    if (!eleve) {
+      throw new Error('Échec de la création de l\'élève');
     }
 
     logger.log('✅ Élève créé avec succès - ID:', (eleve as any)?.id, 'classe_id:', (eleve as any)?.classe_id);
@@ -823,6 +839,10 @@ export async function createInscriptionAdulte(
       logger.error('❌ [ADULTE] Details:', error.details);
       logger.error('❌ [ADULTE] Hint:', error.hint);
       throw error;
+    }
+
+    if (!data) {
+      return { success: false, error: 'Échec de la création de l\'inscription adulte' };
     }
 
     logger.log('✅ [ADULTE] Inscription créée avec succès, ID:', (data as any)?.id);

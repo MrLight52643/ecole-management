@@ -126,7 +126,7 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
       )}
 
       {/* Tableau */}
-      <div className="rounded-md border">
+      <div className="rounded-md border overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>

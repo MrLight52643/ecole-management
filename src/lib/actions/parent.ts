@@ -493,6 +493,10 @@ export async function creerJustification(data: {
 
     if (justificationError) throw justificationError;
 
+    if (!justification) {
+      return { success: false, error: 'Échec de la création de la justification' };
+    }
+
     revalidatePath('/parent/justifications');
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 

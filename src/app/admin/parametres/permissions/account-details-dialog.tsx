@@ -74,7 +74,7 @@ export default function AccountDetailsDialog({ open, onClose, account }: Account
               <User className="h-4 w-4" />
               Informations Personnelles
             </h4>
-            <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               <div>
                 <Label className="text-xs text-gray-500">Nom</Label>
                 <p className="font-medium">
@@ -126,7 +126,7 @@ export default function AccountDetailsDialog({ open, onClose, account }: Account
               <Calendar className="h-4 w-4" />
               Historique
             </h4>
-            <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               <div>
                 <Label className="text-xs text-gray-500">Créé le</Label>
                 <p className="text-xs">

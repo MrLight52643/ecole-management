@@ -450,6 +450,10 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
       return { success: false, error: 'Erreur lors de la récupération' };
     }
 
+    if (!devoir) {
+      return { success: false, error: 'Devoir non trouvé' };
+    }
+
     // Si devoir de classe, récupérer tous les élèves
     let eleves: any[] = [];
     if (devoir.classe_id) {

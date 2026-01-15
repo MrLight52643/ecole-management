@@ -185,9 +185,9 @@ export async function syncRoleEntities(
           .select('id')
           .maybeSingle();
 
-        if (profError) {
+        if (profError || !prof) {
           logger.error('[syncRoleEntities] Erreur création professeur:', profError);
-          return { success: false, error: `Erreur création professeur: ${profError.message}` };
+          return { success: false, error: `Erreur création professeur: ${profError?.message || 'Impossible de créer le professeur'}` };
         }
 
         logger.log('[syncRoleEntities] Professeur créé:', prof.id);

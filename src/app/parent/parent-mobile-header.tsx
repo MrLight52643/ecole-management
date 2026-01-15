@@ -1,0 +1,64 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useTransition } from 'react';
+import { LogOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MobileNav } from '@/components/mobile-nav';
+import { ThemeToggle } from '@/components/theme-toggle';
+import RoleSwitcher from '@/components/role-switcher';
+import { PushNotificationSetup } from '@/components/push-notification-setup';
+import { logout } from '@/lib/auth/actions';
+import { parentNavItems } from './parent-sidebar';
+
+export function ParentMobileHeader() {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const handleLogout = () => {
+    startTransition(async () => {
+      await logout();
+      router.push('/login');
+      router.refresh();
+    });
+  };
+
+  return (
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-background px-4 md:hidden">
+      <MobileNav navItems={parentNavItems} title="Espace Parent" emoji="👨‍👩‍👧‍👦">
+        {/* Footer du drawer */}
+        <div className="space-y-3">
+          <p className="text-sm font-medium">Parent</p>
+          <p className="text-xs text-muted-foreground">Espace Famille</p>
+
+          <div className="flex items-center gap-2 pt-2">
+            <RoleSwitcher compact />
+            <PushNotificationSetup />
+            <ThemeToggle />
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleLogout}
+            disabled={isPending}
+            className="w-full justify-start mt-2"
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            {isPending ? 'Déconnexion...' : 'Se déconnecter'}
+          </Button>
+        </div>
+      </MobileNav>
+
+      <Link href="/parent/dashboard" className="flex items-center gap-2 flex-1">
+        <span className="text-xl">👨‍👩‍👧‍👦</span>
+        <span className="font-semibold">Parent</span>
+      </Link>
+
+      <div className="flex items-center gap-1">
+        <ThemeToggle />
+      </div>
+    </header>
+  );
+}

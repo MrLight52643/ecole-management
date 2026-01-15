@@ -210,6 +210,10 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       return { success: false, error: error.message };
     }
 
+    if (!data) {
+      return { success: false, error: 'Échec de la création de l\'élève' };
+    }
+
     logger.log('✅ [createEleve] Élève créé avec succès:', data.id);
 
     // Créer ou lier le compte parent si email fourni
@@ -300,6 +304,10 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
 
     if (error) {
       return { success: false, error: error.message };
+    }
+
+    if (!data) {
+      return { success: false, error: 'Élève non trouvé' };
     }
 
     // Si l'email du tuteur a changé, gérer le compte parent

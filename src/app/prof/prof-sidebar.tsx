@@ -21,11 +21,23 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
 }
+
+// Exporter les items de navigation pour le menu mobile
+export const profNavItems: NavItem[] = [
+  { href: '/prof/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/prof/appel', label: 'Faire l\'appel', icon: ClipboardCheck },
+  { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
+  { href: '/prof/recitations', label: 'Récitations', icon: BookOpen },
+  { href: '/prof/comportement', label: 'Comportement', icon: Star },
+  { href: '/prof/devoirs', label: 'Devoirs', icon: FileCheck },
+  { href: '/prof/presences', label: 'Présences', icon: ClipboardCheck },
+  { href: '/prof/parametres', label: 'Paramètres', icon: Settings },
+];
 
 export default function ProfSidebar() {
   const router = useRouter();
@@ -41,17 +53,6 @@ export default function ProfSidebar() {
     });
   };
 
-  const navItems: NavItem[] = [
-    { href: '/prof/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/prof/appel', label: 'Faire l\'appel', icon: ClipboardCheck },
-    { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
-    { href: '/prof/recitations', label: 'Récitations', icon: BookOpen },
-    { href: '/prof/comportement', label: 'Comportement', icon: Star },
-    { href: '/prof/devoirs', label: 'Devoirs', icon: FileCheck },
-    { href: '/prof/presences', label: 'Présences', icon: ClipboardCheck },
-    { href: '/prof/parametres', label: 'Paramètres', icon: Settings },
-  ];
-
   const isActive = (href: string) => {
     if (href === '/prof/dashboard') {
       return pathname === href;
@@ -62,7 +63,7 @@ export default function ProfSidebar() {
   return (
     <div
       className={cn(
-        'flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
+        'hidden md:flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
@@ -96,7 +97,7 @@ export default function ProfSidebar() {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4">
         <div className="space-y-1 px-3">
-          {navItems.map((item) => {
+          {profNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
 

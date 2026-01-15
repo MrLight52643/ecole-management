@@ -60,7 +60,7 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
             <CardTitle>Informations Générales</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-gray-500">ID du compte</p>
                 <p className="font-mono text-sm">{account.id}</p>
@@ -100,7 +100,7 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
               <CardTitle>Informations Professeur</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-gray-500">Nom complet</p>
                   <p className="font-medium">

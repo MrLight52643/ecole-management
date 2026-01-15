@@ -319,6 +319,10 @@ export async function creerGroupe(data: {
 
     if (error) throw error;
 
+    if (!newGroupe) {
+      return { success: false, error: 'Échec de la création du groupe' };
+    }
+
     // Si un professeur est sélectionné, créer l'affectation
     if (data.professeur_id && newGroupe) {
       await affecterProfesseurClasse((newGroupe as any).id, data.professeur_id);
@@ -379,6 +383,10 @@ export async function modifierGroupe(
       .maybeSingle();
 
     if (error) throw error;
+
+    if (!updatedGroupe) {
+      return { success: false, error: 'Groupe non trouvé' };
+    }
 
     // Gérer l'affectation du professeur si fournie
     if (professeur_id !== undefined) {

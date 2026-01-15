@@ -199,10 +199,10 @@ export async function createAccount(
       .select('id')
       .maybeSingle()
 
-    if (accountError) {
+    if (accountError || !newAccount) {
       // Rollback: supprimer auth.users
       await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
-      return { success: false, error: accountError.message }
+      return { success: false, error: accountError?.message || 'Erreur lors de la création du compte' }
     }
 
     revalidatePath('/admin-system/comptes')

@@ -20,11 +20,20 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
 }
+
+// Exporter les items de navigation pour le menu mobile
+export const parentNavItems: NavItem[] = [
+  { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
+  { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
+  { href: '/parent/justifications', label: 'Justifications', icon: FileText },
+  { href: '/parent/parametres', label: 'Paramètres', icon: Settings },
+];
 
 export default function ParentSidebar() {
   const router = useRouter();
@@ -40,14 +49,6 @@ export default function ParentSidebar() {
     });
   };
 
-  const navItems: NavItem[] = [
-    { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
-    { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
-    { href: '/parent/justifications', label: 'Justifications', icon: FileText },
-    { href: '/parent/parametres', label: 'Paramètres', icon: Settings },
-  ];
-
   const isActive = (href: string) => {
     if (href === '/parent/dashboard') {
       return pathname === href;
@@ -58,7 +59,7 @@ export default function ParentSidebar() {
   return (
     <div
       className={cn(
-        'flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
+        'hidden md:flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
@@ -92,7 +93,7 @@ export default function ParentSidebar() {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4">
         <div className="space-y-1 px-3">
-          {navItems.map((item) => {
+          {parentNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
 

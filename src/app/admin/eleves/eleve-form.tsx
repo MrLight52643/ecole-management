@@ -167,7 +167,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       <div className="space-y-4 bg-gray-50 p-4 rounded-lg">
         <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-300 pb-2">Identité de l'Élève</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="nom">Nom *</Label>
             <Input id="nom" {...register('nom')} disabled={isPending} />
@@ -181,7 +181,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
             <Label htmlFor="date_naissance">Date de Naissance *</Label>
             <Input id="date_naissance" type="date" {...register('date_naissance')} disabled={isPending} />
@@ -226,7 +226,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       <div className="space-y-4 bg-blue-50 p-4 rounded-lg">
         <h3 className="text-lg font-semibold text-gray-900 border-b border-blue-300 pb-2">Tuteur Légal</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="nom_tuteur">Nom du Tuteur *</Label>
             <Input id="nom_tuteur" {...register('nom_tuteur')} disabled={isPending} />
@@ -240,7 +240,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="telephone_tuteur">Téléphone Père *</Label>
             <Input id="telephone_tuteur" type="tel" {...register('telephone_tuteur')} disabled={isPending} placeholder="+33612345678" />
@@ -254,7 +254,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="telephone_tuteur_2">Téléphone Secondaire</Label>
             <Input id="telephone_tuteur_2" type="tel" {...register('telephone_tuteur_2')} disabled={isPending} placeholder="+33612345678" />
@@ -272,7 +272,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
           {errors.adresse && <p className="text-sm text-red-600">{errors.adresse.message}</p>}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="code_postal">Code Postal</Label>
             <Input id="code_postal" {...register('code_postal')} disabled={isPending} placeholder="75001" maxLength={5} />
@@ -289,7 +289,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       <div className="space-y-4 bg-green-50 p-4 rounded-lg">
         <h3 className="text-lg font-semibold text-gray-900 border-b border-green-300 pb-2">Situation Familiale</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="situation_parents">Situation des Parents</Label>
             <Select
@@ -367,7 +367,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       <div className="space-y-4 bg-purple-50 p-4 rounded-lg">
         <h3 className="text-lg font-semibold text-gray-900 border-b border-purple-300 pb-2">Inscription</h3>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="formule_inscription">Formule d'Inscription *</Label>
             <Select

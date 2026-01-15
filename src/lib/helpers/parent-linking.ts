@@ -111,8 +111,8 @@ export async function createOrLinkParentAccountNew(
           .select('id')
           .maybeSingle();
 
-        if (accountError) {
-          return { success: false, error: accountError.message };
+        if (accountError || !newAccount) {
+          return { success: false, error: accountError?.message || 'Impossible de créer le compte professeur' };
         }
 
         // Créer la liaison parent-élève si eleveId fourni
@@ -171,10 +171,10 @@ export async function createOrLinkParentAccountNew(
       .select('id')
       .maybeSingle();
 
-    if (accountError) {
+    if (accountError || !newAccount) {
       // Rollback: supprimer compte auth (avec client admin)
       await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-      return { success: false, error: accountError.message };
+      return { success: false, error: accountError?.message || 'Impossible de créer le compte professeur' };
     }
 
     // Envoyer email avec identifiants

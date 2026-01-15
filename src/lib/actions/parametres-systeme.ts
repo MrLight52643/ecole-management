@@ -37,6 +37,10 @@ export async function getParametreSysteme(cle: string): Promise<ActionResult<Par
 
     if (error) throw error;
 
+    if (!data) {
+      return { success: false, error: 'Paramètre non trouvé' };
+    }
+
     return {
       success: true,
       data,
