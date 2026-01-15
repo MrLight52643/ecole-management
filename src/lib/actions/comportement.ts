@@ -382,22 +382,53 @@ export async function getSoldesClasse(classeId: string): Promise<ActionResult<So
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
-      .from('solde_points_eleves')
+    // Récupérer les élèves de la classe avec leurs soldes
+    const { data: elevesData, error: elevesError } = await supabase
+      .from('eleves')
       .select(`
-        eleve_id,
-        points_actuels,
-        total_deduit,
-        eleve:eleves!eleve_id (
-          nom,
-          prenom
-        )
+        id,
+        nom,
+        prenom
       `)
-      .eq('eleve.classe_id', classeId);
+      .eq('classe_id', classeId)
+      .eq('actif', true)
+      .order('nom', { ascending: true });
 
-    if (error) throw error;
+    if (elevesError) throw elevesError;
 
-    return { success: true, data: data as any };
+    if (!elevesData || elevesData.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Récupérer les soldes pour ces élèves
+    const eleveIds = elevesData.map((e) => e.id);
+    const { data: soldesData, error: soldesError } = await supabase
+      .from('solde_points_eleves')
+      .select('eleve_id, points_actuels, total_deduit')
+      .in('eleve_id', eleveIds);
+
+    if (soldesError) throw soldesError;
+
+    // Créer un map des soldes par eleve_id
+    const soldesMap = new Map(
+      (soldesData || []).map((s) => [s.eleve_id, s])
+    );
+
+    // Combiner les données
+    const result: SoldeAvecEleve[] = elevesData.map((eleve) => {
+      const solde = soldesMap.get(eleve.id);
+      return {
+        eleve_id: eleve.id,
+        points_actuels: solde?.points_actuels ?? 100,
+        total_deduit: solde?.total_deduit ?? 0,
+        eleve: {
+          nom: eleve.nom,
+          prenom: eleve.prenom,
+        },
+      };
+    });
+
+    return { success: true, data: result };
   } catch (error) {
     return {
       success: false,
