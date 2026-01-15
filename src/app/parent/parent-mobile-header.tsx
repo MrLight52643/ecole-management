@@ -29,8 +29,8 @@ export function ParentMobileHeader() {
       <MobileNav navItems={parentNavItems} title="Espace Parent" emoji="👨‍👩‍👧‍👦">
         {/* Footer du drawer */}
         <div className="space-y-3">
-          <p className="text-sm font-medium">Parent</p>
-          <p className="text-xs text-muted-foreground">Espace Famille</p>
+          <p className="text-sm font-medium text-gray-900 dark:text-white">Parent</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Espace Famille</p>
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />
@@ -53,7 +53,7 @@ export function ParentMobileHeader() {
 
       <Link href="/parent/dashboard" className="flex items-center gap-2 flex-1">
         <span className="text-xl">👨‍👩‍👧‍👦</span>
-        <span className="font-semibold">Parent</span>
+        <span className="font-semibold text-gray-900 dark:text-white">Parent</span>
       </Link>
 
       <div className="flex items-center gap-1">

@@ -28,8 +28,8 @@ export function ProfMobileHeader() {
       <MobileNav navItems={profNavItems} title="Mosquée Omar" emoji="🏫">
         {/* Footer du drawer */}
         <div className="space-y-3">
-          <p className="text-sm font-medium">Professeur</p>
-          <p className="text-xs text-muted-foreground">Mode Enseignant</p>
+          <p className="text-sm font-medium text-gray-900 dark:text-white">Professeur</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Mode Enseignant</p>
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />
@@ -51,7 +51,7 @@ export function ProfMobileHeader() {
 
       <Link href="/prof/dashboard" className="flex items-center gap-2 flex-1">
         <span className="text-xl">🏫</span>
-        <span className="font-semibold">Prof</span>
+        <span className="font-semibold text-gray-900 dark:text-white">Prof</span>
       </Link>
 
       <div className="flex items-center gap-1">
