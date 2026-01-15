@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Users,
   BookOpen,
+  BookMarked,
   FileText,
   Settings,
   LogOut,
@@ -30,6 +31,7 @@ export interface NavItem {
 export const parentNavItems: NavItem[] = [
   { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
+  { href: '/parent/recitations', label: 'Récitations', icon: BookMarked },
   { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
   { href: '/parent/justifications', label: 'Justifications', icon: FileText },
   { href: '/parent/parametres', label: 'Paramètres', icon: Settings },

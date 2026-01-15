@@ -650,7 +650,43 @@ export async function creerEvaluationArabe(data: {
 
     if (error) throw error;
 
+    // Envoyer notification push aux parents
+    const { data: eleve } = await supabase
+      .from('eleves')
+      .select('nom, prenom')
+      .eq('id', data.eleveId)
+      .maybeSingle();
+
+    if (eleve) {
+      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+
+      if (subscriptions.length > 0) {
+        logger.log(`📤 [creerEvaluationArabe] Envoi notification pour ${eleveNom}`);
+
+        const notifBody = `Évaluation arabe: ${data.appreciation}${data.commentaire ? ` - ${data.commentaire.substring(0, 30)}...` : ''}`;
+
+        await sendPushToSubscriptions(subscriptions, {
+          title: `Évaluation - ${eleveNom}`,
+          body: notifBody,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'recitation',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          logger.error('[creerEvaluationArabe] Erreur envoi notification:', error);
+        });
+
+        logger.log(`✅ [creerEvaluationArabe] Notification envoyée`);
+      } else {
+        logger.log(`⚠️ [creerEvaluationArabe] Aucune subscription pour ${eleveNom}`);
+      }
+    }
+
     revalidatePath('/admin/recitations');
+    revalidatePath(`/parent/enfants/${data.eleveId}`);
 
     return {
       success: true,
@@ -851,6 +887,177 @@ export async function getRecitationsParDate(
     return {
       success: true,
       data: parClasse,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+// =====================================================
+// UTILITAIRES
+// =====================================================
+
+// =====================================================
+// RÉCITATIONS POUR PARENT
+// =====================================================
+
+/**
+ * Récupérer les récitations des enfants d'un parent pour une date donnée
+ */
+export async function getRecitationsForParentByDate(
+  date: string
+): Promise<ActionResult<{
+  recitations: RecitationAvecDetails[];
+  enfants: { id: string; nom: string; prenom: string; classe?: { nom: string } }[];
+}>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les enfants du parent
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select(`
+        eleve:eleves!eleve_id (
+          id,
+          nom,
+          prenom,
+          classe:classes!classe_id (nom)
+        )
+      `)
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+
+    const enfants = (liaisons || [])
+      .map((l: any) => l.eleve)
+      .filter(Boolean);
+
+    if (enfants.length === 0) {
+      return {
+        success: true,
+        data: { recitations: [], enfants: [] },
+      };
+    }
+
+    const eleveIds = enfants.map((e: any) => e.id);
+
+    // Récupérer les récitations pour ces enfants à cette date
+    const { data: recitations, error: recError } = await supabase
+      .from('recitations_coran')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .eq('date_recitation', date)
+      .order('created_at', { ascending: false });
+
+    if (recError) throw recError;
+
+    return {
+      success: true,
+      data: {
+        recitations: (recitations || []) as RecitationAvecDetails[],
+        enfants,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+/**
+ * Récupérer toutes les récitations des enfants d'un parent (sans filtre de date)
+ */
+export async function getAllRecitationsForParent(): Promise<ActionResult<{
+  recitations: RecitationAvecDetails[];
+  enfants: { id: string; nom: string; prenom: string; classe?: { nom: string } }[];
+}>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les enfants du parent
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select(`
+        eleve:eleves!eleve_id (
+          id,
+          nom,
+          prenom,
+          classe:classes!classe_id (nom)
+        )
+      `)
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+
+    const enfants = (liaisons || [])
+      .map((l: any) => l.eleve)
+      .filter(Boolean);
+
+    if (enfants.length === 0) {
+      return {
+        success: true,
+        data: { recitations: [], enfants: [] },
+      };
+    }
+
+    const eleveIds = enfants.map((e: any) => e.id);
+
+    // Récupérer toutes les récitations pour ces enfants (30 derniers jours)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const { data: recitations, error: recError } = await supabase
+      .from('recitations_coran')
+      .select(`
+        *,
+        eleve:eleves!eleve_id (prenom, nom),
+        professeur:professeurs!professeur_id (nom, prenom),
+        classe:classes!classe_id (nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .gte('date_recitation', thirtyDaysAgo.toISOString().split('T')[0])
+      .order('date_recitation', { ascending: false });
+
+    if (recError) throw recError;
+
+    return {
+      success: true,
+      data: {
+        recitations: (recitations || []) as RecitationAvecDetails[],
+        enfants,
+      },
     };
   } catch (error) {
     return {
