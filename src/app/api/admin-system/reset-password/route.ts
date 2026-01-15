@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       .from('professeur_accounts')
       .select('role, roles, active_role')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
 
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         .from('professeur_accounts')
         .select('role, professeur_id, professeurs(nom, prenom, email)')
         .eq('user_id', userId)
-        .single()
+        .maybeSingle()
 
       logger.log('[reset-password] accountData:', JSON.stringify(accountData, null, 2))
       logger.log('[reset-password] accountError:', accountError)

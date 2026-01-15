@@ -191,7 +191,7 @@ export async function creerRecitation(data: {
       .from('recitations_coran') as any)
       .insert(insertData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('❌ [creerRecitation] Erreur insertion:', error);
@@ -205,7 +205,7 @@ export async function creerRecitation(data: {
       .from('eleves')
       .select('nom, prenom')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -291,7 +291,7 @@ export async function getRecitationsEleve(
         .from('eleves')
         .select('classe_id')
         .eq('id', eleveId)
-        .single();
+        .maybeSingle();
 
       const affData = affectation as any;
       if (!affData?.classe_id) {
@@ -498,7 +498,7 @@ export async function modifierRecitation(
         .from('recitations_coran')
         .select('professeur_id, eleve_id')
         .eq('id', recitationId)
-        .single();
+        .maybeSingle();
 
       const recData = recitation as any;
       if (!recData || recData.professeur_id !== account.professeur_id) {
@@ -515,7 +515,7 @@ export async function modifierRecitation(
       .update(updateData)
       .eq('id', recitationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -556,7 +556,7 @@ export async function supprimerRecitation(recitationId: string): Promise<ActionR
         .from('recitations_coran')
         .select('professeur_id')
         .eq('id', recitationId)
-        .single();
+        .maybeSingle();
 
       const recData2 = recitation as any;
       if (!recData2 || recData2.professeur_id !== account.professeur_id) {
@@ -646,7 +646,7 @@ export async function creerEvaluationArabe(data: {
       .from('evaluations_arabe')
       .insert(insertData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -694,7 +694,7 @@ export async function modifierEvaluationArabe(
         .from('evaluations_arabe')
         .select('professeur_id')
         .eq('id', evaluationId)
-        .single();
+        .maybeSingle();
 
       const evalData = evaluation as any;
       if (!evalData || evalData.professeur_id !== account.professeur_id) {
@@ -712,7 +712,7 @@ export async function modifierEvaluationArabe(
       .update(updateData)
       .eq('id', evaluationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -753,7 +753,7 @@ export async function supprimerEvaluationArabe(evaluationId: string): Promise<Ac
         .from('evaluations_arabe')
         .select('professeur_id')
         .eq('id', evaluationId)
-        .single();
+        .maybeSingle();
 
       const evalData = evaluation as any;
       if (!evalData || evalData.professeur_id !== account.professeur_id) {

@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       .from('eleves')
       .select('id, nom, prenom, classe_id')
       .eq('id', eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveError || !eleve) {
       return NextResponse.json({

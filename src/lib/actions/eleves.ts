@@ -125,7 +125,7 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
       query = query.eq('organisation_id', orgId);
     }
 
-    const { data, error } = await query.single();
+    const { data, error } = await query.maybeSingle();
 
     logger.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
 
@@ -201,7 +201,7 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
       .from('eleves')
       .insert(insertData)
       .select()
-      .single();
+      .maybeSingle();
 
     logger.log('📊 [createEleve] Insert result:', { hasData: !!data, error });
 
@@ -269,7 +269,7 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       .from('eleves')
       .select('email_tuteur, organisation_id')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     const oldEmail = (currentEleve as any)?.email_tuteur;
 
@@ -296,7 +296,7 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       .update(updateData)
       .eq('id', id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       return { success: false, error: error.message };
@@ -623,7 +623,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
       .from('eleves')
       .select('organisation_id, photo_url')
       .eq('id', eleveId)
-      .single();
+      .maybeSingle();
 
     if (!eleve) {
       return { success: false, error: 'Élève introuvable' };
@@ -691,7 +691,7 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
           .from('professeur_accounts')
           .select('user_id, role, roles')
           .eq('id', parentAccountId)
-          .single();
+          .maybeSingle();
 
         if (!parentAccount) {
           logger.error('[deleteElevePermanently] Compte parent introuvable:', parentAccountId);

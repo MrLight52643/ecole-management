@@ -291,7 +291,7 @@ export async function creerDeduction(data: {
       .from('professeur_accounts')
       .select('professeur_id')
       .eq('user_id', account.data.user.id)
-      .single();
+      .maybeSingle();
 
     const profAccount = profAccountData as { professeur_id: string | null } | null
 
@@ -321,7 +321,7 @@ export async function creerDeduction(data: {
       .from('eleves')
       .select('nom, prenom')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -439,7 +439,7 @@ export async function creerMotif(data: {
         actif: true,
       })
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -481,7 +481,7 @@ export async function modifierMotif(
       .update(data)
       .eq('id', motifId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -748,7 +748,7 @@ export async function ajusterPointsAdmin(data: {
       .from('eleves')
       .select('classe_id')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveError) throw eleveError;
 
@@ -795,7 +795,7 @@ export async function ajusterPointsAdmin(data: {
       .from('eleves')
       .select('nom, prenom')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveNotif) {
       const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;

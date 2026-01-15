@@ -82,7 +82,7 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       .from('professeur_accounts')
       .select('*')
       .eq('id', parentAccountId)
-      .single()
+      .maybeSingle()
 
     if (accountError) {
       logger.error('[getParentDetails] Erreur récupération compte:', accountError)
@@ -159,7 +159,7 @@ export async function updateParentEmail(
       .from('professeur_accounts')
       .select('role')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const acc1 = account as any;
     if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
@@ -171,7 +171,7 @@ export async function updateParentEmail(
       .from('professeur_accounts')
       .select('user_id')
       .eq('id', parentAccountId)
-      .single()
+      .maybeSingle()
 
     const parentAcc = parentAccount as any;
     if (!parentAcc) {
@@ -225,7 +225,7 @@ export async function resetParentPassword(
       .from('professeur_accounts')
       .select('role')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const acc1 = account as any;
     if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
@@ -237,7 +237,7 @@ export async function resetParentPassword(
       .from('professeur_accounts')
       .select('user_id')
       .eq('id', parentAccountId)
-      .single()
+      .maybeSingle()
 
     const parentAcc2 = parentAccount as any;
     if (!parentAcc2) {
@@ -284,7 +284,7 @@ export async function addEnfantToParent(
       .eq('parent_account_id', parentAccountId)
       .eq('eleve_id', eleveId)
       .eq('actif', true)
-      .single()
+      .maybeSingle()
 
     if (existing) {
       return { success: false, error: 'Cet élève est déjà affecté à ce parent' }
@@ -391,7 +391,7 @@ export async function toggleParentStatus(
       .from('professeur_accounts')
       .select('actif')
       .eq('id', parentAccountId)
-      .single()
+      .maybeSingle()
 
     const acc3 = account as any;
     if (!acc3) {

@@ -58,7 +58,7 @@ export async function getAllAccounts(): Promise<{
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
 
@@ -155,7 +155,7 @@ export async function createAccount(
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
 
@@ -197,7 +197,7 @@ export async function createAccount(
         actif: true,
       })
       .select('id')
-      .single()
+      .maybeSingle()
 
     if (accountError) {
       // Rollback: supprimer auth.users
@@ -233,7 +233,7 @@ export async function changeUserRole(
       .from('professeur_accounts')
       .select('*')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
 
@@ -251,7 +251,7 @@ export async function changeUserRole(
       .from('professeur_accounts')
       .select('organisation_id')
       .eq('id', accountId)
-      .single()
+      .maybeSingle()
 
     const targetAccount = targetAccountData as { organisation_id?: string | null } | null
 
@@ -296,7 +296,7 @@ export async function resetUserPassword(
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
 
@@ -350,7 +350,7 @@ export async function toggleAccountStatus(
       .from('professeur_accounts')
       .select('*')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
 
@@ -368,7 +368,7 @@ export async function toggleAccountStatus(
       .from('professeur_accounts')
       .select('organisation_id')
       .eq('id', accountId)
-      .single()
+      .maybeSingle()
 
     const targetAccount = targetAccountData as { organisation_id?: string | null } | null
 
@@ -410,7 +410,7 @@ export async function deleteAccount(
       .from('professeur_accounts')
       .select('*')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; id: string; organisation_id?: string | null } | null;
 
@@ -428,7 +428,7 @@ export async function deleteAccount(
       .from('professeur_accounts')
       .select('user_id, organisation_id')
       .eq('id', accountId)
-      .single()
+      .maybeSingle()
 
     const targetAccount = targetAccountData as { user_id: string; organisation_id?: string | null } | null
 
@@ -458,7 +458,7 @@ export async function deleteAccount(
       .from('professeur_accounts')
       .select('id')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
 
     if (accountToDelete) {
       await supabase.from('parent_eleves').delete().eq('parent_account_id', accountToDelete.id)
@@ -532,7 +532,7 @@ export async function getAccountById(accountId: string): Promise<{
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null
 
@@ -630,7 +630,7 @@ export async function updateUserEmail(
       .from('professeur_accounts')
       .select('role, roles, active_role')
       .eq('user_id', currentUser.user.id)
-      .single()
+      .maybeSingle()
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
 

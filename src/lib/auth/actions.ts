@@ -358,7 +358,7 @@ export async function getCurrentUserRole(): Promise<'admin' | 'professeur' | 'pa
     logger.log(`   - actif: true`);
     const queryStart = Date.now();
 
-    // Essayer d'abord sans .single() pour voir combien de lignes sont retournées
+    // Essayer d'abord sans .maybeSingle() pour voir combien de lignes sont retournées
     const { data: allAccounts, error: allError } = await serviceSupabase
       .from('professeur_accounts')
       .select('role, active_role, actif, user_id')
@@ -472,7 +472,7 @@ export async function getCurrentAccount(): Promise<ProfesseurAccount | null> {
       `)
       .eq('user_id', user.id)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('Erreur getCurrentAccount:', error);

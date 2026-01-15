@@ -67,7 +67,7 @@ export async function getProfesseurById(id: string): Promise<ActionResult<Profes
       .select('*')
       .eq('id', id)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     if (error) {
       return { success: false, error: error.message };
@@ -139,7 +139,7 @@ export async function createProfesseur(formData: {
       .from('professeurs') as any)
       .insert(insertData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('❌ [createProfesseur] Erreur insertion Supabase:', error);
@@ -217,7 +217,7 @@ export async function updateProfesseur(
       .select('email')
       .eq('id', id)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     const oldEmail = (currentProf as any)?.email;
 
@@ -249,7 +249,7 @@ export async function updateProfesseur(
       .eq('id', id)
       .eq('organisation_id', organisationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       return { success: false, error: error.message };
@@ -454,7 +454,7 @@ export async function ajouterAffectationProfesseur(
       .select('id, actif')
       .eq('id', professeurId)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     const profData = professeur as any;
     if (!profData) {
@@ -471,7 +471,7 @@ export async function ajouterAffectationProfesseur(
       .select('id, actif, nom')
       .eq('id', classeId)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     const classeData = classe as any;
     if (!classeData) {
@@ -490,7 +490,7 @@ export async function ajouterAffectationProfesseur(
       .eq('classe_id', classeId)
       .eq('actif', true)
       .is('date_fin', null)
-      .single();
+      .maybeSingle();
 
     if (existingAffectation) {
       return {
@@ -546,7 +546,7 @@ export async function terminerAffectationProfesseur(
       .from('affectations_profs_classes')
       .select('*, classe:classes(nom)')
       .eq('id', affectationId)
-      .single();
+      .maybeSingle();
 
     const affectData = affectation as any;
     if (!affectData) {
@@ -601,7 +601,7 @@ export async function supprimerAffectationProfesseur(
       .from('affectations_profs_classes')
       .select('professeur_id, classe:classes(nom)')
       .eq('id', affectationId)
-      .single();
+      .maybeSingle();
 
     const affData = affectation as any;
     if (!affData) {
@@ -712,7 +712,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
       .from('professeurs')
       .select('organisation_id, email')
       .eq('id', professeurId)
-      .single();
+      .maybeSingle();
 
     if (!professeur) {
       return { success: false, error: 'Professeur introuvable' };
@@ -752,7 +752,7 @@ export async function deleteProfesseurPermanently(professeurId: string): Promise
         .from('professeur_accounts')
         .select('roles, role')
         .eq('id', profAccountData.id)
-        .single();
+        .maybeSingle();
 
       const hasMultipleRoles = accountWithRoles && accountWithRoles.roles && accountWithRoles.roles.length > 1;
       const currentRoles = accountWithRoles?.roles || [];

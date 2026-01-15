@@ -189,7 +189,7 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
       .eq('parent_account_id', account.id)
       .eq('eleve_id', enfantId)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (liaisonError || !liaison) {
       return { success: false, error: 'Enfant non trouvé ou accès refusé' };
@@ -205,7 +205,7 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
         presences(statut, justifie)
       `)
       .eq('id', enfantId)
-      .single();
+      .maybeSingle();
 
     if (enfantError) throw enfantError;
 
@@ -280,7 +280,7 @@ export async function getPresencesEnfant(
       .eq('parent_account_id', account.id)
       .eq('eleve_id', enfantId)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
@@ -351,7 +351,7 @@ export async function getAbsencesJustifiables(enfantId: string): Promise<ActionR
       .eq('parent_account_id', account.id)
       .eq('eleve_id', enfantId)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
@@ -429,7 +429,7 @@ export async function creerJustification(data: {
       .eq('parent_account_id', account.id)
       .eq('eleve_id', data.eleveId)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
@@ -441,7 +441,7 @@ export async function creerJustification(data: {
       .select('statut, justifie')
       .eq('id', data.presenceId)
       .eq('eleve_id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (presenceError || !presence) {
       return { success: false, error: 'Présence non trouvée' };
@@ -489,7 +489,7 @@ export async function creerJustification(data: {
         statut: 'en_attente',
       })
       .select()
-      .single();
+      .maybeSingle();
 
     if (justificationError) throw justificationError;
 
@@ -584,7 +584,7 @@ export async function getJustificationsEnfant(enfantId: string): Promise<ActionR
       .eq('parent_account_id', account.id)
       .eq('eleve_id', enfantId)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
@@ -654,7 +654,7 @@ export async function modifierJustification(
       .from('justifications')
       .select('statut, parent_account_id, eleve_id')
       .eq('id', justificationId)
-      .single();
+      .maybeSingle();
 
     if (checkError || !justification) {
       return { success: false, error: 'Justification non trouvée' };
@@ -681,7 +681,7 @@ export async function modifierJustification(
       .update(updateData)
       .eq('id', justificationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
@@ -722,7 +722,7 @@ export async function supprimerJustification(justificationId: string): Promise<A
       .from('justifications')
       .select('statut, parent_account_id, eleve_id')
       .eq('id', justificationId)
-      .single();
+      .maybeSingle();
 
     if (checkError || !justification) {
       return { success: false, error: 'Justification non trouvée' };
@@ -790,7 +790,7 @@ export async function addSecondaryParentAccount(data: {
       .from('professeur_accounts')
       .select('id, organisation_id')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     if (accountError) {
       logger.error('[addSecondaryParentAccount] ERREUR récupération compte parent:', accountError)
@@ -882,7 +882,7 @@ export async function addSecondaryParentAccount(data: {
       .from('professeur_accounts')
       .select('id, roles')
       .eq('user_id', finalUserId)
-      .single()
+      .maybeSingle()
 
     let finalAccountId: string
 
@@ -924,7 +924,7 @@ export async function addSecondaryParentAccount(data: {
           actif: true,
         })
         .select()
-        .single()
+        .maybeSingle()
 
       if (profAccountError) {
         logger.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)

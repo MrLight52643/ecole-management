@@ -388,7 +388,7 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
       .from('parametres_systeme')
       .select('valeur')
       .eq('cle', 'periode_inscription_active')
-      .single();
+      .maybeSingle();
 
     const currentValue = (currentParam as { valeur: string } | null)?.valeur === 'true';
     const newValue = !currentValue;

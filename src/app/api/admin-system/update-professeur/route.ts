@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       .from('professeur_accounts')
       .select('role, roles, active_role')
       .eq('user_id', currentUser.user.id)
-      .single();
+      .maybeSingle();
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
 
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         })
         .eq('id', professeurId)
         .select()
-        .single();
+        .maybeSingle();
 
       data = result.data;
       error = result.error;
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
           telephone: telephone || null,
         })
         .select()
-        .single();
+        .maybeSingle();
 
       data = insertResult.data;
       error = insertResult.error;

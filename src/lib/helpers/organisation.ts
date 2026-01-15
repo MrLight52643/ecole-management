@@ -21,7 +21,7 @@ export const getCurrentUserOrganisationId = cache(async (): Promise<string | nul
     .from('professeur_accounts')
     .select('organisation_id')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
   return accountData?.organisation_id ?? undefined
 })
@@ -43,7 +43,7 @@ export const isAdmin = cache(async (): Promise<boolean> => {
     .from('professeur_accounts')
     .select('role, roles, active_role')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
   if (!accountData) {
     return false
@@ -74,7 +74,7 @@ export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 
     .from('professeur_accounts')
     .select('organisation_id')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
   if (!accountData?.organisation_id) {
     return null
@@ -84,7 +84,7 @@ export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 
     .from('organisations')
     .select('nom')
     .eq('id', accountData.organisation_id)
-    .single()
+    .maybeSingle()
 
   if (!orgData?.nom) {
     return null

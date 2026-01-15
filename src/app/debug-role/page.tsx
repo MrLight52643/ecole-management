@@ -19,7 +19,7 @@ export default async function DebugRolePage() {
       .select('*')
       .eq('user_id', user.id)
       .eq('actif', true)
-      .single();
+      .maybeSingle();
 
     accountData = result.data;
     accountError = result.error;

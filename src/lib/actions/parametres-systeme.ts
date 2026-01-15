@@ -33,7 +33,7 @@ export async function getParametreSysteme(cle: string): Promise<ActionResult<Par
       .from('parametres_systeme')
       .select('*')
       .eq('cle', cle)
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 

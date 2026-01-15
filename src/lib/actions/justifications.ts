@@ -372,7 +372,7 @@ export async function soumettreJustification(data: {
       .from('presences')
       .select('id, statut, justifie, eleve_id, organisation_id')
       .eq('id', data.presence_id)
-      .single();
+      .maybeSingle();
 
     if (presenceError) throw presenceError;
 
@@ -399,7 +399,7 @@ export async function soumettreJustification(data: {
         organisation_id: presenceData.organisation_id,
       })
       .select()
-      .single();
+      .maybeSingle();
 
     if (insertError) throw insertError;
 
@@ -450,7 +450,7 @@ export async function validerJustification(
       .from('justifications')
       .select('presence_id, statut')
       .eq('id', justificationId)
-      .single();
+      .maybeSingle();
 
     if (fetchError) throw fetchError;
 
@@ -475,7 +475,7 @@ export async function validerJustification(
       })
       .eq('id', justificationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
@@ -495,7 +495,7 @@ export async function validerJustification(
       .from('presences')
       .select('eleve:eleves!eleve_id(id, nom, prenom)')
       .eq('id', justifData.presence_id)
-      .single();
+      .maybeSingle();
 
     if (presenceData?.eleve) {
       const eleve = presenceData.eleve as any;
@@ -573,7 +573,7 @@ export async function refuserJustification(
       .from('justifications')
       .select('statut')
       .eq('id', justificationId)
-      .single();
+      .maybeSingle();
 
     if (fetchError) throw fetchError;
 
@@ -596,7 +596,7 @@ export async function refuserJustification(
       })
       .eq('id', justificationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
@@ -608,7 +608,7 @@ export async function refuserJustification(
       .from('justifications')
       .select('presence:presences!presence_id(eleve:eleves!eleve_id(id, nom, prenom))')
       .eq('id', justificationId)
-      .single();
+      .maybeSingle();
 
     if (justifComplete?.presence?.eleve) {
       const eleve = (justifComplete.presence as any).eleve;

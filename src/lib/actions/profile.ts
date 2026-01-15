@@ -46,7 +46,7 @@ export async function getUserProfile(): Promise<{
       .from('professeur_accounts')
       .select('role, roles, active_role, professeur_id')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     logger.log('[getUserProfile] Account:', account, 'Error:', accountError?.message)
 
@@ -70,7 +70,7 @@ export async function getUserProfile(): Promise<{
           .from('professeurs')
           .select('nom, prenom, telephone, email')
           .eq('id', account.professeur_id)
-          .single()
+          .maybeSingle()
 
         logger.log('[getUserProfile] Professeur trouvé:', professeur)
         professeurData = professeur
@@ -186,7 +186,7 @@ export async function updateProfesseurProfile(data: {
       .from('professeur_accounts')
       .select('professeur_id')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     if (accountError || !account || !account.professeur_id) {
       return { success: false, error: 'Compte professeur introuvable' }
@@ -240,7 +240,7 @@ export async function updateParentProfile(data: {
       .from('professeur_accounts')
       .select('roles, role, active_role')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const activeRole = account?.active_role || account?.roles?.[0] || account?.role
 

@@ -40,7 +40,7 @@ export default function ParentDevoirsPage() {
       .select('id')
       .eq('user_id', user.id)
       .eq('role', 'parent')
-      .single();
+      .maybeSingle();
 
     if (!account) {
       setLoading(false);

@@ -19,7 +19,7 @@ export async function getCurrentProfesseurId(): Promise<string | null> {
     .from('professeur_accounts')
     .select('professeur_id')
     .eq('user_id', user.id)
-    .single();
+    .maybeSingle();
 
   return accountData?.professeur_id || null;
 }

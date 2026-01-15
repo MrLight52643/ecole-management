@@ -43,7 +43,7 @@ export async function fixAliMehedbhi(): Promise<ActionResult> {
       .from('professeur_accounts')
       .select('*')
       .eq('user_id', '37812775-001f-446d-ac33-fb32bda09799')
-      .single();
+      .maybeSingle();
 
     if (fetchError || !account) {
       return { success: false, error: 'Compte admin d\'Ali introuvable' };
@@ -54,7 +54,7 @@ export async function fixAliMehedbhi(): Promise<ActionResult> {
       .from('professeurs')
       .select('id')
       .eq('email', 'mehedhbiali78@gmail.com')
-      .single();
+      .maybeSingle();
 
     if (!prof) {
       return { success: false, error: 'Fiche professeur d\'Ali introuvable' };

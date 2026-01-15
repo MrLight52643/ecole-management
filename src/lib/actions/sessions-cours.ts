@@ -65,7 +65,7 @@ export async function demarrerSession(
       .from('classes')
       .select('horaire_debut, horaire_fin')
       .eq('id', classeId)
-      .single();
+      .maybeSingle();
 
     const classeData = classe as any;
     if (classeError || !classeData) {
@@ -86,7 +86,7 @@ export async function demarrerSession(
       .eq('classe_id', classeId)
       .eq('date', today)
       .neq('statut', 'annule')
-      .single();
+      .maybeSingle();
 
     if (existingSession) {
       return { success: false, error: 'Une session est déjà en cours pour cette classe aujourd\'hui' };
@@ -109,7 +109,7 @@ export async function demarrerSession(
         organisation_id: organisationId || undefined,
       })
       .select()
-      .single();
+      .maybeSingle();
 
     if (insertError) {
       return { success: false, error: insertError.message };
@@ -148,7 +148,7 @@ export async function terminerSession(
       })
       .eq('id', sessionId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) {
       return { success: false, error: updateError.message };
@@ -389,7 +389,7 @@ export async function modifierSession(
       .update(data)
       .eq('id', sessionId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) {
       return { success: false, error: updateError.message };

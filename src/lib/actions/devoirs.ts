@@ -29,7 +29,7 @@ async function getCurrentUserAccount() {
     .from('professeur_accounts')
     .select('id, organisation_id, role, active_role')
     .eq('user_id', user.id)
-    .single();
+    .maybeSingle();
 
   if (accountError || !account) {
     return { error: 'Compte introuvable' };
@@ -84,7 +84,7 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
       .from('devoirs')
       .insert(devoirData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('Erreur création devoir:', error);
@@ -169,7 +169,7 @@ export async function updateDevoir(
       .from('devoirs')
       .select('*')
       .eq('id', devoirId)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !existingDevoir) {
       return { success: false, error: 'Devoir introuvable' };
@@ -242,7 +242,7 @@ export async function deleteDevoir(devoirId: string): Promise<ActionResult> {
       .from('devoirs')
       .select('*')
       .eq('id', devoirId)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !existingDevoir) {
       return { success: false, error: 'Devoir introuvable' };
@@ -368,7 +368,7 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       .select('id')
       .eq('user_id', user.id)
       .eq('role', 'parent')
-      .single();
+      .maybeSingle();
 
     if (parentAccountError || !parentAccount) {
       return { success: false, error: 'Compte parent introuvable' };
@@ -380,7 +380,7 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       .select('id')
       .eq('eleve_id', validated.eleve_id)
       .eq('parent_account_id', parentAccount.id)
-      .single();
+      .maybeSingle();
 
     if (checkError || !parentEleve) {
       return { success: false, error: 'Vous n\'êtes pas autorisé à voir ce devoir' };
@@ -443,7 +443,7 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
         classe:classes(id, nom)
       `)
       .eq('id', devoirId)
-      .single();
+      .maybeSingle();
 
     if (devoirError) {
       logger.error('Erreur fetch devoir statuts:', devoirError);

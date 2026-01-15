@@ -227,7 +227,7 @@ export async function createOrLinkParentAccount(
       .from('professeur_accounts')
       .select('id')
       .eq('user_id', result.userId!)
-      .single();
+      .maybeSingle();
 
     if (parentError || !parentAccount) {
       return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };
@@ -282,7 +282,7 @@ export async function createOrLinkParentAccount(
     .from('professeur_accounts')
     .select('id')
     .eq('user_id', existing.userId!)
-    .single();
+    .maybeSingle();
 
   if (parentError || !newParentAccount) {
     return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };

@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       .from('professeur_accounts')
       .select('role')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const currentAccount = accountData as { role: string } | null;
 
@@ -60,36 +60,37 @@ export async function POST(request: NextRequest) {
 
     logger.log('[delete-user] Début suppression complète pour user_id:', userId)
 
-    // 1. Supprimer les affectations professeur-classe
-    const { error: affectationsError } = await supabase
-      .from('affectations_profs_classes')
-      .delete()
-      .eq('professeur_id', userId)
-
-    if (affectationsError) {
-      logger.warn('[delete-user] Erreur suppression affectations:', affectationsError)
-      // On continue quand même
-    }
-
-    // 2. Supprimer le profil professeur (si existe)
-    const { error: professeurError } = await supabase
-      .from('professeurs')
-      .delete()
-      .eq('user_id', userId)
-
-    if (professeurError) {
-      logger.warn('[delete-user] Erreur suppression professeur:', professeurError)
-      // On continue quand même
-    }
-
-    // 3. Supprimer les liens parent-élève (récupérer d'abord l'account_id)
+    // 1. Récupérer les infos du compte (professeur_id et account_id)
     const { data: accountToDelete } = await supabase
       .from('professeur_accounts')
-      .select('id')
+      .select('id, professeur_id')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
 
-    if (accountToDelete) {
+    // 2. Supprimer les affectations professeur-classe (si professeur_id existe)
+    if (accountToDelete?.professeur_id) {
+      const { error: affectationsError } = await supabase
+        .from('affectations_profs_classes')
+        .delete()
+        .eq('professeur_id', accountToDelete.professeur_id)
+
+      if (affectationsError) {
+        logger.warn('[delete-user] Erreur suppression affectations:', affectationsError)
+      }
+
+      // 3. Supprimer le profil professeur
+      const { error: professeurError } = await supabase
+        .from('professeurs')
+        .delete()
+        .eq('id', accountToDelete.professeur_id)
+
+      if (professeurError) {
+        logger.warn('[delete-user] Erreur suppression professeur:', professeurError)
+      }
+    }
+
+    // 4. Supprimer les liens parent-élève (si account_id existe)
+    if (accountToDelete?.id) {
       const { error: parentElevesError } = await supabase
         .from('parent_eleves')
         .delete()
@@ -97,7 +98,6 @@ export async function POST(request: NextRequest) {
 
       if (parentElevesError) {
         logger.warn('[delete-user] Erreur suppression liens parent-élève:', parentElevesError)
-        // On continue quand même
       }
     }
 

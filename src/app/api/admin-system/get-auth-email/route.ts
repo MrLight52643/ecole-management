@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       .from('professeur_accounts')
       .select('role, roles, active_role')
       .eq('user_id', currentUser.user.id)
-      .single();
+      .maybeSingle();
 
     const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
 

@@ -75,7 +75,7 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
         actif: true,
       })
       .select('id')
-      .single();
+      .maybeSingle();
 
     if (accountError) {
       // Rollback: supprimer auth.users (avec client admin)

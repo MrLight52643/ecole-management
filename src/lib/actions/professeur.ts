@@ -261,7 +261,7 @@ export async function marquerPresences(
             .from('eleves')
             .select('nom, prenom')
             .eq('id', absence.eleve_id)
-            .single();
+            .maybeSingle();
 
           if (eleve) {
             const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -309,14 +309,14 @@ export async function marquerPresences(
             .from('presences')
             .select('eleve_id, date')
             .eq('id', update.id)
-            .single();
+            .maybeSingle();
 
           if (presence) {
             const { data: eleve } = await supabase
               .from('eleves')
               .select('nom, prenom')
               .eq('id', presence.eleve_id)
-              .single();
+              .maybeSingle();
 
             if (eleve) {
               const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -378,7 +378,7 @@ export async function modifierPresence(
       .select('*')
       .eq('id', presenceId)
       .eq('date', today)
-      .single();
+      .maybeSingle();
 
     if (checkError || !presence) {
       return {
@@ -407,7 +407,7 @@ export async function modifierPresence(
           .from('eleves')
           .select('nom, prenom')
           .eq('id', (presence as any).eleve_id)
-          .single();
+          .maybeSingle();
 
         if (eleve) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -706,7 +706,7 @@ export async function changerClasseEleve(
       .from('eleves')
       .select('id, organisation_id, classe_id')
       .eq('id', eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveError || !eleve) {
       return { success: false, error: 'Élève introuvable' };
@@ -721,7 +721,7 @@ export async function changerClasseEleve(
       .from('classes')
       .select('id, organisation_id')
       .eq('id', nouvelleClasseId)
-      .single();
+      .maybeSingle();
 
     if (classeError || !classe) {
       return { success: false, error: 'Classe introuvable' };

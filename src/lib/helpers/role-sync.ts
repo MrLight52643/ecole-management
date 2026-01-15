@@ -39,7 +39,7 @@ export async function syncRoleEntities(
       .from('professeur_accounts')
       .select('user_id, roles, professeur_id')
       .eq('id', accountId)
-      .single();
+      .maybeSingle();
 
     logger.log('[syncRoleEntities] Account query result:', { account, accountError });
 
@@ -148,7 +148,7 @@ export async function syncRoleEntities(
           .from('professeurs')
           .select('id')
           .eq('id', account.professeur_id)
-          .single();
+          .maybeSingle();
 
         if (!existingProf) {
           logger.log('[syncRoleEntities] professeur_id existe mais entrée supprimée - recréation nécessaire');
@@ -183,7 +183,7 @@ export async function syncRoleEntities(
             actif: true,
           })
           .select('id')
-          .single();
+          .maybeSingle();
 
         if (profError) {
           logger.error('[syncRoleEntities] Erreur création professeur:', profError);

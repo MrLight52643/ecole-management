@@ -35,7 +35,7 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         .from('solde_points_eleves')
         .select('points_actuels, total_deduit')
         .eq('eleve_id', eleveId)
-        .single();
+        .maybeSingle();
 
       const { data: deductionsData } = await supabase
         .from('deductions_points')
@@ -59,6 +59,59 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         .order('date_recitation', { ascending: false })
         .limit(20);
 
+      // Récupérer les évaluations Arabe
+      const { data: evaluationsData } = await supabase
+        .from('evaluations_arabe')
+        .select('date_evaluation, appreciation, commentaire')
+        .eq('eleve_id', eleveId)
+        .order('date_evaluation', { ascending: false })
+        .limit(10);
+
+      // Récupérer les devoirs de l'élève (individuels ou de sa classe)
+      const { data: devoirsData } = await supabase
+        .from('devoirs')
+        .select('titre, description, note, deadline')
+        .or(`eleve_id.eq.${eleveId},classe_id.eq.${eleve.classe_id}`)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      // Récupérer le professeur de la classe
+      let professeurNom = null;
+      if (eleve.classe_id) {
+        const { data: affectationData } = await supabase
+          .from('affectations_profs_classes')
+          .select('professeur:professeurs(nom, prenom)')
+          .eq('classe_id', eleve.classe_id)
+          .eq('actif', true)
+          .maybeSingle();
+
+        if (affectationData?.professeur) {
+          const prof = affectationData.professeur as { nom: string; prenom: string };
+          professeurNom = `${prof.prenom} ${prof.nom}`;
+        }
+      }
+
+      // Récupérer le nom de l'organisation
+      let organisationNom = null;
+      if (eleve.organisation_id) {
+        const { data: orgData } = await supabase
+          .from('organisations')
+          .select('nom')
+          .eq('id', eleve.organisation_id)
+          .maybeSingle();
+
+        organisationNom = orgData?.nom || null;
+      }
+
+      // Récupérer les justifications d'absences validées
+      const { data: justificationsData } = await supabase
+        .from('justifications')
+        .select('motif, statut, date_demande')
+        .eq('eleve_id', eleveId)
+        .eq('statut', 'valide')
+        .order('date_demande', { ascending: false })
+        .limit(5);
+
       // Préparer les données comportement
       const comportement = {
         solde: soldeData?.points_actuels || 100,
@@ -77,8 +130,17 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         date_recitation: r.date_recitation,
       }));
 
+      // Préparer les données supplémentaires
+      const donneesSupplementaires = {
+        evaluations: evaluationsData || [],
+        devoirs: devoirsData || [],
+        professeurNom,
+        organisationNom,
+        justifications: justificationsData || [],
+      };
+
       // Générer le PDF
-      await genererBilanElevePDF(eleve, presenceStats, comportement, recitations);
+      await genererBilanElevePDF(eleve, presenceStats, comportement, recitations, donneesSupplementaires);
 
       toast({
         title: 'PDF généré',

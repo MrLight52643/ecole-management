@@ -74,7 +74,7 @@ export async function creerNoteAdmin(data: {
       .from('notes_admin_eleves')
       .insert(insertData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -193,7 +193,7 @@ export async function supprimerNoteAdmin(noteId: string): Promise<ActionResult<v
       .from('notes_admin_eleves')
       .select('eleve_id')
       .eq('id', noteId)
-      .single();
+      .maybeSingle();
 
     const { error } = await supabase
       .from('notes_admin_eleves')

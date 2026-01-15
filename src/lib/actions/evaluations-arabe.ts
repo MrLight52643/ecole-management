@@ -46,7 +46,7 @@ export async function creerEvaluationArabe(
       .from('evaluations_arabe')
       .insert(evaluationData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -161,7 +161,7 @@ export async function modifierEvaluationArabe(
       .update(updates)
       .eq('id', evaluationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 

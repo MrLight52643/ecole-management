@@ -84,7 +84,7 @@ export async function getInscriptionById(
       query = query.eq('organisation_id', orgId);
     }
 
-    const { data, error } = await query.single();
+    const { data, error } = await query.maybeSingle();
 
     if (error) throw error;
 
@@ -144,7 +144,7 @@ export async function createInscription(
       .from('inscriptions')
       .insert(dataToInsert)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -228,7 +228,7 @@ export async function updateInscriptionStatut(
         .from('inscriptions')
         .select('organisation_id')
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
@@ -249,7 +249,7 @@ export async function updateInscriptionStatut(
       .update(updateData)
       .eq('id', id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -331,7 +331,7 @@ export async function validerInscription(
       query = query.eq('organisation_id', orgId);
     }
 
-    const { data: inscription, error: fetchError } = await query.single();
+    const { data: inscription, error: fetchError } = await query.maybeSingle();
 
     if (fetchError) throw fetchError;
 
@@ -410,7 +410,7 @@ export async function validerInscription(
       .from('eleves')
       .insert(eleveData)
       .select()
-      .single();
+      .maybeSingle();
 
     if (createError) {
       logger.error('Erreur création élève:', createError);
@@ -537,7 +537,7 @@ export async function refuserInscription(
         .from('inscriptions')
         .select('organisation_id')
         .eq('id', inscriptionId)
-        .single();
+        .maybeSingle();
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
@@ -549,7 +549,7 @@ export async function refuserInscription(
       .from('inscriptions')
       .select('*')
       .eq('id', inscriptionId)
-      .single();
+      .maybeSingle();
 
     const { error } = await supabase
       .from('inscriptions')
@@ -649,7 +649,7 @@ export async function updateInscriptionClasse(
         .from('inscriptions')
         .select('organisation_id, statut')
         .eq('id', inscriptionId)
-        .single();
+        .maybeSingle();
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
@@ -814,7 +814,7 @@ export async function createInscriptionAdulte(
       .from('inscriptions')
       .insert(dataToInsert)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('❌ [ADULTE] Erreur Supabase insert:', error);
@@ -887,7 +887,7 @@ export async function supprimerInscription(
       query = query.eq('organisation_id', orgId);
     }
 
-    const { data: inscription, error: fetchError } = await query.single();
+    const { data: inscription, error: fetchError } = await query.maybeSingle();
 
     if (fetchError || !inscription) {
       return {

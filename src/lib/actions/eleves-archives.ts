@@ -87,7 +87,7 @@ export async function getEleveArchiveDetails(eleveId: string) {
       .eq('id', eleveId)
       .eq('organisation_id', orgId)
       .eq('archived', true)
-      .single();
+      .maybeSingle();
 
     if (eleveError) throw eleveError;
 

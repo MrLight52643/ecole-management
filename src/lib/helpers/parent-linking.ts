@@ -41,7 +41,7 @@ export async function createOrLinkParentAccountNew(
         .from('professeur_accounts')
         .select('id, roles')
         .eq('user_id', existingUser.id)
-        .single();
+        .maybeSingle();
 
       if (account) {
         // Compte professeur_accounts existe
@@ -68,7 +68,7 @@ export async function createOrLinkParentAccountNew(
             .select('id')
             .eq('parent_account_id', account.id)
             .eq('eleve_id', eleveId)
-            .single();
+            .maybeSingle();
 
           if (!existingLink) {
             const { error: liaisonError } = await supabase
@@ -109,7 +109,7 @@ export async function createOrLinkParentAccountNew(
             actif: true,
           })
           .select('id')
-          .single();
+          .maybeSingle();
 
         if (accountError) {
           return { success: false, error: accountError.message };
@@ -169,7 +169,7 @@ export async function createOrLinkParentAccountNew(
         actif: true,
       })
       .select('id')
-      .single();
+      .maybeSingle();
 
     if (accountError) {
       // Rollback: supprimer compte auth (avec client admin)

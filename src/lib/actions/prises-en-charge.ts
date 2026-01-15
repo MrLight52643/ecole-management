@@ -229,7 +229,7 @@ export async function assignerPriseEnCharge(data: {
       .from('eleves')
       .select('id, nom, prenom, besoin_prise_en_charge')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     const eleveData = eleve as any;
     if (eleveError || !eleveData) {
@@ -245,7 +245,7 @@ export async function assignerPriseEnCharge(data: {
       .from('eleves')
       .select('id, nom, prenom')
       .eq('id', data.parentEleveId)
-      .single();
+      .maybeSingle();
 
     if (parentEleveError || !parentEleve) {
       return { success: false, error: 'Élève du parent volontaire non trouvé' };
@@ -257,7 +257,7 @@ export async function assignerPriseEnCharge(data: {
       .select('id, accepte_prise_en_charge')
       .eq('eleve_id', data.parentEleveId)
       .eq('statut', 'valide')
-      .single();
+      .maybeSingle();
 
     const inscriptionData = inscription as any;
     if (inscriptionError || !inscriptionData || !inscriptionData.accepte_prise_en_charge) {
@@ -298,7 +298,7 @@ export async function assignerPriseEnCharge(data: {
         organisation_id: organisationId || undefined,
       })
       .select()
-      .single();
+      .maybeSingle();
 
     if (createError) {
       logger.error('Erreur création prise en charge:', createError);
@@ -323,7 +323,7 @@ export async function assignerPriseEnCharge(data: {
       .from('eleves')
       .select('nom, prenom')
       .eq('id', data.eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveNotif) {
       const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;
@@ -387,7 +387,7 @@ export async function terminerPriseEnCharge(
       .from('prises_en_charge')
       .select('eleve_id')
       .eq('id', priseEnChargeId)
-      .single();
+      .maybeSingle();
 
     const priseData = priseEnCharge as any;
     if (fetchError || !priseData) {
@@ -587,7 +587,7 @@ export async function repondrePriseEnCharge(
       .from('prises_en_charge')
       .select('statut, parent_responsable_id')
       .eq('id', priseEnChargeId)
-      .single();
+      .maybeSingle();
 
     const priseData2 = priseEnCharge as any;
     if (checkError || !priseData2) {
@@ -623,7 +623,7 @@ export async function repondrePriseEnCharge(
       .from('prises_en_charge')
       .select('eleve_id, eleve:eleves!eleve_id(id, nom, prenom)')
       .eq('id', priseEnChargeId)
-      .single();
+      .maybeSingle();
 
     if (priseEnChargeNotif?.eleve_id) {
       const eleve = (priseEnChargeNotif.eleve as any);

@@ -118,7 +118,7 @@ export async function updateSession(request: NextRequest) {
       .from('professeur_accounts')
       .select('role, active_role, roles')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (account) {
       const userRole = account.active_role || account.role;

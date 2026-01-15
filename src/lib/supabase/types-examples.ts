@@ -218,7 +218,7 @@ export async function creerEleve(
     .from('eleves')
     .insert(nouvelEleve)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
   return data as Eleve;
@@ -237,7 +237,7 @@ export async function mettreAJourEleve(
     .update(modifications)
     .eq('id', eleveId)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
   return data as Eleve;

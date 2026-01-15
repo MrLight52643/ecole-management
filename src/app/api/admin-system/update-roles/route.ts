@@ -20,6 +20,17 @@ export async function POST(request: Request) {
       );
     }
 
+    // Valider que tous les rôles sont valides
+    const validRoles = ['admin', 'professeur', 'parent'];
+    const invalidRoles = roles.filter((r: string) => !validRoles.includes(r));
+    if (invalidRoles.length > 0) {
+      logger.error('❌ [UPDATE-ROLES] Invalid roles:', invalidRoles);
+      return NextResponse.json(
+        { success: false, error: `Rôles invalides: ${invalidRoles.join(', ')}. Rôles autorisés: ${validRoles.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
     // PROTECTION CRITIQUE : ne jamais permettre un tableau vide (sauf suppression volontaire)
     if (roles.length === 0) {
       logger.error('⚠️ [UPDATE-ROLES] Tentative de suppression complète du compte détectée');
@@ -49,7 +60,7 @@ export async function POST(request: Request) {
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
       .eq('user_id', currentUser.user.id)
-      .single();
+      .maybeSingle();
 
     logger.log('🔧 [UPDATE-ROLES] Account data:', accountData);
     logger.log('🔧 [UPDATE-ROLES] Account error:', accountError);
@@ -83,7 +94,7 @@ export async function POST(request: Request) {
       .from('professeur_accounts')
       .select('active_role, organisation_id, user_id, roles')
       .eq('id', accountId)
-      .single();
+      .maybeSingle();
 
     logger.log('🔧 [UPDATE-ROLES] Target account:', targetAccount, 'error:', targetError);
 
@@ -113,7 +124,7 @@ export async function POST(request: Request) {
       })
       .eq('id', accountId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       logger.error('❌ [UPDATE-ROLES] Database error:', error);

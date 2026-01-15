@@ -203,7 +203,7 @@ export async function getGroupeAvecEleves(
       .select('*')
       .eq('id', groupeId)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     if (classeError) throw classeError;
     if (!classe) {
@@ -315,7 +315,7 @@ export async function creerGroupe(data: {
         organisation_id: organisationId,
       }])
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -376,7 +376,7 @@ export async function modifierGroupe(
       .eq('id', groupeId)
       .eq('organisation_id', organisationId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
 
@@ -441,7 +441,7 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
       .select('actif')
       .eq('id', groupeId)
       .eq('organisation_id', organisationId)
-      .single();
+      .maybeSingle();
 
     if (fetchError) throw fetchError;
     if (!groupe) {

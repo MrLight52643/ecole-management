@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       .from('eleves')
       .select('nom, prenom')
       .eq('id', eleveId)
-      .single();
+      .maybeSingle();
 
     if (eleveError || !eleve) {
       return NextResponse.json({

@@ -108,7 +108,7 @@ export async function marquerPresence(
       .select('id')
       .eq('eleve_id', eleveId)
       .eq('date', datePresence)
-      .single();
+      .maybeSingle();
 
     const existingData = existing as any;
     if (existingData) {
@@ -141,7 +141,7 @@ export async function marquerPresence(
           .from('eleves')
           .select('nom, prenom')
           .eq('id', eleveId)
-          .single();
+          .maybeSingle();
 
         if (eleve) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
