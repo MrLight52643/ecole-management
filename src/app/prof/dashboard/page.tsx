@@ -40,10 +40,10 @@ export default async function ProfDashboardPage() {
 
       {/* En-tête */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
           Bienvenue, {professeur?.prenom} {professeur?.nom}
         </h1>
-        <p className="text-gray-600 mt-1">
+        <p className="text-gray-600 dark:text-gray-400 dark:text-gray-400 mt-1">
           Voici un aperçu de vos classes et de votre activité
         </p>
       </div>
@@ -52,7 +52,7 @@ export default async function ProfDashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">
+            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
               Mes Classes
             </CardTitle>
             <BookOpen className="h-4 w-4 text-gray-400" />
@@ -64,7 +64,7 @@ export default async function ProfDashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">
+            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
               Total Élèves
             </CardTitle>
             <Users className="h-4 w-4 text-gray-400" />
@@ -76,7 +76,7 @@ export default async function ProfDashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">
+            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
               Présents Aujourd'hui
             </CardTitle>
             <CheckCircle className="h-4 w-4 text-green-500" />
@@ -85,7 +85,7 @@ export default async function ProfDashboardPage() {
             <div className="text-2xl font-bold text-green-600">
               {stats?.presencesAujourdhui.presents || 0}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               sur {stats?.presencesAujourdhui.total || 0} enregistrés
             </p>
           </CardContent>
@@ -93,7 +93,7 @@ export default async function ProfDashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">
+            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
               Absents + Retards
             </CardTitle>
             <XCircle className="h-4 w-4 text-red-500" />
@@ -102,7 +102,7 @@ export default async function ProfDashboardPage() {
             <div className="text-2xl font-bold text-red-600">
               {(stats?.presencesAujourdhui.absents || 0) + (stats?.presencesAujourdhui.retards || 0)}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               {stats?.presencesAujourdhui.absents || 0} absents,{' '}
               {stats?.presencesAujourdhui.retards || 0} retards
             </p>
@@ -117,7 +117,7 @@ export default async function ProfDashboardPage() {
         </CardHeader>
         <CardContent>
           {classes.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">
+            <p className="text-gray-500 dark:text-gray-400 text-center py-8">
               Aucune classe affectée
             </p>
           ) : (
@@ -127,14 +127,14 @@ export default async function ProfDashboardPage() {
                   <CardHeader>
                     <CardTitle className="text-lg">{classe.nom}</CardTitle>
                     {classe.description && (
-                      <p className="text-sm text-gray-600">{classe.description}</p>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">{classe.description}</p>
                     )}
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {/* Niveau */}
                     {classe.niveau && (
                       <div className="flex items-center text-sm">
-                        <span className="text-gray-600 w-20">Niveau:</span>
+                        <span className="text-gray-600 dark:text-gray-400 w-20">Niveau:</span>
                         <Badge variant="secondary">{classe.niveau}</Badge>
                       </div>
                     )}
@@ -142,7 +142,7 @@ export default async function ProfDashboardPage() {
                     {/* Horaires */}
                     {classe.horaire_debut && classe.horaire_fin && (
                       <div className="flex items-center text-sm">
-                        <span className="text-gray-600 w-20">Horaires:</span>
+                        <span className="text-gray-600 dark:text-gray-400 w-20">Horaires:</span>
                         <span className="font-medium">
                           {classe.horaire_debut} - {classe.horaire_fin}
                         </span>
@@ -152,7 +152,7 @@ export default async function ProfDashboardPage() {
                     {/* Jours */}
                     {classe.jours_semaine && classe.jours_semaine.length > 0 && (
                       <div className="flex items-start text-sm">
-                        <span className="text-gray-600 w-20">Jours:</span>
+                        <span className="text-gray-600 dark:text-gray-400 w-20">Jours:</span>
                         <div className="flex flex-wrap gap-1">
                           {classe.jours_semaine.map((jour: string) => (
                             <Badge key={jour} variant="outline" className="text-xs">
@@ -184,7 +184,7 @@ export default async function ProfDashboardPage() {
         </CardHeader>
         <CardContent>
           {historique.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">
+            <p className="text-gray-500 dark:text-gray-400 text-center py-8">
               Aucun appel enregistré récemment
             </p>
           ) : (
