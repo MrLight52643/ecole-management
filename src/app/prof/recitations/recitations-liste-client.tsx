@@ -173,12 +173,12 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
       <div className="space-y-3">
         {/* Sélecteur de classe */}
         {classes.length > 1 && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <label htmlFor="classe-select" className="text-sm font-medium">
               Classe :
             </label>
             <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
-              <SelectTrigger id="classe-select" className="w-[250px]">
+              <SelectTrigger id="classe-select" className="w-full sm:w-[250px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -194,8 +194,8 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
         )}
 
         {/* Barre de recherche */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Rechercher un élève ou une sourate..."
@@ -205,7 +205,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
               disabled={isPending}
             />
           </div>
-          <div className="text-sm text-muted-foreground whitespace-nowrap">
+          <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
             {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({filteredRecitations.length} récitation{filteredRecitations.length > 1 ? 's' : ''})
           </div>
           {searchQuery && (
@@ -213,6 +213,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
               variant="ghost"
               size="sm"
               onClick={() => setSearchQuery('')}
+              className="w-full sm:w-auto"
             >
               Réinitialiser
             </Button>
@@ -225,12 +226,12 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Élève</TableHead>
-              <TableHead>Sourate</TableHead>
-              <TableHead>Versets</TableHead>
-              <TableHead>Note</TableHead>
-              <TableHead>Remarque</TableHead>
+              <TableHead className="min-w-[80px]">Date</TableHead>
+              <TableHead className="min-w-[120px]">Élève</TableHead>
+              <TableHead className="min-w-[100px]">Sourate</TableHead>
+              <TableHead className="hidden sm:table-cell">Versets</TableHead>
+              <TableHead className="min-w-[100px]">Note</TableHead>
+              <TableHead className="hidden md:table-cell">Remarque</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -308,7 +309,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         {recitation.sourate_debut_numero === recitation.sourate_fin_numero ? (
                           <Badge variant="outline" className="font-mono">
                             v.{recitation.verset_debut}-{recitation.verset_fin}
@@ -324,7 +325,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                           {noteConfig.label}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-xs">
+                      <TableCell className="hidden md:table-cell max-w-xs">
                         <p className="text-sm text-gray-600 truncate">
                           {recitation.remarque || '-'}
                         </p>
@@ -370,7 +371,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="hidden sm:table-cell">
                             {rec.sourate_debut_numero === rec.sourate_fin_numero ? (
                               <Badge variant="outline" className="font-mono">
                                 v.{rec.verset_debut}-{rec.verset_fin}
@@ -386,7 +387,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                               {recNoteConfig.label}
                             </Badge>
                           </TableCell>
-                          <TableCell className="max-w-xs">
+                          <TableCell className="hidden md:table-cell max-w-xs">
                             <p className="text-sm text-gray-600 truncate">
                               {rec.remarque || '-'}
                             </p>

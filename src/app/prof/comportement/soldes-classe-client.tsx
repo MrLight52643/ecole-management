@@ -69,12 +69,12 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
       <div className="space-y-4">
         {/* Sélecteur de classe */}
         {classes.length > 1 && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <label htmlFor="classe-select" className="text-sm font-medium">
               Classe :
             </label>
             <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
-              <SelectTrigger id="classe-select" className="w-[250px]">
+              <SelectTrigger id="classe-select" className="w-full sm:w-[250px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -105,12 +105,12 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
     <div className="space-y-4">
       {/* Sélecteur de classe */}
       {classes.length > 1 && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <label htmlFor="classe-select" className="text-sm font-medium">
             Classe :
           </label>
           <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
-            <SelectTrigger id="classe-select" className="w-[250px]">
+            <SelectTrigger id="classe-select" className="w-full sm:w-[250px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -130,11 +130,11 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Élève</TableHead>
-              <TableHead>Solde actuel</TableHead>
-              <TableHead>Progression</TableHead>
-              <TableHead>Total déduit</TableHead>
-              <TableHead>État</TableHead>
+              <TableHead className="min-w-[120px]">Élève</TableHead>
+              <TableHead className="min-w-[80px]">Solde actuel</TableHead>
+              <TableHead className="hidden md:table-cell">Progression</TableHead>
+              <TableHead className="hidden sm:table-cell">Total déduit</TableHead>
+              <TableHead className="min-w-[100px]">État</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -151,7 +151,7 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
                 <TableCell>
                   {getSoldeBadge(solde.points_actuels)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   <div className="w-32">
                     <Progress
                       value={solde.points_actuels}
@@ -159,7 +159,7 @@ export default function SoldesClasseClient({ classes, initialSoldes, initialClas
                     />
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden sm:table-cell">
                   <div className="flex items-center gap-1 text-gray-600">
                     <TrendingDown className="h-4 w-4 text-red-500" />
                     <span className="text-sm">{solde.total_deduit} pts</span>

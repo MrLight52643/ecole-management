@@ -26,21 +26,21 @@ export default async function RecitationsPage() {
     const classes = classesResult.success ? classesResult.data || [] : [];
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            {isArabe ? <FileText className="h-8 w-8" /> : <BookOpen className="h-8 w-8" />}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex-1">
+          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+            {isArabe ? <FileText className="h-6 w-6 md:h-8 md:w-8" /> : <BookOpen className="h-6 w-6 md:h-8 md:w-8" />}
             {isArabe ? 'Évaluations & Récitations' : 'Récitations du Coran'}
           </h1>
-          <p className="text-gray-600 mt-2">
+          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-2">
             {isArabe
               ? 'Notez les évaluations et récitations de vos élèves'
               : 'Notez les récitations de vos élèves et suivez leur progression'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
           {isArabe && professeurId && (
             <NoterEvaluationButton classes={classes} professeurId={professeurId} />
           )}

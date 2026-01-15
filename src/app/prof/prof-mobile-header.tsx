@@ -24,7 +24,7 @@ export function ProfMobileHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-background px-4 md:hidden">
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-4 md:hidden">
       <MobileNav navItems={profNavItems} title="Mosquée Omar" emoji="🏫">
         {/* Footer du drawer */}
         <div className="space-y-3">

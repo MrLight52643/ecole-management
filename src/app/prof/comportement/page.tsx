@@ -7,19 +7,21 @@ import ComportementStats from './comportement-stats';
 
 export default function ComportementPage() {
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Shield className="h-8 w-8" />
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex-1">
+          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+            <Shield className="h-6 w-6 md:h-8 md:w-8" />
             Comportement & Discipline
           </h1>
-          <p className="text-gray-600 mt-2">
+          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-2">
             Gérez les points de comportement et les punitions de vos élèves
           </p>
         </div>
-        <DeduirePointsButton />
+        <div className="w-full md:w-auto">
+          <DeduirePointsButton />
+        </div>
       </div>
 
       {/* Statistiques rapides */}

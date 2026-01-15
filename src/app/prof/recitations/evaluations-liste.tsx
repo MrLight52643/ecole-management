@@ -36,24 +36,27 @@ export default async function EvaluationsListe() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Élève</TableHead>
-            <TableHead>Classe</TableHead>
-            <TableHead>Appréciation</TableHead>
-            <TableHead>Commentaire</TableHead>
-            <TableHead>Professeur</TableHead>
+            <TableHead className="min-w-[80px]">Date</TableHead>
+            <TableHead className="min-w-[120px]">Élève</TableHead>
+            <TableHead className="hidden sm:table-cell">Classe</TableHead>
+            <TableHead className="min-w-[100px]">Appréciation</TableHead>
+            <TableHead className="hidden md:table-cell">Commentaire</TableHead>
+            <TableHead className="hidden lg:table-cell">Professeur</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {evaluations.map((evaluation: any) => (
             <TableRow key={evaluation.id}>
-              <TableCell>
-                {new Date(evaluation.date_evaluation).toLocaleDateString('fr-FR')}
+              <TableCell className="text-sm">
+                {new Date(evaluation.date_evaluation).toLocaleDateString('fr-FR', {
+                  day: '2-digit',
+                  month: 'short',
+                })}
               </TableCell>
               <TableCell className="font-medium">
                 {evaluation.eleve?.prenom} {evaluation.eleve?.nom}
               </TableCell>
-              <TableCell>{evaluation.classe?.nom}</TableCell>
+              <TableCell className="hidden sm:table-cell">{evaluation.classe?.nom}</TableCell>
               <TableCell>
                 <Badge
                   className={
@@ -65,10 +68,10 @@ export default async function EvaluationsListe() {
                   {evaluation.appreciation}
                 </Badge>
               </TableCell>
-              <TableCell className="max-w-xs truncate">
+              <TableCell className="hidden md:table-cell max-w-xs truncate">
                 {evaluation.commentaire}
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden lg:table-cell">
                 {evaluation.professeur?.prenom} {evaluation.professeur?.nom}
               </TableCell>
             </TableRow>

@@ -6,6 +6,7 @@ import { updateEleve } from '@/lib/actions/eleves';
 import { useToast } from '@/hooks/use-toast';
 import type { Tables } from '@/types/database.types';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { EleveToggle } from './eleve-toggle';
 
 type Eleve = Tables<'eleves'>;
 
@@ -133,26 +134,22 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
           </div>
 
           {/* Préférences WhatsApp */}
-          <div className="pt-3 border-t">
+          <div className="pt-3 border-t space-y-3">
             <div className="text-sm font-medium text-muted-foreground mb-2">Numéros WhatsApp</div>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div
-                  className={`h-3 w-3 rounded-full ${
-                    eleve.whatsapp_pere ? 'bg-green-500' : 'bg-gray-300'
-                  }`}
-                />
-                <span className="text-sm text-gray-700">Inclure numéro père</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div
-                  className={`h-3 w-3 rounded-full ${
-                    eleve.whatsapp_maman ? 'bg-green-500' : 'bg-gray-300'
-                  }`}
-                />
-                <span className="text-sm text-gray-700">Inclure numéro mère</span>
-              </div>
-            </div>
+            <EleveToggle
+              eleveId={eleve.id}
+              field="whatsapp_pere"
+              initialValue={eleve.whatsapp_pere || false}
+              label="Inclure numéro père"
+              description="Utiliser ce numéro pour les envois WhatsApp groupés"
+            />
+            <EleveToggle
+              eleveId={eleve.id}
+              field="whatsapp_maman"
+              initialValue={eleve.whatsapp_maman || false}
+              label="Inclure numéro mère"
+              description="Utiliser ce numéro pour les envois WhatsApp groupés"
+            />
           </div>
         </CardContent>
       </Card>
@@ -245,16 +242,14 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${eleve.autorisation_sortie ? 'bg-green-500' : 'bg-gray-300'}`} />
-              <span className="text-sm">Autorisation de sortie seul(e)</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${eleve.autorisation_photo ? 'bg-green-500' : 'bg-gray-300'}`} />
-              <span className="text-sm">Autorisation de prise de photos</span>
-            </div>
+          <div className="space-y-3 pt-3 border-t">
+            <EleveToggle
+              eleveId={eleve.id}
+              field="autorisation_photo"
+              initialValue={eleve.autorisation_photo || false}
+              label="Autorisation de prise de photos"
+              description="Autorisation des parents pour prendre des photos de l'élève"
+            />
           </div>
         </CardContent>
       </Card>

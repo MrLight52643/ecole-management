@@ -11,12 +11,11 @@ import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
-import { EleveStatutToggle } from './eleve-statut-toggle';
 import { EleveArchiveButton } from './eleve-archive-button';
+import { EleveIdentiteSection } from './eleve-identite-section';
+import { EleveInscriptionSection } from './eleve-inscription-section';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { ImageModal } from '@/components/image-modal';
-import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
-import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
 import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { ExportPdfButton } from './export-pdf-button';
@@ -180,75 +179,11 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Identité */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Identité</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Date de naissance</div>
-              <div className="text-base">{formatDate(eleve.date_naissance)}</div>
-            </div>
+        {/* Identité - Éditable */}
+        <EleveIdentiteSection eleve={eleve} />
 
-            {eleve.lieu_naissance && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Lieu de naissance</div>
-                <div className="text-base">{eleve.lieu_naissance}</div>
-              </div>
-            )}
-
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Sexe</div>
-              <div className="text-base">{eleve.sexe === 'M' ? 'Masculin' : 'Féminin'}</div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Inscription */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Inscription</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">Formule</div>
-              <div className="mt-1">
-                <Badge>{eleve.formule_inscription}</Badge>
-              </div>
-            </div>
-
-            {eleve.date_inscription && (
-              <div>
-                <div className="text-sm font-medium text-muted-foreground">Date d'inscription</div>
-                <div className="text-base">{formatDate(eleve.date_inscription)}</div>
-              </div>
-            )}
-
-            <div>
-              <div className="text-sm font-medium text-muted-foreground mb-2">Statut</div>
-              <div className="flex items-center gap-3">
-                <Badge variant={eleve.actif ? 'default' : 'secondary'}>
-                  {eleve.actif ? 'Actif' : 'Inactif'}
-                </Badge>
-                <EleveStatutToggle eleveId={eleve.id} actifInitial={eleve.actif ?? false} />
-              </div>
-            </div>
-
-            <div className="border-t pt-4 space-y-3">
-              <ElevePriseEnChargeToggle
-                eleveId={eleve.id}
-                besoinPriseEnCharge={eleve.besoin_prise_en_charge || false}
-                eleveNom={`${eleve.prenom} ${eleve.nom}`}
-              />
-
-              <EleveAutorisationSortieToggle
-                eleveId={eleve.id}
-                autorisationSortie={eleve.autorisation_sortie || false}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        {/* Inscription - Éditable */}
+        <EleveInscriptionSection eleve={eleve} />
 
         {/* Sélecteur de classe (modification inline) */}
         <EleveClasseSelector
