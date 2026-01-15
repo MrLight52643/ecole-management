@@ -33,7 +33,7 @@ export default function ComportementsAdminPage() {
           </TabsTrigger>
           <TabsTrigger value="ajuster" className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" />
-            Ajuster Points
+            Modifier Points
           </TabsTrigger>
         </TabsList>
 

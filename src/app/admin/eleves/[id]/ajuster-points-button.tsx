@@ -141,7 +141,7 @@ export default function AjusterPointsButton({ eleveId, soldeActuel }: Props) {
     }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          Ajuster Points
+          Modifier Points
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
