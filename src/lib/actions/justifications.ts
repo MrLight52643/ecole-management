@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
-import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
@@ -402,6 +402,45 @@ export async function soumettreJustification(data: {
       .maybeSingle();
 
     if (insertError) throw insertError;
+
+    // Envoyer notification push aux admins
+    if (presenceData.organisation_id) {
+      try {
+        // Récupérer le nom de l'élève
+        const { data: eleve } = await supabase
+          .from('eleves')
+          .select('nom, prenom')
+          .eq('id', data.eleve_id)
+          .maybeSingle();
+
+        if (eleve) {
+          const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+          logger.log(`📤 [soumettreJustification] Envoi notification admin pour ${eleveNom}`);
+
+          const adminSubscriptions = await getAdminSubscriptionsForOrganisation(presenceData.organisation_id);
+
+          if (adminSubscriptions.length > 0) {
+            await sendPushToSubscriptions(adminSubscriptions, {
+              title: 'Nouvelle justification',
+              body: `${eleveNom} - ${data.motif.substring(0, 50)}${data.motif.length > 50 ? '...' : ''}`,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'absence',
+                eleveId: data.eleve_id,
+                url: '/admin/justifications',
+              },
+            }).catch((error) => {
+              logger.error('❌ [soumettreJustification] Erreur envoi notification admin:', error);
+            });
+
+            logger.log(`✅ [soumettreJustification] Notification admin envoyée`);
+          }
+        }
+      } catch (notifError) {
+        logger.error('❌ [soumettreJustification] Erreur notification:', notifError);
+        // Ne pas bloquer si la notification échoue
+      }
+    }
 
     // Revalidate paths
     revalidatePath('/admin/justifications');

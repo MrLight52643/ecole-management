@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
-import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
+import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
@@ -136,6 +136,8 @@ export async function marquerPresence(
 
     // Envoyer notification push aux parents si absence
     if (statut === 'absent') {
+      const organisationId = await getCurrentUserOrganisationId();
+
       try {
         const { data: eleve } = await supabase
           .from('eleves')
@@ -164,6 +166,37 @@ export async function marquerPresence(
             });
           } else {
             logger.log('⚠️ [marquerPresence] Aucune subscription, notification non envoyée');
+          }
+
+          // Vérifier si l'élève a plus de 5 absences (élève critique)
+          const { count: nombreAbsences } = await supabase
+            .from('presences')
+            .select('*', { count: 'exact', head: true })
+            .eq('eleve_id', eleveId)
+            .eq('statut', 'absent')
+            .eq('justifie', false);
+
+          if (nombreAbsences && nombreAbsences > 5 && organisationId) {
+            logger.log(`🚨 [marquerPresence] Élève critique détecté: ${eleveNom} (${nombreAbsences} absences)`);
+
+            const adminSubscriptions = await getAdminSubscriptionsForOrganisation(organisationId);
+
+            if (adminSubscriptions.length > 0) {
+              await sendPushToSubscriptions(adminSubscriptions, {
+                title: '🚨 Élève critique',
+                body: `${eleveNom} a ${nombreAbsences} absences non justifiées`,
+                icon: '/icon-192x192.png',
+                data: {
+                  type: 'absence',
+                  eleveId: eleveId,
+                  url: `/admin/eleves/${eleveId}`,
+                },
+              }).catch((error) => {
+                logger.error('[marquerPresence] Erreur envoi notification admin élève critique:', error);
+              });
+
+              logger.log(`✅ [marquerPresence] Notification élève critique envoyée aux admins`);
+            }
           }
         }
       } catch (error) {
