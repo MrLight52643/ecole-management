@@ -283,17 +283,33 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
     }
 
     // Préparer les données pour la mise à jour
-    const updateData: TablesUpdate<'eleves'> = {
-      ...formData,
-      lieu_naissance: formData.lieu_naissance || null,
-      telephone_tuteur_2: formData.telephone_tuteur_2 || null,
-      email_tuteur: formData.email_tuteur || null,
-      code_postal: formData.code_postal || null,
-      ville: formData.ville || null,
-      situation_parents: formData.situation_parents || null,
-      handicap: formData.handicap || null,
-      allergies: formData.allergies || null,
-    };
+    const updateData: TablesUpdate<'eleves'> = { ...formData };
+
+    // Ne convertir en null que les champs qui sont présents dans formData
+    if ('lieu_naissance' in formData) {
+      updateData.lieu_naissance = formData.lieu_naissance || null;
+    }
+    if ('telephone_tuteur_2' in formData) {
+      updateData.telephone_tuteur_2 = formData.telephone_tuteur_2 || null;
+    }
+    if ('email_tuteur' in formData) {
+      updateData.email_tuteur = formData.email_tuteur || null;
+    }
+    if ('code_postal' in formData) {
+      updateData.code_postal = formData.code_postal || null;
+    }
+    if ('ville' in formData) {
+      updateData.ville = formData.ville || null;
+    }
+    if ('situation_parents' in formData) {
+      updateData.situation_parents = formData.situation_parents || null;
+    }
+    if ('handicap' in formData) {
+      updateData.handicap = formData.handicap || null;
+    }
+    if ('allergies' in formData) {
+      updateData.allergies = formData.allergies || null;
+    }
 
     const { data, error } = await supabase
       .from('eleves')
