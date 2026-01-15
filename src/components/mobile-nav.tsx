@@ -43,7 +43,7 @@ export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileN
           <span className="sr-only">Menu</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 p-0">
+      <SheetContent side="left" className="w-72 p-0 bg-white dark:bg-gray-950">
         <SheetHeader className="border-b p-4">
           <SheetTitle className="flex items-center gap-2">
             <span className="text-2xl">{emoji}</span>
