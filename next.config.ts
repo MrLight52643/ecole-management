@@ -20,8 +20,9 @@ const withPWA = isProd
       fallbacks: {
         document: '/offline',
       },
+      // Worker personnalisé avec le push handler intégré
+      customWorkerSrc: 'src/worker',
       workboxOptions: {
-        importScripts: ['/sw-push-handler.js'],
         runtimeCaching: [
           {
             urlPattern: /^https?.*/,

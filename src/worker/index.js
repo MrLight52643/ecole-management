@@ -1,0 +1,81 @@
+// Service Worker - Push Notifications Handler
+
+self.addEventListener('push', (event) => {
+  console.log('[SW] Push reçu:', event);
+
+  if (!event.data) {
+    console.warn('[SW] Push vide, ignoré');
+    return;
+  }
+
+  try {
+    const payload = event.data.json();
+    console.log('[SW] Payload:', payload);
+
+    const { title, body, icon, badge, data } = payload;
+
+    const options = {
+      body: body || '',
+      icon: icon || '/icon-192x192.png',
+      badge: badge || '/icon-192x192.png',
+      vibrate: [200, 100, 200],
+      tag: data?.type || 'default',
+      data: data || {},
+      requireInteraction: false,
+    };
+
+    event.waitUntil(
+      self.registration.showNotification(title || 'Mosquée Omar', options)
+    );
+  } catch (error) {
+    console.error('[SW] Erreur parsing:', error);
+    event.waitUntil(
+      self.registration.showNotification('Mosquée Omar', {
+        body: 'Nouvelle notification',
+        icon: '/icon-192x192.png',
+      })
+    );
+  }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  console.log('[SW] Notification cliquée');
+  event.notification.close();
+
+  const data = event.notification.data || {};
+  let targetUrl = '/';
+
+  if (data.url) {
+    targetUrl = data.url;
+  } else if (data.type === 'absence' && data.eleveId) {
+    targetUrl = `/parent/enfants/${data.eleveId}`;
+  } else if (data.type === 'recitation' && data.eleveId) {
+    targetUrl = `/parent/enfants/${data.eleveId}`;
+  } else if (data.type === 'deduction' && data.eleveId) {
+    targetUrl = `/parent/enfants/${data.eleveId}`;
+  } else if (data.type === 'inscription') {
+    targetUrl = '/admin/inscriptions';
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(targetUrl) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clientList.length > 0) {
+        const client = clientList[0];
+        if ('focus' in client && 'navigate' in client) {
+          client.focus();
+          return client.navigate(targetUrl);
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
+console.log('[SW Custom Worker] Chargé');
