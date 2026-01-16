@@ -82,7 +82,7 @@ export async function GET() {
                   : s.endpoint?.includes('apple.com')
                     ? 'APNs (Safari/iOS)'
                     : 'Autre',
-            userAgent: s.device_info?.userAgent?.substring(0, 50) || 'Non renseigné',
+            userAgent: (s.device_info as { userAgent?: string } | null)?.userAgent?.substring(0, 50) || 'Non renseigné',
             createdAt: s.created_at,
             updatedAt: s.updated_at,
           })),

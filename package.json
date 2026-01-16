@@ -4,11 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "WATCHPACK_POLLING=true next dev -p 3004 --turbo",
-    "dev:fast": "WATCHPACK_POLLING=true NODE_OPTIONS='--max-old-space-size=4096' next dev -p 3004 --turbo",
-    "build": "NODE_OPTIONS='--max-old-space-size=4096' next build --webpack",
-    "build:light": "NODE_OPTIONS='--max-old-space-size=1536 --gc-interval=100' LIGHT_BUILD=true next build --webpack --no-lint",
-    "build:analyze": "ANALYZE=true next build --webpack",
+    "dev": "cross-env WATCHPACK_POLLING=true next dev -p 3004 --turbo",
+    "dev:fast": "cross-env WATCHPACK_POLLING=true NODE_OPTIONS=--max-old-space-size=4096 next dev -p 3004 --turbo",
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 next build --webpack",
+    "build:light": "cross-env NODE_OPTIONS=--max-old-space-size=1536 LIGHT_BUILD=true next build --webpack --no-lint",
+    "build:analyze": "cross-env ANALYZE=true next build --webpack",
     "start": "next start -p 3004",
     "lint": "next lint",
     "android": "expo run:android",
@@ -73,6 +73,7 @@
     "@next/bundle-analyzer": "^16.0.10",
     "@types/nodemailer": "^7.0.4",
     "@types/web-push": "^3.6.4",
+    "cross-env": "^10.1.0",
     "dotenv": "^17.2.3",
     "tsx": "^4.20.6"
   }
