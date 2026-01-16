@@ -61,6 +61,7 @@ import {
   getClasses,
   getElevesParClasse,
   getProfesseurs,
+  getOrganisationType,
   type RecitationOuEvaluation,
   type NoteRecitation,
 } from '@/lib/actions/recitations';
@@ -78,6 +79,9 @@ export default function AdminRecitationsPage() {
   const [recitationsParClasse, setRecitationsParClasse] = useState<Record<string, RecitationOuEvaluation[]>>({});
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+
+  // Type d'organisation (coran ou arabe)
+  const [organisationType, setOrganisationType] = useState<'coran' | 'arabe' | null>(null);
 
   // Données pour les modals
   const [classes, setClasses] = useState<{ id: string; nom: string }[]>([]);
@@ -125,9 +129,10 @@ export default function AdminRecitationsPage() {
   }, [dateSelectionnee]);
 
   async function chargerDonneesInitiales() {
-    const [resultClasses, resultProfs] = await Promise.all([
+    const [resultClasses, resultProfs, resultOrgType] = await Promise.all([
       getClasses(),
       getProfesseurs(),
+      getOrganisationType(),
     ]);
 
     if (resultClasses.success && resultClasses.data) {
@@ -136,6 +141,10 @@ export default function AdminRecitationsPage() {
 
     if (resultProfs.success && resultProfs.data) {
       setProfesseurs(resultProfs.data);
+    }
+
+    if (resultOrgType.success && resultOrgType.data !== undefined) {
+      setOrganisationType(resultOrgType.data);
     }
   }
 
@@ -323,6 +332,7 @@ export default function AdminRecitationsPage() {
               <span className="text-sm font-medium">Total : {totalRecitations} entrées</span>
             </div>
             <div className="flex gap-2 ml-auto">
+              {/* Bouton Récitation Coran - visible pour tous */}
               <Dialog open={openCreateCoran} onOpenChange={(open) => {
                 setOpenCreateCoran(open);
                 if (!open) resetFormCoran();
@@ -506,6 +516,8 @@ export default function AdminRecitationsPage() {
                 </DialogContent>
               </Dialog>
 
+              {/* Bouton Évaluation Arabe - visible seulement pour l'organisation "arabe" */}
+              {organisationType === 'arabe' && (
               <Dialog open={openCreateArabe} onOpenChange={(open) => {
                 setOpenCreateArabe(open);
                 if (!open) resetFormArabe();
@@ -607,6 +619,7 @@ export default function AdminRecitationsPage() {
                   </form>
                 </DialogContent>
               </Dialog>
+              )}
             </div>
           </div>
         </CardContent>

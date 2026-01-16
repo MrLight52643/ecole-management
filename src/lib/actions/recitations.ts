@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -821,7 +821,7 @@ export async function supprimerEvaluationArabe(evaluationId: string): Promise<Ac
 
 /**
  * Récupérer toutes les récitations et évaluations pour une date donnée
- * Groupées par classe
+ * Groupées par classe - Filtrées par organisation de l'admin
  */
 export async function getRecitationsParDate(
   date: string
@@ -839,8 +839,11 @@ export async function getRecitationsParDate(
 
     const supabase = await createClient();
 
-    // Récitations Coran
-    const { data: recitationsCoran, error: errorCoran } = await supabase
+    // Récupérer l'organisation de l'admin
+    const organisationId = await getCurrentUserOrganisationId();
+
+    // Récitations Coran - filtrées par organisation
+    let queryRecitations = supabase
       .from('recitations_coran')
       .select(`
         *,
@@ -851,10 +854,16 @@ export async function getRecitationsParDate(
       .eq('date_recitation', date)
       .order('created_at', { ascending: false });
 
+    if (organisationId) {
+      queryRecitations = queryRecitations.eq('organisation_id', organisationId);
+    }
+
+    const { data: recitationsCoran, error: errorCoran } = await queryRecitations;
+
     if (errorCoran) throw errorCoran;
 
-    // Évaluations Arabe
-    const { data: evaluationsArabe, error: errorArabe } = await supabase
+    // Évaluations Arabe - filtrées par organisation
+    let queryEvaluations = supabase
       .from('evaluations_arabe')
       .select(`
         *,
@@ -864,6 +873,12 @@ export async function getRecitationsParDate(
       `)
       .eq('date_evaluation', date)
       .order('created_at', { ascending: false });
+
+    if (organisationId) {
+      queryEvaluations = queryEvaluations.eq('organisation_id', organisationId);
+    }
+
+    const { data: evaluationsArabe, error: errorArabe } = await queryEvaluations;
 
     if (errorArabe) throw errorArabe;
 
@@ -1072,16 +1087,49 @@ export async function getAllRecitationsForParent(): Promise<ActionResult<{
 // =====================================================
 
 /**
- * Récupérer toutes les classes
+ * Récupérer le type d'organisation de l'utilisateur connecté (pour l'UI)
+ */
+export async function getOrganisationType(): Promise<ActionResult<'coran' | 'arabe' | null>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const organisationType = await getCurrentUserOrganisationType();
+
+    return {
+      success: true,
+      data: organisationType,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur',
+    };
+  }
+}
+
+/**
+ * Récupérer toutes les classes - filtrées par organisation de l'admin
  */
 export async function getClasses(): Promise<ActionResult<{ id: string; nom: string }[]>> {
   try {
     const supabase = await createClient();
 
-    const { data, error } = await supabase
+    // Récupérer l'organisation de l'utilisateur connecté
+    const organisationId = await getCurrentUserOrganisationId();
+
+    let query = supabase
       .from('classes')
       .select('id, nom')
       .order('nom');
+
+    if (organisationId) {
+      query = query.eq('organisation_id', organisationId);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
 
