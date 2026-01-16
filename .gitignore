@@ -41,6 +41,17 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# PWA generated files (next-pwa)
+# Ces fichiers sont générés au build et ne doivent pas être commités
+public/sw.js
+public/sw.js.map
+public/workbox-*.js
+public/workbox-*.js.map
+public/worker-*.js
+public/worker-*.js.map
+public/fallback-*.js
+public/swe-worker-*.js
+
 # IDE
 .idea
 .vscode
