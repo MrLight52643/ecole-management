@@ -123,20 +123,29 @@ export async function unsubscribeFromPushNotifications(): Promise<SubscribeResul
     const subscription = await registration.pushManager.getSubscription();
 
     if (!subscription) {
-      return { success: true }; // Déjà désabonné
+      // Désactiver toutes les subscriptions de cet utilisateur côté serveur
+      await fetch('/api/notifications/unsubscribe-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return { success: true }; // Déjà désabonné côté navigateur
     }
 
-    // Désabonner côté navigateur
-    await subscription.unsubscribe();
-
-    // Désactiver côté serveur
-    await fetch('/api/notifications/unsubscribe', {
+    // D'abord désactiver côté serveur (avant de détruire la subscription)
+    const response = await fetch('/api/notifications/unsubscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         endpoint: subscription.endpoint,
       }),
     });
+
+    if (!response.ok) {
+      logger.error('❌ [Unsubscribe] Erreur serveur:', await response.text());
+    }
+
+    // Puis désabonner côté navigateur
+    await subscription.unsubscribe();
 
     logger.log('✅ [Unsubscribe] Désabonnement réussi');
     return { success: true };

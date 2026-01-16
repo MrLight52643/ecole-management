@@ -94,6 +94,16 @@ export function PushNotificationSetup() {
   const handleSubscribe = async () => {
     setIsLoading(true);
 
+    // Vérifier d'abord la permission du navigateur
+    if (Notification.permission === 'denied') {
+      toast.error('Notifications bloquées', {
+        description: 'Vous devez autoriser les notifications dans les paramètres de votre navigateur',
+        duration: 5000,
+      });
+      setIsLoading(false);
+      return;
+    }
+
     const result = await subscribeToPushNotifications();
 
     if (result.success) {
@@ -102,9 +112,13 @@ export function PushNotificationSetup() {
       toast.success('Notifications activées !', {
         description: 'Vous recevrez désormais des notifications en temps réel',
       });
+      // Rafraîchir le statut
+      fetchStatus();
     } else {
+      console.error('[PushNotification] Erreur subscribe:', result.error);
       toast.error('Erreur', {
         description: result.error || 'Impossible d\'activer les notifications',
+        duration: 5000,
       });
     }
 
@@ -118,10 +132,14 @@ export function PushNotificationSetup() {
 
     if (result.success) {
       setIsSubscribed(false);
+      setDismissed(false); // Permettre de réafficher le prompt plus tard
       toast.success('Notifications désactivées', {
         description: 'Vous ne recevrez plus de notifications push',
       });
+      // Rafraîchir le statut
+      fetchStatus();
     } else {
+      console.error('[PushNotification] Erreur unsubscribe:', result.error);
       toast.error('Erreur', {
         description: result.error || 'Impossible de désactiver les notifications',
       });
