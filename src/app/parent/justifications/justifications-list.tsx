@@ -157,7 +157,7 @@ export default function JustificationsList({
                       {/* Motif */}
                       <div className="bg-gray-50 p-3 rounded-md">
                         <p className="text-sm font-medium text-gray-700 mb-1">Motif :</p>
-                        <p className="text-sm text-gray-900">{justif.motif}</p>
+                        <p className="text-sm text-gray-900 break-words">{justif.motif}</p>
                       </div>
 
                       {/* Informations complémentaires */}
@@ -184,7 +184,7 @@ export default function JustificationsList({
                       {justif.note_valideur && (
                         <div className="bg-blue-50 border border-blue-200 p-3 rounded-md">
                           <p className="text-sm font-medium text-blue-900 mb-1">Note de la Direction:</p>
-                          <p className="text-sm text-blue-800">{justif.note_valideur}</p>
+                          <p className="text-sm text-blue-800 break-words">{justif.note_valideur}</p>
                         </div>
                       )}
 
@@ -192,7 +192,7 @@ export default function JustificationsList({
                       {justif.statut === 'refuse' && justif.raison_refus && (
                         <div className="bg-red-50 border border-red-200 p-3 rounded-md">
                           <p className="text-sm font-medium text-red-900 mb-1">Raison du refus :</p>
-                          <p className="text-sm text-red-800">{justif.raison_refus}</p>
+                          <p className="text-sm text-red-800 break-words">{justif.raison_refus}</p>
                         </div>
                       )}
 

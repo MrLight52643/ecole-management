@@ -162,7 +162,7 @@ export default function RecitationsHistorique({ eleveId }: Props) {
                             <p className="text-xs font-medium text-blue-900 mb-1">
                               Remarque du professeur
                             </p>
-                            <p className="text-sm text-blue-800">
+                            <p className="text-sm text-blue-800 break-words">
                               {recitation.remarque}
                             </p>
                           </div>

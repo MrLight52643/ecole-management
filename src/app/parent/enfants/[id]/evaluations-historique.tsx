@@ -161,7 +161,7 @@ export default function EvaluationsHistorique({ eleveId }: Props) {
                           <p className="text-xs font-medium text-blue-900 mb-1">
                             Commentaire du professeur
                           </p>
-                          <p className="text-sm text-blue-800">{evaluation.commentaire}</p>
+                          <p className="text-sm text-blue-800 break-words">{evaluation.commentaire}</p>
                         </div>
                       </div>
                     </div>

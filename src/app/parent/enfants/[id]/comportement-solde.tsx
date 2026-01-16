@@ -165,9 +165,9 @@ export default function ComportementSolde({ eleveId }: Props) {
                   {index > 0 && <Separator className="my-2" />}
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <p className="font-medium text-gray-900">{deduction.motif}</p>
+                      <p className="font-medium text-gray-900 break-words">{deduction.motif}</p>
                       {deduction.remarque && (
-                        <p className="text-sm text-gray-600 mt-1">{deduction.remarque}</p>
+                        <p className="text-sm text-gray-600 mt-1 break-words">{deduction.remarque}</p>
                       )}
                       <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                         <Calendar className="h-3 w-3" />
