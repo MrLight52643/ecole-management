@@ -14,8 +14,15 @@ export const vapidConfig = {
  * Valide que les clés VAPID sont configurées
  */
 export function validateVapidConfig(): boolean {
-  if (!vapidConfig.publicKey || !vapidConfig.privateKey) {
-    logger.error('❌ [VAPID] Clés VAPID non configurées. Exécutez: node scripts/generate-vapid-keys.js');
+  if (!vapidConfig.publicKey) {
+    // Utiliser logger.error pour que ça soit visible en production
+    logger.error('❌ [VAPID] NEXT_PUBLIC_VAPID_PUBLIC_KEY non défini');
+    logger.error('❌ [VAPID] Env NODE_ENV:', process.env.NODE_ENV);
+    return false;
+  }
+  if (!vapidConfig.privateKey) {
+    logger.error('❌ [VAPID] VAPID_PRIVATE_KEY non défini');
+    logger.error('❌ [VAPID] Assurez-vous que la variable est définie dans Vercel');
     return false;
   }
   return true;

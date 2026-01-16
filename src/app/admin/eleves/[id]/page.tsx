@@ -99,82 +99,89 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          {/* Photo élève */}
-          {eleve.photo_url ? (
-            <ImageModal
-              src={getProxiedImageUrl(eleve.photo_url)}
-              alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
-            >
-              <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200 hover:border-blue-500 transition-colors">
-                <Image
-                  src={getProxiedImageUrl(eleve.photo_url)}
-                  alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            </ImageModal>
-          ) : (
-            <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
-              <div className="flex h-full w-full items-center justify-center bg-gray-100">
-                <User className="h-12 w-12 text-gray-400" />
-              </div>
-            </div>
-          )}
+      <div className="space-y-4">
+        {/* Bouton retour - toujours visible en haut */}
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/admin/eleves">← Retour</Link>
+        </Button>
 
-          <div className="space-y-1">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/admin/eleves">← Retour</Link>
-              </Button>
-              <h2 className="text-3xl font-bold tracking-tight">
-                {eleve.prenom} {eleve.nom}
-              </h2>
-              {eleve.besoin_prise_en_charge && (
-                <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">
-                  Non pris en charge
-                </Badge>
-              )}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+          {/* Photo + Infos élève */}
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+            {/* Photo élève */}
+            {eleve.photo_url ? (
+              <ImageModal
+                src={getProxiedImageUrl(eleve.photo_url)}
+                alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
+              >
+                <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-200 hover:border-blue-500 transition-colors flex-shrink-0">
+                  <Image
+                    src={getProxiedImageUrl(eleve.photo_url)}
+                    alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+              </ImageModal>
+            ) : (
+              <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-200 flex-shrink-0">
+                <div className="flex h-full w-full items-center justify-center bg-gray-100">
+                  <User className="h-10 w-10 sm:h-12 sm:w-12 text-gray-400" />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1 text-center sm:text-left">
+              <div className="flex flex-col sm:flex-row items-center gap-2">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">
+                  {eleve.prenom} {eleve.nom}
+                </h2>
+                {eleve.besoin_prise_en_charge && (
+                  <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">
+                    Non pris en charge
+                  </Badge>
+                )}
+              </div>
+              <p className="text-muted-foreground">
+                {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
+              </p>
             </div>
-            <p className="text-muted-foreground">
-              {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
-            </p>
           </div>
-        </div>
-        <div className="flex items-center gap-4">
-          {/* Assurance élève */}
-          {eleve.assurance_url ? (
-            <a
-              href={eleve.assurance_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-green-200 bg-green-50 hover:border-green-400 transition-colors"
-            >
-              <FileText className="h-8 w-8 text-green-600" />
-              <span className="text-xs font-medium text-green-900">Assurance</span>
-            </a>
-          ) : (
-            <div className="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-gray-200 bg-gray-50">
-              <FileText className="h-8 w-8 text-gray-400" />
-              <span className="text-xs text-gray-500">Pas d'assurance</span>
-            </div>
-          )}
 
-          <ExportPdfButton
-            eleveId={eleve.id}
-            eleve={eleve}
-            presenceStats={{
-              total: stats.total,
-              presents: stats.presents,
-              absents: stats.absents,
-              retards: stats.retards,
-              tauxPresence,
-            }}
-          />
-          <EditEleveButton eleve={eleve} />
-          <DeleteEleveButton eleveId={eleve.id} eleveNom={`${eleve.prenom} ${eleve.nom}`} />
+          {/* Actions */}
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3">
+            {/* Assurance élève */}
+            {eleve.assurance_url ? (
+              <a
+                href={eleve.assurance_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-green-200 bg-green-50 hover:border-green-400 transition-colors"
+              >
+                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-green-600" />
+                <span className="text-xs font-medium text-green-900">Assurance</span>
+              </a>
+            ) : (
+              <div className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-gray-200 bg-gray-50">
+                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
+                <span className="text-xs text-gray-500">Pas d'assurance</span>
+              </div>
+            )}
+
+            <ExportPdfButton
+              eleveId={eleve.id}
+              eleve={eleve}
+              presenceStats={{
+                total: stats.total,
+                presents: stats.presents,
+                absents: stats.absents,
+                retards: stats.retards,
+                tauxPresence,
+              }}
+            />
+            <EditEleveButton eleve={eleve} />
+            <DeleteEleveButton eleveId={eleve.id} eleveNom={`${eleve.prenom} ${eleve.nom}`} />
+          </div>
         </div>
       </div>
 

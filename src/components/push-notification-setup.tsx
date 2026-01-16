@@ -1,8 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, X } from 'lucide-react';
+import { Bell, BellOff, X, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   subscribeToPushNotifications,
   unsubscribeFromPushNotifications,
@@ -10,23 +15,81 @@ import {
 } from '@/lib/notifications/subscribe';
 import { toast } from 'sonner';
 
+type NotificationStatus = {
+  summary?: {
+    vapidConfigured: boolean;
+    userAuthenticated: boolean;
+    hasActiveSubscription: boolean;
+    ready: boolean;
+  };
+  diagnostics?: Array<{
+    level: 'error' | 'warning' | 'success';
+    message: string;
+    fix?: string;
+  }>;
+  checks?: {
+    subscriptions?: {
+      active: number;
+      total: number;
+    };
+  };
+};
+
 export function PushNotificationSetup() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [status, setStatus] = useState<NotificationStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
 
   useEffect(() => {
     // Vérifier le statut au chargement
-    checkSubscriptionStatus().then((status) => {
-      setIsSubscribed(status);
+    checkSubscriptionStatus().then((subscribed) => {
+      setIsSubscribed(subscribed);
 
       // Afficher le prompt si pas abonné et pas déjà dismissed
-      if (!status && !sessionStorage.getItem('push-prompt-dismissed')) {
+      if (!subscribed && !sessionStorage.getItem('push-prompt-dismissed')) {
         setTimeout(() => setShowPrompt(true), 3000); // 3s après le chargement
       }
     });
   }, []);
+
+  const fetchStatus = async () => {
+    setStatusLoading(true);
+    try {
+      const res = await fetch('/api/notifications/status');
+      const data = await res.json();
+      setStatus(data);
+    } catch (error) {
+      console.error('Erreur fetch status:', error);
+    }
+    setStatusLoading(false);
+  };
+
+  const handleTest = async () => {
+    setTestLoading(true);
+    try {
+      const res = await fetch('/api/notifications/test');
+      const data = await res.json();
+      if (data.success) {
+        toast.success('Notification de test envoyée !', {
+          description: data.message,
+        });
+      } else {
+        toast.error('Échec du test', {
+          description: data.message || data.error,
+        });
+      }
+    } catch (error) {
+      toast.error('Erreur', {
+        description: 'Impossible d\'envoyer la notification de test',
+      });
+    }
+    setTestLoading(false);
+  };
 
   const handleSubscribe = async () => {
     setIsLoading(true);
@@ -80,29 +143,149 @@ export function PushNotificationSetup() {
 
   return (
     <>
-      {/* Bouton dans la navbar/header */}
-      <div className="relative">
-        <Button
-          variant={isSubscribed ? 'default' : 'outline'}
-          size="icon"
-          onClick={isSubscribed ? handleUnsubscribe : handleSubscribe}
-          disabled={isLoading}
-          title={isSubscribed ? 'Désactiver les notifications' : 'Activer les notifications'}
-        >
-          {isSubscribed ? (
-            <Bell className="h-5 w-5" />
-          ) : (
-            <BellOff className="h-5 w-5" />
-          )}
-        </Button>
+      {/* Bouton dans la navbar/header avec Popover */}
+      <Popover open={popoverOpen} onOpenChange={(open) => {
+        setPopoverOpen(open);
+        if (open) fetchStatus();
+      }}>
+        <PopoverTrigger asChild>
+          <div className="relative">
+            <Button
+              variant="outline"
+              size="icon"
+              title={isSubscribed ? 'Notifications activées' : 'Notifications désactivées'}
+              className={
+                isSubscribed
+                  ? 'border-green-500 bg-green-50 text-green-600 hover:bg-green-100 hover:text-green-700 dark:bg-green-950 dark:text-green-400 dark:hover:bg-green-900'
+                  : 'border-gray-300 text-gray-500 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-800'
+              }
+            >
+              {isLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : isSubscribed ? (
+                <Bell className="h-5 w-5" />
+              ) : (
+                <BellOff className="h-5 w-5" />
+              )}
+            </Button>
 
-        {!isSubscribed && !dismissed && (
-          <span className="absolute -top-1 -right-1 flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-          </span>
-        )}
-      </div>
+            {/* Indicateur d'état */}
+            {isSubscribed ? (
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500 border-2 border-white dark:border-gray-900"></span>
+              </span>
+            ) : !dismissed ? (
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-white dark:border-gray-900"></span>
+              </span>
+            ) : null}
+          </div>
+        </PopoverTrigger>
+
+        <PopoverContent className="w-80" align="end">
+          <div className="space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-sm">Notifications Push</h4>
+              {isSubscribed ? (
+                <span className="flex items-center gap-1 text-xs text-green-600">
+                  <CheckCircle className="h-3 w-3" />
+                  Activées
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-xs text-gray-500">
+                  <AlertCircle className="h-3 w-3" />
+                  Désactivées
+                </span>
+              )}
+            </div>
+
+            {/* Statut */}
+            {statusLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              </div>
+            ) : status ? (
+              <div className="space-y-3">
+                {/* Diagnostics */}
+                <div className="space-y-1">
+                  {status.diagnostics?.map((diag, i) => (
+                    <div
+                      key={i}
+                      className={`text-xs p-2 rounded ${
+                        diag.level === 'error'
+                          ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+                          : diag.level === 'warning'
+                            ? 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
+                            : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300'
+                      }`}
+                    >
+                      <div className="font-medium">{diag.message}</div>
+                      {diag.fix && (
+                        <div className="text-xs opacity-75 mt-0.5">{diag.fix}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Info subscriptions */}
+                {status.checks?.subscriptions && (
+                  <div className="text-xs text-gray-500">
+                    Appareils enregistrés : {status.checks.subscriptions.active} actif(s) / {status.checks.subscriptions.total} total
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* Actions */}
+            <div className="flex flex-col gap-2 pt-2 border-t">
+              {isSubscribed ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleTest}
+                    disabled={testLoading}
+                    className="w-full"
+                  >
+                    {testLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Bell className="h-4 w-4 mr-2" />
+                    )}
+                    Tester les notifications
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleUnsubscribe}
+                    disabled={isLoading}
+                    className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <BellOff className="h-4 w-4 mr-2" />
+                    Désactiver
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={handleSubscribe}
+                  disabled={isLoading}
+                  className="w-full"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Bell className="h-4 w-4 mr-2" />
+                  )}
+                  Activer les notifications
+                </Button>
+              )}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
 
       {/* Prompt flottant pour encourager l'activation */}
       {showPrompt && !isSubscribed && (

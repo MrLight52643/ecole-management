@@ -60,8 +60,8 @@ export default function HistoriquePresences({ presences }: Props) {
       <CardContent>
         {/* Barre de recherche */}
         {presences.length > 0 && (
-          <div className="mb-4 flex items-center gap-2">
-            <div className="relative flex-1 max-w-sm">
+          <div className="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher par date, statut ou motif..."
@@ -70,18 +70,20 @@ export default function HistoriquePresences({ presences }: Props) {
                 className="pl-10"
               />
             </div>
-            <div className="text-sm text-muted-foreground whitespace-nowrap">
-              {filteredPresences.length} résultat{filteredPresences.length > 1 ? 's' : ''}
+            <div className="flex items-center gap-2 justify-between sm:justify-end">
+              <div className="text-sm text-muted-foreground whitespace-nowrap">
+                {filteredPresences.length} résultat{filteredPresences.length > 1 ? 's' : ''}
+              </div>
+              {searchQuery && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSearchQuery('')}
+                >
+                  Réinitialiser
+                </Button>
+              )}
             </div>
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSearchQuery('')}
-              >
-                Réinitialiser
-              </Button>
-            )}
           </div>
         )}
 
@@ -98,30 +100,32 @@ export default function HistoriquePresences({ presences }: Props) {
             {filteredPresences.map((presence) => (
               <div
                 key={presence.id}
-                className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 border rounded-lg hover:bg-gray-50"
               >
-                <div className="flex items-center gap-3">
-                  {presence.statut === 'present' && (
-                    <CheckCircle className="h-5 w-5 text-green-600" />
-                  )}
-                  {presence.statut === 'absent' && (
-                    <XCircle className="h-5 w-5 text-red-600" />
-                  )}
-                  {presence.statut === 'retard' && (
-                    <Clock className="h-5 w-5 text-orange-600" />
-                  )}
-                  <div>
-                    <div className="font-medium">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex-shrink-0">
+                    {presence.statut === 'present' && (
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                    )}
+                    {presence.statut === 'absent' && (
+                      <XCircle className="h-5 w-5 text-red-600" />
+                    )}
+                    {presence.statut === 'retard' && (
+                      <Clock className="h-5 w-5 text-orange-600" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-medium text-sm sm:text-base">
                       {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
                     </div>
                     {presence.justifie && presence.motif_justification && (
-                      <div className="text-xs text-gray-600">
+                      <div className="text-xs text-gray-600 break-words">
                         Justifié: {presence.motif_justification}
                       </div>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0 ml-8 sm:ml-0">
                   <Badge
                     variant={
                       presence.statut === 'present'

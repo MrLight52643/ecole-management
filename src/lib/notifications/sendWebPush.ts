@@ -28,6 +28,7 @@ export async function sendPushToSubscription(
   try {
     // Valider config VAPID
     if (!validateVapidConfig()) {
+      logger.error('❌ [sendPush] VAPID non configuré - vérifier les variables d\'environnement');
       return false;
     }
 

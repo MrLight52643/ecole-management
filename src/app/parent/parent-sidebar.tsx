@@ -93,7 +93,7 @@ export default function ParentSidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4">
+      <nav className="flex-1 overflow-y-auto py-4 min-h-0">
         <div className="space-y-1 px-3">
           {parentNavItems.map((item) => {
             const Icon = item.icon;

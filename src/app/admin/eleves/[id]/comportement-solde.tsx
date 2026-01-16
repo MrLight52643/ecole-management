@@ -220,11 +220,11 @@ export default function ComportementSolde({ eleveId }: Props) {
                 {filteredDeductions.map((deduction, index) => (
                 <div key={deduction.id}>
                   {index > 0 && <Separator className="my-2" />}
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">{deduction.motif}</p>
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-gray-900 break-words">{deduction.motif}</p>
                       {deduction.remarque && (
-                        <p className="text-sm text-gray-600 mt-1">{deduction.remarque}</p>
+                        <p className="text-sm text-gray-600 mt-1 break-words">{deduction.remarque}</p>
                       )}
                       <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                         <Calendar className="h-3 w-3" />
@@ -295,7 +295,7 @@ export default function ComportementSolde({ eleveId }: Props) {
               <div className="space-y-3">
                 {filteredPunitions.map((punition) => (
                 <div key={punition.id} className="bg-orange-50 border border-orange-200 rounded-lg p-3">
-                  <div className="flex items-start justify-between mb-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                     <Badge className={getPunitionBadgeColor(punition.statut)}>
                       {punition.statut === 'en_attente' && 'En attente'}
                       {punition.statut === 'effectuee' && 'Effectuée'}
@@ -305,7 +305,7 @@ export default function ComportementSolde({ eleveId }: Props) {
                       {punition.type_punition === 'grosse' ? 'Grosse punition' : 'Petite punition'}
                     </Badge>
                   </div>
-                  <p className="text-sm text-gray-900 font-medium">{punition.description}</p>
+                  <p className="text-sm text-gray-900 font-medium break-words">{punition.description}</p>
                   <p className="text-xs text-gray-600 mt-1">
                     Seuil atteint : {punition.seuil_atteint} points
                   </p>
