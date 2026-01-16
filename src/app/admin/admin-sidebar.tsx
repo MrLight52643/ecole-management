@@ -10,24 +10,24 @@ import type { User } from '@supabase/supabase-js';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
-  LayoutDashboard,
+  ChartBar,
   Users,
-  GraduationCap,
-  UserCheck,
-  ClipboardCheck,
+  Student,
+  UsersThree,
+  ClipboardText,
   Clock,
   FileText,
-  HandHeart,
-  MessageSquare,
-  Award,
-  BookOpen,
-  BookOpenCheck,
+  Handshake,
+  ChatCircleText,
+  Medal,
+  BookOpenText,
+  Books,
   Archive,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+  GearSix,
+  SignOut,
+  CaretLeft,
+  CaretRight,
+} from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -42,20 +42,20 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
   const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
 
   return [
-    { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/admin/dashboard', label: 'Dashboard', icon: ChartBar },
     { href: '/admin/eleves', label: 'Élèves', icon: Users },
-    { href: '/admin/professeurs', label: 'Professeurs', icon: GraduationCap },
-    { href: '/admin/groupes', label: groupesLabel, icon: UserCheck },
-    { href: '/admin/presences', label: 'Présences', icon: ClipboardCheck },
+    { href: '/admin/professeurs', label: 'Professeurs', icon: Student },
+    { href: '/admin/groupes', label: groupesLabel, icon: UsersThree },
+    { href: '/admin/presences', label: 'Présences', icon: ClipboardText },
     { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
     { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
-    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: HandHeart },
-    { href: '/admin/justifications', label: 'Justifications', icon: MessageSquare },
-    { href: '/admin/comportements', label: 'Comportement', icon: Award },
-    { href: '/admin/recitations', label: 'Récitations', icon: BookOpenCheck },
-    { href: '/admin/devoirs', label: 'Devoirs', icon: BookOpen },
+    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: Handshake },
+    { href: '/admin/justifications', label: 'Justifications', icon: ChatCircleText },
+    { href: '/admin/comportements', label: 'Comportement', icon: Medal },
+    { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
+    { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
-    { href: '/admin/parametres', label: 'Paramètres', icon: Settings },
+    { href: '/admin/parametres', label: 'Paramètres', icon: GearSix },
   ];
 }
 
@@ -110,9 +110,9 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
           className={cn('p-1', isCollapsed && 'absolute right-2')}
         >
           {isCollapsed ? (
-            <ChevronRight className="h-4 w-4" />
+            <CaretRight className="h-4 w-4" weight="bold" />
           ) : (
-            <ChevronLeft className="h-4 w-4" />
+            <CaretLeft className="h-4 w-4" weight="bold" />
           )}
         </Button>
       </div>
@@ -185,7 +185,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}
           >
-            <LogOut className="h-5 w-5 flex-shrink-0" />
+            <SignOut className="h-5 w-5 flex-shrink-0" weight="bold" />
             {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
           </Button>
         </div>
