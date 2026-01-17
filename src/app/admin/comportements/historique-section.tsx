@@ -24,6 +24,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Trash2, Calendar, User, History } from 'lucide-react';
 import { getHistoriqueComplet, supprimerDeduction, supprimerDeductionsMultiples, type DeductionHistorique } from '@/lib/actions/comportement';
 import { format } from 'date-fns';
@@ -37,6 +43,15 @@ export default function HistoriqueSection() {
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+
+  // État pour le dialog de remarque
+  const [remarqueDialogOpen, setRemarqueDialogOpen] = useState(false);
+  const [remarqueDialogContent, setRemarqueDialogContent] = useState<{
+    eleve: string;
+    date: string;
+    motif: string;
+    remarque: string;
+  } | null>(null);
 
   useEffect(() => {
     chargerHistorique();
@@ -97,6 +112,13 @@ export default function HistoriqueSection() {
     } else {
       toast.error(result.error || 'Erreur');
     }
+  };
+
+  // Ouvrir le dialog de remarque
+  const openRemarqueDialog = (eleve: string, date: string, motif: string, remarque: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setRemarqueDialogContent({ eleve, date, motif, remarque });
+    setRemarqueDialogOpen(true);
   };
 
   if (loading) {
@@ -204,9 +226,23 @@ export default function HistoriqueSection() {
                     </TableCell>
                     <TableCell>
                       <div className="max-w-[200px]">
-                        <p className="text-sm font-medium truncate">{deduction.motif}</p>
-                        {deduction.remarque && (
-                          <p className="text-xs text-gray-500 truncate">{deduction.remarque}</p>
+                        {deduction.remarque ? (
+                          <button
+                            onClick={(e) => openRemarqueDialog(
+                              deduction.eleve ? `${deduction.eleve.prenom} ${deduction.eleve.nom}` : 'Élève supprimé',
+                              format(new Date(deduction.date_deduction), 'dd MMMM yyyy', { locale: fr }),
+                              deduction.motif,
+                              deduction.remarque,
+                              e
+                            )}
+                            className="text-left w-full cursor-pointer hover:text-blue-600"
+                            title="Cliquez pour voir le détail complet"
+                          >
+                            <p className="text-sm font-medium truncate">{deduction.motif}</p>
+                            <p className="text-xs text-gray-500 truncate hover:underline">{deduction.remarque}</p>
+                          </button>
+                        ) : (
+                          <p className="text-sm font-medium truncate">{deduction.motif}</p>
                         )}
                       </div>
                     </TableCell>
@@ -263,6 +299,42 @@ export default function HistoriqueSection() {
           </div>
         )}
       </CardContent>
+
+      {/* Dialog pour afficher la remarque complète */}
+      <Dialog open={remarqueDialogOpen} onOpenChange={setRemarqueDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Détail de la déduction</DialogTitle>
+          </DialogHeader>
+          {remarqueDialogContent && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  <span className="font-medium">{remarqueDialogContent.eleve}</span>
+                </div>
+                <span className="hidden sm:inline">•</span>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  <span>{remarqueDialogContent.date}</span>
+                </div>
+              </div>
+              <div className="border-t pt-4 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Motif</p>
+                  <p className="text-sm text-gray-900 font-medium">{remarqueDialogContent.motif}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Remarque</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                    {remarqueDialogContent.remarque}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
