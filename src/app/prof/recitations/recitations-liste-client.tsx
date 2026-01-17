@@ -356,7 +356,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                                 month: 'long',
                                 year: 'numeric',
                               }),
-                              recitation.remarque,
+                              recitation.remarque ?? '',
                               e
                             )}
                             className="text-xs md:text-sm text-gray-600 truncate hover:text-blue-600 hover:underline text-left w-full cursor-pointer block"
@@ -435,7 +435,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                                     month: 'long',
                                     year: 'numeric',
                                   }),
-                                  rec.remarque,
+                                  rec.remarque ?? '',
                                   e
                                 )}
                                 className="text-xs md:text-sm text-gray-600 truncate hover:text-blue-600 hover:underline text-left w-full cursor-pointer block"
