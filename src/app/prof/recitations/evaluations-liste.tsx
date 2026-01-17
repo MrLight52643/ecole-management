@@ -74,8 +74,9 @@ export default function EvaluationsListe() {
   }
 
   return (
-    <div className="rounded-md border overflow-x-auto">
-      <Table>
+    <>
+      <div className="rounded-md border overflow-x-auto">
+        <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="min-w-[80px]">Date</TableHead>
@@ -138,11 +139,11 @@ export default function EvaluationsListe() {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
-    </div>
+        </Table>
+      </div>
 
-    {/* Dialog pour afficher le commentaire complet */}
-    <Dialog open={commentaireDialogOpen} onOpenChange={setCommentaireDialogOpen}>
+      {/* Dialog pour afficher le commentaire complet */}
+      <Dialog open={commentaireDialogOpen} onOpenChange={setCommentaireDialogOpen}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Commentaire complet</DialogTitle>
@@ -168,6 +169,7 @@ export default function EvaluationsListe() {
           </div>
         )}
       </DialogContent>
-    </Dialog>
+      </Dialog>
+    </>
   );
 }

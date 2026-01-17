@@ -232,7 +232,7 @@ export default function HistoriqueSection() {
                               deduction.eleve ? `${deduction.eleve.prenom} ${deduction.eleve.nom}` : 'Élève supprimé',
                               format(new Date(deduction.date_deduction), 'dd MMMM yyyy', { locale: fr }),
                               deduction.motif,
-                              deduction.remarque,
+                              deduction.remarque ?? '',
                               e
                             )}
                             className="text-left w-full cursor-pointer hover:text-blue-600"
