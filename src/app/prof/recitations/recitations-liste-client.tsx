@@ -14,6 +14,12 @@ import {
 } from '@/components/ui/table';
 import { BookOpen, Calendar, User, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -56,6 +62,14 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
+  // État pour le dialog de remarque
+  const [remarqueDialogOpen, setRemarqueDialogOpen] = useState(false);
+  const [remarqueDialogContent, setRemarqueDialogContent] = useState<{
+    eleve: string;
+    date: string;
+    remarque: string;
+  } | null>(null);
+
   const handleClasseChange = async (value: string) => {
     setClasseId(value);
     setSearchQuery(''); // Reset search when changing class
@@ -81,6 +95,13 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
       }
       return newSet;
     });
+  };
+
+  // Ouvrir le dialog de remarque
+  const openRemarqueDialog = (eleve: string, date: string, remarque: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Empêcher le toggle de l'élève
+    setRemarqueDialogContent({ eleve, date, remarque });
+    setRemarqueDialogOpen(true);
   };
 
   // Filtrer les récitations selon la recherche
@@ -231,7 +252,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
               <TableHead className="min-w-[100px]">Sourate</TableHead>
               <TableHead className="hidden sm:table-cell">Versets</TableHead>
               <TableHead className="min-w-[100px]">Note</TableHead>
-              <TableHead className="hidden md:table-cell">Remarque</TableHead>
+              <TableHead className="min-w-[80px]">Remarque</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -325,10 +346,27 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                           {noteConfig.label}
                         </Badge>
                       </TableCell>
-                      <TableCell className="hidden md:table-cell max-w-xs">
-                        <p className="text-sm text-gray-600 truncate">
-                          {recitation.remarque || '-'}
-                        </p>
+                      <TableCell className="max-w-[120px] md:max-w-xs">
+                        {recitation.remarque ? (
+                          <button
+                            onClick={(e) => openRemarqueDialog(
+                              `${groupe.elevePrenom} ${groupe.eleveNom}`,
+                              new Date(recitation.date_recitation).toLocaleDateString('fr-FR', {
+                                day: '2-digit',
+                                month: 'long',
+                                year: 'numeric',
+                              }),
+                              recitation.remarque,
+                              e
+                            )}
+                            className="text-xs md:text-sm text-gray-600 truncate hover:text-blue-600 hover:underline text-left w-full cursor-pointer block"
+                            title="Cliquez pour voir la remarque complète"
+                          >
+                            {recitation.remarque}
+                          </button>
+                        ) : (
+                          <p className="text-xs md:text-sm text-gray-600">-</p>
+                        )}
                       </TableCell>
                     </TableRow>
 
@@ -387,10 +425,27 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                               {recNoteConfig.label}
                             </Badge>
                           </TableCell>
-                          <TableCell className="hidden md:table-cell max-w-xs">
-                            <p className="text-sm text-gray-600 truncate">
-                              {rec.remarque || '-'}
-                            </p>
+                          <TableCell className="max-w-[120px] md:max-w-xs">
+                            {rec.remarque ? (
+                              <button
+                                onClick={(e) => openRemarqueDialog(
+                                  `${groupe.elevePrenom} ${groupe.eleveNom}`,
+                                  new Date(rec.date_recitation).toLocaleDateString('fr-FR', {
+                                    day: '2-digit',
+                                    month: 'long',
+                                    year: 'numeric',
+                                  }),
+                                  rec.remarque,
+                                  e
+                                )}
+                                className="text-xs md:text-sm text-gray-600 truncate hover:text-blue-600 hover:underline text-left w-full cursor-pointer block"
+                                title="Cliquez pour voir la remarque complète"
+                              >
+                                {rec.remarque}
+                              </button>
+                            ) : (
+                              <p className="text-xs md:text-sm text-gray-600">-</p>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -402,6 +457,35 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
           </TableBody>
         </Table>
       </div>
+
+      {/* Dialog pour afficher la remarque complète */}
+      <Dialog open={remarqueDialogOpen} onOpenChange={setRemarqueDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Remarque complète</DialogTitle>
+          </DialogHeader>
+          {remarqueDialogContent && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  <span className="font-medium">{remarqueDialogContent.eleve}</span>
+                </div>
+                <span className="hidden sm:inline">•</span>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  <span>{remarqueDialogContent.date}</span>
+                </div>
+              </div>
+              <div className="border-t pt-4">
+                <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                  {remarqueDialogContent.remarque}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
