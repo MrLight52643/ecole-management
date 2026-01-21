@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { LogOut } from 'lucide-react';
+import { SignOut } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -43,7 +43,7 @@ export function ProfMobileHeader() {
             disabled={isPending}
             className="w-full justify-start mt-2"
           >
-            <LogOut className="h-4 w-4 mr-2" />
+            <SignOut className="h-4 w-4 mr-2" weight="bold" />
             {isPending ? 'Déconnexion...' : 'Se déconnecter'}
           </Button>
         </div>

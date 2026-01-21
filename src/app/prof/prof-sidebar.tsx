@@ -8,17 +8,18 @@ import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
-  LayoutDashboard,
-  ClipboardCheck,
+  ChartBar,
+  ClipboardText,
   Users,
+  BookOpenText,
+  Medal,
+  GearSix,
+  SignOut,
+  CaretLeft,
+  CaretRight,
   BookOpen,
-  Star,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  FileCheck,
-} from 'lucide-react';
+  CheckSquare,
+} from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -29,14 +30,14 @@ export interface NavItem {
 
 // Exporter les items de navigation pour le menu mobile
 export const profNavItems: NavItem[] = [
-  { href: '/prof/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/prof/appel', label: 'Faire l\'appel', icon: ClipboardCheck },
+  { href: '/prof/dashboard', label: 'Dashboard', icon: ChartBar },
+  { href: '/prof/appel', label: 'Faire l\'appel', icon: CheckSquare },
   { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
-  { href: '/prof/recitations', label: 'Récitations', icon: BookOpen },
-  { href: '/prof/comportement', label: 'Comportement', icon: Star },
-  { href: '/prof/devoirs', label: 'Devoirs', icon: FileCheck },
-  { href: '/prof/presences', label: 'Présences', icon: ClipboardCheck },
-  { href: '/prof/parametres', label: 'Paramètres', icon: Settings },
+  { href: '/prof/recitations', label: 'Récitations', icon: BookOpenText },
+  { href: '/prof/comportement', label: 'Comportement', icon: Medal },
+  { href: '/prof/devoirs', label: 'Devoirs', icon: BookOpen },
+  { href: '/prof/presences', label: 'Présences', icon: ClipboardText },
+  { href: '/prof/parametres', label: 'Paramètres', icon: GearSix },
 ];
 
 export default function ProfSidebar() {
@@ -87,9 +88,9 @@ export default function ProfSidebar() {
           className={cn('p-1', isCollapsed && 'absolute right-2')}
         >
           {isCollapsed ? (
-            <ChevronRight className="h-4 w-4" />
+            <CaretRight className="h-4 w-4" weight="bold" />
           ) : (
-            <ChevronLeft className="h-4 w-4" />
+            <CaretLeft className="h-4 w-4" weight="bold" />
           )}
         </Button>
       </div>
@@ -159,7 +160,7 @@ export default function ProfSidebar() {
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}
           >
-            <LogOut className="h-5 w-5 flex-shrink-0" />
+            <SignOut className="h-5 w-5 flex-shrink-0" weight="bold" />
             {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
           </Button>
         </div>

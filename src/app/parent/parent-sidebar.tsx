@@ -9,16 +9,16 @@ import RoleSwitcher from '@/components/role-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
-  LayoutDashboard,
+  ChartBar,
   Users,
   BookOpen,
-  BookMarked,
+  BookOpenText,
   FileText,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+  GearSix,
+  SignOut,
+  CaretLeft,
+  CaretRight,
+} from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -29,12 +29,12 @@ export interface NavItem {
 
 // Exporter les items de navigation pour le menu mobile
 export const parentNavItems: NavItem[] = [
-  { href: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/parent/dashboard', label: 'Dashboard', icon: ChartBar },
   { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
-  { href: '/parent/recitations', label: 'Récitations', icon: BookMarked },
+  { href: '/parent/recitations', label: 'Récitations', icon: BookOpenText },
   { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
   { href: '/parent/justifications', label: 'Justifications', icon: FileText },
-  { href: '/parent/parametres', label: 'Paramètres', icon: Settings },
+  { href: '/parent/parametres', label: 'Paramètres', icon: GearSix },
 ];
 
 export default function ParentSidebar() {
@@ -85,9 +85,9 @@ export default function ParentSidebar() {
           className={cn('p-1', isCollapsed && 'absolute right-2')}
         >
           {isCollapsed ? (
-            <ChevronRight className="h-4 w-4" />
+            <CaretRight className="h-4 w-4" weight="bold" />
           ) : (
-            <ChevronLeft className="h-4 w-4" />
+            <CaretLeft className="h-4 w-4" weight="bold" />
           )}
         </Button>
       </div>
@@ -158,7 +158,7 @@ export default function ParentSidebar() {
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}
           >
-            <LogOut className="h-5 w-5 flex-shrink-0" />
+            <SignOut className="h-5 w-5 flex-shrink-0" weight="bold" />
             {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
           </Button>
         </div>
