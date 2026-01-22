@@ -90,7 +90,8 @@ export function EvolutionPresenceChart({ eleveId }: EvolutionPresenceChartProps)
                     border: '1px solid hsl(var(--border))',
                     borderRadius: '6px',
                   }}
-                  formatter={(value: number, name: string) => {
+                  formatter={(value, name) => {
+                    if (value === undefined) return ['-', name];
                     if (name === 'Taux présence') return [`${value}%`, name];
                     return [value, name];
                   }}
