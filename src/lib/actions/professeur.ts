@@ -752,3 +752,350 @@ export async function changerClasseEleve(
     };
   }
 }
+
+/**
+ * Récupère les élèves à risque (absences fréquentes) pour les classes du professeur
+ */
+export async function getElevesARisque(): Promise<ActionResult<{
+  eleve_id: string;
+  prenom: string;
+  nom: string;
+  classe_nom: string;
+  absences_mois: number;
+  absences_non_justifiees: number;
+  taux_presence: number;
+}[]>> {
+  try {
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const professeurId = account.professeur_id;
+
+    // Récupérer les classes du professeur
+    const { data: affectations } = await supabase
+      .from('affectations_profs_classes')
+      .select('classe_id')
+      .eq('professeur_id', professeurId)
+      .eq('actif', true);
+
+    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+
+    if (classeIds.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Dates du mois en cours
+    const now = new Date();
+    const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+    // Récupérer les présences du mois pour les élèves des classes
+    const { data: presences, error: presencesError } = await supabase
+      .from('presences')
+      .select(`
+        eleve_id,
+        statut,
+        justifie,
+        eleve:eleves!presences_eleve_id_fkey(id, prenom, nom, classe_id),
+        classe:classes!presences_classe_id_fkey(nom)
+      `)
+      .in('classe_id', classeIds)
+      .gte('date', debutMois)
+      .lte('date', finMois);
+
+    if (presencesError) throw presencesError;
+
+    // Grouper par élève et calculer les stats
+    const statsParEleve: Record<string, {
+      eleve_id: string;
+      prenom: string;
+      nom: string;
+      classe_nom: string;
+      total: number;
+      presents: number;
+      absents: number;
+      absents_non_justifies: number;
+    }> = {};
+
+    presences?.forEach((p: any) => {
+      const eleveId = p.eleve_id;
+      if (!statsParEleve[eleveId]) {
+        statsParEleve[eleveId] = {
+          eleve_id: eleveId,
+          prenom: p.eleve?.prenom || '',
+          nom: p.eleve?.nom || '',
+          classe_nom: p.classe?.nom || '',
+          total: 0,
+          presents: 0,
+          absents: 0,
+          absents_non_justifies: 0,
+        };
+      }
+
+      statsParEleve[eleveId].total++;
+
+      if (p.statut === 'present' || p.statut === 'retard') {
+        statsParEleve[eleveId].presents++;
+      } else if (p.statut === 'absent') {
+        statsParEleve[eleveId].absents++;
+        if (!p.justifie) {
+          statsParEleve[eleveId].absents_non_justifies++;
+        }
+      }
+    });
+
+    // Filtrer les élèves à risque (>= 2 absences non justifiées ou taux < 80%)
+    const elevesARisque = Object.values(statsParEleve)
+      .filter(s => s.absents_non_justifies >= 2 || (s.total > 0 && (s.presents / s.total) < 0.8))
+      .map(s => ({
+        eleve_id: s.eleve_id,
+        prenom: s.prenom,
+        nom: s.nom,
+        classe_nom: s.classe_nom,
+        absences_mois: s.absents,
+        absences_non_justifiees: s.absents_non_justifies,
+        taux_presence: s.total > 0 ? Math.round((s.presents / s.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.absences_non_justifiees - a.absences_non_justifiees);
+
+    return { success: true, data: elevesARisque };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération élèves à risque',
+    };
+  }
+}
+
+/**
+ * Récupère le planning de la semaine pour le professeur
+ */
+export async function getPlanningSemaine(): Promise<ActionResult<{
+  jour: string;
+  jourNom: string;
+  classes: { id: string; nom: string; horaire_debut: string | null; horaire_fin: string | null }[];
+}[]>> {
+  try {
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const professeurId = account.professeur_id;
+
+    // Récupérer les classes avec leurs horaires
+    const { data: affectations, error } = await supabase
+      .from('affectations_profs_classes')
+      .select(`
+        classes(id, nom, jours_semaine, horaire_debut, horaire_fin, horaires_par_jour)
+      `)
+      .eq('professeur_id', professeurId)
+      .eq('actif', true);
+
+    if (error) throw error;
+
+    const joursOrdre = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+    const joursNoms: Record<string, string> = {
+      lundi: 'Lundi',
+      mardi: 'Mardi',
+      mercredi: 'Mercredi',
+      jeudi: 'Jeudi',
+      vendredi: 'Vendredi',
+      samedi: 'Samedi',
+      dimanche: 'Dimanche',
+    };
+
+    // Construire le planning par jour
+    const planningParJour: Record<string, { id: string; nom: string; horaire_debut: string | null; horaire_fin: string | null }[]> = {};
+
+    joursOrdre.forEach(j => { planningParJour[j] = []; });
+
+    affectations?.forEach((aff: any) => {
+      const classe = aff.classes;
+      if (!classe) return;
+
+      const joursClasse = (classe.jours_semaine || []).map((j: string) => j.toLowerCase());
+
+      joursClasse.forEach((jour: string) => {
+        if (planningParJour[jour]) {
+          // Déterminer l'horaire (par jour si dispo)
+          let horaire_debut = classe.horaire_debut;
+          let horaire_fin = classe.horaire_fin;
+
+          if (classe.horaires_par_jour) {
+            const horairesJour = typeof classe.horaires_par_jour === 'string'
+              ? JSON.parse(classe.horaires_par_jour)
+              : classe.horaires_par_jour;
+
+            if (horairesJour[jour]) {
+              horaire_debut = horairesJour[jour].debut || horaire_debut;
+              horaire_fin = horairesJour[jour].fin || horaire_fin;
+            }
+          }
+
+          planningParJour[jour].push({
+            id: classe.id,
+            nom: classe.nom,
+            horaire_debut,
+            horaire_fin,
+          });
+        }
+      });
+    });
+
+    // Trier les classes par horaire
+    Object.keys(planningParJour).forEach(jour => {
+      planningParJour[jour].sort((a, b) => {
+        if (!a.horaire_debut) return 1;
+        if (!b.horaire_debut) return -1;
+        return a.horaire_debut.localeCompare(b.horaire_debut);
+      });
+    });
+
+    // Construire le résultat
+    const planning = joursOrdre
+      .filter(j => planningParJour[j].length > 0)
+      .map(j => ({
+        jour: j,
+        jourNom: joursNoms[j],
+        classes: planningParJour[j],
+      }));
+
+    return { success: true, data: planning };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération planning',
+    };
+  }
+}
+
+/**
+ * Récupère le récapitulatif hebdomadaire pour le professeur
+ */
+export async function getRecapHebdo(): Promise<ActionResult<{
+  semaine: { debut: string; fin: string };
+  total_cours: number;
+  total_eleves_vus: number;
+  presents: number;
+  absents: number;
+  retards: number;
+  taux_presence: number;
+  par_classe: { classe: string; presents: number; absents: number; retards: number }[];
+}>> {
+  try {
+    const supabase = await createClient();
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const professeurId = account.professeur_id;
+
+    // Calculer les dates de la semaine en cours
+    const now = new Date();
+    const jourSemaine = now.getDay();
+    const debutSemaine = new Date(now);
+    debutSemaine.setDate(now.getDate() - (jourSemaine === 0 ? 6 : jourSemaine - 1));
+    const finSemaine = new Date(debutSemaine);
+    finSemaine.setDate(debutSemaine.getDate() + 6);
+
+    const dateDebut = debutSemaine.toISOString().split('T')[0];
+    const dateFin = finSemaine.toISOString().split('T')[0];
+
+    // Récupérer les classes du professeur
+    const { data: affectations } = await supabase
+      .from('affectations_profs_classes')
+      .select('classe_id')
+      .eq('professeur_id', professeurId)
+      .eq('actif', true);
+
+    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+
+    if (classeIds.length === 0) {
+      return {
+        success: true,
+        data: {
+          semaine: { debut: dateDebut, fin: dateFin },
+          total_cours: 0,
+          total_eleves_vus: 0,
+          presents: 0,
+          absents: 0,
+          retards: 0,
+          taux_presence: 0,
+          par_classe: [],
+        },
+      };
+    }
+
+    // Récupérer les présences de la semaine
+    const { data: presences, error: presencesError } = await supabase
+      .from('presences')
+      .select(`
+        statut,
+        eleve_id,
+        classe:classes!presences_classe_id_fkey(nom)
+      `)
+      .in('classe_id', classeIds)
+      .gte('date', dateDebut)
+      .lte('date', dateFin);
+
+    if (presencesError) throw presencesError;
+
+    // Calculer les stats globales
+    const elevesVus = new Set<string>();
+    let presents = 0;
+    let absents = 0;
+    let retards = 0;
+    const parClasse: Record<string, { classe: string; presents: number; absents: number; retards: number }> = {};
+
+    presences?.forEach((p: any) => {
+      elevesVus.add(p.eleve_id);
+      const classeNom = p.classe?.nom || 'Inconnue';
+
+      if (!parClasse[classeNom]) {
+        parClasse[classeNom] = { classe: classeNom, presents: 0, absents: 0, retards: 0 };
+      }
+
+      if (p.statut === 'present') {
+        presents++;
+        parClasse[classeNom].presents++;
+      } else if (p.statut === 'absent') {
+        absents++;
+        parClasse[classeNom].absents++;
+      } else if (p.statut === 'retard') {
+        retards++;
+        parClasse[classeNom].retards++;
+      }
+    });
+
+    const total = presents + absents + retards;
+    const taux_presence = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
+
+    return {
+      success: true,
+      data: {
+        semaine: { debut: dateDebut, fin: dateFin },
+        total_cours: total,
+        total_eleves_vus: elevesVus.size,
+        presents,
+        absents,
+        retards,
+        taux_presence,
+        par_classe: Object.values(parClasse),
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération récap hebdo',
+    };
+  }
+}

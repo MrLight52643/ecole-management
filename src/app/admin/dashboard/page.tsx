@@ -1,8 +1,9 @@
 import dynamicImport from 'next/dynamic';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getDashboardStats, getPresencesEvolution, getAbsencesParClasse, getRepartitionFormules, getAlertes } from '@/lib/actions/dashboard';
+import { getDashboardStats, getPresencesEvolution, getAbsencesParClasse, getRepartitionFormules, getAlertes, getClassesForFilter } from '@/lib/actions/dashboard';
 import { AlertesSection } from './alertes-section';
 import { CircularProgress } from './circular-progress';
+import { DashboardClient } from './dashboard-client';
 import {
   Users,
   Student,
@@ -16,14 +17,6 @@ import {
 import { logger } from '@/lib/utils/logger';
 
 // Dynamic imports pour les charts (recharts est lourd ~100KB)
-const PresencesEvolutionChart = dynamicImport(() => import('./presences-evolution-chart').then(mod => ({ default: mod.PresencesEvolutionChart })), {
-  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-});
-
-const AbsencesParClasseChart = dynamicImport(() => import('./absences-par-classe-chart').then(mod => ({ default: mod.AbsencesParClasseChart })), {
-  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-});
-
 const RepartitionFormulesChart = dynamicImport(() => import('./repartition-formules-chart').then(mod => ({ default: mod.RepartitionFormulesChart })), {
   loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
 });
@@ -41,12 +34,13 @@ export default async function DashboardPage() {
   // Récupérer toutes les données en parallèle
   logger.log('🔄 [DASHBOARD PAGE] Fetching all data in parallel...');
   const promiseStart = Date.now();
-  const [statsResult, evolutionResult, absencesResult, formulesResult, alertesResult] = await Promise.all([
+  const [statsResult, evolutionResult, absencesResult, formulesResult, alertesResult, classesResult] = await Promise.all([
     getDashboardStats(),
     getPresencesEvolution(),
     getAbsencesParClasse(),
     getRepartitionFormules(),
     getAlertes(),
+    getClassesForFilter(),
   ]);
   logger.log(`⏱️  [DASHBOARD PAGE] Promise.all took ${Date.now() - promiseStart}ms`);
 
@@ -55,6 +49,7 @@ export default async function DashboardPage() {
   const absences = absencesResult.data || [];
   const formules = formulesResult.data || [];
   const alertes = alertesResult.data || [];
+  const classes = classesResult.data || [];
 
   logger.log(`✅ [DASHBOARD PAGE] DONE in ${Date.now() - pageStart}ms`);
 
@@ -205,42 +200,12 @@ export default async function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Graphiques */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Évolution sur 30 jours */}
-        <Card className="rounded-xl shadow-md border border-gray-100 dark:border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-white">Évolution des Présences</CardTitle>
-            <CardDescription>Tendance sur les 30 derniers jours</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {evolution.length > 0 ? (
-              <PresencesEvolutionChart data={evolution} />
-            ) : (
-              <div className="h-[300px] flex items-center justify-center text-gray-500 dark:text-gray-400">
-                Aucune donnée disponible
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Absences par classe */}
-        <Card className="rounded-xl shadow-md border border-gray-100 dark:border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-white">Absences par Classe</CardTitle>
-            <CardDescription>Comparatif du mois en cours</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {absences.length > 0 ? (
-              <AbsencesParClasseChart data={absences} />
-            ) : (
-              <div className="h-[300px] flex items-center justify-center text-gray-500 dark:text-gray-400">
-                Aucune donnée disponible
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Section interactive avec filtres, graphiques et drill-down */}
+      <DashboardClient
+        initialEvolution={evolution}
+        initialAbsences={absences}
+        classes={classes}
+      />
 
       {/* Répartition Formules */}
       <Card className="rounded-xl shadow-md border border-gray-100 dark:border-gray-800">

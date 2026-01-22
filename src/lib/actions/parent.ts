@@ -38,6 +38,16 @@ type EnfantAvecStats = EleveAvecClasse & {
   taux_presence: number;
 };
 
+type EnfantAvecStatsMensuelles = EleveAvecClasse & {
+  stats_mois: {
+    total_cours: number;
+    presents: number;
+    absents: number;
+    retards: number;
+    taux_presence: number;
+  };
+};
+
 type JustificationAvecDetails = Justification & {
   presence: PresenceAvecDetails | null;
   eleve: { prenom: string; nom: string } | null;
@@ -166,6 +176,102 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
 }
 
 /**
+ * Récupère tous les enfants du parent avec leurs statistiques du mois en cours
+ */
+export async function getMesEnfantsAvecStatsMensuelles(): Promise<ActionResult<EnfantAvecStatsMensuelles[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Calculer les dates du mois en cours
+    const now = new Date();
+    const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+    // Récupérer les enfants avec leurs présences du mois
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select(`
+        eleves!parent_eleves_eleve_id_fkey(
+          id,
+          prenom,
+          nom,
+          date_naissance,
+          formule_inscription,
+          classe_id,
+          actif,
+          classes!eleves_classe_id_fkey(nom, niveau),
+          presences!presences_eleve_id_fkey(statut, date)
+        )
+      `)
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+    if (!liaisons || liaisons.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Transformer et calculer les stats mensuelles
+    const enfantsAvecStats = liaisons
+      .map((l: any) => l.eleves)
+      .filter((e: any) => e && e.actif)
+      .map((e: any) => {
+        // Filtrer les présences du mois en cours
+        const presencesMois = (e.presences || []).filter((p: any) =>
+          p.date >= debutMois && p.date <= finMois
+        );
+
+        const presents = presencesMois.filter((p: any) => p.statut === 'present').length;
+        const retards = presencesMois.filter((p: any) => p.statut === 'retard').length;
+        const absents = presencesMois.filter((p: any) => p.statut === 'absent').length;
+        const total_cours = presents + retards + absents;
+        const taux_presence = total_cours > 0
+          ? Math.round(((presents + retards) / total_cours) * 100)
+          : 100;
+
+        return {
+          id: e.id,
+          prenom: e.prenom,
+          nom: e.nom,
+          date_naissance: e.date_naissance,
+          formule_inscription: e.formule_inscription,
+          classe_id: e.classe_id,
+          actif: e.actif,
+          classe: e.classes || null,
+          stats_mois: {
+            total_cours,
+            presents,
+            absents,
+            retards,
+            taux_presence,
+          },
+        };
+      })
+      .sort((a: any, b: any) => a.prenom.localeCompare(b.prenom));
+
+    return {
+      success: true,
+      data: enfantsAvecStats as EnfantAvecStatsMensuelles[],
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des enfants',
+    };
+  }
+}
+
+/**
  * Récupère un enfant spécifique avec statistiques complètes
  */
 export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult<EnfantAvecStats>> {
@@ -248,6 +354,88 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
 // =====================================================
 // PRÉSENCES
 // =====================================================
+
+type PresenceCalendrier = {
+  date: string;
+  eleve_id: string;
+  eleve_prenom: string;
+  eleve_nom: string;
+  statut: string;
+  justifie: boolean;
+};
+
+/**
+ * Récupère les présences du mois pour tous les enfants (calendrier)
+ */
+export async function getPresencesMoisCalendrier(mois?: number, annee?: number): Promise<ActionResult<PresenceCalendrier[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Dates du mois (actuel par défaut)
+    const now = new Date();
+    const moisCible = mois ?? now.getMonth();
+    const anneeCible = annee ?? now.getFullYear();
+    const debutMois = new Date(anneeCible, moisCible, 1).toISOString().split('T')[0];
+    const finMois = new Date(anneeCible, moisCible + 1, 0).toISOString().split('T')[0];
+
+    // Récupérer les IDs des enfants
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select('eleve_id')
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+    if (!liaisons || liaisons.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+
+    // Récupérer les présences du mois
+    const { data: presences, error: presencesError } = await supabase
+      .from('presences')
+      .select(`
+        date,
+        statut,
+        justifie,
+        eleve_id,
+        eleve:eleves!eleve_id(prenom, nom)
+      `)
+      .in('eleve_id', eleveIds)
+      .gte('date', debutMois)
+      .lte('date', finMois)
+      .order('date', { ascending: true });
+
+    if (presencesError) throw presencesError;
+
+    const result = (presences || []).map((p: any) => ({
+      date: p.date,
+      eleve_id: p.eleve_id,
+      eleve_prenom: p.eleve?.prenom || '',
+      eleve_nom: p.eleve?.nom || '',
+      statut: p.statut,
+      justifie: p.justifie,
+    }));
+
+    return { success: true, data: result };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des présences',
+    };
+  }
+}
 
 /**
  * Récupère l'historique des présences d'un enfant
@@ -1010,6 +1198,146 @@ export async function addSecondaryParentAccount(data: {
   } catch (error: any) {
     logger.error('[addSecondaryParentAccount] EXCEPTION NON GÉRÉE:', error)
     return { success: false, error: error.message || 'Erreur inconnue lors de la création du compte' }
+  }
+}
+
+// =====================================================
+// PROCHAINS COURS
+// =====================================================
+
+type ProchainCours = {
+  classe_nom: string;
+  jour: string;
+  horaire_debut: string | null;
+  horaire_fin: string | null;
+  enfants: { prenom: string; nom: string }[];
+  estAujourdhui: boolean;
+  estDemain: boolean;
+};
+
+/**
+ * Récupère les prochains cours pour tous les enfants du parent (7 jours)
+ */
+export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const supabase = await createClient();
+
+    // Récupérer les enfants avec leurs classes
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from('parent_eleves')
+      .select(`
+        eleves!parent_eleves_eleve_id_fkey(
+          prenom,
+          nom,
+          classe_id,
+          actif,
+          classes!eleves_classe_id_fkey(
+            nom,
+            jours_semaine,
+            horaire_debut,
+            horaire_fin,
+            horaires_par_jour
+          )
+        )
+      `)
+      .eq('parent_account_id', account.id)
+      .eq('actif', true);
+
+    if (liaisonsError) throw liaisonsError;
+    if (!liaisons || liaisons.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const joursSemaine = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const joursAffichage = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const aujourd_hui = new Date();
+    const jourActuel = aujourd_hui.getDay();
+
+    // Construire les prochains cours
+    const coursParJour: Map<string, ProchainCours> = new Map();
+
+    liaisons.forEach((l: any) => {
+      const enfant = l.eleves;
+      if (!enfant || !enfant.actif || !enfant.classes) return;
+
+      const classe = enfant.classes;
+      const joursClasse = (classe.jours_semaine || []).map((j: string) => j.toLowerCase());
+
+      // Pour les 7 prochains jours
+      for (let i = 0; i < 7; i++) {
+        const jourIndex = (jourActuel + i) % 7;
+        const jourNom = joursSemaine[jourIndex];
+
+        if (joursClasse.includes(jourNom)) {
+          // Déterminer l'horaire (par jour si dispo, sinon horaire général)
+          let horaire_debut = classe.horaire_debut;
+          let horaire_fin = classe.horaire_fin;
+
+          if (classe.horaires_par_jour) {
+            const horairesJour = typeof classe.horaires_par_jour === 'string'
+              ? JSON.parse(classe.horaires_par_jour)
+              : classe.horaires_par_jour;
+
+            if (horairesJour[jourNom]) {
+              horaire_debut = horairesJour[jourNom].debut || horaire_debut;
+              horaire_fin = horairesJour[jourNom].fin || horaire_fin;
+            }
+          }
+
+          const dateJour = new Date(aujourd_hui);
+          dateJour.setDate(aujourd_hui.getDate() + i);
+          const dateKey = dateJour.toISOString().split('T')[0];
+          const key = `${dateKey}-${classe.nom}`;
+
+          if (!coursParJour.has(key)) {
+            coursParJour.set(key, {
+              classe_nom: classe.nom,
+              jour: joursAffichage[jourIndex],
+              horaire_debut,
+              horaire_fin,
+              enfants: [],
+              estAujourdhui: i === 0,
+              estDemain: i === 1,
+            });
+          }
+
+          // Ajouter l'enfant s'il n'est pas déjà dans la liste
+          const cours = coursParJour.get(key)!;
+          if (!cours.enfants.find(e => e.prenom === enfant.prenom && e.nom === enfant.nom)) {
+            cours.enfants.push({ prenom: enfant.prenom, nom: enfant.nom });
+          }
+        }
+      }
+    });
+
+    // Convertir en array et trier
+    const prochainsCours = Array.from(coursParJour.values())
+      .sort((a, b) => {
+        // Trier par aujourd'hui, demain, puis le reste
+        if (a.estAujourdhui && !b.estAujourdhui) return -1;
+        if (!a.estAujourdhui && b.estAujourdhui) return 1;
+        if (a.estDemain && !b.estDemain) return -1;
+        if (!a.estDemain && b.estDemain) return 1;
+        return 0;
+      })
+      .slice(0, 5); // Limiter à 5 prochains cours
+
+    return { success: true, data: prochainsCours };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des cours',
+    };
   }
 }
 

@@ -1,18 +1,22 @@
-import { getMesEnfants, getAbsencesNonJustifiees } from '@/lib/actions/parent';
+import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getPresencesMoisCalendrier } from '@/lib/actions/parent';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { AlertCircle, TrendingUp, Users, AlertTriangle } from 'lucide-react';
 import EnfantCard from './enfant-card';
 import ParentNotifications from './parent-notifications';
+import JustificationsRecentes from './justifications-recentes';
+import CalendrierPresences from './calendrier-presences';
+import ProchainsCours from './prochains-cours';
 
 // Revalidation automatique toutes les 20 secondes (dashboard parent)
 export const revalidate = 20;
 
 export default async function ParentDashboardPage() {
-  const [result, absencesResult] = await Promise.all([
-    getMesEnfants(),
+  const [result, absencesResult, calendrierResult] = await Promise.all([
+    getMesEnfantsAvecStatsMensuelles(),
     getAbsencesNonJustifiees(),
+    getPresencesMoisCalendrier(),
   ]);
 
   if (!result.success || !result.data) {
@@ -117,6 +121,15 @@ export default async function ParentDashboardPage() {
             </Link>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Prochains cours */}
+      <ProchainsCours />
+
+      {/* Justifications récentes et Calendrier côte à côte sur desktop */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <JustificationsRecentes />
+        <CalendrierPresences presencesInitiales={calendrierResult.data || []} />
       </div>
 
       {/* Liste des enfants */}

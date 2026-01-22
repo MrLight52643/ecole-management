@@ -53,6 +53,19 @@ export type Alerte = {
   date?: string;
 };
 
+export type DashboardFilters = {
+  classeId?: string;
+  periode?: 'semaine' | 'mois' | 'trimestre' | 'annee';
+  dateDebut?: string;
+  dateFin?: string;
+};
+
+export type ComparatifStats = {
+  periode_actuelle: { presents: number; absents: number; retards: number; total: number; taux: number };
+  periode_precedente: { presents: number; absents: number; retards: number; total: number; taux: number };
+  evolution: { presents: number; absents: number; retards: number; taux: number };
+};
+
 /**
  * Récupère les statistiques globales du dashboard
  *
@@ -417,5 +430,328 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
       success: false,
       error: 'Impossible de récupérer les alertes',
     };
+  }
+}
+
+/**
+ * Récupère la liste des classes pour les filtres
+ */
+export async function getClassesForFilter(): Promise<ActionResult<{ id: string; nom: string }[]>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const { data, error } = await supabase
+      .from('classes')
+      .select('id, nom')
+      .eq('actif', true)
+      .eq('organisation_id', organisationId)
+      .order('nom');
+
+    if (error) throw error;
+
+    return { success: true, data: data || [] };
+  } catch (error) {
+    logger.error('Erreur getClassesForFilter:', error);
+    return { success: false, error: 'Erreur récupération classes' };
+  }
+}
+
+/**
+ * Récupère l'évolution des présences avec filtres
+ */
+export async function getPresencesEvolutionFiltered(filters: DashboardFilters): Promise<ActionResult<PresenceParJour[]>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Calculer les dates selon la période
+    let dateDebut: string;
+    let dateFin: string = format(new Date(), 'yyyy-MM-dd');
+
+    if (filters.dateDebut && filters.dateFin) {
+      dateDebut = filters.dateDebut;
+      dateFin = filters.dateFin;
+    } else {
+      switch (filters.periode) {
+        case 'semaine':
+          dateDebut = format(subDays(new Date(), 7), 'yyyy-MM-dd');
+          break;
+        case 'trimestre':
+          dateDebut = format(subDays(new Date(), 90), 'yyyy-MM-dd');
+          break;
+        case 'annee':
+          dateDebut = format(subDays(new Date(), 365), 'yyyy-MM-dd');
+          break;
+        default: // mois
+          dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
+      }
+    }
+
+    let query = supabase
+      .from('presences')
+      .select('date, statut, classe_id, eleve:eleves!inner(organisation_id)')
+      .gte('date', dateDebut)
+      .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId)
+      .order('date', { ascending: true });
+
+    if (filters.classeId) {
+      query = query.eq('classe_id', filters.classeId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    // Grouper par date
+    const groupedByDate: Record<string, PresenceParJour> = {};
+
+    data?.forEach((presence: any) => {
+      if (!groupedByDate[presence.date]) {
+        groupedByDate[presence.date] = {
+          date: presence.date,
+          presents: 0,
+          absents: 0,
+          retards: 0,
+        };
+      }
+
+      if (presence.statut === 'present') groupedByDate[presence.date].presents++;
+      else if (presence.statut === 'absent') groupedByDate[presence.date].absents++;
+      else if (presence.statut === 'retard') groupedByDate[presence.date].retards++;
+    });
+
+    const result = Object.values(groupedByDate).sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getPresencesEvolutionFiltered:', error);
+    return { success: true, data: [] };
+  }
+}
+
+/**
+ * Récupère les absences par classe avec filtres
+ */
+export async function getAbsencesParClasseFiltered(filters: DashboardFilters): Promise<ActionResult<AbsencesParClasse[]>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Calculer les dates
+    let dateDebut: string;
+    let dateFin: string = format(new Date(), 'yyyy-MM-dd');
+
+    if (filters.dateDebut && filters.dateFin) {
+      dateDebut = filters.dateDebut;
+      dateFin = filters.dateFin;
+    } else {
+      dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
+      dateFin = format(endOfMonth(new Date()), 'yyyy-MM-dd');
+    }
+
+    let query = supabase
+      .from('presences')
+      .select(`
+        statut,
+        classe:classes(id, nom),
+        eleve:eleves!inner(organisation_id)
+      `)
+      .eq('statut', 'absent')
+      .gte('date', dateDebut)
+      .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId);
+
+    if (filters.classeId) {
+      query = query.eq('classe_id', filters.classeId);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    // Grouper par classe
+    const groupedByClasse: Record<string, { classe: string; classeId: string; absences: number }> = {};
+
+    data?.forEach((presence: any) => {
+      const classeId = presence.classe?.id || 'non-affecte';
+      const classeNom = presence.classe?.nom || 'Non affecté';
+      if (!groupedByClasse[classeId]) {
+        groupedByClasse[classeId] = { classe: classeNom, classeId, absences: 0 };
+      }
+      groupedByClasse[classeId].absences++;
+    });
+
+    const result = Object.values(groupedByClasse)
+      .map(({ classe, absences }) => ({ classe, absences }))
+      .sort((a, b) => b.absences - a.absences);
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getAbsencesParClasseFiltered:', error);
+    return { success: true, data: [] };
+  }
+}
+
+/**
+ * Récupère le comparatif avec la période précédente
+ */
+export async function getComparatifPeriode(filters: DashboardFilters): Promise<ActionResult<ComparatifStats>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Calculer les périodes
+    const now = new Date();
+    let joursPeriode: number;
+
+    switch (filters.periode) {
+      case 'semaine': joursPeriode = 7; break;
+      case 'trimestre': joursPeriode = 90; break;
+      case 'annee': joursPeriode = 365; break;
+      default: joursPeriode = 30;
+    }
+
+    const periodeActuelleDebut = format(subDays(now, joursPeriode), 'yyyy-MM-dd');
+    const periodeActuelleFin = format(now, 'yyyy-MM-dd');
+    const periodePrecedenteDebut = format(subDays(now, joursPeriode * 2), 'yyyy-MM-dd');
+    const periodePrecedenteFin = format(subDays(now, joursPeriode + 1), 'yyyy-MM-dd');
+
+    // Requêtes parallèles
+    let queryActuelle = supabase
+      .from('presences')
+      .select('statut, eleve:eleves!inner(organisation_id)')
+      .gte('date', periodeActuelleDebut)
+      .lte('date', periodeActuelleFin)
+      .eq('eleve.organisation_id', organisationId);
+
+    let queryPrecedente = supabase
+      .from('presences')
+      .select('statut, eleve:eleves!inner(organisation_id)')
+      .gte('date', periodePrecedenteDebut)
+      .lte('date', periodePrecedenteFin)
+      .eq('eleve.organisation_id', organisationId);
+
+    if (filters.classeId) {
+      queryActuelle = queryActuelle.eq('classe_id', filters.classeId);
+      queryPrecedente = queryPrecedente.eq('classe_id', filters.classeId);
+    }
+
+    const [{ data: dataActuelle }, { data: dataPrecedente }] = await Promise.all([
+      queryActuelle,
+      queryPrecedente,
+    ]);
+
+    const calculerStats = (data: any[]) => {
+      const presents = data?.filter((p: any) => p.statut === 'present').length || 0;
+      const absents = data?.filter((p: any) => p.statut === 'absent').length || 0;
+      const retards = data?.filter((p: any) => p.statut === 'retard').length || 0;
+      const total = presents + absents + retards;
+      const taux = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
+      return { presents, absents, retards, total, taux };
+    };
+
+    const actuelle = calculerStats(dataActuelle || []);
+    const precedente = calculerStats(dataPrecedente || []);
+
+    const evolution = {
+      presents: precedente.presents > 0 ? Math.round(((actuelle.presents - precedente.presents) / precedente.presents) * 100) : 0,
+      absents: precedente.absents > 0 ? Math.round(((actuelle.absents - precedente.absents) / precedente.absents) * 100) : 0,
+      retards: precedente.retards > 0 ? Math.round(((actuelle.retards - precedente.retards) / precedente.retards) * 100) : 0,
+      taux: actuelle.taux - precedente.taux,
+    };
+
+    return {
+      success: true,
+      data: {
+        periode_actuelle: actuelle,
+        periode_precedente: precedente,
+        evolution,
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getComparatifPeriode:', error);
+    return { success: false, error: 'Erreur comparatif' };
+  }
+}
+
+/**
+ * Récupère le détail des absences pour une classe (drill-down)
+ */
+export async function getAbsencesDetailClasse(classeId: string, filters?: DashboardFilters): Promise<ActionResult<{
+  eleve: string;
+  absences: number;
+  justifiees: number;
+  nonJustifiees: number;
+}[]>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const dateDebut = filters?.dateDebut || format(startOfMonth(new Date()), 'yyyy-MM-dd');
+    const dateFin = filters?.dateFin || format(endOfMonth(new Date()), 'yyyy-MM-dd');
+
+    const { data, error } = await supabase
+      .from('presences')
+      .select(`
+        statut,
+        justifie,
+        eleve:eleves!inner(id, prenom, nom, organisation_id)
+      `)
+      .eq('statut', 'absent')
+      .eq('classe_id', classeId)
+      .gte('date', dateDebut)
+      .lte('date', dateFin)
+      .eq('eleve.organisation_id', organisationId);
+
+    if (error) throw error;
+
+    // Grouper par élève
+    const groupedByEleve: Record<string, { eleve: string; absences: number; justifiees: number; nonJustifiees: number }> = {};
+
+    data?.forEach((presence: any) => {
+      const eleveId = presence.eleve?.id;
+      const eleveNom = `${presence.eleve?.prenom} ${presence.eleve?.nom}`;
+
+      if (!groupedByEleve[eleveId]) {
+        groupedByEleve[eleveId] = { eleve: eleveNom, absences: 0, justifiees: 0, nonJustifiees: 0 };
+      }
+      groupedByEleve[eleveId].absences++;
+      if (presence.justifie) {
+        groupedByEleve[eleveId].justifiees++;
+      } else {
+        groupedByEleve[eleveId].nonJustifiees++;
+      }
+    });
+
+    const result = Object.values(groupedByEleve).sort((a, b) => b.absences - a.absences);
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getAbsencesDetailClasse:', error);
+    return { success: false, error: 'Erreur récupération détails' };
   }
 }

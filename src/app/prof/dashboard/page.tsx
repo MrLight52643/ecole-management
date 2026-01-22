@@ -11,6 +11,9 @@ import {
 import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import { CoursNotification } from './cours-notification';
+import { ElevesRisque } from './eleves-risque';
+import { PlanningSemaine } from './planning-semaine';
+import { RecapHebdo } from './recap-hebdo';
 
 // Revalidation automatique toutes les 15 secondes (dashboard professeur)
 export const revalidate = 15;
@@ -47,6 +50,9 @@ export default async function ProfDashboardPage() {
           Voici un aperçu de vos classes et de votre activité
         </p>
       </div>
+
+      {/* Élèves à risque */}
+      <ElevesRisque />
 
       {/* Statistiques */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -176,6 +182,12 @@ export default async function ProfDashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Planning et Récap côte à côte */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <PlanningSemaine />
+        <RecapHebdo />
+      </div>
 
       {/* Historique Récent */}
       <Card>
