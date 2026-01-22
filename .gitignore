@@ -58,3 +58,10 @@ public/swe-worker-*.js
 *.swp
 *.swo
 *~
+
+# Docker
+.env.docker
+docker-compose.override.yml
+
+# Backups (les backups sont gérés par backups/.gitignore)
+# Ne pas mettre backups/ ici car on veut garder le dossier avec .gitkeep

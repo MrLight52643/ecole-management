@@ -1,0 +1,6 @@
+# Ignore tous les fichiers de backup
+*
+
+# Mais garde le .gitignore et .gitkeep
+!.gitignore
+!.gitkeep

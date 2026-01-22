@@ -47,6 +47,9 @@ const withBundleAnalyzer = isAnalyze
   : (config: NextConfig) => config;
 
 const nextConfig: NextConfig = {
+  // ✅ Mode standalone pour Docker (génère un serveur autonome)
+  output: 'standalone',
+
   // ✅ Turbopack activé en dev via --turbo flag (PWA utilise webpack en prod)
   // Pas besoin de config ici, on utilise le flag CLI
 

@@ -1,0 +1,119 @@
+services:
+  # Application Next.js
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ecole-management:latest
+    container_name: ecole-app
+    restart: unless-stopped
+    ports:
+      - "3004:3004"
+    environment:
+      # Base de données (optionnel si vous gardez Supabase)
+      DATABASE_URL: postgresql://ecole_user:${DB_PASSWORD}@postgres:5432/ecole_management
+
+      # Supabase
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+
+      # Email Brevo
+      BREVO_API_KEY: ${BREVO_API_KEY}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME}
+
+      # Push notifications
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+      VAPID_SUBJECT: ${VAPID_SUBJECT}
+
+      # App
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+
+      # Redis (optionnel)
+      REDIS_URL: redis://redis:6379
+
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ecole-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3004/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Base de données PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecole-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ecole_management
+      POSTGRES_USER: ecole_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    networks:
+      - ecole-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecole_user -d ecole_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Optionnel: exposer pour accès externe (debug uniquement)
+    # ports:
+    #   - "5432:5432"
+
+  # Cache Redis
+  redis:
+    image: redis:7-alpine
+    container_name: ecole-redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - ecole-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backup automatique PostgreSQL
+  postgres-backup:
+    image: prodrigestivill/postgres-backup-local
+    container_name: ecole-backup
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ecole_management
+      POSTGRES_USER: ecole_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_KEEP_WEEKS: 4
+      BACKUP_KEEP_MONTHS: 6
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      - postgres
+    networks:
+      - ecole-network
+
+networks:
+  ecole-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
