@@ -4,6 +4,18 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
+        VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+        VAPID_SUBJECT: ${VAPID_SUBJECT}
+        BREVO_API_KEY: ${BREVO_API_KEY}
+        BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL}
+        BREVO_FROM_NAME: ${BREVO_FROM_NAME}
+        SUPER_PASSWORD: ${SUPER_PASSWORD}
     image: ecole-management:latest
     container_name: ecole-app
     restart: unless-stopped
