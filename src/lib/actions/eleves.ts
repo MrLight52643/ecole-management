@@ -1017,3 +1017,181 @@ export async function deleteMultipleElevesPermanently(ids: string[]): Promise<Ac
   }
 }
 
+/**
+ * Récupère les statistiques des élèves pour les KPIs
+ */
+export async function getStatistiquesEleves(): Promise<ActionResult<{
+  total: number;
+  actifs: number;
+  inactifs: number;
+  parFormule: { formule: string; count: number }[];
+  nonAffectes: number;
+  garcons: number;
+  filles: number;
+  avgAge: number;
+}>> {
+  try {
+    const supabase = await createClient();
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Récupérer tous les élèves de l'organisation
+    let query = supabase
+      .from('eleves')
+      .select('id, actif, formule_inscription, classe_id, sexe, date_naissance');
+
+    if (orgId) {
+      query = query.eq('organisation_id', orgId);
+    }
+
+    const { data: eleves, error } = await query;
+
+    if (error) throw error;
+
+    if (!eleves || eleves.length === 0) {
+      return {
+        success: true,
+        data: {
+          total: 0,
+          actifs: 0,
+          inactifs: 0,
+          parFormule: [],
+          nonAffectes: 0,
+          garcons: 0,
+          filles: 0,
+          avgAge: 0,
+        },
+      };
+    }
+
+    const actifs = eleves.filter(e => e.actif);
+    const inactifs = eleves.filter(e => !e.actif);
+
+    // Grouper par formule (élèves actifs uniquement)
+    const formuleCount: Record<string, number> = {};
+    actifs.forEach(e => {
+      const formule = e.formule_inscription || 'Non défini';
+      formuleCount[formule] = (formuleCount[formule] || 0) + 1;
+    });
+
+    const parFormule = Object.entries(formuleCount)
+      .map(([formule, count]) => ({ formule, count }))
+      .sort((a, b) => b.count - a.count);
+
+    // Non affectés (actifs sans classe)
+    const nonAffectes = actifs.filter(e => !e.classe_id).length;
+
+    // Genre (actifs)
+    const garcons = actifs.filter(e => e.sexe === 'M').length;
+    const filles = actifs.filter(e => e.sexe === 'F').length;
+
+    // Âge moyen (actifs)
+    const today = new Date();
+    let totalAge = 0;
+    let countWithAge = 0;
+    actifs.forEach(e => {
+      if (e.date_naissance) {
+        const birth = new Date(e.date_naissance);
+        const age = today.getFullYear() - birth.getFullYear();
+        totalAge += age;
+        countWithAge++;
+      }
+    });
+    const avgAge = countWithAge > 0 ? Math.round(totalAge / countWithAge) : 0;
+
+    return {
+      success: true,
+      data: {
+        total: eleves.length,
+        actifs: actifs.length,
+        inactifs: inactifs.length,
+        parFormule,
+        nonAffectes,
+        garcons,
+        filles,
+        avgAge,
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getStatistiquesEleves:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération statistiques',
+    };
+  }
+}
+
+/**
+ * Récupère l'évolution des présences d'un élève sur les 6 derniers mois
+ */
+export async function getEvolutionPresenceEleve(eleveId: string): Promise<ActionResult<{
+  mois: string;
+  presents: number;
+  absents: number;
+  retards: number;
+  total: number;
+  tauxPresence: number;
+}[]>> {
+  try {
+    const supabase = await createClient();
+
+    // Calculer les dates des 6 derniers mois
+    const today = new Date();
+    const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+
+    const { data: presences, error } = await supabase
+      .from('presences')
+      .select('date, statut')
+      .eq('eleve_id', eleveId)
+      .gte('date', sixMonthsAgo.toISOString().split('T')[0])
+      .order('date', { ascending: true });
+
+    if (error) throw error;
+
+    // Grouper par mois
+    const monthlyData: Record<string, { presents: number; absents: number; retards: number }> = {};
+
+    // Initialiser les 6 mois
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      monthlyData[key] = { presents: 0, absents: 0, retards: 0 };
+    }
+
+    // Compter les présences
+    (presences || []).forEach(p => {
+      const date = new Date(p.date);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      if (monthlyData[key]) {
+        if (p.statut === 'present') monthlyData[key].presents++;
+        else if (p.statut === 'absent') monthlyData[key].absents++;
+        else if (p.statut === 'retard') monthlyData[key].retards++;
+      }
+    });
+
+    // Convertir en tableau avec noms de mois
+    const moisNoms = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const result = Object.entries(monthlyData).map(([key, data]) => {
+      const [year, month] = key.split('-');
+      const total = data.presents + data.absents + data.retards;
+      // Retards comptent comme présents pour le taux
+      const tauxPresence = total > 0 ? Math.round(((data.presents + data.retards) / total) * 100) : 0;
+      return {
+        mois: `${moisNoms[parseInt(month) - 1]} ${year.slice(2)}`,
+        presents: data.presents,
+        absents: data.absents,
+        retards: data.retards,
+        total,
+        tauxPresence,
+      };
+    });
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getEvolutionPresenceEleve:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération évolution',
+    };
+  }
+}
+

@@ -20,6 +20,7 @@ import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { ExportPdfButton } from './export-pdf-button';
 import HistoriquePresences from './historique-presences';
+import { EvolutionPresenceChart } from './evolution-presence-chart';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -265,6 +266,9 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
           </div>
         </CardContent>
       </Card>
+
+      {/* Graphique évolution 6 mois */}
+      <EvolutionPresenceChart eleveId={id} />
 
       {/* Historique des présences */}
       <HistoriquePresences presences={presences || []} />

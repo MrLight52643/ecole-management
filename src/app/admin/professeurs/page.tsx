@@ -1,5 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getProfesseurs, getStatistiquesProfesseurs } from '@/lib/actions/professeurs-admin';
+import { getProfesseursAvecStats, getStatistiquesProfesseurs } from '@/lib/actions/professeurs-admin';
 import { ProfesseursTable } from './professeurs-table';
 import { CreateProfesseurButton } from './create-professeur-button';
 import { Users, UserCheck, UserX, GraduationCap } from 'lucide-react';
@@ -9,7 +9,7 @@ export const revalidate = 60;
 
 export default async function ProfesseursPage() {
   const [result, statsResult] = await Promise.all([
-    getProfesseurs(),
+    getProfesseursAvecStats(),
     getStatistiquesProfesseurs(),
   ]);
 

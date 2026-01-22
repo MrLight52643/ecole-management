@@ -876,3 +876,339 @@ export async function getProfesseursActifs(): Promise<ActionResult<Professeur[]>
     };
   }
 }
+
+/**
+ * Récupère les statistiques détaillées d'un professeur
+ */
+export async function getStatistiquesProfesseur(professeurId: string): Promise<ActionResult<{
+  totalSessions: number;
+  sessionsLast30Days: number;
+  totalPresences: number;
+  totalEleves: number;
+  tauxPresence: number;
+  sessionsParMois: { mois: string; count: number }[];
+}>> {
+  try {
+    const supabase = await createClient();
+
+    // Sessions totales et des 30 derniers jours
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const { data: allSessions, error: sessError } = await supabase
+      .from('sessions_cours')
+      .select('id, date')
+      .eq('professeur_id', professeurId);
+
+    if (sessError) throw sessError;
+
+    const totalSessions = allSessions?.length || 0;
+    const sessionsLast30Days = allSessions?.filter(
+      s => new Date(s.date) >= thirtyDaysAgo
+    ).length || 0;
+
+    // Élèves uniques via les classes affectées
+    const { data: affectations } = await supabase
+      .from('affectations_profs_classes')
+      .select('classe_id')
+      .eq('professeur_id', professeurId)
+      .eq('actif', true)
+      .is('date_fin', null);
+
+    const classeIds = affectations?.map(a => a.classe_id) || [];
+    let totalEleves = 0;
+
+    if (classeIds.length > 0) {
+      const { count } = await supabase
+        .from('eleves')
+        .select('id', { count: 'exact', head: true })
+        .in('classe_id', classeIds)
+        .eq('actif', true);
+      totalEleves = count || 0;
+    }
+
+    // Présences saisies par ce professeur
+    const { data: presences, error: presError } = await supabase
+      .from('presences')
+      .select('statut')
+      .eq('professeur_id', professeurId);
+
+    if (presError) throw presError;
+
+    const totalPresences = presences?.length || 0;
+    const presentsCount = presences?.filter(p => p.statut === 'present' || p.statut === 'retard').length || 0;
+
+    const tauxPresence = totalPresences > 0 ? Math.round((presentsCount / totalPresences) * 100) : 0;
+
+    // Sessions par mois (6 derniers mois)
+    const moisNoms = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const today = new Date();
+    const sessionsParMois: { mois: string; count: number }[] = [];
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const count = allSessions?.filter(s => {
+        const date = new Date(s.date);
+        return date.getFullYear() === d.getFullYear() && date.getMonth() === d.getMonth();
+      }).length || 0;
+      sessionsParMois.push({ mois: `${moisNoms[d.getMonth()]}`, count });
+    }
+
+    return {
+      success: true,
+      data: {
+        totalSessions,
+        sessionsLast30Days,
+        totalPresences,
+        totalEleves,
+        tauxPresence,
+        sessionsParMois,
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getStatistiquesProfesseur:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération stats',
+    };
+  }
+}
+
+/**
+ * Récupère l'historique des sessions d'un professeur
+ */
+export async function getHistoriqueSessions(professeurId: string, limit: number = 20): Promise<ActionResult<{
+  id: string;
+  date: string;
+  classe: { id: string; nom: string };
+  presents: number;
+  absents: number;
+  retards: number;
+  total: number;
+}[]>> {
+  try {
+    const supabase = await createClient();
+
+    // Récupérer les sessions avec les classes
+    const { data: sessions, error: sessError } = await supabase
+      .from('sessions_cours')
+      .select(`
+        id,
+        date,
+        classe_id,
+        classe:classes(id, nom)
+      `)
+      .eq('professeur_id', professeurId)
+      .order('date', { ascending: false })
+      .limit(limit);
+
+    if (sessError) throw sessError;
+
+    if (!sessions || sessions.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Récupérer les présences saisies par ce professeur pour ces dates/classes
+    const dates = [...new Set(sessions.map(s => s.date))];
+    const classeIds = [...new Set(sessions.map(s => s.classe_id))];
+
+    const { data: presences, error: presError } = await supabase
+      .from('presences')
+      .select('classe_id, date, statut')
+      .eq('professeur_id', professeurId)
+      .in('date', dates)
+      .in('classe_id', classeIds);
+
+    if (presError) throw presError;
+
+    // Grouper les présences par session (classe_id + date)
+    const presencesByKey: Record<string, { presents: number; absents: number; retards: number }> = {};
+
+    (presences || []).forEach(p => {
+      const key = `${p.classe_id}_${p.date}`;
+      if (!presencesByKey[key]) {
+        presencesByKey[key] = { presents: 0, absents: 0, retards: 0 };
+      }
+      if (p.statut === 'present') presencesByKey[key].presents++;
+      else if (p.statut === 'absent') presencesByKey[key].absents++;
+      else if (p.statut === 'retard') presencesByKey[key].retards++;
+    });
+
+    const result = sessions.map((s: any) => {
+      const key = `${s.classe_id}_${s.date}`;
+      const stats = presencesByKey[key] || { presents: 0, absents: 0, retards: 0 };
+      return {
+        id: s.id,
+        date: s.date,
+        classe: s.classe,
+        presents: stats.presents,
+        absents: stats.absents,
+        retards: stats.retards,
+        total: stats.presents + stats.absents + stats.retards,
+      };
+    });
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getHistoriqueSessions:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération historique',
+    };
+  }
+}
+
+/**
+ * Récupère les dates des sessions d'un professeur pour le calendrier (6 derniers mois)
+ */
+export async function getCalendrierActivite(professeurId: string): Promise<ActionResult<{
+  date: string;
+  sessionsCount: number;
+}[]>> {
+  try {
+    const supabase = await createClient();
+
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const { data: sessions, error } = await supabase
+      .from('sessions_cours')
+      .select('date')
+      .eq('professeur_id', professeurId)
+      .gte('date', sixMonthsAgo.toISOString().split('T')[0])
+      .order('date', { ascending: true });
+
+    if (error) throw error;
+
+    // Grouper par date
+    const countByDate: Record<string, number> = {};
+    (sessions || []).forEach(s => {
+      countByDate[s.date] = (countByDate[s.date] || 0) + 1;
+    });
+
+    const result = Object.entries(countByDate).map(([date, sessionsCount]) => ({
+      date,
+      sessionsCount,
+    }));
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getCalendrierActivite:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération calendrier',
+    };
+  }
+}
+
+export type ProfesseurAvecStats = Professeur & {
+  classes: { id: string; nom: string }[];
+  tauxPresence: number;
+  sessionsCount: number;
+};
+
+/**
+ * Récupère les professeurs avec leurs classes et statistiques de présence
+ */
+export async function getProfesseursAvecStats(): Promise<ActionResult<ProfesseurAvecStats[]>> {
+  try {
+    const supabase = await createClient();
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Récupérer les professeurs
+    const { data: professeurs, error: profError } = await supabase
+      .from('professeurs')
+      .select('*')
+      .eq('organisation_id', organisationId)
+      .order('nom', { ascending: true });
+
+    if (profError) throw profError;
+
+    // Récupérer les affectations actives pour tous les professeurs
+    const { data: affectations, error: affError } = await supabase
+      .from('affectations_profs_classes')
+      .select(`
+        professeur_id,
+        classe:classes(id, nom)
+      `)
+      .eq('actif', true)
+      .is('date_fin', null)
+      .eq('organisation_id', organisationId);
+
+    if (affError) throw affError;
+
+    // Récupérer le nombre de sessions par professeur (30 derniers jours)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const { data: sessions, error: sessError } = await supabase
+      .from('sessions_cours')
+      .select('professeur_id')
+      .gte('date', thirtyDaysAgo.toISOString().split('T')[0]);
+
+    if (sessError) throw sessError;
+
+    // Récupérer les présences par professeur (30 derniers jours)
+    const { data: presences, error: presError } = await supabase
+      .from('presences')
+      .select('professeur_id, statut')
+      .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
+      .not('professeur_id', 'is', null);
+
+    if (presError) throw presError;
+
+    // Grouper les classes par professeur
+    const classesByProf: Record<string, { id: string; nom: string }[]> = {};
+    (affectations || []).forEach((aff: any) => {
+      if (aff.classe) {
+        if (!classesByProf[aff.professeur_id]) {
+          classesByProf[aff.professeur_id] = [];
+        }
+        classesByProf[aff.professeur_id].push({ id: aff.classe.id, nom: aff.classe.nom });
+      }
+    });
+
+    // Compter les sessions par professeur
+    const sessionsByProf: Record<string, number> = {};
+    (sessions || []).forEach((s: any) => {
+      sessionsByProf[s.professeur_id] = (sessionsByProf[s.professeur_id] || 0) + 1;
+    });
+
+    // Calculer le taux de présence par professeur
+    const presenceByProf: Record<string, { presents: number; total: number }> = {};
+    (presences || []).forEach((p: any) => {
+      const profId = p.professeur_id;
+      if (!profId) return;
+      if (!presenceByProf[profId]) {
+        presenceByProf[profId] = { presents: 0, total: 0 };
+      }
+      presenceByProf[profId].total++;
+      if (p.statut === 'present' || p.statut === 'retard') {
+        presenceByProf[profId].presents++;
+      }
+    });
+
+    // Assembler les données
+    const result: ProfesseurAvecStats[] = (professeurs || []).map((prof: Professeur) => ({
+      ...prof,
+      classes: classesByProf[prof.id] || [],
+      sessionsCount: sessionsByProf[prof.id] || 0,
+      tauxPresence: presenceByProf[prof.id]
+        ? Math.round((presenceByProf[prof.id].presents / presenceByProf[prof.id].total) * 100)
+        : 0,
+    }));
+
+    return { success: true, data: result };
+  } catch (error) {
+    logger.error('Erreur getProfesseursAvecStats:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur récupération professeurs',
+    };
+  }
+}

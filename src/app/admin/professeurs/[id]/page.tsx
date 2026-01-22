@@ -8,6 +8,9 @@ import { Mail, Phone, Calendar, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { ProfesseurClassesManager } from './professeur-classes-manager';
+import { ProfKpis } from './prof-kpis';
+import { CalendrierActivite } from './calendrier-activite';
+import { HistoriqueSessions } from './historique-sessions';
 
 export default async function ProfesseurDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -55,6 +58,9 @@ export default async function ProfesseurDetailPage({ params }: { params: Promise
           </div>
         </div>
       </div>
+
+      {/* KPIs Statistiques */}
+      <ProfKpis professeurId={id} />
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Informations de contact */}
@@ -115,6 +121,12 @@ export default async function ProfesseurDetailPage({ params }: { params: Promise
         professeurId={id}
         affectations={affectations}
       />
+
+      {/* Calendrier et Historique côte à côte */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <CalendrierActivite professeurId={id} />
+        <HistoriqueSessions professeurId={id} />
+      </div>
 
       {/* Historique des affectations */}
       <Card>
