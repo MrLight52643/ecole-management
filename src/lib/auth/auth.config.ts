@@ -12,7 +12,10 @@ export const authConfig: NextAuthConfig = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
+        console.log('[AUTH] authorize called with email:', credentials?.email)
+
         if (!credentials?.email || !credentials?.password) {
+          console.log('[AUTH] Missing credentials')
           return null
         }
 
@@ -27,12 +30,17 @@ export const authConfig: NextAuthConfig = {
           .eq('email', email.toLowerCase())
           .single()
 
+        console.log('[AUTH] User query result:', { user: user?.email, error: error?.message })
+
         if (error || !user) {
+          console.log('[AUTH] User not found')
           return null
         }
 
         // Verifier le mot de passe
         const isValid = await bcrypt.compare(password, user.password_hash)
+        console.log('[AUTH] Password valid:', isValid)
+
         if (!isValid) {
           return null
         }
