@@ -47,6 +47,11 @@ services:
       REDIS_URL: redis://redis:6379
 
       NODE_ENV: production
+
+      # NextAuth
+      AUTH_TRUST_HOST: "true"
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL}
     depends_on:
       postgres:
         condition: service_healthy
