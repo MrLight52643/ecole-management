@@ -11,7 +11,7 @@ import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
 import { logout } from '@/lib/auth/actions';
 import { getAdminNavItems } from './admin-sidebar';
-import type { User } from '@supabase/supabase-js';
+import type { User } from 'next-auth';
 
 interface AdminMobileHeaderProps {
   user: User;

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
-import type { User } from '@supabase/supabase-js';
+import type { User } from 'next-auth';
 
 export function AdminHeader({ user }: { user: User }) {
   const router = useRouter();

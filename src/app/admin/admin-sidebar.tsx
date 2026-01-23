@@ -6,7 +6,7 @@ import { useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
-import type { User } from '@supabase/supabase-js';
+import type { User } from 'next-auth';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
