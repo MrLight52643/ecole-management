@@ -16,12 +16,7 @@ export function AdminHeader({ user }: { user: User }) {
 
   const handleLogout = () => {
     startTransition(async () => {
-      const result = await logout();
-
-      if (result.success) {
-        router.push('/login');
-        router.refresh();
-      }
+      await logout();
     });
   };
 

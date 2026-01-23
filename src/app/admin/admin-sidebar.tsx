@@ -67,12 +67,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
 
   const handleLogout = () => {
     startTransition(async () => {
-      const result = await logout();
-
-      if (result.success) {
-        router.push('/login');
-        router.refresh();
-      }
+      await logout();
     });
   };
 

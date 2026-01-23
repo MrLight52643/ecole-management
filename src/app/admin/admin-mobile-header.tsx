@@ -24,11 +24,7 @@ export function AdminMobileHeader({ user, organisationType }: AdminMobileHeaderP
 
   const handleLogout = () => {
     startTransition(async () => {
-      const result = await logout();
-      if (result.success) {
-        router.push('/login');
-        router.refresh();
-      }
+      await logout();
     });
   };
 
