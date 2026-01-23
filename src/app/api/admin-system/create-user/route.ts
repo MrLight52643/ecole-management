@@ -1,40 +1,27 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient as createServerClient } from '@/lib/supabase/server'
+import { auth } from '@/lib/auth/auth'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
-import { logger } from '@/lib/utils/logger';
-
-// Service role client pour admin operations
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-)
+import { logger } from '@/lib/utils/logger'
+import bcrypt from 'bcryptjs'
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createServerClient()
-
-    // Vérifier que l'utilisateur est admin
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Non authentifié' }, { status: 401 })
+    // Verifier que l'utilisateur est admin via NextAuth
+    const session = await auth()
+    if (!session?.user) {
+      return NextResponse.json({ success: false, error: 'Non authentifie' }, { status: 401 })
     }
+
+    const supabase = createAdminClient()
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
       .select('role, roles, active_role, organisation_id')
-      .eq('user_id', user.id)
+      .eq('user_id', session.user.id)
       .maybeSingle()
 
-    const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+    const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null
 
     const isAdminSystem =
       currentAccount?.role === 'admin' ||
@@ -43,41 +30,43 @@ export async function POST(request: NextRequest) {
 
     if (!isAdminSystem) {
       return NextResponse.json(
-        { success: false, error: 'Accès réservé aux admin' },
+        { success: false, error: 'Acces reserve aux admin' },
         { status: 403 }
       )
     }
 
-    // Récupérer l'organisation du SuperAdmin connecté
     const organisationId = currentAccount?.organisation_id
 
-    // Récupérer les données du body
+    // Recuperer les donnees du body
     const body = await request.json()
     const { email, password, role, prenom, nom, telephone } = body
 
-    // Vérifier si un utilisateur avec cet email existe déjà
-    const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers()
-    const existingUser = existingUsers?.users?.find(u => u.email === email)
+    // Verifier si un utilisateur avec cet email existe deja dans la table users
+    const { data: existingUser } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', email.toLowerCase())
+      .maybeSingle()
 
     if (existingUser) {
-      // L'utilisateur existe déjà - ajouter le rôle au compte existant
-      logger.log('[create-user] Utilisateur existant trouvé, ajout du rôle:', email)
+      // L'utilisateur existe deja - ajouter le role au compte existant
+      logger.log('[create-user] Utilisateur existant trouve, ajout du role:', email)
 
-      // Récupérer le compte existant
-      const { data: existingAccount } = await supabaseAdmin
+      // Recuperer le compte existant
+      const { data: existingAccount } = await supabase
         .from('professeur_accounts')
         .select('id, roles, professeur_id, organisation_id')
         .eq('user_id', existingUser.id)
         .maybeSingle()
 
       if (!existingAccount) {
-        // Pas de compte professeur_accounts - en créer un
-        logger.log('[create-user] Pas de compte existant, création...')
+        // Pas de compte professeur_accounts - en creer un
+        logger.log('[create-user] Pas de compte existant, creation...')
 
-        // Créer un professeur si nécessaire
+        // Creer un professeur si necessaire
         let professeurId: string | null = null
         if (role === 'professeur' && prenom && nom) {
-          const { data: professeur, error: profError } = await supabaseAdmin
+          const { data: professeur, error: profError } = await supabase
             .from('professeurs')
             .insert({
               nom,
@@ -91,14 +80,14 @@ export async function POST(request: NextRequest) {
             .maybeSingle()
 
           if (profError) {
-            logger.error('[create-user] Erreur création professeur:', profError)
+            logger.error('[create-user] Erreur creation professeur:', profError)
             return NextResponse.json({ success: false, error: profError.message }, { status: 400 })
           }
           professeurId = (professeur as { id: string })?.id || null
         }
 
-        // Créer le compte
-        const { data: newAccount, error: accountError } = await supabaseAdmin
+        // Creer le compte
+        const { data: newAccount, error: accountError } = await supabase
           .from('professeur_accounts')
           .insert({
             user_id: existingUser.id,
@@ -113,9 +102,9 @@ export async function POST(request: NextRequest) {
           .maybeSingle()
 
         if (accountError) {
-          logger.error('[create-user] Erreur création account:', accountError)
+          logger.error('[create-user] Erreur creation account:', accountError)
           if (professeurId) {
-            await supabaseAdmin.from('professeurs').delete().eq('id', professeurId)
+            await supabase.from('professeurs').delete().eq('id', professeurId)
           }
           return NextResponse.json({ success: false, error: accountError.message }, { status: 400 })
         }
@@ -123,25 +112,25 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           success: true,
           accountId: (newAccount as { id: string })?.id,
-          message: 'Compte créé pour utilisateur existant',
+          message: 'Compte cree pour utilisateur existant',
           emailSent: false,
         })
       }
 
-      // Le compte existe - ajouter le rôle s'il n'est pas déjà présent
+      // Le compte existe - ajouter le role s'il n'est pas deja present
       const existingRoles = (existingAccount as any).roles || [(existingAccount as any).role] || []
 
       if (existingRoles.includes(role)) {
         return NextResponse.json({
           success: false,
-          error: `L'utilisateur possède déjà le rôle "${role}"`,
+          error: `L'utilisateur possede deja le role "${role}"`,
         }, { status: 400 })
       }
 
-      // Créer un professeur si nécessaire et le rôle est professeur
+      // Creer un professeur si necessaire et le role est professeur
       let professeurId = (existingAccount as any).professeur_id
       if (role === 'professeur' && !professeurId && prenom && nom) {
-        const { data: professeur, error: profError } = await supabaseAdmin
+        const { data: professeur, error: profError } = await supabase
           .from('professeurs')
           .insert({
             nom,
@@ -155,15 +144,15 @@ export async function POST(request: NextRequest) {
           .maybeSingle()
 
         if (profError) {
-          logger.error('[create-user] Erreur création professeur:', profError)
+          logger.error('[create-user] Erreur creation professeur:', profError)
           return NextResponse.json({ success: false, error: profError.message }, { status: 400 })
         }
         professeurId = (professeur as { id: string })?.id || null
       }
 
-      // Mettre à jour les rôles
+      // Mettre a jour les roles
       const newRoles = [...existingRoles, role]
-      const { error: updateError } = await supabaseAdmin
+      const { error: updateError } = await supabase
         .from('professeur_accounts')
         .update({
           roles: newRoles,
@@ -173,35 +162,41 @@ export async function POST(request: NextRequest) {
         .eq('id', (existingAccount as any).id)
 
       if (updateError) {
-        logger.error('[create-user] Erreur mise à jour rôles:', updateError)
+        logger.error('[create-user] Erreur mise a jour roles:', updateError)
         return NextResponse.json({ success: false, error: updateError.message }, { status: 400 })
       }
 
-      logger.log('[create-user] Rôle ajouté avec succès:', role)
+      logger.log('[create-user] Role ajoute avec succes:', role)
       return NextResponse.json({
         success: true,
         accountId: (existingAccount as any).id,
-        message: `Rôle "${role}" ajouté au compte existant`,
+        message: `Role "${role}" ajoute au compte existant`,
         emailSent: false,
       })
     }
 
-    // Utilisateur n'existe pas - créer normalement
-    const { data: newUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    })
+    // Utilisateur n'existe pas - creer dans la table users avec bcrypt
+    const passwordHash = await bcrypt.hash(password, 12)
 
-    if (authError || !newUser.user) {
-      logger.error('[create-user] Erreur création auth:', authError)
-      return NextResponse.json({ success: false, error: authError?.message }, { status: 400 })
+    const { data: newUser, error: userError } = await supabase
+      .from('users')
+      .insert({
+        email: email.toLowerCase(),
+        password_hash: passwordHash,
+        email_verified: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+
+    if (userError || !newUser) {
+      logger.error('[create-user] Erreur creation user:', userError)
+      return NextResponse.json({ success: false, error: userError?.message }, { status: 400 })
     }
 
-    // Créer un professeur si le rôle est professeur
+    // Creer un professeur si le role est professeur
     let professeurId: string | null = null
     if (role === 'professeur' && prenom && nom) {
-      const { data: professeur, error: profError } = await supabaseAdmin
+      const { data: professeur, error: profError } = await supabase
         .from('professeurs')
         .insert({
           nom,
@@ -215,19 +210,19 @@ export async function POST(request: NextRequest) {
         .maybeSingle()
 
       if (profError) {
-        logger.error('[create-user] Erreur création professeur:', profError)
-        await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
+        logger.error('[create-user] Erreur creation professeur:', profError)
+        await supabase.from('users').delete().eq('id', newUser.id)
         return NextResponse.json({ success: false, error: profError.message }, { status: 400 })
       }
 
       professeurId = (professeur as { id: string })?.id || null
     }
 
-    // Créer le compte professeur_accounts
-    const { data: account, error: accountError } = await supabaseAdmin
+    // Creer le compte professeur_accounts
+    const { data: account, error: accountError } = await supabase
       .from('professeur_accounts')
       .insert({
-        user_id: newUser.user.id,
+        user_id: newUser.id,
         role,
         roles: [role],
         active_role: role,
@@ -239,10 +234,10 @@ export async function POST(request: NextRequest) {
       .maybeSingle()
 
     if (accountError) {
-      logger.error('[create-user] Erreur création account:', accountError)
-      await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
+      logger.error('[create-user] Erreur creation account:', accountError)
+      await supabase.from('users').delete().eq('id', newUser.id)
       if (professeurId) {
-        await supabaseAdmin.from('professeurs').delete().eq('id', professeurId)
+        await supabase.from('professeurs').delete().eq('id', professeurId)
       }
       return NextResponse.json({ success: false, error: accountError.message }, { status: 400 })
     }
@@ -259,7 +254,7 @@ export async function POST(request: NextRequest) {
         logger.error('[create-user] Erreur envoi email:', emailResult.error)
         emailError = emailResult.error || 'Erreur inconnue lors de l\'envoi de l\'email'
       } else {
-        logger.log('[create-user] Email envoyé avec succès au professeur')
+        logger.log('[create-user] Email envoye avec succes au professeur')
         emailSent = true
       }
     }
@@ -268,7 +263,7 @@ export async function POST(request: NextRequest) {
       success: true,
       accountId: (account as { id: string })?.id,
       emailSent,
-      warning: emailError ? `Le compte a été créé mais l'email n'a pas pu être envoyé: ${emailError}` : undefined
+      warning: emailError ? `Le compte a ete cree mais l'email n'a pas pu etre envoye: ${emailError}` : undefined
     })
   } catch (error: any) {
     logger.error('[create-user] Erreur:', error)

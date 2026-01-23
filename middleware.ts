@@ -1,50 +1,82 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { updateSession } from '@/lib/supabase/middleware'
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { getToken } from 'next-auth/jwt'
 
-/**
- * Middleware Next.js avec Edge Runtime
- *
- * ⚡ Edge Runtime activé pour :
- * - Latence -80% vs Node.js
- * - Scaling automatique infini
- * - Coût réduit (Edge = gratuit sur Vercel)
- *
- * 📍 Exécuté à chaque requête AVANT les Server Components
- */
-export async function middleware(request: NextRequest) {
-  // Déléguer à la fonction Supabase qui gère :
-  // - Authentification
-  // - Refresh des tokens
-  // - Role-based access control
-  // - Rate limiting (désactivé actuellement)
-  return await updateSession(request)
+// Routes publiques (pas besoin d'auth)
+const publicRoutes = [
+  '/login',
+  '/inscription',
+  '/api/auth',
+  '/api/health',
+  '/offline',
+  '/_next',
+  '/favicon.ico',
+  '/manifest.json',
+  '/sw.js',
+]
+
+// Routes par role
+const roleRoutes: Record<string, string[]> = {
+  admin: ['/admin'],
+  prof: ['/prof'],
+  parent: ['/parent'],
 }
 
-/**
- * Configuration du matcher
- *
- * Applique le middleware à toutes les routes SAUF :
- * - Fichiers statiques (_next/static)
- * - Images optimisées (_next/image)
- * - Favicon et autres assets publics
- * - Service worker (sw.js, workbox-*)
- * - Manifest PWA
- */
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // Routes publiques : laisser passer
+  if (publicRoutes.some(route => pathname.startsWith(route))) {
+    return NextResponse.next()
+  }
+
+  // Verifier le token JWT
+  const token = await getToken({
+    req: request,
+    secret: process.env.NEXTAUTH_SECRET
+  })
+
+  // Pas de token = rediriger vers login
+  if (!token) {
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('callbackUrl', pathname)
+    return NextResponse.redirect(loginUrl)
+  }
+
+  // Verifier les permissions par role
+  const userRole = token.role as string
+
+  // Route admin : verifier role admin
+  if (pathname.startsWith('/admin') && userRole !== 'admin' && userRole !== 'admin_system') {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  // Route prof : verifier role prof ou admin
+  if (pathname.startsWith('/prof') && !['prof', 'professeur', 'admin', 'admin_system'].includes(userRole)) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  // Route parent : verifier role parent ou admin
+  if (pathname.startsWith('/parent') && !['parent', 'admin', 'admin_system'].includes(userRole)) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  // Redirection racine selon role
+  if (pathname === '/') {
+    if (userRole === 'admin' || userRole === 'admin_system') {
+      return NextResponse.redirect(new URL('/admin', request.url))
+    } else if (userRole === 'prof' || userRole === 'professeur') {
+      return NextResponse.redirect(new URL('/prof', request.url))
+    } else if (userRole === 'parent') {
+      return NextResponse.redirect(new URL('/parent', request.url))
+    }
+  }
+
+  return NextResponse.next()
+}
+
 export const config = {
   matcher: [
-    /*
-     * Match toutes les requêtes sauf :
-     * - api (optionnel - à commenter si vous voulez protéger les API routes)
-     * - _next/static (fichiers statiques)
-     * - _next/image (images optimisées)
-     * - favicon.ico, sitemap.xml, robots.txt
-     * - sw.js, workbox-* (service worker)
-     * - manifest.json
-     * - Fichiers avec extensions (images, css, js, etc.)
-     */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|sw.js|workbox-|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|ttf|eot)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
-
-  // ✅ Edge Runtime activé pour ultra-performance
-  runtime: 'edge',
 }

@@ -1,25 +1,9 @@
-'use server';
-
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth'
 
 /**
- * Récupère l'ID du professeur connecté
+ * Recuperer l'ID du professeur connecte
  */
 export async function getCurrentProfesseurId(): Promise<string | null> {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return null;
-  }
-
-  const { data: accountData } = await supabase
-    .from('professeur_accounts')
-    .select('professeur_id')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  return accountData?.professeur_id || null;
+  const session = await auth()
+  return session?.user?.professeurId || null
 }

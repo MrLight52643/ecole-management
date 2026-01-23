@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/toast-provider";
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { PWAUpdateNotification } from "@/components/pwa-update-notification";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SessionProvider } from "@/components/providers/session-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -43,17 +44,19 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
       </head>
       <body className={inter.className} suppressHydrationWarning>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-          <ToastProvider />
-          <PWAInstallPrompt />
-          <PWAUpdateNotification />
-        </ThemeProvider>
+        <SessionProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            {children}
+            <ToastProvider />
+            <PWAInstallPrompt />
+            <PWAUpdateNotification />
+          </ThemeProvider>
+        </SessionProvider>
       </body>
     </html>
   );

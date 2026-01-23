@@ -1,86 +1,70 @@
-import { NextResponse } from 'next/server';
-import { createClient as createServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
-import { logger } from '@/lib/utils/logger';
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth/auth'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { logger } from '@/lib/utils/logger'
 
 export async function POST(request: Request) {
   try {
-    const { userId } = await request.json();
+    const { userId } = await request.json()
 
     if (!userId) {
       return NextResponse.json(
         { success: false, error: 'userId requis' },
         { status: 400 }
-      );
+      )
     }
 
-    // Vérifier que l'utilisateur actuel est admin
-    const supabase = await createServerClient();
-    const { data: currentUser } = await supabase.auth.getUser();
-
-    if (!currentUser.user) {
+    // Verifier que l'utilisateur actuel est admin via NextAuth
+    const session = await auth()
+    if (!session?.user) {
       return NextResponse.json(
-        { success: false, error: 'Non authentifié' },
+        { success: false, error: 'Non authentifie' },
         { status: 401 }
-      );
+      )
     }
+
+    const supabase = createAdminClient()
 
     const { data: accountData } = await supabase
       .from('professeur_accounts')
       .select('role, roles, active_role')
-      .eq('user_id', currentUser.user.id)
-      .maybeSingle();
+      .eq('user_id', session.user.id)
+      .maybeSingle()
 
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
+    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
 
     const isAdminSystem =
       account?.role === 'admin' ||
       account?.roles?.includes('admin') ||
-      account?.active_role === 'admin';
+      account?.active_role === 'admin'
 
     if (!isAdminSystem) {
       return NextResponse.json(
-        { success: false, error: 'Accès réservé aux admin' },
+        { success: false, error: 'Acces reserve aux admin' },
         { status: 403 }
-      );
+      )
     }
 
-    // Utiliser service_role pour accéder aux données auth
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!serviceRoleKey) {
+    // Recuperer l'email depuis la table users
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('email')
+      .eq('id', userId)
+      .single()
+
+    if (error || !user) {
       return NextResponse.json(
-        { success: false, error: 'SERVICE_ROLE_KEY manquante' },
-        { status: 500 }
-      );
-    }
-
-    const adminClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
-      }
-    );
-
-    // Récupérer l'utilisateur depuis auth.users
-    const { data, error } = await adminClient.auth.admin.getUserById(userId);
-
-    if (error) {
-      return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: error?.message || 'Utilisateur non trouve' },
         { status: 400 }
-      );
+      )
     }
 
-    return NextResponse.json({ success: true, email: data.user.email });
+    return NextResponse.json({ success: true, email: user.email })
   } catch (error: any) {
-    logger.error('[get-auth-email] Erreur:', error);
+    logger.error('[get-auth-email] Erreur:', error)
     return NextResponse.json(
       { success: false, error: error.message || 'Erreur serveur' },
       { status: 500 }
-    );
+    )
   }
 }

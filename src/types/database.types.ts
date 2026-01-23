@@ -1853,6 +1853,33 @@ export type Database = {
           },
         ]
       }
+      users: {
+        Row: {
+          id: string
+          email: string
+          password_hash: string
+          email_verified: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          email: string
+          password_hash: string
+          email_verified?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          password_hash?: string
+          email_verified?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_anciens_eleves: {

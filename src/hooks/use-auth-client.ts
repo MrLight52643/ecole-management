@@ -1,78 +1,39 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { User } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/client'
+import { useSession } from 'next-auth/react'
 
 /**
- * Hook pour récupérer l'utilisateur connecté côté CLIENT
+ * Hook pour recuperer l'utilisateur connecte cote CLIENT
  *
- * ⚠️ IMPORTANT : Ce hook ne doit être utilisé QUE dans les Client Components
- * Pour les Server Components et Server Actions, utilisez createClient() + cache()
+ * Utilise NextAuth useSession() en interne
  *
  * @example
  * ```tsx
  * 'use client'
  *
  * function MyComponent() {
- *   const { user, loading, error } = useAuthClient()
+ *   const { user, loading, isAuthenticated } = useAuthClient()
  *
  *   if (loading) return <div>Chargement...</div>
- *   if (error) return <div>Erreur: {error}</div>
- *   if (!user) return <div>Non connecté</div>
+ *   if (!isAuthenticated) return <div>Non connecte</div>
  *
- *   return <div>Bonjour {user.email}</div>
+ *   return <div>Bonjour {user?.email}</div>
  * }
  * ```
  */
 export function useAuthClient() {
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data: session, status } = useSession()
 
-  useEffect(() => {
-    const supabase = createClient()
-
-    // Récupération initiale
-    const getUser = async () => {
-      try {
-        const { data: { user }, error } = await supabase.auth.getUser()
-
-        if (error) {
-          setError(error.message)
-          setUser(null)
-        } else {
-          setUser(user)
-          setError(null)
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erreur inconnue')
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    getUser()
-
-    // Écoute des changements d'authentification
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
-
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [])
-
-  return { user, loading, error }
+  return {
+    user: session?.user || null,
+    loading: status === 'loading',
+    isAuthenticated: status === 'authenticated',
+    error: null,
+  }
 }
 
 /**
- * Hook pour vérifier si l'utilisateur est connecté
+ * Hook simple pour verifier l'authentification
  *
  * @example
  * ```tsx
@@ -84,16 +45,15 @@ export function useAuthClient() {
  *   if (loading) return <div>Chargement...</div>
  *   if (!isAuthenticated) return <Redirect to="/login" />
  *
- *   return <div>Contenu protégé</div>
+ *   return <div>Contenu protege</div>
  * }
  * ```
  */
 export function useIsAuthenticated() {
-  const { user, loading } = useAuthClient()
+  const { status } = useSession()
 
   return {
-    isAuthenticated: !!user,
-    loading,
-    user,
+    isAuthenticated: status === 'authenticated',
+    loading: status === 'loading',
   }
 }
