@@ -1,7 +1,12 @@
 import type { NextAuthConfig } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { Pool } from "pg"
+
+// Pool de connexion PostgreSQL
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+})
 
 export const authConfig: NextAuthConfig = {
   providers: [
@@ -19,46 +24,52 @@ export const authConfig: NextAuthConfig = {
           return null
         }
 
-        const email = credentials.email as string
+        const email = (credentials.email as string).toLowerCase()
         const password = credentials.password as string
 
-        // Recuperer l'utilisateur depuis la table users
-        const supabase = createAdminClient()
-        const { data: user, error } = await supabase
-          .from('users')
-          .select('id, email, password_hash')
-          .eq('email', email.toLowerCase())
-          .single()
+        try {
+          // Recuperer l'utilisateur depuis la table users
+          const userResult = await pool.query(
+            'SELECT id, email, password_hash FROM users WHERE email = $1',
+            [email]
+          )
 
-        console.log('[AUTH] User query result:', { user: user?.email, error: error?.message })
+          console.log('[AUTH] User query result:', { found: userResult.rows.length > 0 })
 
-        if (error || !user) {
-          console.log('[AUTH] User not found')
+          if (userResult.rows.length === 0) {
+            console.log('[AUTH] User not found')
+            return null
+          }
+
+          const user = userResult.rows[0]
+
+          // Verifier le mot de passe
+          const isValid = await bcrypt.compare(password, user.password_hash)
+          console.log('[AUTH] Password valid:', isValid)
+
+          if (!isValid) {
+            return null
+          }
+
+          // Recuperer le role depuis professeur_accounts
+          const accountResult = await pool.query(
+            'SELECT id, role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
+            [user.id]
+          )
+
+          const account = accountResult.rows[0]
+
+          return {
+            id: user.id,
+            email: user.email,
+            role: account?.active_role || account?.role || 'parent',
+            roles: account?.roles || [],
+            accountId: account?.id,
+            professeurId: account?.professeur_id ?? undefined,
+          }
+        } catch (error) {
+          console.error('[AUTH] Database error:', error)
           return null
-        }
-
-        // Verifier le mot de passe
-        const isValid = await bcrypt.compare(password, user.password_hash)
-        console.log('[AUTH] Password valid:', isValid)
-
-        if (!isValid) {
-          return null
-        }
-
-        // Recuperer le role depuis professeur_accounts
-        const { data: account } = await supabase
-          .from('professeur_accounts')
-          .select('id, role, roles, active_role, professeur_id')
-          .eq('user_id', user.id)
-          .single()
-
-        return {
-          id: user.id,
-          email: user.email,
-          role: account?.active_role || account?.role || 'parent',
-          roles: account?.roles || [],
-          accountId: account?.id,
-          professeurId: account?.professeur_id ?? undefined,
         }
       }
     })
