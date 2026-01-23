@@ -50,7 +50,7 @@ export const authConfig: NextAuthConfig = {
           role: account?.active_role || account?.role || 'parent',
           roles: account?.roles || [],
           accountId: account?.id,
-          professeurId: account?.professeur_id,
+          professeurId: account?.professeur_id ?? undefined,
         }
       }
     })
