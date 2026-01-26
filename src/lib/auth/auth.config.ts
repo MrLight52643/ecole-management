@@ -108,7 +108,7 @@ export const authConfig: NextAuthConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 jours
+    maxAge: 60 * 60, // 1 heure d'inactivité
   },
   secret: process.env.NEXTAUTH_SECRET,
 }
