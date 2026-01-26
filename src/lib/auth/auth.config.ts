@@ -75,7 +75,7 @@ export const authConfig: NextAuthConfig = {
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id
         token.role = user.role
@@ -83,6 +83,26 @@ export const authConfig: NextAuthConfig = {
         token.accountId = user.accountId
         token.professeurId = user.professeurId
       }
+
+      // Rafraîchir le rôle actif depuis la BDD (pour le switch de rôle)
+      if (token.id && (trigger === 'update' || !user)) {
+        try {
+          const accountResult = await pool.query(
+            'SELECT active_role, role FROM professeur_accounts WHERE user_id = $1',
+            [token.id]
+          )
+          if (accountResult.rows[0]) {
+            const newRole = accountResult.rows[0].active_role || accountResult.rows[0].role
+            if (newRole && newRole !== token.role) {
+              console.log('[AUTH] Role updated from', token.role, 'to', newRole)
+              token.role = newRole
+            }
+          }
+        } catch (error) {
+          console.error('[AUTH] Error refreshing role:', error)
+        }
+      }
+
       return token
     },
     async session({ session, token }) {
