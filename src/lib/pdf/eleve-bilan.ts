@@ -4,12 +4,12 @@ import autoTable from 'jspdf-autotable';
 type EleveData = {
   prenom: string;
   nom: string;
-  date_naissance: string;
+  date_naissance: string | Date;
   lieu_naissance?: string | null;
   sexe: string;
   classe?: { nom: string } | null;
   formule_inscription: string;
-  date_inscription: string;
+  date_inscription: string | Date;
   // Informations tuteur/parents
   nom_tuteur?: string;
   prenom_tuteur?: string;
@@ -298,9 +298,9 @@ export async function genererBilanElevePDF(
     body: [
       ['Total cours', presences.total.toString(), 'Nombre de cours'],
       ['Présences', presences.presents.toString(), `${presences.total > 0 ? Math.round((presences.presents / presences.total) * 100) : 0}% du total`],
-      ['Absences', presences.absents.toString(), presences.absents > 0 ? '⚠️ À surveiller' : '✓ Excellent'],
-      ['Retards', presences.retards.toString(), presences.retards > 3 ? '⚠️ Nombreux' : '✓ Acceptable'],
-      ['Taux de présence', `${presences.tauxPresence}%`, presences.tauxPresence >= 90 ? '✓ Très bien' : presences.tauxPresence >= 75 ? '⚠️ À améliorer' : '❌ Insuffisant'],
+      ['Absences', presences.absents.toString(), presences.absents > 0 ? 'A surveiller' : 'Excellent'],
+      ['Retards', presences.retards.toString(), presences.retards > 3 ? 'Nombreux' : 'Acceptable'],
+      ['Taux de présence', `${presences.tauxPresence}%`, presences.tauxPresence >= 90 ? 'Tres bien' : presences.tauxPresence >= 75 ? 'A ameliorer' : 'Insuffisant'],
     ],
     theme: 'grid',
     headStyles: { fillColor: couleurSecondaire, textColor: 255 },
@@ -565,8 +565,8 @@ export async function genererBilanElevePDF(
   doc.save(fileName);
 }
 
-function calculerAge(dateNaissance: string): number {
-  const birthDate = new Date(dateNaissance);
+function calculerAge(dateNaissance: string | Date): number {
+  const birthDate = dateNaissance instanceof Date ? dateNaissance : new Date(dateNaissance);
   const today = new Date();
   let age = today.getFullYear() - birthDate.getFullYear();
   const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -576,8 +576,9 @@ function calculerAge(dateNaissance: string): number {
   return age;
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('fr-FR', {
+function formatDate(date: string | Date): string {
+  const d = date instanceof Date ? date : new Date(date);
+  return d.toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
