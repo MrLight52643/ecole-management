@@ -5,19 +5,11 @@ import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { logger } from '@/lib/utils/logger';
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Input } from '@/components/ui/input';
 
 export type ComboboxOption = {
   value: string;
@@ -44,16 +36,24 @@ export function Combobox({
   className,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState('');
 
   const selectedOption = options.find((option) => option.value === value);
 
-  // Debug log
-  React.useEffect(() => {
-    logger.log('Combobox options:', options.length, 'items');
-  }, [options]);
+  // Filtrer les options
+  const filteredOptions = React.useMemo(() => {
+    if (!search) return options;
+    const searchLower = search.toLowerCase();
+    return options.filter((option) =>
+      option.label.toLowerCase().includes(searchLower)
+    );
+  }, [options, search]);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(isOpen) => {
+      setOpen(isOpen);
+      if (!isOpen) setSearch('');
+    }}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -66,18 +66,33 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[400px] p-0 z-[9999]" align="start">
-        <Command shouldFilter={true}>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
-            <CommandEmpty>{emptyText} (Total: {options.length})</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
+        <div className="p-2 border-b">
+          <Input
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9"
+            autoFocus
+          />
+        </div>
+        <div className="max-h-[300px] overflow-y-auto">
+          {filteredOptions.length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">
+              {emptyText}
+            </div>
+          ) : (
+            <div className="p-1">
+              {filteredOptions.map((option) => (
+                <div
                   key={option.value}
-                  value={option.label}
-                  onSelect={() => {
+                  className={cn(
+                    'relative flex cursor-pointer select-none items-center rounded-sm px-3 py-2 text-sm outline-none hover:bg-accent hover:text-accent-foreground',
+                    value === option.value && 'bg-accent'
+                  )}
+                  onClick={() => {
                     onValueChange(option.value);
                     setOpen(false);
+                    setSearch('');
                   }}
                 >
                   <Check
@@ -86,12 +101,12 @@ export function Combobox({
                       value === option.value ? 'opacity-100' : 'opacity-0'
                     )}
                   />
-                  <span className="font-semibold">{option.label}</span>
-                </CommandItem>
+                  <span>{option.label}</span>
+                </div>
               ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
+            </div>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );
