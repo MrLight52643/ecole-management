@@ -382,9 +382,11 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       return { success: false, error: 'Non authentifié' };
     }
 
-    // Récupérer le compte parent
+    // Récupérer le compte parent (peut avoir 'parent' comme rôle principal, actif, ou dans le tableau roles)
     const parentAccount = await queryOne<{ id: string }>(
-      `SELECT id FROM professeur_accounts WHERE user_id = $1 AND role = 'parent'`,
+      `SELECT id FROM professeur_accounts
+       WHERE user_id = $1
+       AND (role = 'parent' OR active_role = 'parent' OR 'parent' = ANY(roles))`,
       [session.user.id]
     );
 
