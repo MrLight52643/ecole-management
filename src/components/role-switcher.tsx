@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { getUserRoles, switchActiveRole } from '@/lib/actions/multi-roles'
 import {
   type UserRole,
@@ -28,6 +29,7 @@ type RoleSwitcherProps = {
 
 export default function RoleSwitcher({ compact = false }: RoleSwitcherProps) {
   const router = useRouter()
+  const { update } = useSession()
   const [roles, setRoles] = useState<UserRole[]>([])
   const [activeRole, setActiveRole] = useState<UserRole | null>(null)
   const [loading, setLoading] = useState(false)
@@ -63,7 +65,11 @@ export default function RoleSwitcher({ compact = false }: RoleSwitcherProps) {
     logger.log('[RoleSwitcher] Résultat:', result)
 
     if (result.success) {
-      logger.log('[RoleSwitcher] ✅ Succès - Mise à jour état local')
+      logger.log('[RoleSwitcher] ✅ Succès - Mise à jour session')
+
+      // Mettre à jour la session NextAuth avec le nouveau rôle
+      await update({ role: newRole })
+
       setActiveRole(newRole)
       toast.success(`Interface changée vers ${getRoleLabel(newRole)}`)
 
