@@ -360,9 +360,19 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       message: 'Élève mis à jour avec succès',
     };
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Erreur lors de la mise à jour de l\'élève';
+
+    // Messages d'erreur personnalisés pour les contraintes connues
+    if (errorMessage.includes('eleves_whatsapp_at_least_one')) {
+      return {
+        success: false,
+        error: 'Au moins un numéro WhatsApp (père ou mère) doit être activé',
+      };
+    }
+
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la mise à jour de l\'élève',
+      error: errorMessage,
     };
   }
 }

@@ -43,19 +43,24 @@ export function EleveAutorisationSortieToggle({ eleveId, autorisationSortie }: P
   };
 
   return (
-    <div className="flex items-center space-x-2">
-      <Switch
-        id={`autorisation-sortie-${eleveId}`}
-        checked={checked}
-        onCheckedChange={handleToggle}
-        disabled={loading}
-      />
+    <div className="flex items-center justify-between space-x-2">
       <Label
         htmlFor={`autorisation-sortie-${eleveId}`}
         className="text-sm font-medium cursor-pointer"
       >
         Peut sortir seul après les cours
       </Label>
+      <div className="flex items-center gap-2">
+        <span className={`text-xs font-medium ${checked ? 'text-green-600' : 'text-gray-400'}`}>
+          {loading ? '...' : checked ? 'Oui' : 'Non'}
+        </span>
+        <Switch
+          id={`autorisation-sortie-${eleveId}`}
+          checked={checked}
+          onCheckedChange={handleToggle}
+          disabled={loading}
+        />
+      </div>
     </div>
   );
 }

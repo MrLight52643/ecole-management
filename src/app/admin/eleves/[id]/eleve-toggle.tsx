@@ -64,12 +64,17 @@ export function EleveToggle({
           <p className="text-xs text-muted-foreground">{description}</p>
         )}
       </div>
-      <Switch
-        id={`toggle-${field}`}
-        checked={isChecked}
-        onCheckedChange={handleToggle}
-        disabled={isLoading}
-      />
+      <div className="flex items-center gap-2">
+        <span className={`text-xs font-medium ${isChecked ? 'text-green-600' : 'text-gray-400'}`}>
+          {isLoading ? '...' : isChecked ? 'Oui' : 'Non'}
+        </span>
+        <Switch
+          id={`toggle-${field}`}
+          checked={isChecked}
+          onCheckedChange={handleToggle}
+          disabled={isLoading}
+        />
+      </div>
     </div>
   );
 }
