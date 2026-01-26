@@ -1,5 +1,5 @@
 import { getCurrentAccount } from '@/lib/auth/actions';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne } from '@/lib/db';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default async function RecitationsStats() {
@@ -7,8 +7,6 @@ export default async function RecitationsStats() {
   if (!account?.professeur_id) {
     return null;
   }
-
-  const supabase = await createClient();
 
   // Date d'aujourd'hui
   const today = new Date().toISOString().split('T')[0];
@@ -24,13 +22,11 @@ export default async function RecitationsStats() {
   const monthAgoStr = monthAgo.toISOString().split('T')[0];
 
   // Récupérer les classes du professeur
-  const { data: classesData } = await supabase
-    .from('affectations_profs_classes')
-    .select('classe_id')
-    .eq('professeur_id', account.professeur_id)
-    .eq('actif', true);
-
-  const classes = classesData as Array<{ classe_id: string }> | null;
+  const classes = await query<{ classe_id: string }>(
+    `SELECT classe_id FROM affectations_profs_classes
+     WHERE professeur_id = $1 AND actif = true`,
+    [account.professeur_id]
+  );
 
   if (!classes || classes.length === 0) {
     return (
@@ -73,27 +69,31 @@ export default async function RecitationsStats() {
   }
 
   const classeIds = classes.map(c => c.classe_id);
+  const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
 
   // Récitations du jour
-  const { count: countToday } = await supabase
-    .from('recitations_coran')
-    .select('*', { count: 'exact', head: true })
-    .in('classe_id', classeIds)
-    .eq('date_recitation', today);
+  const countTodayResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM recitations_coran
+     WHERE classe_id IN (${placeholders}) AND date_recitation = $${classeIds.length + 1}`,
+    [...classeIds, today]
+  );
+  const countToday = Number(countTodayResult?.count) || 0;
 
   // Récitations de la semaine
-  const { count: countWeek } = await supabase
-    .from('recitations_coran')
-    .select('*', { count: 'exact', head: true })
-    .in('classe_id', classeIds)
-    .gte('date_recitation', weekAgoStr);
+  const countWeekResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM recitations_coran
+     WHERE classe_id IN (${placeholders}) AND date_recitation >= $${classeIds.length + 1}`,
+    [...classeIds, weekAgoStr]
+  );
+  const countWeek = Number(countWeekResult?.count) || 0;
 
   // Récitations du mois
-  const { count: countMonth } = await supabase
-    .from('recitations_coran')
-    .select('*', { count: 'exact', head: true })
-    .in('classe_id', classeIds)
-    .gte('date_recitation', monthAgoStr);
+  const countMonthResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM recitations_coran
+     WHERE classe_id IN (${placeholders}) AND date_recitation >= $${classeIds.length + 1}`,
+    [...classeIds, monthAgoStr]
+  );
+  const countMonth = Number(countMonthResult?.count) || 0;
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -104,7 +104,7 @@ export default async function RecitationsStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{countToday || 0}</div>
+          <div className="text-2xl font-bold">{countToday}</div>
           <p className="text-xs text-gray-500">Aujourd&apos;hui</p>
         </CardContent>
       </Card>
@@ -116,7 +116,7 @@ export default async function RecitationsStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{countWeek || 0}</div>
+          <div className="text-2xl font-bold">{countWeek}</div>
           <p className="text-xs text-gray-500">7 derniers jours</p>
         </CardContent>
       </Card>
@@ -128,7 +128,7 @@ export default async function RecitationsStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{countMonth || 0}</div>
+          <div className="text-2xl font-bold">{countMonth}</div>
           <p className="text-xs text-gray-500">30 derniers jours</p>
         </CardContent>
       </Card>

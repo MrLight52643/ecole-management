@@ -1,36 +1,25 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { execute } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 export async function POST() {
   try {
-    const supabase = await createClient();
-
-    // Vérifier l'authentification
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
+    // Vérifier l'authentification via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
     }
 
+    const userId = session.user.id;
+
     // Désactiver toutes les subscriptions de l'utilisateur
-    const { error } = await supabase
-      .from('notification_subscriptions')
-      .update({
-        actif: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', user.id);
+    await execute(
+      'UPDATE notification_subscriptions SET actif = false, updated_at = NOW() WHERE user_id = $1',
+      [userId]
+    );
 
-    if (error) {
-      logger.error('❌ [API Unsubscribe-All] Erreur:', error);
-      return NextResponse.json({ error: 'Erreur lors de la désactivation' }, { status: 500 });
-    }
-
-    logger.log(`✅ [API Unsubscribe-All] Toutes les subscriptions désactivées pour user: ${user.id}`);
+    logger.log(`✅ [API Unsubscribe-All] Toutes les subscriptions désactivées pour user: ${userId}`);
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('❌ [API Unsubscribe-All] Exception:', error);

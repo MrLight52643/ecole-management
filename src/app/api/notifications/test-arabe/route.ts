@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { query, queryOne } from '@/lib/db';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -17,13 +17,15 @@ export async function GET(request: Request) {
 
     if (!eleveId) {
       // Lister quelques élèves de la filière arabe pour aider
-      const supabase = createAdminClient();
-      const { data: eleves } = await supabase
-        .from('eleves')
-        .select('id, prenom, nom, organisation_id')
-        .eq('organisation_id', 'c04b820b-092e-4fcb-b770-63258b2b0f78') // Filière Arabe
-        .eq('actif', true)
-        .limit(10);
+      const eleves = await query<{
+        id: string;
+        prenom: string;
+        nom: string;
+        organisation_id: string | null;
+      }>(
+        `SELECT id, prenom, nom, organisation_id FROM eleves
+         WHERE organisation_id = 'c04b820b-092e-4fcb-b770-63258b2b0f78' AND actif = true LIMIT 10`
+      );
 
       return NextResponse.json({
         error: 'Paramètre eleveId requis',
@@ -35,16 +37,18 @@ export async function GET(request: Request) {
       });
     }
 
-    const supabase = createAdminClient();
-
     // 1. Récupérer l'élève
-    const { data: eleve, error: eleveError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom, organisation_id')
-      .eq('id', eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{
+      id: string;
+      nom: string;
+      prenom: string;
+      organisation_id: string | null;
+    }>(
+      'SELECT id, nom, prenom, organisation_id FROM eleves WHERE id = $1',
+      [eleveId]
+    );
 
-    if (eleveError || !eleve) {
+    if (!eleve) {
       return NextResponse.json({
         success: false,
         error: 'Élève non trouvé',

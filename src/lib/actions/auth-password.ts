@@ -87,23 +87,91 @@ export async function requestPasswordReset(email: string): Promise<PasswordResul
       return { success: true, message: 'Si cet email existe, un lien de reinitialisation a ete envoye' }
     }
 
-    // TODO: Implementer l'envoi d'email avec token de reset
-    // Pour l'instant, on genere un mot de passe temporaire
-    const tempPassword = Math.random().toString(36).slice(-8) + 'A1!'
-    const hash = await bcrypt.hash(tempPassword, 12)
+    // Generer un token de reset
+    const crypto = await import('crypto')
+    const token = crypto.randomBytes(32).toString('hex')
+    const expiresAt = new Date(Date.now() + 3600000) // 1 heure
 
+    // Stocker le token
     await execute(
-      'UPDATE users SET password_hash = $1 WHERE id = $2',
-      [hash, user.id]
+      `UPDATE users SET
+        reset_token = $1,
+        reset_token_expires = $2
+       WHERE id = $3`,
+      [token, expiresAt.toISOString(), user.id]
     )
 
-    // TODO: Envoyer l'email avec le mot de passe temporaire via Brevo
-    console.log(`Mot de passe temporaire pour ${email}: ${tempPassword}`)
+    // TODO: Envoyer l'email avec le lien de reset via Brevo
+    const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${token}`
+    console.log(`Lien de reset pour ${email}: ${resetUrl}`)
 
     return { success: true, message: 'Un email de reinitialisation a ete envoye' }
 
   } catch (error) {
     console.error('Erreur requestPasswordReset:', error)
+    return { success: false, error: 'Erreur inattendue' }
+  }
+}
+
+/**
+ * Verifier un token de reset password
+ */
+export async function verifyResetToken(token: string): Promise<PasswordResult & { userId?: string }> {
+  try {
+    const user = await queryOne<{ id: string; reset_token_expires: string }>(
+      `SELECT id, reset_token_expires FROM users
+       WHERE reset_token = $1`,
+      [token]
+    )
+
+    if (!user) {
+      return { success: false, error: 'Lien invalide ou expiré' }
+    }
+
+    // Verifier si le token n'est pas expiré
+    const expiresAt = new Date(user.reset_token_expires)
+    if (expiresAt < new Date()) {
+      return { success: false, error: 'Lien expiré. Veuillez demander un nouveau lien.' }
+    }
+
+    return { success: true, userId: user.id }
+  } catch (error) {
+    console.error('Erreur verifyResetToken:', error)
+    return { success: false, error: 'Erreur inattendue' }
+  }
+}
+
+/**
+ * Réinitialiser le mot de passe avec un token
+ */
+export async function resetPasswordWithToken(
+  token: string,
+  newPassword: string
+): Promise<PasswordResult> {
+  try {
+    // Verifier le token
+    const verifyResult = await verifyResetToken(token)
+    if (!verifyResult.success || !verifyResult.userId) {
+      return { success: false, error: verifyResult.error || 'Token invalide' }
+    }
+
+    // Hasher le nouveau mot de passe
+    const newHash = await bcrypt.hash(newPassword, 12)
+
+    // Mettre a jour le mot de passe et supprimer le token
+    await execute(
+      `UPDATE users SET
+        password_hash = $1,
+        reset_token = NULL,
+        reset_token_expires = NULL
+       WHERE id = $2`,
+      [newHash, verifyResult.userId]
+    )
+
+    return { success: true, message: 'Mot de passe réinitialisé avec succès' }
+
+  } catch (error) {
+    console.error('Erreur resetPasswordWithToken:', error)
     return { success: false, error: 'Erreur inattendue' }
   }
 }

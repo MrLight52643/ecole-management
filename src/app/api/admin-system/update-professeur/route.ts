@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { queryOne, execute } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: Request) {
@@ -25,24 +26,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // Vérifier que l'utilisateur actuel est admin
-    const supabase = await createClient();
-    const { data: currentUser } = await supabase.auth.getUser();
-
-    if (!currentUser.user) {
+    // Vérifier que l'utilisateur actuel est admin via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       return NextResponse.json(
         { success: false, error: 'Non authentifié' },
         { status: 401 }
       );
     }
 
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', currentUser.user.id)
-      .maybeSingle();
-
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
+    const account = await queryOne<{
+      role: string;
+      roles: string[] | null;
+      active_role: string | null;
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    );
 
     const isAdminSystem =
       account?.role === 'admin' ||
@@ -59,113 +59,47 @@ export async function POST(request: Request) {
 
     logger.log('[update-professeur] Auth OK, professeurId:', professeurId);
 
-    let data, error;
+    let data;
 
     if (professeurId) {
       // Mettre à jour le professeur existant
-      const result = await (supabase
-        .from('professeurs') as any)
-        .update({
-          nom,
-          prenom,
-          telephone: telephone || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', professeurId)
-        .select()
-        .maybeSingle();
-
-      data = result.data;
-      error = result.error;
+      data = await queryOne<{ id: string; nom: string; prenom: string; telephone: string | null }>(
+        `UPDATE professeurs SET nom = $1, prenom = $2, telephone = $3, updated_at = NOW()
+         WHERE id = $4 RETURNING id, nom, prenom, telephone`,
+        [nom, prenom, telephone || null, professeurId]
+      );
     } else {
       logger.log('[update-professeur] Création nouveau professeur pour userId:', userId);
 
-      // Créer un nouveau professeur
-      // Récupérer l'email depuis auth avec service role
-      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      // Récupérer l'email depuis la table users
       let email = null;
-
-      if (serviceRoleKey && userId) {
-        try {
-          const { createClient: createAdminClient } = await import('@supabase/supabase-js');
-          const adminClient = createAdminClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            serviceRoleKey,
-            {
-              auth: {
-                autoRefreshToken: false,
-                persistSession: false,
-              },
-            }
-          );
-
-          const { data: userData } = await adminClient.auth.admin.getUserById(userId);
-          email = userData?.user?.email || null;
-          logger.log('[update-professeur] Email récupéré depuis auth:', email);
-        } catch (authError) {
-          logger.error('[update-professeur] Erreur récupération email auth:', authError);
-        }
+      if (userId) {
+        const user = await queryOne<{ email: string }>('SELECT email FROM users WHERE id = $1', [userId]);
+        email = user?.email || null;
+        logger.log('[update-professeur] Email récupéré depuis users:', email);
       }
 
       const emailToUse = email || `${prenom.toLowerCase()}.${nom.toLowerCase()}@temp.local`;
       logger.log('[update-professeur] Email à utiliser:', emailToUse);
 
-      // Utiliser service role pour bypasser RLS
-      if (!serviceRoleKey) {
-        return NextResponse.json(
-          { success: false, error: 'SERVICE_ROLE_KEY manquante' },
-          { status: 500 }
-        );
-      }
-
-      const { createClient: createAdminClient } = await import('@supabase/supabase-js');
-      const adminClient = createAdminClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        serviceRoleKey,
-        {
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false,
-          },
-        }
+      // Créer le nouveau professeur
+      data = await queryOne<{ id: string; nom: string; prenom: string; telephone: string | null }>(
+        `INSERT INTO professeurs (nom, prenom, email, telephone)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, nom, prenom, telephone`,
+        [nom, prenom, emailToUse, telephone || null]
       );
 
-      const insertResult = await (adminClient
-        .from('professeurs') as any)
-        .insert({
-          nom,
-          prenom,
-          email: emailToUse,
-          telephone: telephone || null,
-        })
-        .select()
-        .maybeSingle();
-
-      data = insertResult.data;
-      error = insertResult.error;
-
-      logger.log('[update-professeur] Résultat insertion:', { data, error });
+      logger.log('[update-professeur] Résultat insertion:', data);
 
       // Mettre à jour le compte pour lier le professeur
-      if (!error && data && accountId) {
+      if (data && accountId) {
         logger.log('[update-professeur] Mise à jour professeur_id dans account:', accountId);
-        const updateResult = await (adminClient
-          .from('professeur_accounts') as any)
-          .update({
-            professeur_id: data.id,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', accountId);
-
-        logger.log('[update-professeur] Résultat update account:', updateResult);
+        await execute(
+          'UPDATE professeur_accounts SET professeur_id = $1, updated_at = NOW() WHERE id = $2',
+          [data.id, accountId]
+        );
       }
-    }
-
-    if (error) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 400 }
-      );
     }
 
     return NextResponse.json({ success: true, data });

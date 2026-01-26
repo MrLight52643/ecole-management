@@ -1057,3 +1057,200 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
     };
   }
 }
+
+/**
+ * Récupérer les élèves avec classe_id pour les formulaires devoirs
+ */
+export async function getElevesForDevoirs(): Promise<ActionResult<{ id: string; nom: string; prenom: string; classe_id: string | null }[]>> {
+  try {
+    const orgId = await getCurrentUserOrganisationId();
+
+    let sql = `SELECT id, nom, prenom, classe_id FROM eleves WHERE actif = true`;
+    const params: unknown[] = [];
+
+    if (orgId) {
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
+    }
+
+    sql += ` ORDER BY nom ASC`;
+
+    const data = await query<{ id: string; nom: string; prenom: string; classe_id: string | null }>(sql, params);
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des élèves',
+    };
+  }
+}
+
+/**
+ * Récupérer les données complètes pour générer le PDF bilan d'un élève
+ */
+export async function getDataForPdfExport(eleveId: string, classeId: string | null): Promise<ActionResult<{
+  solde: { points_actuels: number; total_deduit: number } | null;
+  deductions: Array<{ motif: string; points_deduits: number; date_deduction: string; remarque: string | null }>;
+  punitions: Array<{ type_punition: string; description: string | null; statut: string; seuil_atteint: number | null; date_punition: string }>;
+  recitations: Array<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string }>;
+  evaluations: Array<{ date_evaluation: string; appreciation: string | null; commentaire: string | null }>;
+  devoirs: Array<{ titre: string; description: string | null; note: number | null; deadline: string | null }>;
+  professeurNom: string | null;
+  organisationNom: string | null;
+  justifications: Array<{ motif: string; statut: string; date_demande: string }>;
+}>> {
+  try {
+    // Solde points
+    const solde = await queryOne<{ points_actuels: number; total_deduit: number }>(
+      'SELECT points_actuels, total_deduit FROM solde_points_eleves WHERE eleve_id = $1',
+      [eleveId]
+    );
+
+    // Déductions
+    const deductions = await query<{ motif: string; points_deduits: number; date_deduction: string; remarque: string | null }>(
+      `SELECT motif, points_deduits, date_deduction, remarque FROM deductions_points
+       WHERE eleve_id = $1 ORDER BY date_deduction DESC LIMIT 10`,
+      [eleveId]
+    );
+
+    // Punitions
+    const punitions = await query<{ type_punition: string; description: string | null; statut: string; seuil_atteint: number | null; date_punition: string }>(
+      `SELECT type_punition, description, statut, seuil_atteint, date_punition FROM punitions
+       WHERE eleve_id = $1 ORDER BY date_punition DESC LIMIT 10`,
+      [eleveId]
+    );
+
+    // Récitations
+    const recitations = await query<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string }>(
+      `SELECT sourate_debut_nom, sourate_debut_numero, verset_debut, verset_fin, note, date_recitation
+       FROM recitations_coran WHERE eleve_id = $1 ORDER BY date_recitation DESC LIMIT 20`,
+      [eleveId]
+    );
+
+    // Évaluations arabe
+    const evaluations = await query<{ date_evaluation: string; appreciation: string | null; commentaire: string | null }>(
+      `SELECT date_evaluation, appreciation, commentaire FROM evaluations_arabe
+       WHERE eleve_id = $1 ORDER BY date_evaluation DESC LIMIT 10`,
+      [eleveId]
+    );
+
+    // Devoirs
+    let devoirs: Array<{ titre: string; description: string | null; note: number | null; deadline: string | null }> = [];
+    if (classeId) {
+      devoirs = await query<{ titre: string; description: string | null; note: number | null; deadline: string | null }>(
+        `SELECT titre, description, note, deadline FROM devoirs
+         WHERE eleve_id = $1 OR classe_id = $2
+         ORDER BY created_at DESC LIMIT 10`,
+        [eleveId, classeId]
+      );
+    } else {
+      devoirs = await query<{ titre: string; description: string | null; note: number | null; deadline: string | null }>(
+        `SELECT titre, description, note, deadline FROM devoirs
+         WHERE eleve_id = $1
+         ORDER BY created_at DESC LIMIT 10`,
+        [eleveId]
+      );
+    }
+
+    // Professeur de la classe
+    let professeurNom: string | null = null;
+    if (classeId) {
+      const affectation = await queryOne<{ prenom: string; nom: string }>(
+        `SELECT p.prenom, p.nom FROM affectations_profs_classes apc
+         JOIN professeurs p ON p.id = apc.professeur_id
+         WHERE apc.classe_id = $1 AND apc.actif = true
+         LIMIT 1`,
+        [classeId]
+      );
+      if (affectation) {
+        professeurNom = `${affectation.prenom} ${affectation.nom}`;
+      }
+    }
+
+    // Organisation
+    const eleveOrg = await queryOne<{ organisation_id: string | null }>(
+      'SELECT organisation_id FROM eleves WHERE id = $1',
+      [eleveId]
+    );
+    let organisationNom: string | null = null;
+    if (eleveOrg?.organisation_id) {
+      const org = await queryOne<{ nom: string }>(
+        'SELECT nom FROM organisations WHERE id = $1',
+        [eleveOrg.organisation_id]
+      );
+      organisationNom = org?.nom || null;
+    }
+
+    // Justifications validées
+    const justifications = await query<{ motif: string; statut: string; date_demande: string }>(
+      `SELECT motif, statut, date_demande FROM justifications
+       WHERE eleve_id = $1 AND statut = 'valide'
+       ORDER BY date_demande DESC LIMIT 5`,
+      [eleveId]
+    );
+
+    return {
+      success: true,
+      data: {
+        solde,
+        deductions,
+        punitions,
+        recitations,
+        evaluations,
+        devoirs,
+        professeurNom,
+        organisationNom,
+        justifications,
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getDataForPdfExport:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des données PDF',
+    };
+  }
+}
+
+/**
+ * Mettre à jour l'autorisation de sortie d'un élève
+ */
+export async function updateAutorisationSortie(
+  eleveId: string,
+  autorisationSortie: boolean
+): Promise<ActionResult> {
+  try {
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que l'élève existe et appartient à l'organisation
+    let checkSql = `SELECT id FROM eleves WHERE id = $1`;
+    const checkParams: unknown[] = [eleveId];
+
+    if (orgId) {
+      checkParams.push(orgId);
+      checkSql += ` AND organisation_id = $${checkParams.length}`;
+    }
+
+    const eleve = await queryOne<{ id: string }>(checkSql, checkParams);
+
+    if (!eleve) {
+      return { success: false, error: 'Élève introuvable' };
+    }
+
+    await execute(
+      'UPDATE eleves SET autorisation_sortie = $1 WHERE id = $2',
+      [autorisationSortie, eleveId]
+    );
+
+    revalidatePath(`/admin/eleves/${eleveId}`);
+
+    return { success: true, message: 'Autorisation de sortie mise à jour' };
+  } catch (error) {
+    logger.error('Erreur updateAutorisationSortie:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la mise à jour',
+    };
+  }
+}

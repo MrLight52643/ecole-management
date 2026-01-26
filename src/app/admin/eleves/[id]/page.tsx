@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
 import { getTousLesGroupes } from '@/lib/actions/groupes';
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
@@ -40,26 +40,23 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   const classes = classesResult.success && classesResult.data ? classesResult.data : [];
 
   // Récupérer les statistiques de présence (30 derniers jours)
-  const supabase = await createClient();
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const { data: presencesData } = await supabase
-    .from('presences')
-    .select('*')
-    .eq('eleve_id', id)
-    .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
-    .order('date', { ascending: false });
-
-  const presences = presencesData as Array<{
+  const presences = await query<{
     id: string;
     statut: string;
     date: string;
     justifie?: boolean;
     motif_justification?: string;
     duree_retard?: number;
-    [key: string]: any;
-  }> | null;
+  }>(
+    `SELECT id, statut, date, justifie, motif_justification, duree_retard
+     FROM presences
+     WHERE eleve_id = $1 AND date >= $2
+     ORDER BY date DESC`,
+    [id, thirtyDaysAgo.toISOString().split('T')[0]]
+  );
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { createClient } from '@/lib/supabase/client';
+import { updateAutorisationSortie } from '@/lib/actions/eleves';
 import { useRouter } from 'next/navigation';
 
 type Props = {
@@ -22,14 +22,11 @@ export function EleveAutorisationSortieToggle({ eleveId, autorisationSortie }: P
     setChecked(value);
 
     try {
-      const supabase = createClient();
+      const result = await updateAutorisationSortie(eleveId, value);
 
-      const { error } = await supabase
-        .from('eleves')
-        .update({ autorisation_sortie: value })
-        .eq('id', eleveId);
-
-      if (error) throw error;
+      if (!result.success) {
+        throw new Error(result.error);
+      }
 
       toast.success(
         value

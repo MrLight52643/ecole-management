@@ -1,20 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { execute } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-
-    // Vérifier l'authentification
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
+    // Vérifier l'authentification via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
     }
+
+    const userId = session.user.id;
 
     // Récupérer l'endpoint
     const body = await request.json();
@@ -25,21 +22,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Désactiver la subscription (soft delete)
-    const { error } = await supabase
-      .from('notification_subscriptions')
-      .update({
-        actif: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', user.id)
-      .eq('endpoint', endpoint);
+    await execute(
+      `UPDATE notification_subscriptions SET actif = false, updated_at = NOW()
+       WHERE user_id = $1 AND endpoint = $2`,
+      [userId, endpoint]
+    );
 
-    if (error) {
-      logger.error('❌ [API Unsubscribe] Erreur:', error);
-      return NextResponse.json({ error: 'Erreur lors de la désactivation' }, { status: 500 });
-    }
-
-    logger.log(`✅ [API Unsubscribe] Subscription désactivée pour user: ${user.id}`);
+    logger.log(`✅ [API Unsubscribe] Subscription désactivée pour user: ${userId}`);
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('❌ [API Unsubscribe] Exception:', error);

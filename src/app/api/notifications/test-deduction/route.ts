@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
-import { createClient } from '@/lib/supabase/server';
+import { queryOne } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 /**
@@ -17,16 +17,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'eleve_id requis' }, { status: 400 });
     }
 
-    const supabase = await createClient();
-
     // 1. Récupérer l'élève
-    const { data: eleve, error: eleveError } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ nom: string; prenom: string }>(
+      'SELECT nom, prenom FROM eleves WHERE id = $1',
+      [eleveId]
+    );
 
-    if (eleveError || !eleve) {
+    if (!eleve) {
       return NextResponse.json({
         success: false,
         error: 'Élève non trouvé',
@@ -85,7 +82,7 @@ export async function GET(request: Request) {
       details: subscriptions.map((s) => ({
         user_id: s.user_id,
         endpoint: s.endpoint.substring(0, 50) + '...',
-        device: s.device_info?.userAgent?.substring(0, 50) || 'Inconnu',
+        device: (s.device_info as { userAgent?: string } | null)?.userAgent?.substring(0, 50) || 'Inconnu',
       })),
     });
   } catch (error) {

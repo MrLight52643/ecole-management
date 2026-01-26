@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { query } from '@/lib/db';
 import { getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -22,8 +22,6 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const supabase = createAdminClient();
-
     // Calculer la date il y a 5 jours
     const dateLimit = new Date();
     dateLimit.setDate(dateLimit.getDate() - 5);
@@ -32,16 +30,19 @@ export async function GET(request: Request) {
     logger.log(`🔍 [Inscriptions en attente] Recherche des inscriptions < ${dateLimitStr}`);
 
     // Récupérer les inscriptions en attente depuis plus de 5 jours
-    const { data: inscriptions, error } = await supabase
-      .from('inscriptions')
-      .select('id, nom, prenom, formule_inscription, organisation_id, created_at')
-      .eq('statut', 'en_attente')
-      .lt('created_at', dateLimitStr);
-
-    if (error) {
-      logger.error('❌ [Inscriptions en attente] Erreur requête:', error);
-      throw error;
-    }
+    const inscriptions = await query<{
+      id: string;
+      nom: string;
+      prenom: string;
+      formule_inscription: string | null;
+      organisation_id: string | null;
+      created_at: string;
+    }>(
+      `SELECT id, nom, prenom, formule_inscription, organisation_id, created_at
+       FROM inscriptions
+       WHERE statut = 'en_attente' AND created_at < $1`,
+      [dateLimitStr]
+    );
 
     if (!inscriptions || inscriptions.length === 0) {
       logger.log('✅ [Inscriptions en attente] Aucune inscription en attente > 5 jours');

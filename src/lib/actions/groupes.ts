@@ -552,3 +552,31 @@ export async function desaffecterProfesseurClasse(classeId: string): Promise<Act
     };
   }
 }
+
+/**
+ * Récupérer les classes actives (version simplifiée pour formulaires devoirs)
+ */
+export async function getClassesActives(): Promise<ActionResult<{ id: string; nom: string }[]>> {
+  try {
+    const organisationId = await getCurrentUserOrganisationId();
+
+    let sql = `SELECT id, nom FROM classes WHERE actif = true`;
+    const params: unknown[] = [];
+
+    if (organisationId) {
+      params.push(organisationId);
+      sql += ` AND organisation_id = $${params.length}`;
+    }
+
+    sql += ` ORDER BY nom ASC`;
+
+    const data = await query<{ id: string; nom: string }>(sql, params);
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des classes',
+    };
+  }
+}

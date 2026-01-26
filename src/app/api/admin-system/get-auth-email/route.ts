@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { queryOne } from '@/lib/db'
 import { logger } from '@/lib/utils/logger'
 
 export async function POST(request: Request) {
@@ -23,15 +23,14 @@ export async function POST(request: Request) {
       )
     }
 
-    const supabase = createAdminClient()
-
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
+    const account = await queryOne<{
+      role: string
+      roles: string[] | null
+      active_role: string | null
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
     const isAdminSystem =
       account?.role === 'admin' ||
@@ -46,15 +45,14 @@ export async function POST(request: Request) {
     }
 
     // Recuperer l'email depuis la table users
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('email')
-      .eq('id', userId)
-      .single()
+    const user = await queryOne<{ email: string }>(
+      'SELECT email FROM users WHERE id = $1',
+      [userId]
+    )
 
-    if (error || !user) {
+    if (!user) {
       return NextResponse.json(
-        { success: false, error: error?.message || 'Utilisateur non trouve' },
+        { success: false, error: 'Utilisateur non trouve' },
         { status: 400 }
       )
     }

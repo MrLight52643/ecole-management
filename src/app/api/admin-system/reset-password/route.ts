@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { queryOne, execute } from '@/lib/db'
 import { generateSecurePassword } from '@/lib/utils/password'
 import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
 import { logger } from '@/lib/utils/logger'
@@ -14,15 +14,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Non authentifie' }, { status: 401 })
     }
 
-    const supabase = createAdminClient()
-
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-
-    const currentAccount = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
+    const currentAccount = await queryOne<{
+      role: string
+      roles: string[] | null
+      active_role: string | null
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
     const isAdmin =
       currentAccount?.role === 'admin' ||
@@ -53,58 +52,56 @@ export async function POST(request: NextRequest) {
     // Hasher et mettre a jour le mot de passe dans la table users
     const passwordHash = await bcrypt.hash(newPassword, 12)
 
-    const { error } = await supabase
-      .from('users')
-      .update({ password_hash: passwordHash })
-      .eq('id', userId)
-
-    if (error) {
-      logger.error('[reset-password] Erreur:', error)
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 })
-    }
+    await execute(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [passwordHash, userId]
+    )
 
     // Envoyer l'email si demande
     if (sendEmail) {
       logger.log('[reset-password] sendEmail=true, recuperation infos compte...')
 
       // Recuperer les infos du compte pour l'email
-      const { data: accountData, error: accountError } = await supabase
-        .from('professeur_accounts')
-        .select('role, professeur_id, professeurs(nom, prenom, email)')
-        .eq('user_id', userId)
-        .maybeSingle()
+      const accountData = await queryOne<{
+        role: string
+        professeur_id: string | null
+      }>(
+        'SELECT role, professeur_id FROM professeur_accounts WHERE user_id = $1',
+        [userId]
+      )
 
-      logger.log('[reset-password] accountData:', JSON.stringify(accountData, null, 2))
-      logger.log('[reset-password] accountError:', accountError)
-
-      if (accountData?.professeurs) {
-        const professeur = accountData.professeurs as { nom: string; prenom: string; email: string }
-        const professeurName = `${professeur.prenom} ${professeur.nom}`
-
-        logger.log('[reset-password] Envoi email a:', professeur.email)
-
-        const emailResult = await sendProfesseurCredentials(
-          professeur.email,
-          newPassword,
-          professeurName
+      if (accountData?.professeur_id) {
+        const professeur = await queryOne<{ nom: string; prenom: string; email: string }>(
+          'SELECT nom, prenom, email FROM professeurs WHERE id = $1',
+          [accountData.professeur_id]
         )
 
-        logger.log('[reset-password] Resultat email:', emailResult)
+        if (professeur) {
+          const professeurName = `${professeur.prenom} ${professeur.nom}`
+          logger.log('[reset-password] Envoi email a:', professeur.email)
 
-        if (!emailResult.success) {
-          logger.error('[reset-password] Erreur envoi email:', emailResult.error)
-          return NextResponse.json({
-            success: true,
+          const emailResult = await sendProfesseurCredentials(
+            professeur.email,
             newPassword,
-            emailSent: false,
-            emailError: emailResult.error
-          })
-        }
+            professeurName
+          )
 
-        return NextResponse.json({ success: true, newPassword, emailSent: true })
-      } else {
-        logger.log('[reset-password] Pas de donnees professeur trouvees')
+          logger.log('[reset-password] Resultat email:', emailResult)
+
+          if (!emailResult.success) {
+            logger.error('[reset-password] Erreur envoi email:', emailResult.error)
+            return NextResponse.json({
+              success: true,
+              newPassword,
+              emailSent: false,
+              emailError: emailResult.error
+            })
+          }
+
+          return NextResponse.json({ success: true, newPassword, emailSent: true })
+        }
       }
+      logger.log('[reset-password] Pas de donnees professeur trouvees')
     } else {
       logger.log('[reset-password] sendEmail=false, pas d\'envoi email')
     }

@@ -14,8 +14,9 @@ import { DevoirForm } from '@/components/devoirs/devoir-form';
 import { DevoirsList } from '@/components/devoirs/devoirs-list';
 import { DevoirStatutsVus } from '@/components/devoirs/devoir-statuts-vus';
 import { getDevoirs } from '@/lib/actions/devoirs';
+import { getElevesForDevoirs } from '@/lib/actions/eleves';
+import { getClassesActives } from '@/lib/actions/groupes';
 import { Plus, BookOpen } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 
 export default function AdminDevoirsPage() {
   const [devoirs, setDevoirs] = useState<any[]>([]);
@@ -40,35 +41,22 @@ export default function AdminDevoirsPage() {
       setDevoirs(devoirsResult.data || []);
     }
 
-    // Récupérer élèves et classes pour le formulaire
-    const supabase = createClient();
-
-    const { data: elevesData, error: elevesError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom, classe_id')
-      .eq('actif', true)
-      .order('nom');
-
-    if (elevesError) {
-      logger.error('Erreur récupération élèves:', elevesError);
+    // Récupérer élèves via server action
+    const elevesResult = await getElevesForDevoirs();
+    if (elevesResult.success) {
+      setEleves(elevesResult.data || []);
     } else {
-      logger.log('Élèves récupérés:', elevesData?.length || 0);
+      logger.error('Erreur récupération élèves:', elevesResult.error);
     }
 
-    const { data: classesData, error: classesError } = await supabase
-      .from('classes')
-      .select('id, nom')
-      .eq('actif', true)
-      .order('nom');
-
-    if (classesError) {
-      logger.error('Erreur récupération classes:', classesError);
+    // Récupérer classes via server action
+    const classesResult = await getClassesActives();
+    if (classesResult.success) {
+      setClasses(classesResult.data || []);
     } else {
-      logger.log('Classes récupérées:', classesData?.length || 0);
+      logger.error('Erreur récupération classes:', classesResult.error);
     }
 
-    setEleves(elevesData || []);
-    setClasses(classesData || []);
     setLoading(false);
   };
 

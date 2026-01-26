@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { DevoirsParentList } from '@/components/devoirs/devoirs-parent-list';
 import { getDevoirsForParent } from '@/lib/actions/devoirs';
+import { getMesEnfants } from '@/lib/actions/parent';
 import { BookOpen } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 
 export default function ParentDevoirsPage() {
   const [devoirs, setDevoirs] = useState<any[]>([]);
@@ -25,47 +25,10 @@ export default function ParentDevoirsPage() {
       setDevoirs(devoirsResult.data || []);
     }
 
-    // Récupérer mes enfants
-    const supabase = createClient();
-
-    // Récupérer le compte parent
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-
-    const { data: account } = await supabase
-      .from('professeur_accounts')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('role', 'parent')
-      .maybeSingle();
-
-    if (!account) {
-      setLoading(false);
-      return;
-    }
-
-    // Récupérer les élèves liés à ce parent
-    const { data: enfantsData } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleve_id,
-        eleve:eleves(
-          id,
-          nom,
-          prenom,
-          classe_id,
-          classe:classes(id, nom)
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
-
-    if (enfantsData) {
-      const enfants = enfantsData.map((pe: any) => pe.eleve).filter(Boolean);
-      setMesEnfants(enfants);
+    // Récupérer mes enfants via server action
+    const enfantsResult = await getMesEnfants();
+    if (enfantsResult.success) {
+      setMesEnfants(enfantsResult.data || []);
     }
 
     setLoading(false);

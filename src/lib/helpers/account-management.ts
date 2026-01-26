@@ -1,7 +1,7 @@
 'use server';
 
-import { createClient, createServiceClient } from '@/lib/supabase/server';
-import { generateSecurePassword } from '@/lib/utils/password';
+import { query, queryOne, execute, transaction } from '@/lib/db';
+import { generateSecurePassword, hashPassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
 
 type Role = 'admin' | 'professeur' | 'parent';
@@ -14,26 +14,29 @@ export async function checkExistingAccount(email: string): Promise<{
   userId?: string;
   roles?: Role[];
 }> {
-  const supabase = await createClient();
+  // Chercher dans la table users
+  const user = await queryOne<{ id: string }>(
+    'SELECT id FROM users WHERE email = $1',
+    [email.toLowerCase()]
+  );
 
-  // Chercher dans user_roles
-  const { data: userRoles } = await (supabase as any)
-    .from('user_roles')
-    .select('user_id, role')
-    .eq('email', email);
-
-  if (!userRoles || userRoles.length === 0) {
+  if (!user) {
     return { exists: false };
   }
 
-  const userId = userRoles[0].user_id;
-  const roles = userRoles.map((r: any) => r.role as Role);
+  // Récupérer les rôles depuis professeur_accounts
+  const account = await queryOne<{ roles: string[] | null }>(
+    'SELECT roles FROM professeur_accounts WHERE user_id = $1',
+    [user.id]
+  );
 
-  return { exists: true, userId, roles };
+  const roles = (account?.roles || []) as Role[];
+
+  return { exists: true, userId: user.id, roles };
 }
 
 /**
- * Crée un compte Supabase Auth + ajoute le role
+ * Crée un compte utilisateur + ajoute le role
  */
 export async function createAccountWithRole(
   email: string,
@@ -45,41 +48,35 @@ export async function createAccountWithRole(
   }
 ): Promise<{ success: boolean; userId?: string; password?: string; error?: string }> {
   try {
-    // Utiliser SERVICE CLIENT pour auth.admin
-    const supabase = await createServiceClient();
     const password = generateSecurePassword();
+    const passwordHash = await hashPassword(password);
 
-    // Créer le compte auth
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: metadata,
+    const result = await transaction(async (client) => {
+      // Créer l'utilisateur
+      const userResult = await client.query(
+        `INSERT INTO users (email, password_hash, email_verified)
+         VALUES ($1, $2, NOW())
+         RETURNING id`,
+        [email.toLowerCase(), passwordHash]
+      );
+
+      const userId = userResult.rows[0]?.id;
+
+      if (!userId) {
+        throw new Error('Erreur lors de la création de l\'utilisateur');
+      }
+
+      // Créer l'entrée dans professeur_accounts avec le rôle
+      await client.query(
+        `INSERT INTO professeur_accounts (user_id, roles, role, active_role, organisation_id, actif)
+         VALUES ($1, $2, $3, $4, $5, true)`,
+        [userId, [role], role, role, organisationId]
+      );
+
+      return { userId };
     });
 
-    if (authError || !authData.user) {
-      return { success: false, error: authError?.message || 'Erreur lors de la création du compte' };
-    }
-
-    // Créer l'entrée dans professeur_accounts avec le rôle
-    const { error: roleError } = await supabase
-      .from('professeur_accounts')
-      .insert({
-        user_id: authData.user.id,
-        roles: [role],
-        role: role, // Pour compatibilité
-        active_role: role,
-        organisation_id: organisationId,
-        actif: true,
-      });
-
-    if (roleError) {
-      // Rollback: supprimer le compte auth créé
-      await supabase.auth.admin.deleteUser(authData.user.id);
-      return { success: false, error: `Erreur lors de l'ajout du rôle: ${roleError.message}` };
-    }
-
-    return { success: true, userId: authData.user.id, password };
+    return { success: true, userId: result.userId, password };
   } catch (error) {
     return {
       success: false,
@@ -98,33 +95,34 @@ export async function addRoleToAccount(
   organisationId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient();
+    // Vérifier si le compte professeur_accounts existe
+    const account = await queryOne<{ id: string; roles: string[] | null }>(
+      'SELECT id, roles FROM professeur_accounts WHERE user_id = $1',
+      [userId]
+    );
 
-    // Vérifier si le role existe déjà
-    const { data: existing } = await (supabase as any)
-      .from('user_roles')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('role', role)
-      .maybeSingle();
+    if (!account) {
+      // Créer le compte professeur_accounts
+      await execute(
+        `INSERT INTO professeur_accounts (user_id, roles, role, active_role, organisation_id, actif)
+         VALUES ($1, $2, $3, $4, $5, true)`,
+        [userId, [role], role, role, organisationId]
+      );
+      return { success: true };
+    }
 
-    if (existing) {
+    // Vérifier si le rôle existe déjà
+    const existingRoles = account.roles || [];
+    if (existingRoles.includes(role)) {
       return { success: true }; // Role déjà existant
     }
 
-    // Ajouter le nouveau role
-    const { error } = await (supabase as any)
-      .from('user_roles')
-      .insert({
-        user_id: userId,
-        email,
-        role,
-        organisation_id: organisationId,
-      });
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    // Ajouter le nouveau rôle
+    const newRoles = [...existingRoles, role];
+    await execute(
+      'UPDATE professeur_accounts SET roles = $1, updated_at = NOW() WHERE id = $2',
+      [newRoles, account.id]
+    );
 
     return { success: true };
   } catch (error) {
@@ -210,8 +208,6 @@ export async function createOrLinkParentAccount(
   parentAccountId?: string;
   error?: string;
 }> {
-  const supabase = await createClient();
-
   // Vérifier si compte existe
   const existing = await checkExistingAccount(email);
 
@@ -222,15 +218,14 @@ export async function createOrLinkParentAccount(
       return { success: false, error: result.error };
     }
 
-    // Récupérer l'ID du professeur_account créé (createAccountWithRole l'a déjà créé)
-    const { data: parentAccount, error: parentError } = await supabase
-      .from('professeur_accounts')
-      .select('id')
-      .eq('user_id', result.userId!)
-      .maybeSingle();
+    // Récupérer l'ID du professeur_account créé
+    const parentAccount = await queryOne<{ id: string }>(
+      'SELECT id FROM professeur_accounts WHERE user_id = $1',
+      [result.userId!]
+    );
 
-    if (parentError || !parentAccount) {
-      return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };
+    if (!parentAccount) {
+      return { success: false, error: 'Erreur récupération professeur_account' };
     }
 
     // Envoyer email avec identifiants
@@ -252,12 +247,11 @@ export async function createOrLinkParentAccount(
     };
   }
 
-  // Compte existe - Vérifier si professeur_account avec rôle parent existe
-  const { data: parentAccount } = await supabase
-    .from('professeur_accounts')
-    .select('id')
-    .eq('user_id', existing.userId!)
-    .maybeSingle();
+  // Compte existe - Vérifier si professeur_account existe
+  const parentAccount = await queryOne<{ id: string }>(
+    'SELECT id FROM professeur_accounts WHERE user_id = $1',
+    [existing.userId!]
+  );
 
   if (parentAccount) {
     // Parent account existe déjà
@@ -277,15 +271,14 @@ export async function createOrLinkParentAccount(
     }
   }
 
-  // Récupérer l'ID du professeur_account (qui a maintenant le rôle parent)
-  const { data: newParentAccount, error: parentError } = await supabase
-    .from('professeur_accounts')
-    .select('id')
-    .eq('user_id', existing.userId!)
-    .maybeSingle();
+  // Récupérer l'ID du professeur_account
+  const newParentAccount = await queryOne<{ id: string }>(
+    'SELECT id FROM professeur_accounts WHERE user_id = $1',
+    [existing.userId!]
+  );
 
-  if (parentError || !newParentAccount) {
-    return { success: false, error: `Erreur récupération professeur_account: ${parentError?.message || 'Account not found'}` };
+  if (!newParentAccount) {
+    return { success: false, error: 'Erreur récupération professeur_account' };
   }
 
   return {
@@ -297,7 +290,7 @@ export async function createOrLinkParentAccount(
 }
 
 /**
- * Met à jour l'email d'un compte (auth + user_roles + tables liées)
+ * Met à jour l'email d'un compte (users + tables liées)
  */
 export async function updateAccountEmail(
   userId: string,
@@ -305,42 +298,30 @@ export async function updateAccountEmail(
   newEmail: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Utiliser SERVICE CLIENT pour auth.admin
-    const supabase = await createServiceClient();
-
     // Vérifier si le nouvel email existe déjà
-    const { data: existingUser } = await supabase.auth.admin.listUsers();
-    const emailExists = existingUser?.users.some(
-      u => u.email === newEmail && u.id !== userId
+    const existingUser = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE email = $1 AND id != $2',
+      [newEmail.toLowerCase(), userId]
     );
 
-    if (emailExists) {
+    if (existingUser) {
       return { success: false, error: 'Cet email est déjà utilisé par un autre compte' };
     }
 
-    // Mettre à jour email dans auth
-    const { error: authError } = await supabase.auth.admin.updateUserById(userId, {
-      email: newEmail,
-    });
-
-    if (authError) {
-      return { success: false, error: authError.message };
-    }
-
-    // Note : professeur_accounts n'a pas de colonne email
-    // L'email est géré uniquement dans auth.users (mis à jour ci-dessus)
+    // Mettre à jour email dans users
+    await execute('UPDATE users SET email = $1 WHERE id = $2', [newEmail.toLowerCase(), userId]);
 
     // Mettre à jour dans professeurs si existe
-    await supabase
-      .from('professeurs')
-      .update({ email: newEmail })
-      .eq('email', oldEmail);
+    await execute(
+      'UPDATE professeurs SET email = $1 WHERE email = $2',
+      [newEmail.toLowerCase(), oldEmail.toLowerCase()]
+    );
 
     // Mettre à jour dans eleves (email_tuteur) si existe
-    await supabase
-      .from('eleves')
-      .update({ email_tuteur: newEmail })
-      .eq('email_tuteur', oldEmail);
+    await execute(
+      'UPDATE eleves SET email_tuteur = $1 WHERE email_tuteur = $2',
+      [newEmail.toLowerCase(), oldEmail.toLowerCase()]
+    );
 
     return { success: true };
   } catch (error) {

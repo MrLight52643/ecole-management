@@ -1,15 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, CheckCircle2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { verifyResetToken, resetPasswordWithToken } from '@/lib/actions/auth-password';
 
 export function ResetPasswordForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token');
+
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -17,23 +20,30 @@ export function ResetPasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [hasValidSession, setHasValidSession] = useState(false);
+  const [hasValidToken, setHasValidToken] = useState(false);
+  const [isCheckingToken, setIsCheckingToken] = useState(true);
 
   useEffect(() => {
-    // Vérifier si l'utilisateur a un token de reset valide
-    const checkSession = async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (user) {
-        setHasValidSession(true);
-      } else {
-        setError('Lien de réinitialisation invalide ou expiré. Veuillez demander un nouveau lien.');
+    // Vérifier si le token est valide
+    const checkToken = async () => {
+      if (!token) {
+        setError('Lien de réinitialisation invalide. Veuillez demander un nouveau lien.');
+        setIsCheckingToken(false);
+        return;
       }
+
+      const result = await verifyResetToken(token);
+
+      if (result.success) {
+        setHasValidToken(true);
+      } else {
+        setError(result.error || 'Lien invalide ou expiré');
+      }
+      setIsCheckingToken(false);
     };
 
-    checkSession();
-  }, []);
+    checkToken();
+  }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,18 +60,18 @@ export function ResetPasswordForm() {
       return;
     }
 
+    if (!token) {
+      setError('Token manquant');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const supabase = createClient();
+      const result = await resetPasswordWithToken(token, password);
 
-      // Mettre à jour le mot de passe
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: password,
-      });
-
-      if (updateError) {
-        setError(updateError.message);
+      if (!result.success) {
+        setError(result.error || 'Erreur lors de la réinitialisation');
         return;
       }
 
@@ -79,6 +89,14 @@ export function ResetPasswordForm() {
     }
   };
 
+  if (isCheckingToken) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-muted-foreground">Vérification du lien...</p>
+      </div>
+    );
+  }
+
   if (isSuccess) {
     return (
       <div className="text-center space-y-4 py-8">
@@ -95,7 +113,7 @@ export function ResetPasswordForm() {
     );
   }
 
-  if (!hasValidSession) {
+  if (!hasValidToken) {
     return (
       <div className="text-center space-y-4 py-8">
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 px-4 py-3 rounded-md text-sm">

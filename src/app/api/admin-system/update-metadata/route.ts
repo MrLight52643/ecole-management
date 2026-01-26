@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { auth } from '@/lib/auth/auth';
+import { queryOne, execute } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: Request) {
@@ -15,24 +15,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createClient();
-
-    // Vérifier que l'utilisateur actuel est admin
-    const { data: currentUser } = await supabase.auth.getUser();
-    if (!currentUser.user) {
+    // Vérifier que l'utilisateur actuel est admin via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       return NextResponse.json(
         { success: false, error: 'Non authentifié' },
         { status: 401 }
       );
     }
 
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', currentUser.user.id)
-      .maybeSingle();
+    const account = await queryOne<{
+      role: string;
+      roles: string[] | null;
+      active_role: string | null;
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    );
 
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
     const isAdmin =
       account?.role === 'admin' ||
       account?.roles?.includes('admin') ||
@@ -45,19 +45,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // Mettre à jour les métadonnées de l'utilisateur (avec client admin)
-    const supabaseAdmin = createAdminClient();
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-      user_metadata: {
-        nom,
-        prenom: prenom || '',
-      },
-    });
+    // Mettre à jour les métadonnées dans professeur_accounts
+    // Note: user_metadata n'existe plus car nous n'utilisons plus Supabase Auth
+    // On peut stocker nom/prenom dans professeurs si le compte a un professeur_id
+    const targetAccount = await queryOne<{ professeur_id: string | null }>(
+      'SELECT professeur_id FROM professeur_accounts WHERE user_id = $1',
+      [userId]
+    );
 
-    if (error) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 400 }
+    if (targetAccount?.professeur_id) {
+      await execute(
+        'UPDATE professeurs SET nom = $1, prenom = $2, updated_at = NOW() WHERE id = $3',
+        [nom, prenom || '', targetAccount.professeur_id]
       );
     }
 

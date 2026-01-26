@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { queryOne, execute } from '@/lib/db'
 import { logger } from '@/lib/utils/logger'
 
 export async function POST(request: Request) {
   try {
-    const { userId, oldEmail, newEmail } = await request.json()
+    const { userId, newEmail } = await request.json()
 
     if (!userId || !newEmail) {
       return NextResponse.json(
@@ -23,15 +23,14 @@ export async function POST(request: Request) {
       )
     }
 
-    const supabase = createAdminClient()
-
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null
+    const account = await queryOne<{
+      role: string
+      roles: string[] | null
+      active_role: string | null
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
     const isAdminSystem =
       account?.role === 'admin' ||
@@ -46,35 +45,22 @@ export async function POST(request: Request) {
     }
 
     // Mettre a jour l'email dans la table users
-    const { error: userError } = await supabase
-      .from('users')
-      .update({ email: newEmail.toLowerCase() })
-      .eq('id', userId)
-
-    if (userError) {
-      logger.error('[update-email] Erreur update users:', userError)
-      return NextResponse.json(
-        { success: false, error: userError.message },
-        { status: 400 }
-      )
-    }
+    await execute(
+      'UPDATE users SET email = $1 WHERE id = $2',
+      [newEmail.toLowerCase(), userId]
+    )
 
     // Mettre a jour l'email dans professeurs si existe
-    const { data: accountToUpdate } = await supabase
-      .from('professeur_accounts')
-      .select('professeur_id')
-      .eq('user_id', userId)
-      .maybeSingle()
+    const accountToUpdate = await queryOne<{ professeur_id: string | null }>(
+      'SELECT professeur_id FROM professeur_accounts WHERE user_id = $1',
+      [userId]
+    )
 
     if (accountToUpdate?.professeur_id) {
-      const { error: profError } = await supabase
-        .from('professeurs')
-        .update({ email: newEmail.toLowerCase() })
-        .eq('id', accountToUpdate.professeur_id)
-
-      if (profError) {
-        logger.warn('[update-email] Erreur update professeur email:', profError)
-      }
+      await execute(
+        'UPDATE professeurs SET email = $1 WHERE id = $2',
+        [newEmail.toLowerCase(), accountToUpdate.professeur_id]
+      )
     }
 
     return NextResponse.json({ success: true })

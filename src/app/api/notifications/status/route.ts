@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { query } from '@/lib/db';
 import { vapidConfig, validateVapidConfig } from '@/lib/notifications/vapid';
 import { logger } from '@/lib/utils/logger';
 
@@ -14,13 +15,8 @@ import { logger } from '@/lib/utils/logger';
  */
 export async function GET() {
   try {
-    const supabase = await createClient();
-
-    // 1. Vérifier l'authentification
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    // Vérifier l'authentification via NextAuth
+    const session = await auth();
 
     const status: any = {
       timestamp: new Date().toISOString(),
@@ -47,51 +43,52 @@ export async function GET() {
     }
 
     // 3. Vérifier l'utilisateur et ses subscriptions
-    if (user) {
+    if (session?.user) {
       status.user = {
-        id: user.id,
-        email: user.email,
+        id: session.user.id,
+        email: session.user.email,
         authenticated: true,
       };
 
       // Récupérer les subscriptions de l'utilisateur
-      const { data: subscriptions, error: subError } = await supabase
-        .from('notification_subscriptions')
-        .select('id, endpoint, actif, device_info, created_at, updated_at')
-        .eq('user_id', user.id);
+      const subscriptions = await query<{
+        id: string;
+        endpoint: string;
+        actif: boolean;
+        device_info: any;
+        created_at: string;
+        updated_at: string;
+      }>(
+        'SELECT id, endpoint, actif, device_info, created_at, updated_at FROM notification_subscriptions WHERE user_id = $1',
+        [session.user.id]
+      );
 
-      if (subError) {
-        status.checks.subscriptions = {
-          error: subError.message,
-        };
-      } else {
-        status.checks.subscriptions = {
-          total: subscriptions?.length || 0,
-          active: subscriptions?.filter((s) => s.actif).length || 0,
-          inactive: subscriptions?.filter((s) => !s.actif).length || 0,
-          devices: subscriptions?.map((s) => ({
-            id: s.id,
-            actif: s.actif,
-            endpoint: s.endpoint?.substring(0, 60) + '...',
-            endpointType: s.endpoint?.includes('fcm.googleapis.com')
-              ? 'FCM (Chrome/Android)'
-              : s.endpoint?.includes('mozilla.com')
-                ? 'Mozilla (Firefox)'
-                : s.endpoint?.includes('windows.com')
-                  ? 'WNS (Windows/Edge)'
-                  : s.endpoint?.includes('apple.com')
-                    ? 'APNs (Safari/iOS)'
-                    : 'Autre',
-            userAgent: (s.device_info as { userAgent?: string } | null)?.userAgent?.substring(0, 50) || 'Non renseigné',
-            createdAt: s.created_at,
-            updatedAt: s.updated_at,
-          })),
-        };
-      }
+      status.checks.subscriptions = {
+        total: subscriptions?.length || 0,
+        active: subscriptions?.filter((s) => s.actif).length || 0,
+        inactive: subscriptions?.filter((s) => !s.actif).length || 0,
+        devices: subscriptions?.map((s) => ({
+          id: s.id,
+          actif: s.actif,
+          endpoint: s.endpoint?.substring(0, 60) + '...',
+          endpointType: s.endpoint?.includes('fcm.googleapis.com')
+            ? 'FCM (Chrome/Android)'
+            : s.endpoint?.includes('mozilla.com')
+              ? 'Mozilla (Firefox)'
+              : s.endpoint?.includes('windows.com')
+                ? 'WNS (Windows/Edge)'
+                : s.endpoint?.includes('apple.com')
+                  ? 'APNs (Safari/iOS)'
+                  : 'Autre',
+          userAgent: (s.device_info as { userAgent?: string } | null)?.userAgent?.substring(0, 50) || 'Non renseigné',
+          createdAt: s.created_at,
+          updatedAt: s.updated_at,
+        })),
+      };
     } else {
       status.user = {
         authenticated: false,
-        error: authError?.message || 'Non connecté',
+        error: 'Non connecté',
       };
       status.checks.subscriptions = {
         error: 'Authentification requise',
@@ -125,7 +122,7 @@ export async function GET() {
       });
     }
 
-    if (user && status.checks.subscriptions?.total === 0) {
+    if (session?.user && status.checks.subscriptions?.total === 0) {
       status.diagnostics.push({
         level: 'warning',
         message: 'Aucune subscription enregistrée pour cet utilisateur',
@@ -133,7 +130,7 @@ export async function GET() {
       });
     }
 
-    if (user && status.checks.subscriptions?.active === 0 && status.checks.subscriptions?.total > 0) {
+    if (session?.user && status.checks.subscriptions?.active === 0 && status.checks.subscriptions?.total > 0) {
       status.diagnostics.push({
         level: 'warning',
         message: 'Toutes les subscriptions sont inactives',
@@ -151,9 +148,9 @@ export async function GET() {
     // 5. Résumé
     status.summary = {
       vapidConfigured: status.checks.vapid.isValid,
-      userAuthenticated: !!user,
+      userAuthenticated: !!session?.user,
       hasActiveSubscription: (status.checks.subscriptions?.active || 0) > 0,
-      ready: status.checks.vapid.isValid && !!user && (status.checks.subscriptions?.active || 0) > 0,
+      ready: status.checks.vapid.isValid && !!session?.user && (status.checks.subscriptions?.active || 0) > 0,
     };
 
     logger.log('📊 [Status Notif]', JSON.stringify(status, null, 2));

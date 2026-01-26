@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { queryOne, execute, transaction } from '@/lib/db'
 import { logger } from '@/lib/utils/logger'
 
 export async function POST(request: NextRequest) {
@@ -11,15 +11,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Non authentifie' }, { status: 401 })
     }
 
-    const supabase = createAdminClient()
-
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-
-    const currentAccount = accountData as { role: string } | null
+    const currentAccount = await queryOne<{ role: string }>(
+      'SELECT role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
     if (currentAccount?.role !== 'admin') {
       return NextResponse.json(
@@ -46,68 +41,49 @@ export async function POST(request: NextRequest) {
 
     logger.log('[delete-user] Debut suppression complete pour user_id:', userId)
 
-    // 1. Recuperer les infos du compte (professeur_id et account_id)
-    const { data: accountToDelete } = await supabase
-      .from('professeur_accounts')
-      .select('id, professeur_id')
-      .eq('user_id', userId)
-      .maybeSingle()
+    // Utiliser une transaction pour tout supprimer
+    await transaction(async (client) => {
+      // 1. Recuperer les infos du compte (professeur_id et account_id)
+      const accountResult = await client.query(
+        'SELECT id, professeur_id FROM professeur_accounts WHERE user_id = $1',
+        [userId]
+      )
+      const accountToDelete = accountResult.rows[0]
 
-    // 2. Supprimer les affectations professeur-classe (si professeur_id existe)
-    if (accountToDelete?.professeur_id) {
-      const { error: affectationsError } = await supabase
-        .from('affectations_profs_classes')
-        .delete()
-        .eq('professeur_id', accountToDelete.professeur_id)
+      // 2. Supprimer les affectations professeur-classe (si professeur_id existe)
+      if (accountToDelete?.professeur_id) {
+        await client.query(
+          'DELETE FROM affectations_profs_classes WHERE professeur_id = $1',
+          [accountToDelete.professeur_id]
+        )
 
-      if (affectationsError) {
-        logger.warn('[delete-user] Erreur suppression affectations:', affectationsError)
+        // 3. Supprimer le profil professeur
+        await client.query(
+          'DELETE FROM professeurs WHERE id = $1',
+          [accountToDelete.professeur_id]
+        )
       }
 
-      // 3. Supprimer le profil professeur
-      const { error: professeurError } = await supabase
-        .from('professeurs')
-        .delete()
-        .eq('id', accountToDelete.professeur_id)
-
-      if (professeurError) {
-        logger.warn('[delete-user] Erreur suppression professeur:', professeurError)
+      // 4. Supprimer les liens parent-eleve (si account_id existe)
+      if (accountToDelete?.id) {
+        await client.query(
+          'DELETE FROM parent_eleves WHERE parent_account_id = $1',
+          [accountToDelete.id]
+        )
       }
-    }
 
-    // 4. Supprimer les liens parent-eleve (si account_id existe)
-    if (accountToDelete?.id) {
-      const { error: parentElevesError } = await supabase
-        .from('parent_eleves')
-        .delete()
-        .eq('parent_account_id', accountToDelete.id)
+      // 5. Supprimer le compte professeur_accounts
+      await client.query(
+        'DELETE FROM professeur_accounts WHERE user_id = $1',
+        [userId]
+      )
 
-      if (parentElevesError) {
-        logger.warn('[delete-user] Erreur suppression liens parent-eleve:', parentElevesError)
-      }
-    }
-
-    // 5. Supprimer le compte professeur_accounts
-    const { error: professeurAccountError } = await supabase
-      .from('professeur_accounts')
-      .delete()
-      .eq('user_id', userId)
-
-    if (professeurAccountError) {
-      logger.error('[delete-user] Erreur suppression professeur_account:', professeurAccountError)
-      return NextResponse.json({ success: false, error: professeurAccountError.message }, { status: 400 })
-    }
-
-    // 6. Supprimer l'utilisateur de la table users (NextAuth)
-    const { error: userError } = await supabase
-      .from('users')
-      .delete()
-      .eq('id', userId)
-
-    if (userError) {
-      logger.error('[delete-user] Erreur suppression user:', userError)
-      return NextResponse.json({ success: false, error: userError.message }, { status: 400 })
-    }
+      // 6. Supprimer l'utilisateur de la table users (NextAuth)
+      await client.query(
+        'DELETE FROM users WHERE id = $1',
+        [userId]
+      )
+    })
 
     logger.log('[delete-user] Suppression complete reussie pour user_id:', userId)
     return NextResponse.json({ success: true })

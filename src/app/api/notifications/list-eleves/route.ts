@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 /**
@@ -8,35 +8,31 @@ import { logger } from '@/lib/utils/logger';
  */
 export async function GET() {
   try {
-    const supabase = await createClient();
-
     // Récupérer les 10 dernières déductions
-    const { data: deductions, error: dedError } = await supabase
-      .from('deductions_points')
-      .select('eleve_id, motif, points_deduits, created_at')
-      .order('created_at', { ascending: false })
-      .limit(10);
-
-    if (dedError) {
-      logger.error('Erreur déductions:', dedError);
-    }
+    const deductions = await query<{
+      eleve_id: string;
+      motif: string;
+      points_deduits: number;
+      created_at: string;
+    }>(
+      'SELECT eleve_id, motif, points_deduits, created_at FROM deductions_points ORDER BY created_at DESC LIMIT 10'
+    );
 
     // Récupérer les infos des élèves
-    const eleveIds = [...new Set(deductions?.map((d: any) => d.eleve_id) || [])];
+    const eleveIds = [...new Set(deductions?.map((d) => d.eleve_id) || [])];
 
-    const { data: eleves, error: elevesError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom')
-      .in('id', eleveIds);
-
-    if (elevesError) {
-      logger.error('Erreur élèves:', elevesError);
+    let eleves: { id: string; nom: string; prenom: string }[] = [];
+    if (eleveIds.length > 0) {
+      eleves = await query<{ id: string; nom: string; prenom: string }>(
+        'SELECT id, nom, prenom FROM eleves WHERE id = ANY($1)',
+        [eleveIds]
+      );
     }
 
     // Mapper
-    const elevesMap = new Map(eleves?.map((e: any) => [e.id, e]) || []);
+    const elevesMap = new Map(eleves?.map((e) => [e.id, e]) || []);
 
-    const result = deductions?.map((d: any) => {
+    const result = deductions?.map((d) => {
       const eleve = elevesMap.get(d.eleve_id);
       return {
         eleve_id: d.eleve_id,

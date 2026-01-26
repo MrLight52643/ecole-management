@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { queryOne, execute } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 export async function POST(request: Request) {
@@ -13,24 +14,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // Vérifier que l'utilisateur actuel est admin
-    const supabase = await createClient();
-    const { data: currentUser } = await supabase.auth.getUser();
-
-    if (!currentUser.user) {
+    // Vérifier que l'utilisateur actuel est admin via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       return NextResponse.json(
         { success: false, error: 'Non authentifié' },
         { status: 401 }
       );
     }
 
-    const { data: accountData } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role')
-      .eq('user_id', currentUser.user.id)
-      .maybeSingle();
-
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null } | null;
+    const account = await queryOne<{
+      role: string;
+      roles: string[] | null;
+      active_role: string | null;
+    }>(
+      'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    );
 
     const isAdminSystem =
       account?.role === 'admin' ||
@@ -45,22 +45,10 @@ export async function POST(request: Request) {
     }
 
     // Mettre à jour le statut
-    const { data, error } = await (supabase
-      .from('professeur_accounts') as any)
-      .update({
-        actif,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', accountId)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 400 }
-      );
-    }
+    const data = await queryOne<{ id: string; actif: boolean }>(
+      `UPDATE professeur_accounts SET actif = $1, updated_at = NOW() WHERE id = $2 RETURNING id, actif`,
+      [actif, accountId]
+    );
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FileDown, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { genererBilanElevePDF } from '@/lib/pdf/eleve-bilan';
-import { createClient } from '@/lib/supabase/client';
+import { getDataForPdfExport } from '@/lib/actions/eleves';
 import { logger } from '@/lib/utils/logger';
 
 type Props = {
@@ -28,115 +28,59 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
     setLoading(true);
 
     try {
-      const supabase = createClient();
+      // Récupérer les données via server action
+      const result = await getDataForPdfExport(eleveId, eleve.classe_id);
 
-      // Récupérer les données de comportement
-      const { data: soldeData } = await supabase
-        .from('solde_points_eleves')
-        .select('points_actuels, total_deduit')
-        .eq('eleve_id', eleveId)
-        .maybeSingle();
-
-      const { data: deductionsData } = await supabase
-        .from('deductions_points')
-        .select('motif, points_deduits, date_deduction, remarque')
-        .eq('eleve_id', eleveId)
-        .order('date_deduction', { ascending: false })
-        .limit(10);
-
-      const { data: punitionsData } = await supabase
-        .from('punitions')
-        .select('type_punition, description, statut, seuil_atteint, date_punition')
-        .eq('eleve_id', eleveId)
-        .order('date_punition', { ascending: false })
-        .limit(10);
-
-      // Récupérer les récitations
-      const { data: recitationsData } = await supabase
-        .from('recitations_coran')
-        .select('sourate_debut_nom, sourate_debut_numero, verset_debut, verset_fin, note, date_recitation')
-        .eq('eleve_id', eleveId)
-        .order('date_recitation', { ascending: false })
-        .limit(20);
-
-      // Récupérer les évaluations Arabe
-      const { data: evaluationsData } = await supabase
-        .from('evaluations_arabe')
-        .select('date_evaluation, appreciation, commentaire')
-        .eq('eleve_id', eleveId)
-        .order('date_evaluation', { ascending: false })
-        .limit(10);
-
-      // Récupérer les devoirs de l'élève (individuels ou de sa classe)
-      const { data: devoirsData } = await supabase
-        .from('devoirs')
-        .select('titre, description, note, deadline')
-        .or(`eleve_id.eq.${eleveId},classe_id.eq.${eleve.classe_id}`)
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      // Récupérer le professeur de la classe
-      let professeurNom = null;
-      if (eleve.classe_id) {
-        const { data: affectationData } = await supabase
-          .from('affectations_profs_classes')
-          .select('professeur:professeurs(nom, prenom)')
-          .eq('classe_id', eleve.classe_id)
-          .eq('actif', true)
-          .maybeSingle();
-
-        if (affectationData?.professeur) {
-          const prof = affectationData.professeur as { nom: string; prenom: string };
-          professeurNom = `${prof.prenom} ${prof.nom}`;
-        }
+      if (!result.success || !result.data) {
+        throw new Error(result.error || 'Erreur lors de la récupération des données');
       }
 
-      // Récupérer le nom de l'organisation
-      let organisationNom = null;
-      if (eleve.organisation_id) {
-        const { data: orgData } = await supabase
-          .from('organisations')
-          .select('nom')
-          .eq('id', eleve.organisation_id)
-          .maybeSingle();
+      const data = result.data;
 
-        organisationNom = orgData?.nom || null;
-      }
-
-      // Récupérer les justifications d'absences validées
-      const { data: justificationsData } = await supabase
-        .from('justifications')
-        .select('motif, statut, date_demande')
-        .eq('eleve_id', eleveId)
-        .eq('statut', 'valide')
-        .order('date_demande', { ascending: false })
-        .limit(5);
-
-      // Préparer les données comportement
+      // Préparer les données comportement (mapper pour correspondre aux types)
       const comportement = {
-        solde: soldeData?.points_actuels || 100,
-        totalDeduit: soldeData?.total_deduit || 0,
-        deductions: deductionsData || [],
-        punitions: punitionsData || [],
+        solde: data.solde?.points_actuels || 100,
+        totalDeduit: data.solde?.total_deduit || 0,
+        deductions: data.deductions || [],
+        punitions: (data.punitions || []).map(p => ({
+          type_punition: p.type_punition,
+          description: p.description || '',
+          statut: p.statut,
+          seuil_atteint: p.seuil_atteint || 0,
+          date_punition: p.date_punition,
+        })),
       };
 
       // Mapper les données pour correspondre au type RecitationsData
-      const recitations = (recitationsData || []).map(r => ({
+      const recitations = (data.recitations || []).map(r => ({
         sourate_nom: r.sourate_debut_nom,
         sourate_numero: r.sourate_debut_numero,
         verset_debut: r.verset_debut,
         verset_fin: r.verset_fin,
-        note: r.note,
+        note: String(r.note),
         date_recitation: r.date_recitation,
       }));
 
-      // Préparer les données supplémentaires
+      // Préparer les données supplémentaires (mapper pour correspondre aux types)
       const donneesSupplementaires = {
-        evaluations: evaluationsData || [],
-        devoirs: devoirsData || [],
-        professeurNom,
-        organisationNom,
-        justifications: justificationsData || [],
+        evaluations: (data.evaluations || []).map(e => ({
+          date_evaluation: e.date_evaluation,
+          appreciation: e.appreciation || '',
+          commentaire: e.commentaire,
+        })),
+        devoirs: (data.devoirs || []).map(d => ({
+          titre: d.titre,
+          description: d.description,
+          note: d.note !== null ? String(d.note) : null,
+          deadline: d.deadline,
+        })),
+        professeurNom: data.professeurNom,
+        organisationNom: data.organisationNom,
+        justifications: (data.justifications || []).map(j => ({
+          motif: j.motif,
+          statut: j.statut,
+          date_demande: j.date_demande,
+        })),
       };
 
       // Générer le PDF

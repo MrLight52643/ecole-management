@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { query, queryOne } from '@/lib/db';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { logger } from '@/lib/utils/logger';
 
@@ -16,7 +16,6 @@ export async function GET(request: Request) {
     const eleveId = searchParams.get('eleveId');
     const organisationId = searchParams.get('organisationId');
 
-    const supabase = createAdminClient();
     const debugInfo: any = {
       timestamp: new Date().toISOString(),
     };
@@ -26,51 +25,72 @@ export async function GET(request: Request) {
       debugInfo.eleveId = eleveId;
 
       // 1. Info élève
-      const { data: eleve, error: eleveError } = await supabase
-        .from('eleves')
-        .select('id, nom, prenom, classe_id, organisation_id, actif')
-        .eq('id', eleveId)
-        .maybeSingle();
+      const eleve = await queryOne<{
+        id: string;
+        nom: string;
+        prenom: string;
+        classe_id: string | null;
+        organisation_id: string | null;
+        actif: boolean;
+      }>(
+        'SELECT id, nom, prenom, classe_id, organisation_id, actif FROM eleves WHERE id = $1',
+        [eleveId]
+      );
 
-      debugInfo.eleve = eleve || { error: eleveError?.message || 'Non trouvé' };
+      debugInfo.eleve = eleve || { error: 'Non trouvé' };
 
       // 2. Liaisons parent-élève
-      const { data: liaisons, error: liaisonsError } = await supabase
-        .from('parent_eleves')
-        .select(`
-          id,
-          parent_account_id,
-          actif,
-          parent:professeur_accounts!parent_account_id (
-            id,
-            user_id,
-            roles,
-            actif,
-            organisation_id
-          )
-        `)
-        .eq('eleve_id', eleveId);
+      const liaisons = await query<{
+        id: string;
+        parent_account_id: string;
+        actif: boolean;
+      }>(
+        'SELECT id, parent_account_id, actif FROM parent_eleves WHERE eleve_id = $1',
+        [eleveId]
+      );
 
-      debugInfo.liaisons = liaisons || { error: liaisonsError?.message };
+      // Récupérer les infos des comptes parents
+      const parentAccountIds = liaisons.map(l => l.parent_account_id);
+      let parents: any[] = [];
+      if (parentAccountIds.length > 0) {
+        parents = await query<{
+          id: string;
+          user_id: string;
+          roles: string[] | null;
+          actif: boolean;
+          organisation_id: string | null;
+        }>(
+          'SELECT id, user_id, roles, actif, organisation_id FROM professeur_accounts WHERE id = ANY($1)',
+          [parentAccountIds]
+        );
+      }
+
+      debugInfo.liaisons = liaisons.map(l => ({
+        ...l,
+        parent: parents.find(p => p.id === l.parent_account_id) || null,
+      }));
       debugInfo.liaisonsCount = liaisons?.length || 0;
 
       // 3. Comptes parents (user_ids)
-      const parentUserIds = liaisons
-        ?.map((l: any) => l.parent?.user_id)
-        .filter(Boolean) || [];
-
+      const parentUserIds = parents.map(p => p.user_id).filter(Boolean);
       debugInfo.parentUserIds = parentUserIds;
 
       // 4. Subscriptions des parents
       if (parentUserIds.length > 0) {
-        const { data: subscriptions, error: subsError } = await supabase
-          .from('notification_subscriptions')
-          .select('id, user_id, actif, device_info, created_at')
-          .in('user_id', parentUserIds);
+        const subscriptions = await query<{
+          id: string;
+          user_id: string;
+          actif: boolean;
+          device_info: any;
+          created_at: string;
+        }>(
+          'SELECT id, user_id, actif, device_info, created_at FROM notification_subscriptions WHERE user_id = ANY($1)',
+          [parentUserIds]
+        );
 
-        debugInfo.subscriptions = subscriptions || { error: subsError?.message };
+        debugInfo.subscriptions = subscriptions;
         debugInfo.subscriptionsCount = subscriptions?.length || 0;
-        debugInfo.activeSubscriptions = subscriptions?.filter((s: any) => s.actif).length || 0;
+        debugInfo.activeSubscriptions = subscriptions?.filter((s) => s.actif).length || 0;
       } else {
         debugInfo.subscriptions = [];
         debugInfo.subscriptionsCount = 0;
@@ -99,7 +119,7 @@ export async function GET(request: Request) {
       if (debugInfo.liaisonsCount === 0) {
         debugInfo.diagnostic.push('❌ Aucune liaison parent-élève trouvée');
       } else {
-        const activeLiaisons = liaisons?.filter((l: any) => l.actif) || [];
+        const activeLiaisons = liaisons?.filter((l) => l.actif) || [];
         if (activeLiaisons.length === 0) {
           debugInfo.diagnostic.push('⚠️ Toutes les liaisons sont inactives');
         }
@@ -123,35 +143,42 @@ export async function GET(request: Request) {
       debugInfo.organisationId = organisationId;
 
       // 1. Info organisation
-      const { data: organisation } = await supabase
-        .from('organisations')
-        .select('id, nom')
-        .eq('id', organisationId)
-        .maybeSingle();
+      const organisation = await queryOne<{ id: string; nom: string }>(
+        'SELECT id, nom FROM organisations WHERE id = $1',
+        [organisationId]
+      );
 
       debugInfo.organisation = organisation || 'Non trouvée';
 
       // 2. Comptes admin de cette organisation
-      const { data: adminAccounts } = await supabase
-        .from('professeur_accounts')
-        .select('id, user_id, roles, actif')
-        .eq('organisation_id', organisationId)
-        .contains('roles', ['admin'])
-        .eq('actif', true);
+      const adminAccounts = await query<{
+        id: string;
+        user_id: string;
+        roles: string[] | null;
+        actif: boolean;
+      }>(
+        `SELECT id, user_id, roles, actif FROM professeur_accounts
+         WHERE organisation_id = $1 AND roles @> $2 AND actif = true`,
+        [organisationId, ['admin']]
+      );
 
       debugInfo.adminAccounts = adminAccounts || [];
       debugInfo.adminCount = adminAccounts?.length || 0;
 
       // 3. Subscriptions des admins
-      const adminUserIds = adminAccounts?.map((a: any) => a.user_id).filter(Boolean) || [];
+      const adminUserIds = adminAccounts?.map((a) => a.user_id).filter(Boolean) || [];
       debugInfo.adminUserIds = adminUserIds;
 
       if (adminUserIds.length > 0) {
-        const { data: subscriptions } = await supabase
-          .from('notification_subscriptions')
-          .select('id, user_id, actif, device_info')
-          .in('user_id', adminUserIds)
-          .eq('actif', true);
+        const subscriptions = await query<{
+          id: string;
+          user_id: string;
+          actif: boolean;
+          device_info: any;
+        }>(
+          'SELECT id, user_id, actif, device_info FROM notification_subscriptions WHERE user_id = ANY($1) AND actif = true',
+          [adminUserIds]
+        );
 
         debugInfo.adminSubscriptions = subscriptions || [];
         debugInfo.adminSubscriptionsCount = subscriptions?.length || 0;
@@ -166,19 +193,21 @@ export async function GET(request: Request) {
 
     // Si aucun paramètre, lister les élèves et organisations disponibles
     if (!eleveId && !organisationId) {
-      const { data: eleves } = await supabase
-        .from('eleves')
-        .select('id, nom, prenom, organisation_id')
-        .eq('actif', true)
-        .limit(20);
+      const eleves = await query<{
+        id: string;
+        nom: string;
+        prenom: string;
+        organisation_id: string | null;
+      }>(
+        'SELECT id, nom, prenom, organisation_id FROM eleves WHERE actif = true LIMIT 20'
+      );
 
-      const { data: organisations } = await supabase
-        .from('organisations')
-        .select('id, nom')
-        .limit(10);
+      const organisations = await query<{ id: string; nom: string }>(
+        'SELECT id, nom FROM organisations LIMIT 10'
+      );
 
       debugInfo.help = 'Utilisez ?eleveId=xxx ou ?organisationId=xxx';
-      debugInfo.sampleEleves = eleves?.map((e: any) => ({
+      debugInfo.sampleEleves = eleves?.map((e) => ({
         id: e.id,
         nom: `${e.prenom} ${e.nom}`,
         orgId: e.organisation_id,

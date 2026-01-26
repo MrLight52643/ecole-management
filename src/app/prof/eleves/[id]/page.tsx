@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
 
 export default async function ProfEleveDetailPage({
@@ -40,18 +40,23 @@ export default async function ProfEleveDetailPage({
   }
 
   // Récupérer l'historique des présences (30 derniers jours)
-  const supabase = await createClient();
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const { data: presencesData } = await supabase
-    .from('presences')
-    .select('*')
-    .eq('eleve_id', eleveId)
-    .gte('date', thirtyDaysAgo.toISOString().split('T')[0])
-    .order('date', { ascending: false });
-
-  const presences = presencesData as Array<{ statut: string; [key: string]: any }> | null;
+  const presences = await query<{
+    id: string;
+    statut: string;
+    date: string;
+    justifie?: boolean;
+    motif_justification?: string;
+    duree_retard?: number;
+  }>(
+    `SELECT id, statut, date, justifie, motif_justification, duree_retard
+     FROM presences
+     WHERE eleve_id = $1 AND date >= $2
+     ORDER BY date DESC`,
+    [eleveId, thirtyDaysAgo.toISOString().split('T')[0]]
+  );
 
   // Calculer statistiques
   const presents_uniquement = presences?.filter((p) => p.statut === 'present').length || 0;

@@ -1,7 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { query, queryOne, execute, transaction } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
 
 type UserRole = 'admin' | 'professeur' | 'parent';
@@ -29,22 +28,22 @@ export async function syncRoleEntities(
   oldRoles?: UserRole[]
 ): Promise<RoleSyncResult> {
   try {
-    const supabase = await createClient();
-    const supabaseAdmin = createAdminClient();
-
     logger.log('[syncRoleEntities] START - accountId:', accountId, 'newRoles:', newRoles, 'organisationId:', organisationId);
 
     // Récupérer les infos du compte
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('user_id, roles, professeur_id')
-      .eq('id', accountId)
-      .maybeSingle();
+    const account = await queryOne<{
+      user_id: string;
+      roles: string[] | null;
+      professeur_id: string | null;
+    }>(
+      'SELECT user_id, roles, professeur_id FROM professeur_accounts WHERE id = $1',
+      [accountId]
+    );
 
-    logger.log('[syncRoleEntities] Account query result:', { account, accountError });
+    logger.log('[syncRoleEntities] Account query result:', account);
 
-    if (accountError || !account) {
-      logger.error('[syncRoleEntities] Compte introuvable - accountError:', accountError);
+    if (!account) {
+      logger.error('[syncRoleEntities] Compte introuvable');
       return { success: false, error: 'Compte introuvable' };
     }
 
@@ -53,29 +52,27 @@ export async function syncRoleEntities(
       return { success: false, error: 'user_id manquant dans le compte' };
     }
 
-    logger.log('[syncRoleEntities] Fetching auth user for user_id:', account.user_id);
+    logger.log('[syncRoleEntities] Fetching user email for user_id:', account.user_id);
 
-    // Récupérer l'email depuis auth.users (avec client admin)
-    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.getUserById(
-      account.user_id
+    // Récupérer l'email depuis la table users
+    const user = await queryOne<{ email: string }>(
+      'SELECT email FROM users WHERE id = $1',
+      [account.user_id]
     );
 
-    logger.log('[syncRoleEntities] Auth user query result:', {
-      hasUser: !!authUser?.user,
-      email: authUser?.user?.email,
-      authError
-    });
+    logger.log('[syncRoleEntities] User query result:', user);
 
-    if (authError || !authUser.user) {
-      logger.error('[syncRoleEntities] Utilisateur auth introuvable - authError:', authError);
-      return { success: false, error: 'Utilisateur auth introuvable' };
+    if (!user) {
+      logger.error('[syncRoleEntities] Utilisateur introuvable');
+      return { success: false, error: 'Utilisateur introuvable' };
     }
 
-    const email = authUser.user.email;
+    const email = user.email;
     if (!email) {
       logger.error('[syncRoleEntities] Email manquant pour l\'utilisateur');
       return { success: false, error: 'Email manquant pour l\'utilisateur' };
     }
+
     // Utiliser les oldRoles passés en paramètre, sinon récupérer depuis le compte
     const previousRoles = oldRoles || (account.roles as UserRole[]) || [];
 
@@ -109,27 +106,26 @@ export async function syncRoleEntities(
     if (newRoles.length === 0) {
       logger.log('[syncRoleEntities] Suppression complète du compte (0 rôles)');
 
-      // 1. Désactiver toutes les entités liées
-      if (account.professeur_id) {
-        await supabase
-          .from('professeurs')
-          .update({ actif: false })
-          .eq('id', account.professeur_id);
-      }
+      await transaction(async (client) => {
+        // 1. Désactiver toutes les entités liées
+        if (account.professeur_id) {
+          await client.query(
+            'UPDATE professeurs SET actif = false WHERE id = $1',
+            [account.professeur_id]
+          );
+        }
 
-      await supabase
-        .from('parent_eleves')
-        .update({ actif: false })
-        .eq('parent_account_id', accountId);
+        await client.query(
+          'UPDATE parent_eleves SET actif = false WHERE parent_account_id = $1',
+          [accountId]
+        );
 
-      // 2. Supprimer professeur_accounts
-      await supabase
-        .from('professeur_accounts')
-        .delete()
-        .eq('id', accountId);
+        // 2. Supprimer professeur_accounts
+        await client.query('DELETE FROM professeur_accounts WHERE id = $1', [accountId]);
 
-      // 3. Supprimer auth.users (avec client admin)
-      await supabaseAdmin.auth.admin.deleteUser(account.user_id);
+        // 3. Supprimer l'utilisateur
+        await client.query('DELETE FROM users WHERE id = $1', [account.user_id]);
+      });
 
       actions.accountDeleted = true;
 
@@ -144,21 +140,20 @@ export async function syncRoleEntities(
 
       if (account.professeur_id) {
         // Vérifier que l'entrée existe toujours dans la table professeurs
-        const { data: existingProf } = await supabase
-          .from('professeurs')
-          .select('id')
-          .eq('id', account.professeur_id)
-          .maybeSingle();
+        const existingProf = await queryOne<{ id: string }>(
+          'SELECT id FROM professeurs WHERE id = $1',
+          [account.professeur_id]
+        );
 
         if (!existingProf) {
           logger.log('[syncRoleEntities] professeur_id existe mais entrée supprimée - recréation nécessaire');
           needsCreation = true;
 
           // Nettoyer le lien orphelin
-          await supabase
-            .from('professeur_accounts')
-            .update({ professeur_id: null })
-            .eq('id', accountId);
+          await execute(
+            'UPDATE professeur_accounts SET professeur_id = NULL WHERE id = $1',
+            [accountId]
+          );
         } else {
           logger.log('[syncRoleEntities] Professeur existe déjà:', account.professeur_id);
         }
@@ -167,41 +162,31 @@ export async function syncRoleEntities(
       if (needsCreation) {
         logger.log('[syncRoleEntities] Création professeur pour:', email);
 
-        // Récupérer nom/prénom depuis métadonnées ou utiliser email
-        const nom = authUser.user.user_metadata?.nom || authUser.user.email?.split('@')[0] || 'Utilisateur';
-        const prenom = authUser.user.user_metadata?.prenom || '';
+        // Récupérer nom/prénom si disponibles ou utiliser email
+        const nom = email.split('@')[0] || 'Utilisateur';
+        const prenom = '';
 
         logger.log('[syncRoleEntities] Données professeur:', { email, nom, prenom, organisationId });
 
-        const { data: prof, error: profError } = await supabase
-          .from('professeurs')
-          .insert({
-            email,
-            nom,
-            prenom,
-            organisation_id: organisationId,
-            actif: true,
-          })
-          .select('id')
-          .maybeSingle();
+        const prof = await queryOne<{ id: string }>(
+          `INSERT INTO professeurs (email, nom, prenom, organisation_id, actif)
+           VALUES ($1, $2, $3, $4, true)
+           RETURNING id`,
+          [email, nom, prenom, organisationId]
+        );
 
-        if (profError || !prof) {
-          logger.error('[syncRoleEntities] Erreur création professeur:', profError);
-          return { success: false, error: `Erreur création professeur: ${profError?.message || 'Impossible de créer le professeur'}` };
+        if (!prof) {
+          logger.error('[syncRoleEntities] Erreur création professeur');
+          return { success: false, error: 'Impossible de créer le professeur' };
         }
 
         logger.log('[syncRoleEntities] Professeur créé:', prof.id);
 
         // Lier le professeur au compte
-        const { error: linkError } = await supabase
-          .from('professeur_accounts')
-          .update({ professeur_id: prof.id })
-          .eq('id', accountId);
-
-        if (linkError) {
-          logger.error('[syncRoleEntities] Erreur liaison professeur:', linkError);
-          return { success: false, error: `Erreur liaison professeur: ${linkError.message}` };
-        }
+        await execute(
+          'UPDATE professeur_accounts SET professeur_id = $1 WHERE id = $2',
+          [prof.id, accountId]
+        );
 
         logger.log('[syncRoleEntities] Professeur lié au compte');
         actions.professeurCreated = true;
@@ -222,35 +207,24 @@ export async function syncRoleEntities(
       if (account.professeur_id) {
         logger.log('[syncRoleEntities] Suppression professeur:', account.professeur_id);
 
-        // 1. IMPORTANT : Retirer le lien dans professeur_accounts D'ABORD
-        // pour éviter le CASCADE qui supprimerait le compte
-        await supabase
-          .from('professeur_accounts')
-          .update({ professeur_id: null })
-          .eq('id', accountId);
+        await transaction(async (client) => {
+          // 1. Retirer le lien dans professeur_accounts D'ABORD
+          await client.query(
+            'UPDATE professeur_accounts SET professeur_id = NULL WHERE id = $1',
+            [accountId]
+          );
 
-        logger.log('[syncRoleEntities] Lien professeur_id retiré du compte');
+          logger.log('[syncRoleEntities] Lien professeur_id retiré du compte');
 
-        // 2. Supprimer les affectations classes
-        const { error: affectError } = await supabase
-          .from('affectations_profs_classes')
-          .delete()
-          .eq('professeur_id', account.professeur_id);
+          // 2. Supprimer les affectations classes
+          await client.query(
+            'DELETE FROM affectations_profs_classes WHERE professeur_id = $1',
+            [account.professeur_id]
+          );
 
-        if (affectError) {
-          logger.error('[syncRoleEntities] Erreur suppression affectations:', affectError);
-        }
-
-        // 3. Supprimer le professeur (maintenant safe, le lien est déjà retiré)
-        const { error: profError } = await supabase
-          .from('professeurs')
-          .delete()
-          .eq('id', account.professeur_id);
-
-        if (profError) {
-          logger.error('[syncRoleEntities] Erreur suppression professeur:', profError);
-          return { success: false, error: `Erreur suppression professeur: ${profError.message}` };
-        }
+          // 3. Supprimer le professeur
+          await client.query('DELETE FROM professeurs WHERE id = $1', [account.professeur_id]);
+        });
 
         logger.log('[syncRoleEntities] Professeur supprimé complètement');
         actions.professeurDeactivated = true;
@@ -263,17 +237,9 @@ export async function syncRoleEntities(
       // SUPPRIMER les liaisons parent-élèves complètement
       logger.log('[syncRoleEntities] Suppression liens parent-élèves pour:', accountId);
 
-      const { error: linkError } = await supabase
-        .from('parent_eleves')
-        .delete()
-        .eq('parent_account_id', accountId);
+      await execute('DELETE FROM parent_eleves WHERE parent_account_id = $1', [accountId]);
 
-      if (linkError) {
-        logger.error('[syncRoleEntities] Erreur suppression liens parent:', linkError);
-      } else {
-        logger.log('[syncRoleEntities] Liens parent-élèves supprimés');
-      }
-
+      logger.log('[syncRoleEntities] Liens parent-élèves supprimés');
       actions.parentLinksDeactivated = true;
     }
 

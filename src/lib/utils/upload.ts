@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/client';
 import { logger } from '@/lib/utils/logger';
 
 export type UploadResult = {
@@ -8,20 +7,18 @@ export type UploadResult = {
 };
 
 /**
- * Upload un fichier dans Supabase Storage
+ * Upload un fichier via l'API locale
  * @param file - Fichier à uploader
- * @param bucketName - Nom du bucket (ex: 'justifications')
- * @param folder - Dossier dans le bucket (ex: parent_account_id)
- * @returns URL publique du fichier ou erreur
+ * @param folder - Dossier de stockage (ex: 'photos', 'justifications')
+ * @param eleveId - ID de l'élève (optionnel)
+ * @returns URL du fichier ou erreur
  */
 export async function uploadFile(
   file: File,
-  bucketName: string,
-  folder: string
+  folder: string,
+  eleveId?: string
 ): Promise<UploadResult> {
   try {
-    const supabase = createClient();
-
     // Vérifier la taille du fichier (max 5MB)
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (file.size > maxSize) {
@@ -46,37 +43,32 @@ export async function uploadFile(
       };
     }
 
-    // Générer un nom de fichier unique
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2, 9);
-    const extension = file.name.split('.').pop();
-    const fileName = `${timestamp}_${random}.${extension}`;
-    const filePath = `${folder}/${fileName}`;
+    // Préparer le FormData
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('folder', folder);
+    if (eleveId) {
+      formData.append('eleveId', eleveId);
+    }
 
-    // Upload le fichier
-    const { data, error } = await supabase.storage
-      .from(bucketName)
-      .upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: false,
-      });
+    // Upload via l'API
+    const response = await fetch('/api/uploads/upload', {
+      method: 'POST',
+      body: formData,
+    });
 
-    if (error) {
-      logger.error('Erreur upload:', error);
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
       return {
         success: false,
-        error: `Erreur lors de l'upload: ${error.message}`,
+        error: result.error || 'Erreur lors de l\'upload',
       };
     }
 
-    // Récupérer l'URL publique
-    const { data: urlData } = supabase.storage
-      .from(bucketName)
-      .getPublicUrl(data.path);
-
     return {
       success: true,
-      url: urlData.publicUrl,
+      url: result.url,
     };
   } catch (error) {
     logger.error('Erreur upload:', error);
@@ -88,25 +80,29 @@ export async function uploadFile(
 }
 
 /**
- * Supprime un fichier de Supabase Storage
- * @param bucketName - Nom du bucket
- * @param filePath - Chemin complet du fichier dans le bucket
+ * Supprime un fichier via l'API locale
+ * @param url - URL du fichier à supprimer
  */
-export async function deleteFile(
-  bucketName: string,
-  filePath: string
-): Promise<UploadResult> {
+export async function deleteFile(url: string): Promise<UploadResult> {
   try {
-    const supabase = createClient();
-
-    const { error } = await supabase.storage
-      .from(bucketName)
-      .remove([filePath]);
-
-    if (error) {
+    // Extraire le chemin depuis l'URL
+    const filePath = extractFilePathFromUrl(url);
+    if (!filePath) {
       return {
         success: false,
-        error: `Erreur lors de la suppression: ${error.message}`,
+        error: 'URL de fichier invalide',
+      };
+    }
+
+    const response = await fetch(`/api/uploads/${filePath}`, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      const result = await response.json();
+      return {
+        success: false,
+        error: result.error || 'Erreur lors de la suppression',
       };
     }
 
@@ -120,17 +116,16 @@ export async function deleteFile(
 }
 
 /**
- * Extrait le chemin du fichier depuis une URL Supabase Storage
+ * Extrait le chemin du fichier depuis une URL locale
  * @param url - URL complète du fichier
- * @param bucketName - Nom du bucket
  * @returns Chemin du fichier ou null
  */
-export function extractFilePathFromUrl(url: string, bucketName: string): string | null {
+export function extractFilePathFromUrl(url: string): string | null {
   try {
-    // Format URL: https://PROJECT_ID.supabase.co/storage/v1/object/public/BUCKET_NAME/PATH
-    const parts = url.split(`/${bucketName}/`);
-    if (parts.length === 2) {
-      return parts[1];
+    // Format URL: /api/uploads/PATH ou https://domain/api/uploads/PATH
+    const match = url.match(/\/api\/uploads\/(.+)$/);
+    if (match) {
+      return match[1];
     }
     return null;
   } catch {

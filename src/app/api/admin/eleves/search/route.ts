@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { CACHE_SHORT } from '@/lib/utils/cache-headers';
 import { logger } from '@/lib/utils/logger';
@@ -13,33 +13,34 @@ export async function GET(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams;
-    const query = searchParams.get('q');
+    const searchQuery = searchParams.get('q');
 
-    if (!query || query.length < 2) {
+    if (!searchQuery || searchQuery.length < 2) {
       return NextResponse.json([], { headers: CACHE_SHORT });
     }
 
-    const supabase = await createClient();
-
     // Rechercher les élèves par nom ou prénom
-    const { data: eleves, error } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom,
-        formule_inscription,
-        classe_id,
-        classe:classes!eleves_classe_id_fkey (nom, niveau)
-      `)
-      .eq('actif', true)
-      .or(`nom.ilike.%${query}%,prenom.ilike.%${query}%`)
-      .limit(10);
-
-    if (error) {
-      logger.error('Erreur recherche élèves:', error);
-      return NextResponse.json({ error: 'Erreur lors de la recherche' }, { status: 500 });
-    }
+    const eleves = await query<{
+      id: string;
+      nom: string;
+      prenom: string;
+      formule_inscription: string;
+      classe_id: string | null;
+      classe: { nom: string; niveau: string } | null;
+    }>(
+      `SELECT e.id, e.nom, e.prenom, e.formule_inscription, e.classe_id,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('nom', c.nom, 'niveau', c.niveau)
+                   ELSE NULL
+              END as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.actif = true
+         AND (e.nom ILIKE $1 OR e.prenom ILIKE $1)
+       ORDER BY e.nom
+       LIMIT 10`,
+      [`%${searchQuery}%`]
+    );
 
     return NextResponse.json(eleves || [], { headers: CACHE_SHORT });
   } catch (error) {

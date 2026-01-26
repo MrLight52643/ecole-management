@@ -1,5 +1,5 @@
 import { getCurrentAccount } from '@/lib/auth/actions';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne } from '@/lib/db';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default async function ComportementStats() {
@@ -8,21 +8,17 @@ export default async function ComportementStats() {
     return null;
   }
 
-  const supabase = await createClient();
-
   // Il y a 7 jours
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
   const weekAgoStr = weekAgo.toISOString().split('T')[0];
 
   // Récupérer les classes du professeur
-  const { data: classesData } = await supabase
-    .from('affectations_profs_classes')
-    .select('classe_id')
-    .eq('professeur_id', account.professeur_id)
-    .eq('actif', true);
-
-  const classes = classesData as Array<{ classe_id: string }> | null;
+  const classes = await query<{ classe_id: string }>(
+    `SELECT classe_id FROM affectations_profs_classes
+     WHERE professeur_id = $1 AND actif = true`,
+    [account.professeur_id]
+  );
 
   if (!classes || classes.length === 0) {
     return (
@@ -65,15 +61,13 @@ export default async function ComportementStats() {
   }
 
   const classeIds = classes.map(c => c.classe_id);
+  const classePlaceholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
 
   // Récupérer les élèves des classes
-  const { data: elevesData } = await supabase
-    .from('eleves')
-    .select('id')
-    .in('classe_id', classeIds)
-    .eq('actif', true);
-
-  const eleves = elevesData as Array<{ id: string }> | null;
+  const eleves = await query<{ id: string }>(
+    `SELECT id FROM eleves WHERE classe_id IN (${classePlaceholders}) AND actif = true`,
+    classeIds
+  );
 
   if (!eleves || eleves.length === 0) {
     return (
@@ -116,27 +110,31 @@ export default async function ComportementStats() {
   }
 
   const eleveIds = eleves.map(e => e.id);
+  const elevePlaceholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
 
   // Élèves en alerte (points < 60)
-  const { count: countAlerte } = await supabase
-    .from('solde_points_eleves')
-    .select('*', { count: 'exact', head: true })
-    .in('eleve_id', eleveIds)
-    .lt('points_actuels', 60);
+  const countAlerteResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM solde_points_eleves
+     WHERE eleve_id IN (${elevePlaceholders}) AND points_actuels < 60`,
+    eleveIds
+  );
+  const countAlerte = Number(countAlerteResult?.count) || 0;
 
   // Punitions en attente
-  const { count: countPunitions } = await supabase
-    .from('punitions')
-    .select('*', { count: 'exact', head: true })
-    .in('eleve_id', eleveIds)
-    .eq('statut', 'en_attente');
+  const countPunitionsResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM punitions
+     WHERE eleve_id IN (${elevePlaceholders}) AND statut = 'en_attente'`,
+    eleveIds
+  );
+  const countPunitions = Number(countPunitionsResult?.count) || 0;
 
   // Déductions de la semaine
-  const { count: countDeductions } = await supabase
-    .from('deductions_points')
-    .select('*', { count: 'exact', head: true })
-    .in('classe_id', classeIds)
-    .gte('date_deduction', weekAgoStr);
+  const countDeductionsResult = await queryOne<{ count: number }>(
+    `SELECT COUNT(*) as count FROM deductions_points
+     WHERE classe_id IN (${classePlaceholders}) AND date_deduction >= $${classeIds.length + 1}`,
+    [...classeIds, weekAgoStr]
+  );
+  const countDeductions = Number(countDeductionsResult?.count) || 0;
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -147,7 +145,7 @@ export default async function ComportementStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-orange-600">{countAlerte || 0}</div>
+          <div className="text-2xl font-bold text-orange-600">{countAlerte}</div>
           <p className="text-xs text-gray-500">Points &lt; 60</p>
         </CardContent>
       </Card>
@@ -159,7 +157,7 @@ export default async function ComportementStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-red-600">{countPunitions || 0}</div>
+          <div className="text-2xl font-bold text-red-600">{countPunitions}</div>
           <p className="text-xs text-gray-500">À exécuter</p>
         </CardContent>
       </Card>
@@ -171,7 +169,7 @@ export default async function ComportementStats() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{countDeductions || 0}</div>
+          <div className="text-2xl font-bold">{countDeductions}</div>
           <p className="text-xs text-gray-500">7 derniers jours</p>
         </CardContent>
       </Card>

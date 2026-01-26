@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { queryOne, execute } from '@/lib/db';
 import type { UserRole } from '@/lib/utils/role-utils';
 import { syncRoleEntities } from '@/lib/helpers/role-sync';
 import { logger } from '@/lib/utils/logger';
@@ -42,11 +43,9 @@ export async function POST(request: Request) {
 
     logger.log('✅ [UPDATE-ROLES] Validation passed - accountId:', accountId, 'roles:', roles);
 
-    // Vérifier que l'utilisateur actuel est admin
-    const supabase = await createClient();
-    const { data: currentUser } = await supabase.auth.getUser();
-
-    if (!currentUser.user) {
+    // Vérifier que l'utilisateur actuel est admin via NextAuth
+    const session = await auth();
+    if (!session?.user) {
       logger.error('❌ [UPDATE-ROLES] No user authenticated');
       return NextResponse.json(
         { success: false, error: 'Non authentifié' },
@@ -54,18 +53,19 @@ export async function POST(request: Request) {
       );
     }
 
-    logger.log('🔧 [UPDATE-ROLES] Current user ID:', currentUser.user.id);
+    logger.log('🔧 [UPDATE-ROLES] Current user ID:', session.user.id);
 
-    const { data: accountData, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role, organisation_id')
-      .eq('user_id', currentUser.user.id)
-      .maybeSingle();
+    const account = await queryOne<{
+      role: string;
+      roles: string[] | null;
+      active_role: string | null;
+      organisation_id: string | null;
+    }>(
+      'SELECT role, roles, active_role, organisation_id FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    );
 
-    logger.log('🔧 [UPDATE-ROLES] Account data:', accountData);
-    logger.log('🔧 [UPDATE-ROLES] Account error:', accountError);
-
-    const account = accountData as { role: string; roles?: string[] | null; active_role?: string | null; organisation_id?: string | null } | null;
+    logger.log('🔧 [UPDATE-ROLES] Account data:', account);
 
     const isAdmin =
       account?.role === 'admin' ||
@@ -90,53 +90,43 @@ export async function POST(request: Request) {
     logger.log('✅ [UPDATE-ROLES] User is admin');
 
     // Récupérer le compte cible pour vérifier l'active_role actuel, l'organisation ET les rôles actuels
-    const { data: targetAccount, error: targetError } = await supabase
-      .from('professeur_accounts')
-      .select('active_role, organisation_id, user_id, roles')
-      .eq('id', accountId)
-      .maybeSingle();
+    const targetAccount = await queryOne<{
+      active_role: string | null;
+      organisation_id: string | null;
+      user_id: string | null;
+      roles: string[] | null;
+    }>(
+      'SELECT active_role, organisation_id, user_id, roles FROM professeur_accounts WHERE id = $1',
+      [accountId]
+    );
 
-    logger.log('🔧 [UPDATE-ROLES] Target account:', targetAccount, 'error:', targetError);
-
-    const targetAccountData = targetAccount as { active_role?: string | null; organisation_id?: string | null; user_id?: string | null; roles?: string[] | null } | null;
+    logger.log('🔧 [UPDATE-ROLES] Target account:', targetAccount);
 
     // Sauvegarder les anciens rôles AVANT mise à jour
-    const oldRoles = (targetAccountData?.roles || []) as UserRole[];
+    const oldRoles = (targetAccount?.roles || []) as UserRole[];
     logger.log('🔧 [UPDATE-ROLES] Old roles before update:', oldRoles);
 
     // Déterminer le active_role:
     // - Si l'active_role actuel est dans les nouveaux rôles, le garder
     // - Sinon, utiliser le premier rôle de la liste
     let newActiveRole: UserRole = roles[0];
-    if (targetAccountData?.active_role && roles.includes(targetAccountData.active_role)) {
-      newActiveRole = targetAccountData.active_role as UserRole;
+    if (targetAccount?.active_role && roles.includes(targetAccount.active_role)) {
+      newActiveRole = targetAccount.active_role as UserRole;
     }
 
     // Mettre à jour le compte
     logger.log('🔧 [UPDATE-ROLES] Updating account with:', { roles, role: roles[0], active_role: newActiveRole });
-    const { data, error } = await (supabase
-      .from('professeur_accounts') as any)
-      .update({
-        roles,
-        role: roles[0], // Pour compatibilité avec l'ancien système
-        active_role: newActiveRole,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', accountId)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      logger.error('❌ [UPDATE-ROLES] Database error:', error);
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 400 }
-      );
-    }
+    const data = await queryOne<{ id: string; roles: string[]; role: string; active_role: string }>(
+      `UPDATE professeur_accounts
+       SET roles = $1, role = $2, active_role = $3, updated_at = NOW()
+       WHERE id = $4
+       RETURNING id, roles, role, active_role`,
+      [roles, roles[0], newActiveRole, accountId]
+    );
 
     // Synchroniser les entités liées (professeurs, parent_eleves)
     logger.log('🔧 [UPDATE-ROLES] Syncing role entities with old roles:', oldRoles, 'new roles:', roles);
-    const syncResult = await syncRoleEntities(accountId, roles, targetAccountData?.organisation_id || account!.organisation_id!, oldRoles);
+    const syncResult = await syncRoleEntities(accountId, roles, targetAccount?.organisation_id || account!.organisation_id!, oldRoles);
 
     if (!syncResult.success) {
       logger.error('⚠️ [UPDATE-ROLES] Sync warning:', syncResult.error);

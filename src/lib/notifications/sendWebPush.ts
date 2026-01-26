@@ -102,19 +102,14 @@ export async function sendPushToSubscriptions(
  */
 async function markSubscriptionInactive(subscriptionId: string): Promise<void> {
   try {
-    const { createClient } = await import('@/lib/supabase/server');
-    const supabase = await createClient();
+    const { execute } = await import('@/lib/db');
 
-    const { error } = await supabase
-      .from('notification_subscriptions')
-      .update({ actif: false })
-      .eq('id', subscriptionId);
+    await execute(
+      'UPDATE notification_subscriptions SET actif = false WHERE id = $1',
+      [subscriptionId]
+    );
 
-    if (error) {
-      logger.error('❌ [markInactive] Erreur:', error);
-    } else {
-      logger.log(`✅ [markInactive] Subscription ${subscriptionId} désactivée`);
-    }
+    logger.log(`✅ [markInactive] Subscription ${subscriptionId} désactivée`);
   } catch (error) {
     logger.error('❌ [markInactive] Exception:', error);
   }
