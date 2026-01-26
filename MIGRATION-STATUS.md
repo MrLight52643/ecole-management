@@ -11,7 +11,7 @@ Migration de l'application Next.js de Supabase vers PostgreSQL direct (VPS local
 
 ---
 
-## ✅ MIGRATION COMPLÈTE - Phase 4 terminée
+## ✅ MIGRATION COMPLÈTE
 
 ### Résumé
 
@@ -21,8 +21,10 @@ Migration de l'application Next.js de Supabase vers PostgreSQL direct (VPS local
 | Auth | 4 | ✅ |
 | Helpers | 4 | ✅ |
 | Actions | 31 | ✅ |
-| Notifications | 1 | ✅ |
-| **TOTAL** | **41 fichiers** | ✅ |
+| Notifications | 2 | ✅ |
+| Composants TSX | 6 | ✅ |
+| Routes API | 1 | ✅ |
+| **TOTAL** | **49 fichiers** | ✅ |
 
 ---
 
@@ -48,12 +50,13 @@ import { query, queryOne, execute, transaction } from '@/lib/db'
 | `src/lib/auth/actions.ts` | login, signup, getCurrentAccount, getCurrentUserRole |
 | `src/lib/auth/auth.ts` | Configuration NextAuth |
 | `src/lib/auth/auth.config.ts` | Credentials provider avec PostgreSQL direct |
+| `src/lib/actions/auth-password.ts` | changePassword, requestPasswordReset, verifyResetToken, resetPasswordWithToken |
 
 ### 4. Fichiers actions migrés (31 fichiers)
 | Fichier | Fonctions principales |
 |---------|----------------------|
-| `src/lib/actions/eleves.ts` | getEleves, createEleve, updateEleve, deleteEleve, archiver, statistiques |
-| `src/lib/actions/groupes.ts` | getTousLesGroupes, creerGroupe, modifierGroupe, supprimerGroupe, affectations profs |
+| `src/lib/actions/eleves.ts` | getEleves, createEleve, updateEleve, deleteEleve, archiver, statistiques, **getElevesForDevoirs**, **getDataForPdfExport**, **updateAutorisationSortie** |
+| `src/lib/actions/groupes.ts` | getTousLesGroupes, creerGroupe, modifierGroupe, supprimerGroupe, affectations profs, **getClassesActives** |
 | `src/lib/actions/presences.ts` | getPresencesByDate, marquerPresence, justifierAbsence |
 | `src/lib/actions/dashboard.ts` | getDashboardStats, évolutions, alertes, comparatifs |
 | `src/lib/actions/professeurs.ts` | getClassesProfesseurAvecEleves |
@@ -61,7 +64,6 @@ import { query, queryOne, execute, transaction } from '@/lib/db'
 | `src/lib/actions/inscriptions.ts` | getInscriptions, createInscription, validerInscription, refuserInscription |
 | `src/lib/actions/recitations.ts` | getRecitations, createRecitation, updateRecitation, getStatistiques |
 | `src/lib/actions/comportement.ts` | getComportements, addComportement, getStatistiques élèves |
-| `src/lib/actions/auth-password.ts` | changePassword, requestPasswordReset |
 | `src/lib/actions/justifications.ts` | getToutesJustifications, soumettreJustification, validerJustification |
 | `src/lib/actions/professeur.ts` | getProfesseurActuel, getMesClasses, marquerPresences, getStatistiquesProfesseur |
 | `src/lib/actions/professeurs-admin.ts` | getProfesseurs, createProfesseur, updateProfesseur, deleteProfesseur |
@@ -87,18 +89,70 @@ import { query, queryOne, execute, transaction } from '@/lib/db'
 | Fichier | Description |
 |---------|-------------|
 | `src/lib/notifications/getSubscriptions.ts` | getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation |
+| `src/lib/notifications/sendWebPush.ts` | markSubscriptionInactive() |
+
+### 6. Composants TSX migrés (2026-01-26)
+| Fichier | Migration |
+|---------|-----------|
+| `src/app/admin/eleves/[id]/page.tsx` | Supabase → `@/lib/db` pour présences |
+| `src/app/admin/eleves/[id]/export-pdf-button.tsx` | Supabase → action `getDataForPdfExport()` |
+| `src/app/admin/eleves/[id]/eleve-autorisation-sortie-toggle.tsx` | Supabase → action `updateAutorisationSortie()` |
+| `src/app/admin/devoirs/page.tsx` | Supabase → actions `getElevesForDevoirs()`, `getClassesActives()` |
+| `src/app/prof/eleves/[id]/page.tsx` | Supabase → `@/lib/db` pour présences |
+| `src/app/prof/devoirs/page.tsx` | Supabase → actions existantes |
+| `src/app/prof/recitations/recitations-stats.tsx` | Supabase → `@/lib/db` |
+| `src/app/prof/comportement/comportement-stats.tsx` | Supabase → `@/lib/db` |
+| `src/app/parent/devoirs/page.tsx` | Supabase → action `getMesEnfants()` |
+| `src/app/reset-password/reset-password-form.tsx` | Supabase Auth → actions `verifyResetToken()`, `resetPasswordWithToken()` |
+
+### 7. Routes API migrées (2026-01-26)
+| Fichier | Migration |
+|---------|-----------|
+| `src/app/api/admin/eleves/search/route.ts` | Supabase → `@/lib/db` |
 
 ---
 
-## ⚠️ Supabase Storage conservé
+## 🗑️ Fichiers supprimés (2026-01-26)
 
-Les fichiers suivants utilisent **Supabase Storage** pour l'upload de fichiers :
-- `src/lib/actions/eleves.ts` - Suppression photos (ligne 614)
-- `src/components/upload-photo-eleve.tsx`
-- `src/components/upload-assurance-eleve.tsx`
-- `src/components/ui/photo-upload.tsx`
+| Fichier/Dossier | Raison |
+|-----------------|--------|
+| `src/lib/supabase/` | Dossier complet (client.ts, server.ts, admin.ts, types-examples.ts) |
+| `src/app/debug-role/page.tsx` | Page de debug obsolète |
+| `src/hooks/EXAMPLE.tsx` | Fichier exemple obsolète |
+| `src/hooks/README.md` | Documentation obsolète |
+| `src/lib/actions/dashboard.ts.bak` | Fichier backup |
+| `src/types/database.types.ts.mcp` | Fichier temporaire |
+| `src/types/database.types.ts.tmp` | Fichier temporaire |
 
-**Décision** : Garder Supabase Storage pour les fichiers (photos, assurances).
+---
+
+## ℹ️ Mentions Supabase restantes (non bloquantes)
+
+Ces fichiers contiennent le mot "supabase" mais **n'importent pas** le client Supabase :
+
+| Fichier | Type | Raison |
+|---------|------|--------|
+| `src/app/api/image/[...path]/route.ts` | Code | Proxy pour anciennes images Supabase Storage |
+| `src/app/layout.tsx` | Code | Preconnect pour chargement images |
+| `src/lib/utils/image.ts` | Code | Utilitaire pour URLs images |
+| `src/types/database.types.ts` | Types | Types générés par Supabase CLI |
+| `src/types/database.types.gen.ts` | Types | Types générés |
+| Divers fichiers | Commentaires | Commentaires historiques |
+
+**Ces fichiers sont nécessaires pour afficher les anciennes photos stockées sur Supabase Storage.**
+
+---
+
+## ✅ Nouvelles actions créées (2026-01-26)
+
+| Fichier | Action | Description |
+|---------|--------|-------------|
+| `eleves.ts` | `getElevesForDevoirs()` | Élèves avec classe_id pour formulaires devoirs |
+| `eleves.ts` | `getDataForPdfExport()` | Données complètes pour génération PDF bilan |
+| `eleves.ts` | `updateAutorisationSortie()` | Toggle autorisation sortie élève |
+| `groupes.ts` | `getClassesActives()` | Classes actives pour formulaires devoirs |
+| `auth-password.ts` | `verifyResetToken()` | Vérification token reset password |
+| `auth-password.ts` | `resetPasswordWithToken()` | Reset password avec token |
 
 ---
 
@@ -138,23 +192,30 @@ const data = await query<EleveWithClasse>(
 
 ## Points importants
 
-1. **Supabase Storage conservé** : Les uploads de fichiers (photos, assurances) restent sur Supabase Storage.
+1. **Plus aucun import de `@/lib/supabase`** dans le code actif.
 
-2. **Jointures** : Utiliser `json_build_object()` ou `json_agg()` pour reproduire les relations Supabase.
+2. **Images Storage** : Les anciennes photos sur Supabase Storage sont toujours accessibles via le proxy `/api/image/`.
 
-3. **Organisation ID** : Toujours utiliser `getCurrentUserOrganisationId()` pour filtrer par organisation.
+3. **Jointures** : Utiliser `json_build_object()` ou `json_agg()` pour reproduire les relations Supabase.
 
-4. **Auth** : Utiliser `auth()` de NextAuth pour récupérer la session.
+4. **Organisation ID** : Toujours utiliser `getCurrentUserOrganisationId()` pour filtrer par organisation.
 
-5. **Création utilisateurs** : Utiliser `hashPassword()` + INSERT dans table `users`.
+5. **Auth** : Utiliser `auth()` de NextAuth pour récupérer la session.
+
+6. **Création utilisateurs** : Utiliser `hashPassword()` + INSERT dans table `users`.
+
+7. **Reset password** : Nouveau système avec tokens stockés en base (colonnes `reset_token`, `reset_token_expires` dans table `users`).
 
 ---
 
-## Commandes utiles
+## Commandes de vérification
 
 ```bash
-# Trouver tous les fichiers utilisant encore Supabase (devrait retourner uniquement eleves.ts pour Storage)
-grep -r "createClient\|createAdminClient" src/lib/actions --include="*.ts"
+# Vérifier qu'il n'y a plus d'imports Supabase actifs
+grep -r "from '@/lib/supabase" src/ --include="*.ts" --include="*.tsx"
+# Résultat attendu: aucun fichier
 
-# NE PAS exécuter npm run build (demander à l'utilisateur)
+# Vérifier les mentions restantes (commentaires, types, proxy images)
+grep -ri "supabase" src/ --include="*.ts" --include="*.tsx" | wc -l
+# Résultat attendu: ~20 lignes (commentaires + types + proxy)
 ```

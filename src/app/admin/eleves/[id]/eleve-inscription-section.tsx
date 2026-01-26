@@ -50,16 +50,20 @@ export function EleveInscriptionSection({ eleve }: EleveInscriptionSectionProps)
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
+  const formatDate = (date: string | Date) => {
+    const d = date instanceof Date ? date : new Date(date);
+    return d.toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
     });
   };
 
-  const formatDateForInput = (dateStr: string) => {
-    return dateStr.split('T')[0];
+  const formatDateForInput = (date: string | Date) => {
+    if (date instanceof Date) {
+      return date.toISOString().split('T')[0];
+    }
+    return String(date).split('T')[0];
   };
 
   return (

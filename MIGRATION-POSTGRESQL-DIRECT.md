@@ -657,32 +657,36 @@ await execute(
 4. ✅ `src/lib/actions/admin-system.ts` (~680 lignes)
 5. ✅ `src/lib/actions/prises-en-charge.ts` (~738 lignes)
 
-### Phase 6 : API routes (optionnel)
-- Routes API à vérifier si utilisent Supabase directement
+### Phase 6 : Routes API ✅ TERMINÉE (2026-01-26)
+1. ✅ `src/app/api/admin/eleves/search/route.ts`
 
-### Phase 5 : Composants TSX (2h)
-1. `src/app/admin/eleves/[id]/page.tsx`
-2. `src/app/admin/devoirs/page.tsx`
-3. `src/app/prof/eleves/[id]/page.tsx`
-4. `src/app/prof/devoirs/page.tsx`
-5. `src/app/parent/devoirs/page.tsx`
-6. Autres composants TSX
+### Phase 7 : Composants TSX ✅ TERMINÉE (2026-01-26)
+1. ✅ `src/app/admin/eleves/[id]/page.tsx`
+2. ✅ `src/app/admin/eleves/[id]/export-pdf-button.tsx`
+3. ✅ `src/app/admin/eleves/[id]/eleve-autorisation-sortie-toggle.tsx`
+4. ✅ `src/app/admin/devoirs/page.tsx`
+5. ✅ `src/app/prof/eleves/[id]/page.tsx`
+6. ✅ `src/app/prof/devoirs/page.tsx`
+7. ✅ `src/app/prof/recitations/recitations-stats.tsx`
+8. ✅ `src/app/prof/comportement/comportement-stats.tsx`
+9. ✅ `src/app/parent/devoirs/page.tsx`
+10. ✅ `src/app/reset-password/reset-password-form.tsx`
 
-### Phase 6 : Storage (optionnel) (2-3h)
-1. Créer `src/lib/storage/local.ts`
-2. Migrer `src/components/upload-photo-eleve.tsx`
-3. Migrer `src/components/upload-assurance-eleve.tsx`
-4. Migrer `src/components/ui/photo-upload.tsx`
-5. Migrer `src/lib/utils/upload.ts`
-6. Configurer le dossier uploads dans Docker
+### Phase 8 : Notifications ✅ TERMINÉE (2026-01-26)
+1. ✅ `src/lib/notifications/sendWebPush.ts`
 
-### Phase 7 : Nettoyage (30min)
-1. Supprimer `src/lib/supabase/client.ts`
-2. Supprimer `src/lib/supabase/server.ts`
-3. Supprimer `src/lib/supabase/admin.ts`
-4. Supprimer `src/app/debug-role/page.tsx`
-5. Supprimer `src/hooks/EXAMPLE.tsx`
-6. Supprimer variables d'environnement Supabase inutilisées
+### Phase 9 : Storage ✅ DÉJÀ MIGRÉ
+- Le storage local est déjà en place (`src/lib/storage/local.ts`)
+- Les composants d'upload utilisent l'API `/api/uploads/`
+- Les anciennes photos Supabase Storage restent accessibles via proxy `/api/image/`
+
+### Phase 10 : Nettoyage ✅ TERMINÉE (2026-01-26)
+1. ✅ Supprimé `src/lib/supabase/` (dossier complet)
+2. ✅ Supprimé `src/app/debug-role/page.tsx`
+3. ✅ Supprimé `src/hooks/EXAMPLE.tsx`
+4. ✅ Supprimé `src/hooks/README.md`
+5. ✅ Supprimé `src/lib/actions/dashboard.ts.bak`
+6. ✅ Supprimé fichiers temporaires (.mcp, .tmp)
 
 ---
 
@@ -773,3 +777,10 @@ Les variables Supabase peuvent être supprimées :
 
 **Document créé le 2026-01-23**
 **Mis à jour le 2026-01-24** - Phase 4 complète : +11 fichiers migrés (parametres-systeme, profile, create-account, cycle-scolaire, devoirs, sessions-cours, eleves-archives, professeur-classes, archive, archives, multi-roles, fix-orphan-profs)
+**Mis à jour le 2026-01-26** - MIGRATION COMPLÈTE :
+- +10 composants TSX migrés
+- +1 route API migrée
+- +1 fichier notifications migré
+- Dossier `src/lib/supabase/` supprimé
+- Fichiers obsolètes supprimés (debug-role, EXAMPLE, README)
+- Nouvelles actions créées : getElevesForDevoirs, getDataForPdfExport, updateAutorisationSortie, getClassesActives, verifyResetToken, resetPasswordWithToken
