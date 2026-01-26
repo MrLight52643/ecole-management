@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
@@ -12,12 +12,6 @@ export type ActionResult<T = unknown> = {
 };
 
 type Classe = Tables<'classes'>;
-type Professeur = Tables<'professeurs'>;
-type Eleve = Tables<'eleves'>;
-
-// =====================================================
-// Types étendus pour la vue Groupes
-// =====================================================
 
 export type GroupeSimple = {
   id: string;
@@ -36,10 +30,8 @@ export type GroupeAvecDetails = {
   jours_semaine: string[] | null;
   actif: boolean | null;
   created_at: string | null;
-  // Statistiques
   total_eleves: number;
   eleves_actifs: number;
-  // Professeurs affectés (support multi-professeurs)
   professeurs: {
     id: string;
     nom: string;
@@ -59,13 +51,8 @@ export type GroupeDetailAvecEleves = GroupeAvecDetails & {
   }[];
 };
 
-// =====================================================
-// RÉCUPÉRATION GROUPES
-// =====================================================
-
 /**
  * Récupère tous les groupes (classes) avec leurs statistiques (filtrés par organisation)
- * Accessible uniquement par les admins
  */
 export async function getTousLesGroupes(filters?: {
   actif?: boolean;
@@ -77,99 +64,70 @@ export async function getTousLesGroupes(filters?: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Récupérer les classes avec le compte d'élèves (filtrées par organisation)
-    let query = supabase
-      .from('classes')
-      .select(`
-        id,
-        nom,
-        niveau,
-        description,
-        capacite_max,
-        horaire_debut,
-        horaire_fin,
-        jours_semaine,
-        actif,
-        created_at,
-        eleves:eleves(count)
-      `)
-      .eq('organisation_id', organisationId)
-      .order('nom', { ascending: true });
+    // Construire la requête
+    let sql = `
+      SELECT c.id, c.nom, c.niveau, c.description, c.capacite_max,
+             c.horaire_debut, c.horaire_fin, c.jours_semaine, c.actif, c.created_at,
+             (SELECT COUNT(*) FROM eleves WHERE classe_id = c.id)::int as total_eleves,
+             (SELECT COUNT(*) FROM eleves WHERE classe_id = c.id AND actif = true AND organisation_id = $1)::int as eleves_actifs
+      FROM classes c
+      WHERE c.organisation_id = $1
+    `;
+    const params: unknown[] = [organisationId];
 
-    // Appliquer les filtres
     if (filters?.actif !== undefined) {
-      query = query.eq('actif', filters.actif);
+      params.push(filters.actif);
+      sql += ` AND c.actif = $${params.length}`;
     }
 
     if (filters?.niveau) {
-      query = query.eq('niveau', filters.niveau);
+      params.push(filters.niveau);
+      sql += ` AND c.niveau = $${params.length}`;
     }
 
-    const { data: classes, error: classesError } = await query;
+    sql += ` ORDER BY c.nom ASC`;
 
-    if (classesError) throw classesError;
+    const classes = await query<{
+      id: string;
+      nom: string;
+      niveau: string | null;
+      description: string | null;
+      capacite_max: number | null;
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      jours_semaine: string[] | null;
+      actif: boolean | null;
+      created_at: string | null;
+      total_eleves: number;
+      eleves_actifs: number;
+    }>(sql, params);
 
-    // Pour chaque classe, récupérer TOUS les professeurs affectés et compter les élèves actifs
+    // Pour chaque classe, récupérer les professeurs affectés
     const groupesAvecDetails: GroupeAvecDetails[] = await Promise.all(
-      (classes || []).map(async (classe: any) => {
-        // Récupérer TOUS les professeurs affectés actifs (filtré par organisation)
-        const { data: affectations, error: affectationError } = await supabase
-          .from('affectations_profs_classes')
-          .select(`
-            professeur:professeurs!professeur_id!inner (
-              id,
-              nom,
-              prenom,
-              organisation_id
-            )
-          `)
-          .eq('classe_id', classe.id)
-          .eq('actif', true)
-          .is('date_fin', null)
-          .eq('professeur.organisation_id', organisationId);
-
-        // Compter les élèves actifs (filtré par organisation)
-        const { count: elevesActifs } = await supabase
-          .from('eleves')
-          .select('*', { count: 'exact', head: true })
-          .eq('classe_id', classe.id)
-          .eq('actif', true)
-          .eq('organisation_id', organisationId);
-
-        // Extraire tous les professeurs du tableau d'affectations
-        const professeurs = (affectations || [])
-          .map((aff: any) => aff.professeur)
-          .filter(Boolean);
+      classes.map(async (classe) => {
+        const affectations = await query<{ id: string; nom: string; prenom: string }>(
+          `SELECT p.id, p.nom, p.prenom
+           FROM affectations_profs_classes apc
+           JOIN professeurs p ON p.id = apc.professeur_id
+           WHERE apc.classe_id = $1 AND apc.actif = true AND apc.date_fin IS NULL
+             AND p.organisation_id = $2`,
+          [classe.id, organisationId]
+        );
 
         return {
-          id: classe.id,
-          nom: classe.nom,
-          niveau: classe.niveau,
-          description: classe.description,
-          capacite_max: classe.capacite_max,
-          horaire_debut: classe.horaire_debut,
-          horaire_fin: classe.horaire_fin,
-          jours_semaine: classe.jours_semaine,
-          actif: classe.actif,
-          created_at: classe.created_at,
-          total_eleves: classe.eleves?.[0]?.count || 0,
-          eleves_actifs: elevesActifs || 0,
-          professeurs: professeurs,
+          ...classe,
+          professeurs: affectations,
         };
       })
     );
 
-    return {
-      success: true,
-      data: groupesAvecDetails,
-    };
+    return { success: true, data: groupesAvecDetails };
   } catch (error) {
     return {
       success: false,
@@ -190,74 +148,67 @@ export async function getGroupeAvecEleves(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Récupérer la classe (vérifie l'organisation)
-    const { data: classe, error: classeError } = await supabase
-      .from('classes')
-      .select('*')
-      .eq('id', groupeId)
-      .eq('organisation_id', organisationId)
-      .maybeSingle();
+    // Récupérer la classe
+    const classe = await queryOne<Classe>(
+      'SELECT * FROM classes WHERE id = $1 AND organisation_id = $2',
+      [groupeId, organisationId]
+    );
 
-    if (classeError) throw classeError;
     if (!classe) {
       return { success: false, error: 'Groupe non trouvé' };
     }
 
-    // Récupérer TOUS les professeurs affectés
-    const { data: affectations } = await supabase
-      .from('affectations_profs_classes')
-      .select(`
-        professeur:professeurs!professeur_id (
-          id,
-          nom,
-          prenom
-        )
-      `)
-      .eq('classe_id', groupeId)
-      .eq('actif', true)
-      .is('date_fin', null);
+    // Récupérer les professeurs affectés
+    const professeurs = await query<{ id: string; nom: string; prenom: string }>(
+      `SELECT p.id, p.nom, p.prenom
+       FROM affectations_profs_classes apc
+       JOIN professeurs p ON p.id = apc.professeur_id
+       WHERE apc.classe_id = $1 AND apc.actif = true AND apc.date_fin IS NULL`,
+      [groupeId]
+    );
 
     // Récupérer tous les élèves du groupe
-    const { data: eleves, error: elevesError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom, date_naissance, sexe, formule_inscription, actif')
-      .eq('classe_id', groupeId)
-      .order('nom', { ascending: true });
+    const eleves = await query<{
+      id: string;
+      nom: string;
+      prenom: string;
+      date_naissance: string | null;
+      sexe: string | null;
+      formule_inscription: string | null;
+      actif: boolean | null;
+    }>(
+      `SELECT id, nom, prenom, date_naissance, sexe, formule_inscription, actif
+       FROM eleves
+       WHERE classe_id = $1
+       ORDER BY nom ASC`,
+      [groupeId]
+    );
 
-    if (elevesError) throw elevesError;
-
-    // Compter les élèves actifs
-    const elevesActifs = (eleves || []).filter((e: any) => e.actif).length;
-
-    // Extraire tous les professeurs du tableau d'affectations
-    const professeurs = (affectations || [])
-      .map((aff: any) => aff.professeur)
-      .filter(Boolean);
+    const elevesActifs = eleves.filter(e => e.actif).length;
 
     return {
       success: true,
       data: {
-        id: (classe as any).id,
-        nom: (classe as any).nom,
-        niveau: (classe as any).niveau,
-        description: (classe as any).description,
-        capacite_max: (classe as any).capacite_max,
-        horaire_debut: (classe as any).horaire_debut,
-        horaire_fin: (classe as any).horaire_fin,
-        jours_semaine: (classe as any).jours_semaine,
-        actif: (classe as any).actif,
-        created_at: (classe as any).created_at,
-        total_eleves: (eleves || []).length,
+        id: classe.id,
+        nom: classe.nom,
+        niveau: classe.niveau,
+        description: classe.description,
+        capacite_max: classe.capacite_max,
+        horaire_debut: classe.horaire_debut,
+        horaire_fin: classe.horaire_fin,
+        jours_semaine: classe.jours_semaine,
+        actif: classe.actif,
+        created_at: classe.created_at,
+        total_eleves: eleves.length,
         eleves_actifs: elevesActifs,
-        professeurs: professeurs,
-        eleves: eleves || [],
+        professeurs,
+        eleves,
       },
     };
   } catch (error) {
@@ -267,10 +218,6 @@ export async function getGroupeAvecEleves(
     };
   }
 }
-
-// =====================================================
-// CRÉATION, MODIFICATION, SUPPRESSION GROUPES
-// =====================================================
 
 /**
  * Créer un nouveau groupe (classe)
@@ -293,45 +240,40 @@ export async function creerGroupe(data: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const { data: newGroupe, error } = await supabase
-      .from('classes')
-      .insert([{
-        nom: data.nom,
-        niveau: data.niveau || null,
-        description: data.description || null,
-        capacite_max: data.capacite_max || null,
-        horaire_debut: data.horaire_debut || null,
-        horaire_fin: data.horaire_fin || null,
-        jours_semaine: data.jours_semaine || null,
-        horaires_par_jour: data.horaires_par_jour || null,
-        actif: data.actif !== undefined ? data.actif : true,
-        organisation_id: organisationId,
-      }])
-      .select()
-      .maybeSingle();
-
-    if (error) throw error;
+    const newGroupe = await queryOne<Classe>(
+      `INSERT INTO classes (nom, niveau, description, capacite_max, horaire_debut, horaire_fin, jours_semaine, horaires_par_jour, actif, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        data.nom,
+        data.niveau || null,
+        data.description || null,
+        data.capacite_max || null,
+        data.horaire_debut || null,
+        data.horaire_fin || null,
+        data.jours_semaine || null,
+        data.horaires_par_jour ? JSON.stringify(data.horaires_par_jour) : null,
+        data.actif !== undefined ? data.actif : true,
+        organisationId,
+      ]
+    );
 
     if (!newGroupe) {
       return { success: false, error: 'Échec de la création du groupe' };
     }
 
     // Si un professeur est sélectionné, créer l'affectation
-    if (data.professeur_id && newGroupe) {
-      await affecterProfesseurClasse((newGroupe as any).id, data.professeur_id);
+    if (data.professeur_id) {
+      await affecterProfesseurClasse(newGroupe.id, data.professeur_id);
     }
 
-    return {
-      success: true,
-      data: newGroupe,
-    };
+    return { success: true, data: newGroupe };
   } catch (error) {
     return {
       success: false,
@@ -364,7 +306,6 @@ export async function modifierGroupe(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -372,51 +313,68 @@ export async function modifierGroupe(
     }
 
     // Séparer professeur_id des autres données
-    const { professeur_id, ...classeData } = data;
+    const { professeur_id, horaires_par_jour, ...classeData } = data;
 
-    const { data: updatedGroupe, error } = await supabase
-      .from('classes')
-      .update(classeData)
-      .eq('id', groupeId)
-      .eq('organisation_id', organisationId)
-      .select()
-      .maybeSingle();
+    // Construire la requête UPDATE dynamiquement
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
-    if (error) throw error;
+    for (const [field, value] of Object.entries(classeData)) {
+      if (value !== undefined) {
+        setClauses.push(`${field} = $${paramIndex}`);
+        params.push(value);
+        paramIndex++;
+      }
+    }
 
-    if (!updatedGroupe) {
-      return { success: false, error: 'Groupe non trouvé' };
+    if (horaires_par_jour !== undefined) {
+      setClauses.push(`horaires_par_jour = $${paramIndex}`);
+      params.push(horaires_par_jour ? JSON.stringify(horaires_par_jour) : null);
+      paramIndex++;
+    }
+
+    if (setClauses.length === 0 && professeur_id === undefined) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
+    }
+
+    let updatedGroupe: Classe | null = null;
+
+    if (setClauses.length > 0) {
+      params.push(groupeId, organisationId);
+      const sql = `UPDATE classes SET ${setClauses.join(', ')} WHERE id = $${paramIndex} AND organisation_id = $${paramIndex + 1} RETURNING *`;
+      updatedGroupe = await queryOne<Classe>(sql, params);
+
+      if (!updatedGroupe) {
+        return { success: false, error: 'Groupe non trouvé' };
+      }
+    } else {
+      updatedGroupe = await queryOne<Classe>(
+        'SELECT * FROM classes WHERE id = $1 AND organisation_id = $2',
+        [groupeId, organisationId]
+      );
     }
 
     // Gérer l'affectation du professeur si fournie
     if (professeur_id !== undefined) {
-      // Vérifier si le professeur est déjà affecté
-      const { data: affectationActuelle } = await supabase
-        .from('affectations_profs_classes')
-        .select('professeur_id')
-        .eq('classe_id', groupeId)
-        .eq('actif', true)
-        .is('date_fin', null)
-        .maybeSingle();
+      const affectationActuelle = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM affectations_profs_classes
+         WHERE classe_id = $1 AND actif = true AND date_fin IS NULL`,
+        [groupeId]
+      );
 
-      const profActuelId = (affectationActuelle as any)?.professeur_id;
+      const profActuelId = affectationActuelle?.professeur_id;
 
       if (professeur_id === null) {
-        // Désaffecter le professeur actuel
         if (profActuelId) {
           await desaffecterProfesseurClasse(groupeId);
         }
       } else if (professeur_id !== profActuelId) {
-        // Affecter le nouveau professeur seulement si différent
         await affecterProfesseurClasse(groupeId, professeur_id);
       }
-      // Si professeur_id === profActuelId, ne rien faire (déjà affecté)
     }
 
-    return {
-      success: true,
-      data: updatedGroupe,
-    };
+    return { success: true, data: updatedGroupe! };
   } catch (error) {
     return {
       success: false,
@@ -427,7 +385,6 @@ export async function modifierGroupe(
 
 /**
  * Supprimer un groupe (désactivation logique)
- * Les élèves du groupe seront désaffectés (classe_id = null)
  */
 export async function supprimerGroupe(groupeId: string): Promise<ActionResult<void>> {
   try {
@@ -436,7 +393,6 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -444,61 +400,27 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
     }
 
     // Vérifier l'état actuel du groupe
-    const { data: groupe, error: fetchError } = await supabase
-      .from('classes')
-      .select('actif')
-      .eq('id', groupeId)
-      .eq('organisation_id', organisationId)
-      .maybeSingle();
+    const groupe = await queryOne<{ actif: boolean }>(
+      'SELECT actif FROM classes WHERE id = $1 AND organisation_id = $2',
+      [groupeId, organisationId]
+    );
 
-    if (fetchError) throw fetchError;
     if (!groupe) {
       return { success: false, error: 'Groupe non trouvé' };
     }
 
-    // Si le groupe est déjà archivé (actif = false), on le supprime physiquement
+    // Désaffecter tous les élèves de ce groupe
+    await execute('UPDATE eleves SET classe_id = NULL WHERE classe_id = $1', [groupeId]);
+
     if (groupe.actif === false) {
-      // Désaffecter tous les élèves de ce groupe
-      const { error: elevesError } = await supabase
-        .from('eleves')
-        .update({ classe_id: null })
-        .eq('classe_id', groupeId);
-
-      if (elevesError) throw elevesError;
-
-      // Suppression physique du groupe
-      const { error: deleteError } = await supabase
-        .from('classes')
-        .delete()
-        .eq('id', groupeId)
-        .eq('organisation_id', organisationId);
-
-      if (deleteError) throw deleteError;
-
-      return { success: true };
+      // Suppression physique si déjà archivé
+      await execute('DELETE FROM classes WHERE id = $1 AND organisation_id = $2', [groupeId, organisationId]);
+    } else {
+      // Archivage
+      await execute('UPDATE classes SET actif = false WHERE id = $1 AND organisation_id = $2', [groupeId, organisationId]);
     }
 
-    // Si le groupe est actif, on le désactive (archivage)
-    // Désaffecter tous les élèves de ce groupe
-    const { error: elevesError } = await supabase
-      .from('eleves')
-      .update({ classe_id: null })
-      .eq('classe_id', groupeId);
-
-    if (elevesError) throw elevesError;
-
-    // Désactivation logique du groupe
-    const { error } = await supabase
-      .from('classes')
-      .update({ actif: false })
-      .eq('id', groupeId)
-      .eq('organisation_id', organisationId);
-
-    if (error) throw error;
-
-    return {
-      success: true,
-    };
+    return { success: true };
   } catch (error) {
     return {
       success: false,
@@ -523,55 +445,44 @@ export async function getStatsGroupes(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Compter tous les groupes (filtré par organisation)
-    const { count: totalGroupes } = await supabase
-      .from('classes')
-      .select('*', { count: 'exact', head: true })
-      .eq('organisation_id', organisationId);
-
-    // Compter les groupes actifs (filtré par organisation)
-    const { count: groupesActifs } = await supabase
-      .from('classes')
-      .select('*', { count: 'exact', head: true })
-      .eq('actif', true)
-      .eq('organisation_id', organisationId);
-
-    // Compter tous les élèves actifs (filtré par organisation)
-    const { count: totalEleves } = await supabase
-      .from('eleves')
-      .select('*', { count: 'exact', head: true })
-      .eq('actif', true)
-      .eq('organisation_id', organisationId);
-
-    // Calculer la capacité totale (filtré par organisation)
-    const { data: classes } = await supabase
-      .from('classes')
-      .select('capacite_max')
-      .eq('actif', true)
-      .eq('organisation_id', organisationId);
-
-    const capaciteTotale = (classes || []).reduce(
-      (sum, c: any) => sum + (c.capacite_max || 0),
-      0
+    // Requête optimisée avec agrégats
+    const stats = await queryOne<{
+      total_groupes: string;
+      groupes_actifs: string;
+      capacite_totale: string;
+    }>(
+      `SELECT
+         COUNT(*)::text as total_groupes,
+         COUNT(*) FILTER (WHERE actif = true)::text as groupes_actifs,
+         COALESCE(SUM(capacite_max) FILTER (WHERE actif = true), 0)::text as capacite_totale
+       FROM classes
+       WHERE organisation_id = $1`,
+      [organisationId]
     );
 
-    const tauxRemplissage = capaciteTotale > 0
-      ? Math.round(((totalEleves || 0) / capaciteTotale) * 100)
-      : 0;
+    const elevesCount = await queryOne<{ count: string }>(
+      `SELECT COUNT(*)::text as count FROM eleves WHERE actif = true AND organisation_id = $1`,
+      [organisationId]
+    );
+
+    const totalGroupes = parseInt(stats?.total_groupes || '0');
+    const groupesActifs = parseInt(stats?.groupes_actifs || '0');
+    const totalEleves = parseInt(elevesCount?.count || '0');
+    const capaciteTotale = parseInt(stats?.capacite_totale || '0');
+    const tauxRemplissage = capaciteTotale > 0 ? Math.round((totalEleves / capaciteTotale) * 100) : 0;
 
     return {
       success: true,
       data: {
-        total_groupes: totalGroupes || 0,
-        groupes_actifs: groupesActifs || 0,
-        total_eleves: totalEleves || 0,
+        total_groupes: totalGroupes,
+        groupes_actifs: groupesActifs,
+        total_eleves: totalEleves,
         capacite_totale: capaciteTotale,
         taux_remplissage: tauxRemplissage,
       },
@@ -584,13 +495,8 @@ export async function getStatsGroupes(): Promise<ActionResult<{
   }
 }
 
-// =====================================================
-// AFFECTATION PROFESSEURS ↔ CLASSES
-// =====================================================
-
 /**
  * Affecter un professeur à une classe
- * Désaffecte automatiquement l'ancien professeur si existant
  */
 export async function affecterProfesseurClasse(
   classeId: string,
@@ -602,22 +508,15 @@ export async function affecterProfesseurClasse(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // D'abord, désaffecter l'ancien professeur
     await desaffecterProfesseurClasse(classeId);
 
     // Créer la nouvelle affectation
-    const { error } = await supabase
-      .from('affectations_profs_classes')
-      .insert({
-        professeur_id: professeurId,
-        classe_id: classeId,
-        date_debut: new Date().toISOString().split('T')[0], // Date actuelle
-        actif: true,
-      });
-
-    if (error) throw error;
+    await execute(
+      `INSERT INTO affectations_profs_classes (professeur_id, classe_id, date_debut, actif)
+       VALUES ($1, $2, CURRENT_DATE, true)`,
+      [professeurId, classeId]
+    );
 
     return { success: true };
   } catch (error) {
@@ -638,20 +537,12 @@ export async function desaffecterProfesseurClasse(classeId: string): Promise<Act
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    // Marquer l'affectation actuelle comme terminée
-    const { error } = await supabase
-      .from('affectations_profs_classes')
-      .update({
-        actif: false,
-        date_fin: new Date().toISOString().split('T')[0], // Date actuelle
-      })
-      .eq('classe_id', classeId)
-      .eq('actif', true)
-      .is('date_fin', null);
-
-    if (error) throw error;
+    await execute(
+      `UPDATE affectations_profs_classes
+       SET actif = false, date_fin = CURRENT_DATE
+       WHERE classe_id = $1 AND actif = true AND date_fin IS NULL`,
+      [classeId]
+    );
 
     return { success: true };
   } catch (error) {

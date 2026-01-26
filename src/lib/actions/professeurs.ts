@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { logger } from '@/lib/utils/logger';
@@ -28,7 +28,6 @@ export async function getClassesProfesseurAvecEleves(): Promise<
   >
 > {
   try {
-    const supabase = await createClient();
     const professeurId = await getCurrentProfesseurId();
     const orgId = await getCurrentUserOrganisationId();
 
@@ -37,27 +36,20 @@ export async function getClassesProfesseurAvecEleves(): Promise<
     }
 
     // Récupérer les classes du professeur
-    let classesQuery = supabase
-      .from('affectations_profs_classes')
-      .select(
-        `
-        classe_id,
-        classes (
-          id,
-          nom
-        )
-      `
-      )
-      .eq('professeur_id', professeurId)
-      .eq('actif', true);
+    let sql = `
+      SELECT apc.classe_id, c.id, c.nom
+      FROM affectations_profs_classes apc
+      JOIN classes c ON c.id = apc.classe_id
+      WHERE apc.professeur_id = $1 AND apc.actif = true
+    `;
+    const params: unknown[] = [professeurId];
 
     if (orgId) {
-      classesQuery = classesQuery.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND apc.organisation_id = $${params.length}`;
     }
 
-    const { data: affectations, error: classesError } = await classesQuery;
-
-    if (classesError) throw classesError;
+    const affectations = await query<{ classe_id: string; id: string; nom: string }>(sql, params);
 
     if (!affectations || affectations.length === 0) {
       return { success: true, data: [] };
@@ -65,37 +57,37 @@ export async function getClassesProfesseurAvecEleves(): Promise<
 
     // Pour chaque classe, récupérer les élèves
     const classesAvecEleves = await Promise.all(
-      affectations.map(async (affectation: any) => {
-        const classe = affectation.classes;
-
-        let elevesQuery = supabase
-          .from('eleves')
-          .select('id, nom, prenom')
-          .eq('classe_id', classe.id)
-          .eq('actif', true)
-          .order('nom');
+      affectations.map(async (affectation) => {
+        let elevesQuery = `
+          SELECT id, nom, prenom
+          FROM eleves
+          WHERE classe_id = $1 AND actif = true
+        `;
+        const elevesParams: unknown[] = [affectation.id];
 
         if (orgId) {
-          elevesQuery = elevesQuery.eq('organisation_id', orgId);
+          elevesParams.push(orgId);
+          elevesQuery += ` AND organisation_id = $${elevesParams.length}`;
         }
 
-        const { data: eleves } = await elevesQuery;
+        elevesQuery += ` ORDER BY nom ASC`;
+
+        const eleves = await query<{ id: string; nom: string; prenom: string }>(elevesQuery, elevesParams);
 
         return {
-          id: classe.id,
-          nom: classe.nom,
+          id: affectation.id,
+          nom: affectation.nom,
           eleves: eleves || [],
         };
       })
     );
 
     return { success: true, data: classesAvecEleves };
-  } catch (error: any) {
+  } catch (error) {
     logger.error('Erreur getClassesProfesseurAvecEleves:', error);
     return {
       success: false,
-      error:
-        error.message || 'Erreur lors de la récupération des classes',
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des classes',
       data: [],
     };
   }

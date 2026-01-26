@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
@@ -45,39 +45,65 @@ export type Presence = {
  */
 export async function getPresencesByDate(date: string): Promise<ActionResult<Presence[]>> {
   try {
-    const supabase = await createClient();
+    const presences = await query<{
+      id: string;
+      eleve_id: string;
+      classe_id: string;
+      professeur_id: string | null;
+      date: string;
+      statut: string;
+      justifie: boolean;
+      motif_justification: string | null;
+      notes: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT * FROM presences WHERE date = $1 ORDER BY created_at DESC`,
+      [date]
+    );
 
-    const { data, error } = await supabase
-      .from('presences')
-      .select(`
-        *,
-        eleve:eleves(
-          id,
-          nom,
-          prenom,
-          nom_tuteur,
-          prenom_tuteur,
-          telephone_tuteur,
-          telephone_tuteur_2,
-          telephone_maman,
-          classe:classes(nom)
-        )
-      `)
-      .eq('date', date)
-      .order('created_at', { ascending: false });
+    // Récupérer les élèves avec leurs classes
+    const presencesAvecEleves = await Promise.all(
+      presences.map(async (p) => {
+        const eleve = await queryOne<{
+          id: string;
+          nom: string;
+          prenom: string;
+          nom_tuteur: string | null;
+          prenom_tuteur: string | null;
+          telephone_tuteur: string | null;
+          telephone_tuteur_2: string | null;
+          telephone_maman: string | null;
+          classe_id: string | null;
+        }>(
+          `SELECT id, nom, prenom, nom_tuteur, prenom_tuteur, telephone_tuteur, telephone_tuteur_2, telephone_maman, classe_id
+           FROM eleves WHERE id = $1`,
+          [p.eleve_id]
+        );
 
-    if (error) throw error;
+        let classe = null;
+        if (eleve?.classe_id) {
+          classe = await queryOne<{ nom: string }>(
+            'SELECT nom FROM classes WHERE id = $1',
+            [eleve.classe_id]
+          );
+        }
 
-    return {
-      success: true,
-      data: data as any,
-    };
+        return {
+          ...p,
+          statut: p.statut as 'present' | 'absent' | 'retard',
+          eleve: eleve ? {
+            ...eleve,
+            classe: classe || undefined,
+          } : undefined,
+        };
+      })
+    );
+
+    return { success: true, data: presencesAvecEleves as unknown as Presence[] };
   } catch (error) {
     logger.error('Erreur getPresencesByDate:', error);
-    return {
-      success: false,
-      error: 'Impossible de récupérer les présences',
-    };
+    return { success: false, error: 'Impossible de récupérer les présences' };
   }
 }
 
@@ -99,39 +125,28 @@ export async function marquerPresence(
   date?: string
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
     const datePresence = date || new Date().toISOString().split('T')[0];
 
     // Vérifier si une présence existe déjà
-    const { data: existing } = await supabase
-      .from('presences')
-      .select('id')
-      .eq('eleve_id', eleveId)
-      .eq('date', datePresence)
-      .maybeSingle();
+    const existing = await queryOne<{ id: string }>(
+      'SELECT id FROM presences WHERE eleve_id = $1 AND date = $2',
+      [eleveId, datePresence]
+    );
 
-    const existingData = existing as any;
-    if (existingData) {
+    if (existing) {
       // Mettre à jour
-      const { error } = await (supabase
-        .from('presences') as any)
-        .update({ statut, updated_at: new Date().toISOString() })
-        .eq('id', existingData.id);
-
-      if (error) throw error;
+      await execute(
+        'UPDATE presences SET statut = $1, updated_at = NOW() WHERE id = $2',
+        [statut, existing.id]
+      );
     } else {
       // Créer
       const organisationId = await getCurrentUserOrganisationId();
-      const { error } = await (supabase.from('presences') as any).insert({
-        eleve_id: eleveId,
-        classe_id: classeId,
-        date: datePresence,
-        statut,
-        justifie: false,
-        organisation_id: organisationId || undefined,
-      });
-
-      if (error) throw error;
+      await execute(
+        `INSERT INTO presences (eleve_id, classe_id, date, statut, justifie, organisation_id)
+         VALUES ($1, $2, $3, $4, false, $5)`,
+        [eleveId, classeId, datePresence, statut, organisationId || null]
+      );
     }
 
     // Envoyer notification push aux parents si absence
@@ -139,11 +154,10 @@ export async function marquerPresence(
       const organisationId = await getCurrentUserOrganisationId();
 
       try {
-        const { data: eleve } = await supabase
-          .from('eleves')
-          .select('nom, prenom')
-          .eq('id', eleveId)
-          .maybeSingle();
+        const eleve = await queryOne<{ nom: string; prenom: string }>(
+          'SELECT nom, prenom FROM eleves WHERE id = $1',
+          [eleveId]
+        );
 
         if (eleve) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -169,22 +183,22 @@ export async function marquerPresence(
           }
 
           // Vérifier si l'élève a plus de 5 absences (élève critique)
-          const { count: nombreAbsences } = await supabase
-            .from('presences')
-            .select('*', { count: 'exact', head: true })
-            .eq('eleve_id', eleveId)
-            .eq('statut', 'absent')
-            .eq('justifie', false);
+          const nombreAbsences = await queryOne<{ count: string }>(
+            `SELECT COUNT(*)::text as count FROM presences
+             WHERE eleve_id = $1 AND statut = 'absent' AND justifie = false`,
+            [eleveId]
+          );
 
-          if (nombreAbsences && nombreAbsences > 5 && organisationId) {
-            logger.log(`🚨 [marquerPresence] Élève critique détecté: ${eleveNom} (${nombreAbsences} absences)`);
+          const count = parseInt(nombreAbsences?.count || '0');
+          if (count > 5 && organisationId) {
+            logger.log(`🚨 [marquerPresence] Élève critique détecté: ${eleveNom} (${count} absences)`);
 
             const adminSubscriptions = await getAdminSubscriptionsForOrganisation(organisationId);
 
             if (adminSubscriptions.length > 0) {
               await sendPushToSubscriptions(adminSubscriptions, {
                 title: '🚨 Élève critique',
-                body: `${eleveNom} a ${nombreAbsences} absences non justifiées`,
+                body: `${eleveNom} a ${count} absences non justifiées`,
                 icon: '/icon-192x192.png',
                 data: {
                   type: 'absence',
@@ -201,7 +215,6 @@ export async function marquerPresence(
         }
       } catch (error) {
         logger.error('❌ [marquerPresence] Erreur notification:', error);
-        // Ne pas bloquer la création de la présence si la notification échoue
       }
     }
 
@@ -209,15 +222,10 @@ export async function marquerPresence(
     revalidatePath('/admin/dashboard');
     revalidatePath(`/parent/enfants/${eleveId}`);
 
-    return {
-      success: true,
-    };
+    return { success: true };
   } catch (error) {
     logger.error('Erreur marquerPresence:', error);
-    return {
-      success: false,
-      error: 'Impossible de marquer la présence',
-    };
+    return { success: false, error: 'Impossible de marquer la présence' };
   }
 }
 
@@ -229,32 +237,19 @@ export async function justifierAbsence(
   motif: string
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
-    const { error } = await (supabase
-      .from('presences') as any)
-      .update({
-        justifie: true,
-        motif_justification: motif,
-        date_justification: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', presenceId);
-
-    if (error) throw error;
+    await execute(
+      `UPDATE presences SET justifie = true, motif_justification = $1, date_justification = NOW(), updated_at = NOW()
+       WHERE id = $2`,
+      [motif, presenceId]
+    );
 
     revalidatePath('/admin/presences');
     revalidatePath('/admin/dashboard');
 
-    return {
-      success: true,
-    };
+    return { success: true };
   } catch (error) {
     logger.error('Erreur justifierAbsence:', error);
-    return {
-      success: false,
-      error: 'Impossible de justifier l\'absence',
-    };
+    return { success: false, error: 'Impossible de justifier l\'absence' };
   }
 }
 
@@ -263,26 +258,14 @@ export async function justifierAbsence(
  */
 export async function getPresencesEleve(eleveId: string): Promise<ActionResult<Presence[]>> {
   try {
-    const supabase = await createClient();
+    const presences = await query<Presence>(
+      `SELECT * FROM presences WHERE eleve_id = $1 ORDER BY date DESC LIMIT 30`,
+      [eleveId]
+    );
 
-    const { data, error } = await supabase
-      .from('presences')
-      .select('*')
-      .eq('eleve_id', eleveId)
-      .order('date', { ascending: false })
-      .limit(30);
-
-    if (error) throw error;
-
-    return {
-      success: true,
-      data: data as any,
-    };
+    return { success: true, data: presences };
   } catch (error) {
     logger.error('Erreur getPresencesEleve:', error);
-    return {
-      success: false,
-      error: 'Impossible de récupérer l\'historique',
-    };
+    return { success: false, error: 'Impossible de récupérer l\'historique' };
   }
 }

@@ -32,3 +32,11 @@ export function generateTemporaryPassword(): string {
  * Alias pour compatibilité
  */
 export const generateSecurePassword = generateTemporaryPassword;
+
+/**
+ * Hash un mot de passe avec bcrypt
+ */
+export async function hashPassword(password: string): Promise<string> {
+  const bcrypt = await import('bcryptjs');
+  return bcrypt.hash(password, 10);
+}

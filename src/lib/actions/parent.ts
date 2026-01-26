@@ -1,9 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
+import { auth } from '@/lib/auth/auth';
+import { hashPassword } from '@/lib/utils/password';
 import type { Tables } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
 
@@ -16,12 +17,8 @@ export type ActionResult<T = unknown> = {
 type Eleve = Tables<'eleves'>;
 type Presence = Tables<'presences'>;
 type Justification = Tables<'justifications'>;
-type ParentEleve = Tables<'parent_eleves'>;
 
-// =====================================================
 // Types étendus avec relations
-// =====================================================
-
 type EleveAvecClasse = Eleve & {
   classe: { nom: string; niveau: string | null } | null;
 };
@@ -72,36 +69,27 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<number>> 
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les IDs des enfants
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const liaisons = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
     if (!liaisons || liaisons.length === 0) {
       return { success: true, data: 0 };
     }
 
-    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
 
     // Compter absences non justifiées
-    const { data: presences, error: presencesError } = await supabase
-      .from('presences')
-      .select('id')
-      .in('eleve_id', eleveIds)
-      .eq('statut', 'absent')
-      .eq('justifie', false);
+    const result = await queryOne<{ count: string }>(
+      `SELECT COUNT(*)::text as count FROM presences
+       WHERE eleve_id IN (${placeholders}) AND statut = 'absent' AND justifie = false`,
+      eleveIds
+    );
 
-    if (presencesError) throw presencesError;
-
-    return {
-      success: true,
-      data: presences?.length || 0,
-    };
+    return { success: true, data: parseInt(result?.count || '0') };
   } catch (error) {
     return {
       success: false,
@@ -125,48 +113,34 @@ export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> 
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Récupérer les enfants avec leurs classes
+    const enfants = await query<{
+      id: string;
+      prenom: string;
+      nom: string;
+      date_naissance: string | null;
+      formule_inscription: string | null;
+      classe_id: string | null;
+      actif: boolean;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+    }>(
+      `SELECT e.id, e.prenom, e.nom, e.date_naissance, e.formule_inscription, e.classe_id, e.actif,
+              c.nom as classe_nom, c.niveau as classe_niveau
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true AND e.actif = true
+       ORDER BY e.prenom ASC`,
+      [account.id]
+    );
 
-    // ✅ OPTIMISÉ : 1 seule requête au lieu de 2
-    // Récupérer directement les enfants via la table de liaison avec join
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleves!parent_eleves_eleve_id_fkey(
-          id,
-          prenom,
-          nom,
-          date_naissance,
-          formule_inscription,
-          classe_id,
-          actif,
-          classes!eleves_classe_id_fkey(nom, niveau)
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
-
-    if (liaisonsError) throw liaisonsError;
-    if (!liaisons || liaisons.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Extraire les enfants depuis les liaisons et filtrer les actifs
-    const enfants = liaisons
-      .map((l: any) => l.eleves)
-      .filter((e: any) => e && e.actif)
-      .sort((a: any, b: any) => a.prenom.localeCompare(b.prenom));
-
-    // Transformer les données pour renommer 'classes' en 'classe'
-    const enfantsFormates = enfants?.map((e: any) => ({
+    const enfantsFormates = enfants.map(e => ({
       ...e,
-      classe: e.classes || null,
-    })) || [];
+      classe: e.classe_nom ? { nom: e.classe_nom, niveau: e.classe_niveau } : null,
+    })) as unknown as EleveAvecClasse[];
 
-    return {
-      success: true,
-      data: enfantsFormates as EleveAvecClasse[],
-    };
+    return { success: true, data: enfantsFormates };
   } catch (error) {
     return {
       success: false,
@@ -190,54 +164,46 @@ export async function getMesEnfantsAvecStatsMensuelles(): Promise<ActionResult<E
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
-    // Calculer les dates du mois en cours
+    // Dates du mois en cours
     const now = new Date();
     const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
     const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
 
-    // Récupérer les enfants avec leurs présences du mois
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleves!parent_eleves_eleve_id_fkey(
-          id,
-          prenom,
-          nom,
-          date_naissance,
-          formule_inscription,
-          classe_id,
-          actif,
-          classes!eleves_classe_id_fkey(nom, niveau),
-          presences!presences_eleve_id_fkey(statut, date)
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    // Récupérer les enfants
+    const enfants = await query<{
+      id: string;
+      prenom: string;
+      nom: string;
+      date_naissance: string | null;
+      formule_inscription: string | null;
+      classe_id: string | null;
+      actif: boolean;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+    }>(
+      `SELECT e.id, e.prenom, e.nom, e.date_naissance, e.formule_inscription, e.classe_id, e.actif,
+              c.nom as classe_nom, c.niveau as classe_niveau
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true AND e.actif = true
+       ORDER BY e.prenom ASC`,
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
-    if (!liaisons || liaisons.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Transformer et calculer les stats mensuelles
-    const enfantsAvecStats = liaisons
-      .map((l: any) => l.eleves)
-      .filter((e: any) => e && e.actif)
-      .map((e: any) => {
-        // Filtrer les présences du mois en cours
-        const presencesMois = (e.presences || []).filter((p: any) =>
-          p.date >= debutMois && p.date <= finMois
+    // Pour chaque enfant, récupérer les stats du mois
+    const enfantsAvecStats = await Promise.all(
+      enfants.map(async (e) => {
+        const presences = await query<{ statut: string }>(
+          `SELECT statut FROM presences WHERE eleve_id = $1 AND date >= $2 AND date <= $3`,
+          [e.id, debutMois, finMois]
         );
 
-        const presents = presencesMois.filter((p: any) => p.statut === 'present').length;
-        const retards = presencesMois.filter((p: any) => p.statut === 'retard').length;
-        const absents = presencesMois.filter((p: any) => p.statut === 'absent').length;
+        const presents = presences.filter(p => p.statut === 'present').length;
+        const retards = presences.filter(p => p.statut === 'retard').length;
+        const absents = presences.filter(p => p.statut === 'absent').length;
         const total_cours = presents + retards + absents;
-        const taux_presence = total_cours > 0
-          ? Math.round(((presents + retards) / total_cours) * 100)
-          : 100;
+        const taux_presence = total_cours > 0 ? Math.round(((presents + retards) / total_cours) * 100) : 100;
 
         return {
           id: e.id,
@@ -247,22 +213,13 @@ export async function getMesEnfantsAvecStatsMensuelles(): Promise<ActionResult<E
           formule_inscription: e.formule_inscription,
           classe_id: e.classe_id,
           actif: e.actif,
-          classe: e.classes || null,
-          stats_mois: {
-            total_cours,
-            presents,
-            absents,
-            retards,
-            taux_presence,
-          },
+          classe: e.classe_nom ? { nom: e.classe_nom, niveau: e.classe_niveau } : null,
+          stats_mois: { total_cours, presents, absents, retards, taux_presence },
         };
       })
-      .sort((a: any, b: any) => a.prenom.localeCompare(b.prenom));
+    );
 
-    return {
-      success: true,
-      data: enfantsAvecStats as EnfantAvecStatsMensuelles[],
-    };
+    return { success: true, data: enfantsAvecStats as EnfantAvecStatsMensuelles[] };
   } catch (error) {
     return {
       success: false,
@@ -286,67 +243,69 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que le parent a accès à cet enfant
-    const { data: liaison, error: liaisonError } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', account.id)
-      .eq('eleve_id', enfantId)
-      .eq('actif', true)
-      .maybeSingle();
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, enfantId]
+    );
 
-    if (liaisonError || !liaison) {
+    if (!liaison) {
       return { success: false, error: 'Enfant non trouvé ou accès refusé' };
     }
 
-    // ✅ OPTIMISÉ : 1 seule requête au lieu de 2
-    // Récupérer l'enfant avec classe ET présences en une seule requête
-    const { data: enfant, error: enfantError } = await supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes!eleves_classe_id_fkey(nom, niveau),
-        presences(statut, justifie)
-      `)
-      .eq('id', enfantId)
-      .maybeSingle();
+    // Récupérer l'enfant avec classe
+    const enfant = await queryOne<{
+      id: string;
+      prenom: string;
+      nom: string;
+      date_naissance: string | null;
+      formule_inscription: string | null;
+      classe_id: string | null;
+      actif: boolean;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+    }>(
+      `SELECT e.*, c.nom as classe_nom, c.niveau as classe_niveau
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.id = $1`,
+      [enfantId]
+    );
 
-    if (enfantError) throw enfantError;
+    if (!enfant) {
+      return { success: false, error: 'Enfant non trouvé' };
+    }
 
-    // Calculer les statistiques directement depuis les présences jointes
-    const presences = (enfant as any).presences || [];
-    const presents_uniquement = presences.filter((p: any) => p.statut === 'present').length || 0;
-    const total_absences = presences.filter((p: any) => p.statut === 'absent').length || 0;
-    const total_retards = presences.filter((p: any) => p.statut === 'retard').length || 0;
-    const absences_non_justifiees = presences.filter((p: any) => p.statut === 'absent' && !p.justifie).length || 0;
+    // Récupérer les statistiques de présence
+    const presences = await query<{ statut: string; justifie: boolean }>(
+      'SELECT statut, justifie FROM presences WHERE eleve_id = $1',
+      [enfantId]
+    );
 
-    // Un retard = présent, donc total_presences = present + retard
+    const presents_uniquement = presences.filter(p => p.statut === 'present').length;
+    const total_absences = presences.filter(p => p.statut === 'absent').length;
+    const total_retards = presences.filter(p => p.statut === 'retard').length;
+    const absences_non_justifiees = presences.filter(p => p.statut === 'absent' && !p.justifie).length;
     const total_presences = presents_uniquement + total_retards;
-
-    // Le total des cours = present + retard + absent (TOUS les statuts)
     const total_cours = presents_uniquement + total_retards + total_absences;
-
-    const taux_presence = total_cours > 0
-      ? Math.round((total_presences / total_cours) * 100)
-      : 0;
+    const taux_presence = total_cours > 0 ? Math.round((total_presences / total_cours) * 100) : 0;
 
     return {
       success: true,
       data: {
-        ...enfant as EleveAvecClasse,
+        ...enfant,
+        classe: enfant.classe_nom ? { nom: enfant.classe_nom, niveau: enfant.classe_niveau } : null,
         total_presences,
         total_absences,
         total_retards,
         absences_non_justifiees,
         taux_presence,
-      },
+      } as unknown as EnfantAvecStats,
     };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la récupération de l\'enfant',
+      error: error instanceof Error ? error.message : "Erreur lors de la récupération de l'enfant",
     };
   }
 }
@@ -379,9 +338,7 @@ export async function getPresencesMoisCalendrier(mois?: number, annee?: number):
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
-    // Dates du mois (actuel par défaut)
+    // Dates du mois
     const now = new Date();
     const moisCible = mois ?? now.getMonth();
     const anneeCible = annee ?? now.getFullYear();
@@ -389,46 +346,36 @@ export async function getPresencesMoisCalendrier(mois?: number, annee?: number):
     const finMois = new Date(anneeCible, moisCible + 1, 0).toISOString().split('T')[0];
 
     // Récupérer les IDs des enfants
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const liaisons = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
     if (!liaisons || liaisons.length === 0) {
       return { success: true, data: [] };
     }
 
-    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
 
     // Récupérer les présences du mois
-    const { data: presences, error: presencesError } = await supabase
-      .from('presences')
-      .select(`
-        date,
-        statut,
-        justifie,
-        eleve_id,
-        eleve:eleves!eleve_id(prenom, nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .gte('date', debutMois)
-      .lte('date', finMois)
-      .order('date', { ascending: true });
+    const presences = await query<{
+      date: string;
+      statut: string;
+      justifie: boolean;
+      eleve_id: string;
+      eleve_prenom: string;
+      eleve_nom: string;
+    }>(
+      `SELECT p.date, p.statut, p.justifie, p.eleve_id, e.prenom as eleve_prenom, e.nom as eleve_nom
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       WHERE p.eleve_id IN (${placeholders}) AND p.date >= $${eleveIds.length + 1} AND p.date <= $${eleveIds.length + 2}
+       ORDER BY p.date ASC`,
+      [...eleveIds, debutMois, finMois]
+    );
 
-    if (presencesError) throw presencesError;
-
-    const result = (presences || []).map((p: any) => ({
-      date: p.date,
-      eleve_id: p.eleve_id,
-      eleve_prenom: p.eleve?.prenom || '',
-      eleve_nom: p.eleve?.nom || '',
-      statut: p.statut,
-      justifie: p.justifie,
-    }));
-
-    return { success: true, data: result };
+    return { success: true, data: presences };
   } catch (error) {
     return {
       success: false,
@@ -442,11 +389,7 @@ export async function getPresencesMoisCalendrier(mois?: number, annee?: number):
  */
 export async function getPresencesEnfant(
   enfantId: string,
-  options?: {
-    startDate?: string; // Format: YYYY-MM-DD
-    endDate?: string;
-    limit?: number;
-  }
+  options?: { startDate?: string; endDate?: string; limit?: number }
 ): Promise<ActionResult<PresenceAvecDetails[]>> {
   try {
     const account = await getCurrentAccount();
@@ -459,50 +402,48 @@ export async function getPresencesEnfant(
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier accès
-    const { data: liaison } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', account.id)
-      .eq('eleve_id', enfantId)
-      .eq('actif', true)
-      .maybeSingle();
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, enfantId]
+    );
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    // Construire la query
-    let query = supabase
-      .from('presences')
-      .select(`
-        *,
-        classe:classe_id (nom)
-      `)
-      .eq('eleve_id', enfantId)
-      .order('date', { ascending: false });
+    let sql = `
+      SELECT p.*, c.nom as classe_nom
+      FROM presences p
+      LEFT JOIN classes c ON c.id = p.classe_id
+      WHERE p.eleve_id = $1
+    `;
+    const params: unknown[] = [enfantId];
 
-    // Filtres optionnels
     if (options?.startDate) {
-      query = query.gte('date', options.startDate);
+      params.push(options.startDate);
+      sql += ` AND p.date >= $${params.length}`;
     }
     if (options?.endDate) {
-      query = query.lte('date', options.endDate);
+      params.push(options.endDate);
+      sql += ` AND p.date <= $${params.length}`;
     }
+
+    sql += ' ORDER BY p.date DESC';
+
     if (options?.limit) {
-      query = query.limit(options.limit);
+      params.push(options.limit);
+      sql += ` LIMIT $${params.length}`;
     }
 
-    const { data: presences, error } = await query;
+    const presences = await query<Presence & { classe_nom: string | null }>(sql, params);
 
-    if (error) throw error;
+    const presencesFormatees = presences.map(p => ({
+      ...p,
+      classe: p.classe_nom ? { nom: p.classe_nom } : null,
+    })) as PresenceAvecDetails[];
 
-    return {
-      success: true,
-      data: presences as PresenceAvecDetails[],
-    };
+    return { success: true, data: presencesFormatees };
   } catch (error) {
     return {
       success: false,
@@ -530,56 +471,33 @@ export async function getAbsencesJustifiables(enfantId: string): Promise<ActionR
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier accès
-    const { data: liaison } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', account.id)
-      .eq('eleve_id', enfantId)
-      .eq('actif', true)
-      .maybeSingle();
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, enfantId]
+    );
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    // Récupérer les absences non justifiées
-    const { data: absences, error: absencesError } = await supabase
-      .from('presences')
-      .select(`
-        *,
-        classe:classe_id (nom)
-      `)
-      .eq('eleve_id', enfantId)
-      .eq('statut', 'absent')
-      .eq('justifie', false)
-      .order('date', { ascending: false });
+    // Récupérer les absences non justifiées qui n'ont pas de demande de justification
+    const absences = await query<Presence & { classe_nom: string | null }>(
+      `SELECT p.*, c.nom as classe_nom
+       FROM presences p
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.eleve_id = $1 AND p.statut = 'absent' AND p.justifie = false
+         AND NOT EXISTS (SELECT 1 FROM justifications j WHERE j.presence_id = p.id)
+       ORDER BY p.date DESC`,
+      [enfantId]
+    );
 
-    if (absencesError) throw absencesError;
+    const absencesFormatees = absences.map(a => ({
+      ...a,
+      classe: a.classe_nom ? { nom: a.classe_nom } : null,
+    })) as PresenceAvecDetails[];
 
-    if (!absences || absences.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Récupérer les justifications existantes pour ces absences
-    const presenceIds = absences.map((a: any) => a.id);
-    const { data: justifications, error: justifError } = await supabase
-      .from('justifications')
-      .select('presence_id')
-      .in('presence_id', presenceIds);
-
-    if (justifError) throw justifError;
-
-    // Filtrer les absences qui n'ont PAS de justification
-    const presencesAvecJustif = new Set(justifications?.map((j: any) => j.presence_id) || []);
-    const absencesJustifiables = absences.filter((a: any) => !presencesAvecJustif.has(a.id));
-
-    return {
-      success: true,
-      data: absencesJustifiables as PresenceAvecDetails[],
-    };
+    return { success: true, data: absencesFormatees };
   } catch (error) {
     return {
       success: false,
@@ -595,7 +513,7 @@ export async function creerJustification(data: {
   presenceId: string;
   eleveId: string;
   motif: string;
-  piecesJointes?: string[]; // URLs Supabase Storage
+  piecesJointes?: string[];
 }): Promise<ActionResult<Justification>> {
   try {
     const account = await getCurrentAccount();
@@ -608,78 +526,57 @@ export async function creerJustification(data: {
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que le parent a accès à cet enfant
-    const { data: liaison } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', account.id)
-      .eq('eleve_id', data.eleveId)
-      .eq('actif', true)
-      .maybeSingle();
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, data.eleveId]
+    );
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
     }
 
     // Vérifier que la présence existe et est une absence
-    const { data: presence, error: presenceError } = await supabase
-      .from('presences')
-      .select('statut, justifie')
-      .eq('id', data.presenceId)
-      .eq('eleve_id', data.eleveId)
-      .maybeSingle();
+    const presence = await queryOne<{ statut: string; justifie: boolean }>(
+      'SELECT statut, justifie FROM presences WHERE id = $1 AND eleve_id = $2',
+      [data.presenceId, data.eleveId]
+    );
 
-    if (presenceError || !presence) {
+    if (!presence) {
       return { success: false, error: 'Présence non trouvée' };
     }
 
-    const presenceData = presence as any;
-
-    if (presenceData.statut !== 'absent') {
+    if (presence.statut !== 'absent') {
       return { success: false, error: 'Seules les absences peuvent être justifiées' };
     }
 
-    if (presenceData.justifie) {
+    if (presence.justifie) {
       return { success: false, error: 'Cette absence est déjà justifiée' };
     }
 
-    // Vérifier qu'il n'existe pas déjà une justification pour cette présence
-    const { data: justificationExistante, error: justifError } = await supabase
-      .from('justifications')
-      .select('id, statut')
-      .eq('presence_id', data.presenceId)
-      .maybeSingle();
+    // Vérifier qu'il n'existe pas déjà une justification
+    const existingJustif = await queryOne<{ id: string; statut: string }>(
+      'SELECT id, statut FROM justifications WHERE presence_id = $1',
+      [data.presenceId]
+    );
 
-    if (justifError) throw justifError;
-
-    if (justificationExistante) {
-      const justifData = justificationExistante as any;
-      if (justifData.statut === 'en_attente') {
+    if (existingJustif) {
+      if (existingJustif.statut === 'en_attente') {
         return { success: false, error: 'Une demande de justification est déjà en attente pour cette absence' };
-      } else if (justifData.statut === 'valide') {
+      } else if (existingJustif.statut === 'valide') {
         return { success: false, error: 'Cette absence a déjà été justifiée et validée' };
-      } else if (justifData.statut === 'refuse') {
-        return { success: false, error: 'Une justification pour cette absence a été refusée. Veuillez contacter l\'administration.' };
+      } else if (existingJustif.statut === 'refuse') {
+        return { success: false, error: "Une justification pour cette absence a été refusée. Veuillez contacter l'administration." };
       }
     }
 
     // Créer la justification
-    const { data: justification, error: justificationError } = await supabase
-      .from('justifications')
-      .insert({
-        presence_id: data.presenceId,
-        eleve_id: data.eleveId,
-        parent_account_id: account.id,
-        motif: data.motif,
-        pieces_jointes: data.piecesJointes ? JSON.stringify(data.piecesJointes) : null,
-        statut: 'en_attente',
-      })
-      .select()
-      .maybeSingle();
-
-    if (justificationError) throw justificationError;
+    const justification = await queryOne<Justification>(
+      `INSERT INTO justifications (presence_id, eleve_id, parent_account_id, motif, pieces_jointes, statut)
+       VALUES ($1, $2, $3, $4, $5, 'en_attente')
+       RETURNING *`,
+      [data.presenceId, data.eleveId, account.id, data.motif, data.piecesJointes ? JSON.stringify(data.piecesJointes) : null]
+    );
 
     if (!justification) {
       return { success: false, error: 'Échec de la création de la justification' };
@@ -688,10 +585,7 @@ export async function creerJustification(data: {
     revalidatePath('/parent/justifications');
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 
-    return {
-      success: true,
-      data: justification,
-    };
+    return { success: true, data: justification };
   } catch (error) {
     return {
       success: false,
@@ -715,35 +609,40 @@ export async function getMesJustifications(): Promise<ActionResult<Justification
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    const justifications = await query<{
+      id: string;
+      motif: string;
+      statut: string;
+      date_demande: string;
+      date_traitement: string | null;
+      raison_refus: string | null;
+      note_valideur: string | null;
+      pieces_jointes: string | null;
+      presence_date: string;
+      presence_statut: string;
+      classe_nom: string | null;
+      eleve_prenom: string;
+      eleve_nom: string;
+    }>(
+      `SELECT j.id, j.motif, j.statut, j.date_demande, j.date_traitement, j.raison_refus, j.note_valideur, j.pieces_jointes,
+              p.date as presence_date, p.statut as presence_statut, c.nom as classe_nom,
+              e.prenom as eleve_prenom, e.nom as eleve_nom
+       FROM justifications j
+       JOIN presences p ON p.id = j.presence_id
+       LEFT JOIN classes c ON c.id = p.classe_id
+       JOIN eleves e ON e.id = j.eleve_id
+       WHERE j.parent_account_id = $1
+       ORDER BY j.date_demande DESC`,
+      [account.id]
+    );
 
-    const { data: justifications, error } = await supabase
-      .from('justifications')
-      .select(`
-        id,
-        motif,
-        statut,
-        date_demande,
-        date_traitement,
-        raison_refus,
-        note_valideur,
-        pieces_jointes,
-        presence:presences!presence_id (
-          date,
-          statut,
-          classe:classes!classe_id (nom)
-        ),
-        eleve:eleves!eleve_id (prenom, nom)
-      `)
-      .eq('parent_account_id', account.id)
-      .order('date_demande', { ascending: false });
+    const justificationsFormatees = justifications.map(j => ({
+      ...j,
+      presence: { date: j.presence_date, statut: j.presence_statut, classe: j.classe_nom ? { nom: j.classe_nom } : null },
+      eleve: { prenom: j.eleve_prenom, nom: j.eleve_nom },
+    })) as unknown as JustificationAvecDetails[];
 
-    if (error) throw error;
-
-    return {
-      success: true,
-      data: justifications as JustificationAvecDetails[],
-    };
+    return { success: true, data: justificationsFormatees };
   } catch (error) {
     return {
       success: false,
@@ -767,49 +666,50 @@ export async function getJustificationsEnfant(enfantId: string): Promise<ActionR
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier accès
-    const { data: liaison } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', account.id)
-      .eq('eleve_id', enfantId)
-      .eq('actif', true)
-      .maybeSingle();
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, enfantId]
+    );
 
     if (!liaison) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    const { data: justifications, error } = await supabase
-      .from('justifications')
-      .select(`
-        id,
-        motif,
-        statut,
-        date_demande,
-        date_traitement,
-        raison_refus,
-        note_valideur,
-        pieces_jointes,
-        presence:presences!presence_id (
-          date,
-          statut,
-          classe:classes!classe_id (nom)
-        ),
-        eleve:eleves!eleve_id (prenom, nom)
-      `)
-      .eq('eleve_id', enfantId)
-      .eq('parent_account_id', account.id)
-      .order('date_demande', { ascending: false });
+    const justifications = await query<{
+      id: string;
+      motif: string;
+      statut: string;
+      date_demande: string;
+      date_traitement: string | null;
+      raison_refus: string | null;
+      note_valideur: string | null;
+      pieces_jointes: string | null;
+      presence_date: string;
+      presence_statut: string;
+      classe_nom: string | null;
+      eleve_prenom: string;
+      eleve_nom: string;
+    }>(
+      `SELECT j.id, j.motif, j.statut, j.date_demande, j.date_traitement, j.raison_refus, j.note_valideur, j.pieces_jointes,
+              p.date as presence_date, p.statut as presence_statut, c.nom as classe_nom,
+              e.prenom as eleve_prenom, e.nom as eleve_nom
+       FROM justifications j
+       JOIN presences p ON p.id = j.presence_id
+       LEFT JOIN classes c ON c.id = p.classe_id
+       JOIN eleves e ON e.id = j.eleve_id
+       WHERE j.eleve_id = $1 AND j.parent_account_id = $2
+       ORDER BY j.date_demande DESC`,
+      [enfantId, account.id]
+    );
 
-    if (error) throw error;
+    const justificationsFormatees = justifications.map(j => ({
+      ...j,
+      presence: { date: j.presence_date, statut: j.presence_statut, classe: j.classe_nom ? { nom: j.classe_nom } : null },
+      eleve: { prenom: j.eleve_prenom, nom: j.eleve_nom },
+    })) as unknown as JustificationAvecDetails[];
 
-    return {
-      success: true,
-      data: justifications as JustificationAvecDetails[],
-    };
+    return { success: true, data: justificationsFormatees };
   } catch (error) {
     return {
       success: false,
@@ -823,10 +723,7 @@ export async function getJustificationsEnfant(enfantId: string): Promise<ActionR
  */
 export async function modifierJustification(
   justificationId: string,
-  data: {
-    motif?: string;
-    piecesJointes?: string[];
-  }
+  data: { motif?: string; piecesJointes?: string[] }
 ): Promise<ActionResult<Justification>> {
   try {
     const account = await getCurrentAccount();
@@ -839,51 +736,54 @@ export async function modifierJustification(
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Vérifier la justification
+    const justification = await queryOne<{ statut: string; parent_account_id: string; eleve_id: string }>(
+      'SELECT statut, parent_account_id, eleve_id FROM justifications WHERE id = $1',
+      [justificationId]
+    );
 
-    // Vérifier que la justification existe et appartient au parent
-    const { data: justification, error: checkError } = await supabase
-      .from('justifications')
-      .select('statut, parent_account_id, eleve_id')
-      .eq('id', justificationId)
-      .maybeSingle();
-
-    if (checkError || !justification) {
+    if (!justification) {
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    const justifData = justification as any;
-    if (justifData.parent_account_id !== account.id) {
+    if (justification.parent_account_id !== account.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (justifData.statut !== 'en_attente') {
+    if (justification.statut !== 'en_attente') {
       return { success: false, error: 'Seules les justifications en attente peuvent être modifiées' };
     }
 
-    // Mettre à jour
-    const updateData: any = {};
-    if (data.motif !== undefined) updateData.motif = data.motif;
+    // Construire la mise à jour
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
+
+    if (data.motif !== undefined) {
+      setClauses.push(`motif = $${paramIndex}`);
+      params.push(data.motif);
+      paramIndex++;
+    }
     if (data.piecesJointes !== undefined) {
-      updateData.pieces_jointes = JSON.stringify(data.piecesJointes);
+      setClauses.push(`pieces_jointes = $${paramIndex}`);
+      params.push(JSON.stringify(data.piecesJointes));
+      paramIndex++;
     }
 
-    const { data: updated, error: updateError } = await (supabase
-      .from('justifications') as any)
-      .update(updateData)
-      .eq('id', justificationId)
-      .select()
-      .maybeSingle();
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
+    }
 
-    if (updateError) throw updateError;
+    params.push(justificationId);
+    const updated = await queryOne<Justification>(
+      `UPDATE justifications SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      params
+    );
 
     revalidatePath('/parent/justifications');
-    revalidatePath(`/parent/enfants/${justifData.eleve_id}`);
+    revalidatePath(`/parent/enfants/${justification.eleve_id}`);
 
-    return {
-      success: true,
-      data: updated,
-    };
+    return { success: true, data: updated! };
   } catch (error) {
     return {
       success: false,
@@ -907,38 +807,28 @@ export async function supprimerJustification(justificationId: string): Promise<A
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier la justification
-    const { data: justification, error: checkError } = await supabase
-      .from('justifications')
-      .select('statut, parent_account_id, eleve_id')
-      .eq('id', justificationId)
-      .maybeSingle();
+    const justification = await queryOne<{ statut: string; parent_account_id: string; eleve_id: string }>(
+      'SELECT statut, parent_account_id, eleve_id FROM justifications WHERE id = $1',
+      [justificationId]
+    );
 
-    if (checkError || !justification) {
+    if (!justification) {
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    const justifData2 = justification as any;
-    if (justifData2.parent_account_id !== account.id) {
+    if (justification.parent_account_id !== account.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (justifData2.statut !== 'en_attente') {
+    if (justification.statut !== 'en_attente') {
       return { success: false, error: 'Seules les justifications en attente peuvent être supprimées' };
     }
 
-    // Supprimer
-    const { error: deleteError } = await (supabase
-      .from('justifications') as any)
-      .delete()
-      .eq('id', justificationId);
-
-    if (deleteError) throw deleteError;
+    await execute('DELETE FROM justifications WHERE id = $1', [justificationId]);
 
     revalidatePath('/parent/justifications');
-    revalidatePath(`/parent/enfants/${justifData2.eleve_id}`);
+    revalidatePath(`/parent/enfants/${justification.eleve_id}`);
 
     return { success: true };
   } catch (error) {
@@ -951,7 +841,6 @@ export async function supprimerJustification(justificationId: string): Promise<A
 
 /**
  * Ajouter un email secondaire (compte parent lié) pour partager l'accès aux enfants
- * Crée un nouveau compte parent et le lie automatiquement à TOUS les enfants du parent actuel
  */
 export async function addSecondaryParentAccount(data: {
   nom: string;
@@ -959,245 +848,132 @@ export async function addSecondaryParentAccount(data: {
   email: string;
   password: string;
 }): Promise<ActionResult<{ message: string }>> {
-  const supabase = await createClient()
-
   try {
-    logger.log('[addSecondaryParentAccount] DÉBUT - Données reçues:', { nom: data.nom, prenom: data.prenom, email: data.email })
+    logger.log('[addSecondaryParentAccount] DÉBUT');
 
-    // Normaliser l'email (lowercase + trim)
-    const normalizedEmail = data.email.toLowerCase().trim()
-    logger.log('[addSecondaryParentAccount] Email normalisé:', normalizedEmail)
-
-    // 1. Vérifier que l'utilisateur est connecté et récupérer son compte parent
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      logger.error('[addSecondaryParentAccount] ERREUR: Utilisateur non authentifié')
-      return { success: false, error: 'Non authentifié' }
+    const session = await auth();
+    if (!session?.user?.id) {
+      return { success: false, error: 'Non authentifié' };
     }
-    logger.log('[addSecondaryParentAccount] Utilisateur connecté:', user.id)
 
-    // 2. Récupérer le compte parent actuel
-    logger.log('[addSecondaryParentAccount] Recherche compte parent pour user_id:', user.id)
-    const { data: currentParentAccount, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('id, organisation_id')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    const normalizedEmail = data.email.toLowerCase().trim();
 
-    if (accountError) {
-      logger.error('[addSecondaryParentAccount] ERREUR récupération compte parent:', accountError)
-      return { success: false, error: `Erreur récupération compte: ${accountError.message}` }
-    }
+    // Récupérer le compte parent actuel
+    const currentParentAccount = await queryOne<{ id: string; organisation_id: string }>(
+      'SELECT id, organisation_id FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    );
 
     if (!currentParentAccount) {
-      logger.error('[addSecondaryParentAccount] ERREUR: Compte parent introuvable pour user_id:', user.id)
-      return { success: false, error: 'Compte parent introuvable' }
+      return { success: false, error: 'Compte parent introuvable' };
     }
-    logger.log('[addSecondaryParentAccount] Compte parent trouvé:', currentParentAccount.id, 'org:', currentParentAccount.organisation_id)
 
-    // 3. Récupérer TOUS les enfants du parent actuel
-    logger.log('[addSecondaryParentAccount] Recherche enfants pour parent_account_id:', currentParentAccount.id)
-    const { data: currentChildren, error: childrenError } = await supabase
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', currentParentAccount.id)
-
-    if (childrenError) {
-      logger.error('[addSecondaryParentAccount] ERREUR récupération enfants:', childrenError)
-      return { success: false, error: `Erreur récupération enfants: ${childrenError.message}` }
-    }
+    // Récupérer les enfants du parent actuel
+    const currentChildren = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1',
+      [currentParentAccount.id]
+    );
 
     if (!currentChildren || currentChildren.length === 0) {
-      logger.error('[addSecondaryParentAccount] ERREUR: Aucun enfant lié au compte parent:', currentParentAccount.id)
-      return { success: false, error: 'Aucun enfant lié à votre compte' }
+      return { success: false, error: 'Aucun enfant lié à votre compte' };
     }
-    logger.log('[addSecondaryParentAccount] Nombre d\'enfants trouvés:', currentChildren.length)
 
-    // 4. Vérifier si l'email existe déjà dans auth.users
-    logger.log('[addSecondaryParentAccount] Création client admin...')
-    const adminClient = createAdminClient()
+    // Vérifier si l'email existe déjà
+    const existingUser = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(email) = $1',
+      [normalizedEmail]
+    );
 
-    logger.log('[addSecondaryParentAccount] Vérification si email existe déjà:', normalizedEmail)
-    const { data: users } = await adminClient.auth.admin.listUsers()
-    const existingAuthUser = users?.users.find(u => u.email?.toLowerCase() === normalizedEmail)
+    let finalUserId: string;
+    let isNewAuthAccount = false;
 
-    let finalUserId: string
-    let isNewAuthAccount = false
-
-    if (existingAuthUser) {
-      // Compte auth existe déjà
-      logger.log('[addSecondaryParentAccount] Compte auth existant trouvé:', existingAuthUser.id)
-      finalUserId = existingAuthUser.id
-
-      // Mettre à jour le mot de passe si fourni
-      logger.log('[addSecondaryParentAccount] Mise à jour du mot de passe du compte existant')
-      const { error: updateError } = await adminClient.auth.admin.updateUserById(existingAuthUser.id, {
-        password: data.password,
-      })
-
-      if (updateError) {
-        logger.error('[addSecondaryParentAccount] ERREUR mise à jour mot de passe:', updateError)
-        // Ne pas bloquer, continuer quand même
-      }
+    if (existingUser) {
+      finalUserId = existingUser.id;
+      // Mettre à jour le mot de passe
+      const passwordHash = await hashPassword(data.password);
+      await execute('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, existingUser.id]);
     } else {
-      // Créer un nouveau compte auth
-      logger.log('[addSecondaryParentAccount] Création nouveau compte auth pour:', normalizedEmail)
-      const { data: newAuthUser, error: authError } = await adminClient.auth.admin.createUser({
-        email: normalizedEmail,
-        password: data.password,
-        email_confirm: true,
-        user_metadata: {
-          nom: data.nom,
-          prenom: data.prenom,
-          role: 'parent',
-        },
-      })
+      // Créer un nouveau compte
+      const passwordHash = await hashPassword(data.password);
+      const newUser = await queryOne<{ id: string }>(
+        'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id',
+        [normalizedEmail, passwordHash]
+      );
 
-      if (authError) {
-        logger.error('[addSecondaryParentAccount] ERREUR création auth:', authError)
-        return { success: false, error: `Erreur création compte: ${authError.message}` }
+      if (!newUser) {
+        return { success: false, error: 'Erreur création compte utilisateur' };
       }
 
-      if (!newAuthUser || !newAuthUser.user) {
-        logger.error('[addSecondaryParentAccount] ERREUR: newAuthUser est null ou vide')
-        return { success: false, error: 'Erreur création compte utilisateur' }
-      }
-
-      finalUserId = newAuthUser.user.id
-      isNewAuthAccount = true
-      logger.log('[addSecondaryParentAccount] Compte auth créé avec succès:', finalUserId)
+      finalUserId = newUser.id;
+      isNewAuthAccount = true;
     }
 
-    // 5. Vérifier si professeur_accounts existe déjà
-    logger.log('[addSecondaryParentAccount] Vérification professeur_accounts pour user_id:', finalUserId)
-    const { data: existingAccount } = await adminClient
-      .from('professeur_accounts')
-      .select('id, roles')
-      .eq('user_id', finalUserId)
-      .maybeSingle()
+    // Vérifier si professeur_accounts existe déjà
+    const existingAccount = await queryOne<{ id: string; roles: string[] | null }>(
+      'SELECT id, roles FROM professeur_accounts WHERE user_id = $1',
+      [finalUserId]
+    );
 
-    let finalAccountId: string
+    let finalAccountId: string;
 
     if (existingAccount) {
-      // Compte professeur_accounts existe
-      logger.log('[addSecondaryParentAccount] Professeur_account existant trouvé:', existingAccount.id)
-      finalAccountId = existingAccount.id
-
-      // Vérifier si le rôle "parent" est déjà présent
-      const currentRoles = (existingAccount.roles as string[]) || []
+      finalAccountId = existingAccount.id;
+      const currentRoles = existingAccount.roles || [];
       if (!currentRoles.includes('parent')) {
-        logger.log('[addSecondaryParentAccount] Ajout du rôle "parent" au compte existant')
-        const newRoles = [...currentRoles, 'parent']
-
-        const { error: updateRoleError } = await adminClient
-          .from('professeur_accounts')
-          .update({
-            roles: newRoles,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', existingAccount.id)
-
-        if (updateRoleError) {
-          logger.error('[addSecondaryParentAccount] ERREUR ajout rôle parent:', updateRoleError)
-          // Ne pas bloquer, continuer quand même
-        }
+        const newRoles = [...currentRoles, 'parent'];
+        await execute('UPDATE professeur_accounts SET roles = $1, updated_at = NOW() WHERE id = $2', [newRoles, existingAccount.id]);
       }
     } else {
-      // Créer professeur_accounts
-      logger.log('[addSecondaryParentAccount] Création professeur_accounts pour user_id:', finalUserId)
-      const { data: newParentAccount, error: profAccountError } = await adminClient
-        .from('professeur_accounts')
-        .insert({
-          user_id: finalUserId,
-          organisation_id: currentParentAccount.organisation_id,
-          role: 'parent',
-          roles: ['parent'],
-          active_role: 'parent',
-          actif: true,
-        })
-        .select()
-        .maybeSingle()
-
-      if (profAccountError) {
-        logger.error('[addSecondaryParentAccount] ERREUR création professeur_accounts:', profAccountError)
-        // Rollback: Supprimer le compte auth seulement si on vient de le créer
-        if (isNewAuthAccount) {
-          logger.log('[addSecondaryParentAccount] ROLLBACK: Suppression compte auth:', finalUserId)
-          await adminClient.auth.admin.deleteUser(finalUserId)
-        }
-        return { success: false, error: `Erreur création compte parent: ${profAccountError.message}` }
-      }
+      const newParentAccount = await queryOne<{ id: string }>(
+        `INSERT INTO professeur_accounts (user_id, organisation_id, role, roles, active_role, actif)
+         VALUES ($1, $2, 'parent', $3, 'parent', true)
+         RETURNING id`,
+        [finalUserId, currentParentAccount.organisation_id, ['parent']]
+      );
 
       if (!newParentAccount) {
-        logger.error('[addSecondaryParentAccount] ERREUR: newParentAccount est null')
-        // Rollback
         if (isNewAuthAccount) {
-          await adminClient.auth.admin.deleteUser(finalUserId)
+          await execute('DELETE FROM users WHERE id = $1', [finalUserId]);
         }
-        return { success: false, error: 'Erreur création compte parent' }
+        return { success: false, error: 'Erreur création compte parent' };
       }
 
-      finalAccountId = newParentAccount.id
-      logger.log('[addSecondaryParentAccount] Professeur_account créé:', finalAccountId)
+      finalAccountId = newParentAccount.id;
     }
 
-    // 6. Lier le parent à TOUS les enfants du parent actuel (éviter les doublons)
-    logger.log('[addSecondaryParentAccount] Vérification des liaisons existantes')
+    // Lier le parent à tous les enfants (éviter doublons)
+    const existingLinks = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1',
+      [finalAccountId]
+    );
 
-    // Récupérer les liaisons existantes pour ce parent
-    const { data: existingLinks } = await adminClient
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', finalAccountId)
+    const existingEleveIds = new Set(existingLinks.map(l => l.eleve_id));
 
-    const existingEleveIds = new Set(existingLinks?.map(l => l.eleve_id) || [])
-
-    // Créer uniquement les liaisons manquantes
-    const newLinks = currentChildren
-      .filter(child => !existingEleveIds.has(child.eleve_id))
-      .map(child => ({
-        parent_account_id: finalAccountId,
-        eleve_id: child.eleve_id,
-        organisation_id: currentParentAccount.organisation_id,
-        actif: true,
-      }))
-
-    if (newLinks.length > 0) {
-      logger.log('[addSecondaryParentAccount] Création', newLinks.length, 'nouvelles liaisons parent-enfants')
-      const { error: linkError } = await adminClient
-        .from('parent_eleves')
-        .insert(newLinks)
-
-      if (linkError) {
-        logger.error('[addSecondaryParentAccount] ERREUR liaison enfants:', linkError)
-        // Rollback uniquement si on a créé le compte
-        if (isNewAuthAccount && existingAccount === null) {
-          logger.log('[addSecondaryParentAccount] ROLLBACK COMPLET: Suppression professeur_account et auth')
-          await adminClient.from('professeur_accounts').delete().eq('id', finalAccountId)
-          await adminClient.auth.admin.deleteUser(finalUserId)
-        }
-        return { success: false, error: `Erreur liaison enfants: ${linkError.message}` }
+    for (const child of currentChildren) {
+      if (!existingEleveIds.has(child.eleve_id)) {
+        await execute(
+          `INSERT INTO parent_eleves (parent_account_id, eleve_id, organisation_id, actif)
+           VALUES ($1, $2, $3, true)`,
+          [finalAccountId, child.eleve_id, currentParentAccount.organisation_id]
+        );
       }
-    } else {
-      logger.log('[addSecondaryParentAccount] Toutes les liaisons existent déjà, aucune création nécessaire')
     }
 
-    const totalLinks = existingEleveIds.size + newLinks.length
-    logger.log(`✅ [addSecondaryParentAccount] SUCCÈS - ${totalLinks} enfant(s) lié(s) (${newLinks.length} nouveaux)`)
+    const totalLinks = existingEleveIds.size + currentChildren.filter(c => !existingEleveIds.has(c.eleve_id)).length;
 
-    revalidatePath('/parent/parametres')
+    revalidatePath('/parent/parametres');
 
     return {
       success: true,
       data: {
-        message: existingAuthUser
+        message: existingUser
           ? `Compte existant lié avec succès. ${totalLinks} enfant(s) accessible(s).`
-          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`
-      }
-    }
-  } catch (error: any) {
-    logger.error('[addSecondaryParentAccount] EXCEPTION NON GÉRÉE:', error)
-    return { success: false, error: error.message || 'Erreur inconnue lors de la création du compte' }
+          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
+      },
+    };
+  } catch (error) {
+    logger.error('[addSecondaryParentAccount] ERREUR:', error);
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
@@ -1230,31 +1006,26 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les enfants avec leurs classes
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleves!parent_eleves_eleve_id_fkey(
-          prenom,
-          nom,
-          classe_id,
-          actif,
-          classes!eleves_classe_id_fkey(
-            nom,
-            jours_semaine,
-            horaire_debut,
-            horaire_fin,
-            horaires_par_jour
-          )
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const enfants = await query<{
+      prenom: string;
+      nom: string;
+      actif: boolean;
+      classe_nom: string | null;
+      jours_semaine: string[] | null;
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      horaires_par_jour: string | null;
+    }>(
+      `SELECT e.prenom, e.nom, e.actif, c.nom as classe_nom, c.jours_semaine, c.horaire_debut, c.horaire_fin, c.horaires_par_jour
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true AND e.actif = true`,
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
-    if (!liaisons || liaisons.length === 0) {
+    if (!enfants || enfants.length === 0) {
       return { success: true, data: [] };
     }
 
@@ -1263,30 +1034,25 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
     const aujourd_hui = new Date();
     const jourActuel = aujourd_hui.getDay();
 
-    // Construire les prochains cours
     const coursParJour: Map<string, ProchainCours> = new Map();
 
-    liaisons.forEach((l: any) => {
-      const enfant = l.eleves;
-      if (!enfant || !enfant.actif || !enfant.classes) return;
+    enfants.forEach((enfant) => {
+      if (!enfant.classe_nom || !enfant.jours_semaine) return;
 
-      const classe = enfant.classes;
-      const joursClasse = (classe.jours_semaine || []).map((j: string) => j.toLowerCase());
+      const joursClasse = enfant.jours_semaine.map((j: string) => j.toLowerCase());
 
-      // Pour les 7 prochains jours
       for (let i = 0; i < 7; i++) {
         const jourIndex = (jourActuel + i) % 7;
         const jourNom = joursSemaine[jourIndex];
 
         if (joursClasse.includes(jourNom)) {
-          // Déterminer l'horaire (par jour si dispo, sinon horaire général)
-          let horaire_debut = classe.horaire_debut;
-          let horaire_fin = classe.horaire_fin;
+          let horaire_debut = enfant.horaire_debut;
+          let horaire_fin = enfant.horaire_fin;
 
-          if (classe.horaires_par_jour) {
-            const horairesJour = typeof classe.horaires_par_jour === 'string'
-              ? JSON.parse(classe.horaires_par_jour)
-              : classe.horaires_par_jour;
+          if (enfant.horaires_par_jour) {
+            const horairesJour = typeof enfant.horaires_par_jour === 'string'
+              ? JSON.parse(enfant.horaires_par_jour)
+              : enfant.horaires_par_jour;
 
             if (horairesJour[jourNom]) {
               horaire_debut = horairesJour[jourNom].debut || horaire_debut;
@@ -1297,11 +1063,11 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
           const dateJour = new Date(aujourd_hui);
           dateJour.setDate(aujourd_hui.getDate() + i);
           const dateKey = dateJour.toISOString().split('T')[0];
-          const key = `${dateKey}-${classe.nom}`;
+          const key = `${dateKey}-${enfant.classe_nom}`;
 
           if (!coursParJour.has(key)) {
             coursParJour.set(key, {
-              classe_nom: classe.nom,
+              classe_nom: enfant.classe_nom,
               jour: joursAffichage[jourIndex],
               horaire_debut,
               horaire_fin,
@@ -1311,7 +1077,6 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
             });
           }
 
-          // Ajouter l'enfant s'il n'est pas déjà dans la liste
           const cours = coursParJour.get(key)!;
           if (!cours.enfants.find(e => e.prenom === enfant.prenom && e.nom === enfant.nom)) {
             cours.enfants.push({ prenom: enfant.prenom, nom: enfant.nom });
@@ -1320,17 +1085,15 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
       }
     });
 
-    // Convertir en array et trier
     const prochainsCours = Array.from(coursParJour.values())
       .sort((a, b) => {
-        // Trier par aujourd'hui, demain, puis le reste
         if (a.estAujourdhui && !b.estAujourdhui) return -1;
         if (!a.estAujourdhui && b.estAujourdhui) return 1;
         if (a.estDemain && !b.estDemain) return -1;
         if (!a.estDemain && b.estDemain) return 1;
         return 0;
       })
-      .slice(0, 5); // Limiter à 5 prochains cours
+      .slice(0, 5);
 
     return { success: true, data: prochainsCours };
   } catch (error) {
@@ -1342,19 +1105,16 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
 }
 
 // =====================================================
-// NOTIFICATIONS RÉCENTES (ABSENCES, RÉCITATIONS, POINTS)
+// NOTIFICATIONS RÉCENTES
 // =====================================================
 
 /**
  * Récupère les notifications récentes pour le parent (48h)
- * - Absences récentes
- * - Récitations récentes
- * - Déductions de points récentes
  */
 export async function getNotificationsRecentes(): Promise<ActionResult<{
-  absences: any[];
-  recitations: any[];
-  deductions: any[];
+  absences: unknown[];
+  recitations: unknown[];
+  deductions: unknown[];
 }>> {
   try {
     const account = await getCurrentAccount();
@@ -1367,92 +1127,58 @@ export async function getNotificationsRecentes(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les IDs des enfants
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const liaisons = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
     if (!liaisons || liaisons.length === 0) {
       return { success: true, data: { absences: [], recitations: [], deductions: [] } };
     }
 
-    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
 
     // Date limite : 48 heures
     const dateLimite = new Date();
     dateLimite.setHours(dateLimite.getHours() - 48);
-    const dateStr = dateLimite.toISOString();
+    const dateStr = dateLimite.toISOString().split('T')[0];
 
-    // ✅ OPTIMISÉ : Exécuter les 3 requêtes en parallèle avec Promise.all
-    // Réduit la latence de ~300ms (3x100ms séquentiel) à ~100ms (parallèle)
-    const [
-      { data: absences, error: absencesError },
-      { data: recitations, error: recitationsError },
-      { data: deductions, error: deductionsError }
-    ] = await Promise.all([
-      // 1. Absences récentes (48h)
-      supabase
-        .from('presences')
-        .select(`
-          id,
-          date,
-          statut,
-          justifie,
-          eleve:eleves!eleve_id(prenom, nom)
-        `)
-        .in('eleve_id', eleveIds)
-        .eq('statut', 'absent')
-        .gte('date', dateStr.split('T')[0])
-        .order('date', { ascending: false }),
-
-      // 2. Récitations récentes (48h)
-      supabase
-        .from('recitations_coran')
-        .select(`
-          id,
-          date_recitation,
-          sourate,
-          juzz,
-          hizb,
-          note,
-          eleve:eleves!eleve_id(prenom, nom)
-        `)
-        .in('eleve_id', eleveIds)
-        .gte('date_recitation', dateStr)
-        .order('date_recitation', { ascending: false }),
-
-      // 3. Déductions de points récentes (48h)
-      supabase
-        .from('deductions_points')
-        .select(`
-          id,
-          date_deduction,
-          motif,
-          points_deduits,
-          punition,
-          eleve:eleves!eleve_id(prenom, nom)
-        `)
-        .in('eleve_id', eleveIds)
-        .gte('date_deduction', dateStr)
-        .order('date_deduction', { ascending: false})
+    // Requêtes parallèles
+    const [absences, recitations, deductions] = await Promise.all([
+      query<{ id: string; date: string; statut: string; justifie: boolean; eleve_prenom: string; eleve_nom: string }>(
+        `SELECT p.id, p.date, p.statut, p.justifie, e.prenom as eleve_prenom, e.nom as eleve_nom
+         FROM presences p
+         JOIN eleves e ON e.id = p.eleve_id
+         WHERE p.eleve_id IN (${placeholders}) AND p.statut = 'absent' AND p.date >= $${eleveIds.length + 1}
+         ORDER BY p.date DESC`,
+        [...eleveIds, dateStr]
+      ),
+      query<{ id: string; date_recitation: string; sourate: string | null; juzz: string | null; hizb: string | null; note: number | null; eleve_prenom: string; eleve_nom: string }>(
+        `SELECT r.id, r.date_recitation, r.sourate, r.juzz, r.hizb, r.note, e.prenom as eleve_prenom, e.nom as eleve_nom
+         FROM recitations_coran r
+         JOIN eleves e ON e.id = r.eleve_id
+         WHERE r.eleve_id IN (${placeholders}) AND r.date_recitation >= $${eleveIds.length + 1}
+         ORDER BY r.date_recitation DESC`,
+        [...eleveIds, dateLimite.toISOString()]
+      ),
+      query<{ id: string; date_deduction: string; motif: string | null; points_deduits: number | null; punition: string | null; eleve_prenom: string; eleve_nom: string }>(
+        `SELECT d.id, d.date_deduction, d.motif, d.points_deduits, d.punition, e.prenom as eleve_prenom, e.nom as eleve_nom
+         FROM deductions_points d
+         JOIN eleves e ON e.id = d.eleve_id
+         WHERE d.eleve_id IN (${placeholders}) AND d.date_deduction >= $${eleveIds.length + 1}
+         ORDER BY d.date_deduction DESC`,
+        [...eleveIds, dateLimite.toISOString()]
+      ),
     ]);
-
-    // Vérifier les erreurs après Promise.all
-    if (absencesError) throw absencesError;
-    if (recitationsError) throw recitationsError;
-    if (deductionsError) throw deductionsError;
 
     return {
       success: true,
       data: {
-        absences: absences || [],
-        recitations: recitations || [],
-        deductions: deductions || [],
+        absences: absences.map(a => ({ ...a, eleve: { prenom: a.eleve_prenom, nom: a.eleve_nom } })),
+        recitations: recitations.map(r => ({ ...r, eleve: { prenom: r.eleve_prenom, nom: r.eleve_nom } })),
+        deductions: deductions.map(d => ({ ...d, eleve: { prenom: d.eleve_prenom, nom: d.eleve_nom } })),
       },
     };
   } catch (error) {

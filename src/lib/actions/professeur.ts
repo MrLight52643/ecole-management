@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
@@ -51,7 +51,6 @@ export async function getProfesseurActuel(): Promise<ActionResult<Professeur>> {
  */
 export async function getMesClasses(): Promise<ActionResult<Classe[]>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -61,29 +60,13 @@ export async function getMesClasses(): Promise<ActionResult<Classe[]>> {
       };
     }
 
-    const professeurId = account.professeur_id;
-
-    // Récupérer les affectations actives
-    const { data: affectations, error: affError } = await supabase
-      .from('affectations_profs_classes')
-      .select(`
-        classe_id,
-        classes (*)
-      `)
-      .eq('professeur_id', professeurId)
-      .eq('actif', true)
-      .is('date_fin', null);
-
-    if (affError) {
-      return {
-        success: false,
-        error: affError.message,
-      };
-    }
-
-    const classes = affectations
-      ?.map((aff: any) => aff.classes)
-      .filter(Boolean) as Classe[];
+    const classes = await query<Classe>(
+      `SELECT c.*
+       FROM classes c
+       INNER JOIN affectations_profs_classes apc ON apc.classe_id = c.id
+       WHERE apc.professeur_id = $1 AND apc.actif = true AND apc.date_fin IS NULL`,
+      [account.professeur_id]
+    );
 
     return {
       success: true,
@@ -103,10 +86,8 @@ export async function getMesClasses(): Promise<ActionResult<Classe[]>> {
  */
 export async function getElevesClasse(classeId: string): Promise<ActionResult<Eleve[]>> {
   try {
-    const supabase = await createClient();
     const role = await getCurrentUserRole();
 
-    // Vérifier que l'utilisateur est professeur ou admin
     if (!role || (role !== 'professeur' && role !== 'admin')) {
       return {
         success: false,
@@ -114,20 +95,12 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
       };
     }
 
-    const { data: eleves, error } = await supabase
-      .from('eleves')
-      .select('*')
-      .eq('classe_id', classeId)
-      .eq('actif', true)
-      .order('nom', { ascending: true })
-      .order('prenom', { ascending: true });
-
-    if (error) {
-      return {
-        success: false,
-        error: error.message,
-      };
-    }
+    const eleves = await query<Eleve>(
+      `SELECT * FROM eleves
+       WHERE classe_id = $1 AND actif = true
+       ORDER BY nom ASC, prenom ASC`,
+      [classeId]
+    );
 
     return {
       success: true,
@@ -147,21 +120,13 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
  */
 export async function getPresencesDuJour(classeId: string): Promise<ActionResult<Presence[]>> {
   try {
-    const supabase = await createClient();
     const today = new Date().toISOString().split('T')[0];
 
-    const { data: presences, error } = await supabase
-      .from('presences')
-      .select('*')
-      .eq('classe_id', classeId)
-      .eq('date', today);
-
-    if (error) {
-      return {
-        success: false,
-        error: error.message,
-      };
-    }
+    const presences = await query<Presence>(
+      `SELECT * FROM presences
+       WHERE classe_id = $1 AND date = $2`,
+      [classeId, today]
+    );
 
     return {
       success: true,
@@ -184,7 +149,6 @@ export async function marquerPresences(
   presences: Array<{ eleveId: string; statut: 'present' | 'absent' | 'retard'; dureeRetard?: number }>
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -198,14 +162,14 @@ export async function marquerPresences(
     const today = new Date().toISOString().split('T')[0];
 
     // Vérifier les présences existantes
-    const { data: existingPresences } = await supabase
-      .from('presences')
-      .select('id, eleve_id, statut')
-      .eq('classe_id', classeId)
-      .eq('date', today);
+    const existingPresences = await query<{ id: string; eleve_id: string; statut: string }>(
+      `SELECT id, eleve_id, statut FROM presences
+       WHERE classe_id = $1 AND date = $2`,
+      [classeId, today]
+    );
 
     const existingMap = new Map(
-      existingPresences?.map((p: any) => [p.eleve_id, p]) || []
+      existingPresences.map(p => [p.eleve_id, p])
     );
 
     const toInsert = [];
@@ -215,16 +179,15 @@ export async function marquerPresences(
       const existing = existingMap.get(presence.eleveId);
 
       if (existing) {
-        // Mettre à jour uniquement si le statut a changé
         if (existing.statut !== presence.statut) {
           toUpdate.push({
             id: existing.id,
             statut: presence.statut,
             duree_retard: presence.statut === 'retard' ? (presence.dureeRetard || null) : null,
+            eleveId: presence.eleveId,
           });
         }
       } else {
-        // Créer nouvelle présence
         toInsert.push({
           eleve_id: presence.eleveId,
           classe_id: classeId,
@@ -239,38 +202,27 @@ export async function marquerPresences(
 
     // Insérer nouvelles présences
     if (toInsert.length > 0) {
-      const { data: insertedPresences, error: insertError } = await (supabase
-        .from('presences') as any)
-        .insert(toInsert)
-        .select('id, eleve_id, statut, date');
+      for (const item of toInsert) {
+        const insertedPresence = await queryOne<{ id: string; eleve_id: string; statut: string; date: string }>(
+          `INSERT INTO presences (eleve_id, classe_id, professeur_id, date, statut, duree_retard, justifie)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, eleve_id, statut, date`,
+          [item.eleve_id, item.classe_id, item.professeur_id, item.date, item.statut, item.duree_retard, item.justifie]
+        );
 
-      if (insertError) {
-        return {
-          success: false,
-          error: insertError.message,
-        };
-      }
-
-      // Envoyer notifications push pour les nouvelles absences
-      if (insertedPresences) {
-        const absences = insertedPresences.filter((p: any) => p.statut === 'absent');
-
-        for (const absence of absences) {
-          // Récupérer le nom de l'élève
-          const { data: eleve } = await supabase
-            .from('eleves')
-            .select('nom, prenom')
-            .eq('id', absence.eleve_id)
-            .maybeSingle();
+        // Envoyer notification push pour nouvelle absence
+        if (insertedPresence && insertedPresence.statut === 'absent') {
+          const eleve = await queryOne<{ nom: string; prenom: string }>(
+            'SELECT nom, prenom FROM eleves WHERE id = $1',
+            [insertedPresence.eleve_id]
+          );
 
           if (eleve) {
             const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-            const dateFormatted = new Date(absence.date).toLocaleDateString('fr-FR');
+            const dateFormatted = new Date(insertedPresence.date).toLocaleDateString('fr-FR');
 
-            // Récupérer les subscriptions des parents
-            const subscriptions = await getParentSubscriptionsForEleve(absence.eleve_id);
+            const subscriptions = await getParentSubscriptionsForEleve(insertedPresence.eleve_id);
 
-            // Envoyer la notification
             if (subscriptions.length > 0) {
               await sendPushToSubscriptions(subscriptions, {
                 title: eleveNom,
@@ -278,8 +230,8 @@ export async function marquerPresences(
                 icon: '/icon-192x192.png',
                 data: {
                   type: 'absence',
-                  eleveId: absence.eleve_id,
-                  url: `/parent/enfants/${absence.eleve_id}`,
+                  eleveId: insertedPresence.eleve_id,
+                  url: `/parent/enfants/${insertedPresence.eleve_id}`,
                 },
               }).catch((error) => {
                 logger.error('[marquerPresences] Erreur envoi notification:', error);
@@ -292,31 +244,24 @@ export async function marquerPresences(
 
     // Mettre à jour présences existantes
     for (const update of toUpdate) {
-      const { error: updateError } = await (supabase
-        .from('presences') as any)
-        .update({ statut: update.statut, duree_retard: update.duree_retard })
-        .eq('id', update.id);
-
-      if (updateError) {
-        logger.error('Erreur update présence:', updateError);
-      }
+      await execute(
+        'UPDATE presences SET statut = $1, duree_retard = $2 WHERE id = $3',
+        [update.statut, update.duree_retard, update.id]
+      );
 
       // Envoyer notification si changement vers absence
       if (update.statut === 'absent') {
         try {
-          // Récupérer l'eleve_id et la date depuis la présence existante
-          const { data: presence } = await supabase
-            .from('presences')
-            .select('eleve_id, date')
-            .eq('id', update.id)
-            .maybeSingle();
+          const presence = await queryOne<{ eleve_id: string; date: string }>(
+            'SELECT eleve_id, date FROM presences WHERE id = $1',
+            [update.id]
+          );
 
           if (presence) {
-            const { data: eleve } = await supabase
-              .from('eleves')
-              .select('nom, prenom')
-              .eq('id', presence.eleve_id)
-              .maybeSingle();
+            const eleve = await queryOne<{ nom: string; prenom: string }>(
+              'SELECT nom, prenom FROM eleves WHERE id = $1',
+              [presence.eleve_id]
+            );
 
             if (eleve) {
               const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -369,18 +314,15 @@ export async function modifierPresence(
   nouveauStatut: 'present' | 'absent' | 'retard'
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
     const today = new Date().toISOString().split('T')[0];
 
     // Vérifier que la présence existe et est du jour
-    const { data: presence, error: checkError } = await supabase
-      .from('presences')
-      .select('*')
-      .eq('id', presenceId)
-      .eq('date', today)
-      .maybeSingle();
+    const presence = await queryOne<{ id: string; date: string; eleve_id: string }>(
+      'SELECT id, date, eleve_id FROM presences WHERE id = $1 AND date = $2',
+      [presenceId, today]
+    );
 
-    if (checkError || !presence) {
+    if (!presence) {
       return {
         success: false,
         error: 'Présence non trouvée ou trop ancienne',
@@ -388,31 +330,23 @@ export async function modifierPresence(
     }
 
     // Mettre à jour
-    const { error: updateError } = await (supabase
-      .from('presences') as any)
-      .update({ statut: nouveauStatut })
-      .eq('id', presenceId);
-
-    if (updateError) {
-      return {
-        success: false,
-        error: updateError.message,
-      };
-    }
+    await execute(
+      'UPDATE presences SET statut = $1 WHERE id = $2',
+      [nouveauStatut, presenceId]
+    );
 
     // Envoyer notification si changement vers absence
     if (nouveauStatut === 'absent') {
       try {
-        const { data: eleve } = await supabase
-          .from('eleves')
-          .select('nom, prenom')
-          .eq('id', (presence as any).eleve_id)
-          .maybeSingle();
+        const eleve = await queryOne<{ nom: string; prenom: string }>(
+          'SELECT nom, prenom FROM eleves WHERE id = $1',
+          [presence.eleve_id]
+        );
 
         if (eleve) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-          const dateFormatted = new Date((presence as any).date).toLocaleDateString('fr-FR');
-          const subscriptions = await getParentSubscriptionsForEleve((presence as any).eleve_id);
+          const dateFormatted = new Date(presence.date).toLocaleDateString('fr-FR');
+          const subscriptions = await getParentSubscriptionsForEleve(presence.eleve_id);
 
           if (subscriptions.length > 0) {
             await sendPushToSubscriptions(subscriptions, {
@@ -421,8 +355,8 @@ export async function modifierPresence(
               icon: '/icon-192x192.png',
               data: {
                 type: 'absence',
-                eleveId: (presence as any).eleve_id,
-                url: `/parent/enfants/${(presence as any).eleve_id}`,
+                eleveId: presence.eleve_id,
+                url: `/parent/enfants/${presence.eleve_id}`,
               },
             }).catch((error) => {
               logger.error('[modifierPresence] Erreur envoi notification:', error);
@@ -437,7 +371,7 @@ export async function modifierPresence(
     revalidatePath('/prof');
     revalidatePath('/admin/presences');
     revalidatePath('/admin/dashboard');
-    revalidatePath(`/parent/enfants/${(presence as any).eleve_id}`);
+    revalidatePath(`/parent/enfants/${presence.eleve_id}`);
 
     return {
       success: true,
@@ -465,7 +399,6 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
   };
 }>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -479,26 +412,25 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
     const today = new Date().toISOString().split('T')[0];
 
     // Récupérer les classes
-    const { data: affectations } = await supabase
-      .from('affectations_profs_classes')
-      .select('classe_id, classes(*)')
-      .eq('professeur_id', professeurId)
-      .eq('actif', true)
-      .is('date_fin', null);
+    const affectations = await query<{ classe_id: string }>(
+      `SELECT classe_id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND actif = true AND date_fin IS NULL`,
+      [professeurId]
+    );
 
-    const nombreClasses = affectations?.length || 0;
-    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+    const nombreClasses = affectations.length;
+    const classeIds = affectations.map(aff => aff.classe_id);
 
     // Compter les élèves
     let nombreElevesTotal = 0;
     if (classeIds.length > 0) {
-      const { count } = await supabase
-        .from('eleves')
-        .select('id', { count: 'exact', head: true })
-        .in('classe_id', classeIds)
-        .eq('actif', true);
-
-      nombreElevesTotal = count || 0;
+      const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
+      const countResult = await queryOne<{ count: string }>(
+        `SELECT COUNT(*) as count FROM eleves
+         WHERE classe_id IN (${placeholders}) AND actif = true`,
+        classeIds
+      );
+      nombreElevesTotal = parseInt(countResult?.count || '0');
     }
 
     // Statistiques présences du jour
@@ -510,19 +442,18 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
     };
 
     if (classeIds.length > 0) {
-      const { data: presences } = await supabase
-        .from('presences')
-        .select('statut')
-        .in('classe_id', classeIds)
-        .eq('date', today);
+      const placeholders = classeIds.map((_, i) => `$${i + 2}`).join(', ');
+      const presences = await query<{ statut: string }>(
+        `SELECT statut FROM presences
+         WHERE classe_id IN (${placeholders}) AND date = $1`,
+        [today, ...classeIds]
+      );
 
-      if (presences) {
-        const presents_uniquement = presences.filter((p: any) => p.statut === 'present').length;
-        presencesAujourdhui.absents = presences.filter((p: any) => p.statut === 'absent').length;
-        presencesAujourdhui.retards = presences.filter((p: any) => p.statut === 'retard').length;
-        // Un retard = présent, donc presents = present + retard
+      if (presences.length > 0) {
+        const presents_uniquement = presences.filter(p => p.statut === 'present').length;
+        presencesAujourdhui.absents = presences.filter(p => p.statut === 'absent').length;
+        presencesAujourdhui.retards = presences.filter(p => p.statut === 'retard').length;
         presencesAujourdhui.presents = presents_uniquement + presencesAujourdhui.retards;
-        // Le total = present + retard + absent (TOUS les statuts)
         presencesAujourdhui.total = presents_uniquement + presencesAujourdhui.retards + presencesAujourdhui.absents;
       }
     }
@@ -555,7 +486,6 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
   nombreRetards: number;
 }>>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -568,13 +498,13 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
     const professeurId = account.professeur_id;
 
     // Récupérer les classes du professeur
-    const { data: affectations } = await supabase
-      .from('affectations_profs_classes')
-      .select('classe_id, classes(*)')
-      .eq('professeur_id', professeurId)
-      .eq('actif', true);
+    const affectations = await query<{ classe_id: string }>(
+      `SELECT classe_id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND actif = true`,
+      [professeurId]
+    );
 
-    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+    const classeIds = affectations.map(aff => aff.classe_id);
 
     if (classeIds.length === 0) {
       return {
@@ -583,32 +513,44 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
       };
     }
 
-    // Récupérer les présences récentes
-    const { data: presences } = await supabase
-      .from('presences')
-      .select('date, classe_id, statut, classes(*)')
-      .in('classe_id', classeIds)
-      .order('date', { ascending: false })
-      .limit(limit * 10); // Limite large pour regroupement
+    // Récupérer les présences récentes avec les classes
+    const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
+    const presences = await query<{
+      date: string;
+      classe_id: string;
+      statut: string;
+      classe_nom: string;
+      classe_actif: boolean;
+      classe_organisation_id: string;
+    }>(
+      `SELECT p.date, p.classe_id, p.statut, c.nom as classe_nom, c.actif as classe_actif, c.organisation_id as classe_organisation_id
+       FROM presences p
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.classe_id IN (${placeholders})
+       ORDER BY p.date DESC
+       LIMIT $${classeIds.length + 1}`,
+      [...classeIds, limit * 10]
+    );
 
-    if (!presences) {
-      return {
-        success: true,
-        data: [],
-      };
+    if (presences.length === 0) {
+      return { success: true, data: [] };
     }
 
     // Regrouper par date et classe
     const groupes = new Map<string, any>();
 
     for (const presence of presences) {
-      const presData = presence as any;
-      const key = `${presData.date}_${presData.classe_id}`;
+      const key = `${presence.date}_${presence.classe_id}`;
 
       if (!groupes.has(key)) {
         groupes.set(key, {
-          date: presData.date,
-          classe: presData.classes,
+          date: presence.date,
+          classe: {
+            id: presence.classe_id,
+            nom: presence.classe_nom,
+            actif: presence.classe_actif,
+            organisation_id: presence.classe_organisation_id,
+          },
           nombrePresents: 0,
           nombreAbsents: 0,
           nombreRetards: 0,
@@ -617,13 +559,12 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
 
       const groupe = groupes.get(key);
 
-      if (presData.statut === 'present') {
+      if (presence.statut === 'present') {
         groupe.nombrePresents++;
-      } else if (presData.statut === 'absent') {
+      } else if (presence.statut === 'absent') {
         groupe.nombreAbsents++;
-      } else if (presData.statut === 'retard') {
+      } else if (presence.statut === 'retard') {
         groupe.nombreRetards++;
-        // Un retard = présent
         groupe.nombrePresents++;
       }
     }
@@ -647,7 +588,6 @@ export async function getHistoriqueAppels(limit: number = 10): Promise<ActionRes
 
 /**
  * Récupère toutes les classes de l'organisation du professeur
- * (pas seulement ses classes affectées)
  */
 export async function getToutesClassesOrganisation(): Promise<ActionResult<Classe[]>> {
   try {
@@ -656,25 +596,22 @@ export async function getToutesClassesOrganisation(): Promise<ActionResult<Class
       return { success: false, error: 'Accès réservé aux professeurs et administrateurs' };
     }
 
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.organisation_id) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const { data, error } = await supabase
-      .from('classes')
-      .select('*')
-      .eq('organisation_id', account.organisation_id)
-      .eq('actif', true)
-      .order('nom', { ascending: true });
-
-    if (error) throw error;
+    const classes = await query<Classe>(
+      `SELECT * FROM classes
+       WHERE organisation_id = $1 AND actif = true
+       ORDER BY nom ASC`,
+      [account.organisation_id]
+    );
 
     return {
       success: true,
-      data: data as Classe[],
+      data: classes as Classe[],
     };
   } catch (error) {
     return {
@@ -686,7 +623,6 @@ export async function getToutesClassesOrganisation(): Promise<ActionResult<Class
 
 /**
  * Changer la classe d'un élève
- * Le professeur peut déplacer un élève vers n'importe quelle classe de son organisation
  */
 export async function changerClasseEleve(
   eleveId: string,
@@ -698,17 +634,15 @@ export async function changerClasseEleve(
       return { success: false, error: 'Accès réservé aux professeurs et administrateurs' };
     }
 
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     // Vérifier que l'élève existe et appartient à la bonne organisation
-    const { data: eleve, error: eleveError } = await supabase
-      .from('eleves')
-      .select('id, organisation_id, classe_id')
-      .eq('id', eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ id: string; organisation_id: string; classe_id: string }>(
+      'SELECT id, organisation_id, classe_id FROM eleves WHERE id = $1',
+      [eleveId]
+    );
 
-    if (eleveError || !eleve) {
+    if (!eleve) {
       return { success: false, error: 'Élève introuvable' };
     }
 
@@ -717,13 +651,12 @@ export async function changerClasseEleve(
     }
 
     // Vérifier que la nouvelle classe existe et appartient à la bonne organisation
-    const { data: classe, error: classeError } = await supabase
-      .from('classes')
-      .select('id, organisation_id')
-      .eq('id', nouvelleClasseId)
-      .maybeSingle();
+    const classe = await queryOne<{ id: string; organisation_id: string }>(
+      'SELECT id, organisation_id FROM classes WHERE id = $1',
+      [nouvelleClasseId]
+    );
 
-    if (classeError || !classe) {
+    if (!classe) {
       return { success: false, error: 'Classe introuvable' };
     }
 
@@ -732,12 +665,10 @@ export async function changerClasseEleve(
     }
 
     // Mettre à jour la classe de l'élève
-    const { error: updateError } = await supabase
-      .from('eleves')
-      .update({ classe_id: nouvelleClasseId })
-      .eq('id', eleveId);
-
-    if (updateError) throw updateError;
+    await execute(
+      'UPDATE eleves SET classe_id = $1 WHERE id = $2',
+      [nouvelleClasseId, eleveId]
+    );
 
     revalidatePath('/prof/eleves');
     revalidatePath(`/prof/eleves/${eleveId}`);
@@ -766,7 +697,6 @@ export async function getElevesARisque(): Promise<ActionResult<{
   taux_presence: number;
 }[]>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -776,13 +706,13 @@ export async function getElevesARisque(): Promise<ActionResult<{
     const professeurId = account.professeur_id;
 
     // Récupérer les classes du professeur
-    const { data: affectations } = await supabase
-      .from('affectations_profs_classes')
-      .select('classe_id')
-      .eq('professeur_id', professeurId)
-      .eq('actif', true);
+    const affectations = await query<{ classe_id: string }>(
+      `SELECT classe_id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND actif = true`,
+      [professeurId]
+    );
 
-    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+    const classeIds = affectations.map(aff => aff.classe_id);
 
     if (classeIds.length === 0) {
       return { success: true, data: [] };
@@ -793,21 +723,25 @@ export async function getElevesARisque(): Promise<ActionResult<{
     const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
     const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
 
-    // Récupérer les présences du mois pour les élèves des classes
-    const { data: presences, error: presencesError } = await supabase
-      .from('presences')
-      .select(`
-        eleve_id,
-        statut,
-        justifie,
-        eleve:eleves!presences_eleve_id_fkey(id, prenom, nom, classe_id),
-        classe:classes!presences_classe_id_fkey(nom)
-      `)
-      .in('classe_id', classeIds)
-      .gte('date', debutMois)
-      .lte('date', finMois);
-
-    if (presencesError) throw presencesError;
+    // Récupérer les présences du mois
+    const placeholders = classeIds.map((_, i) => `$${i + 3}`).join(', ');
+    const presences = await query<{
+      eleve_id: string;
+      statut: string;
+      justifie: boolean;
+      eleve_prenom: string;
+      eleve_nom: string;
+      classe_nom: string;
+    }>(
+      `SELECT p.eleve_id, p.statut, p.justifie,
+              e.prenom as eleve_prenom, e.nom as eleve_nom,
+              c.nom as classe_nom
+       FROM presences p
+       LEFT JOIN eleves e ON e.id = p.eleve_id
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2`,
+      [debutMois, finMois, ...classeIds]
+    );
 
     // Grouper par élève et calculer les stats
     const statsParEleve: Record<string, {
@@ -821,14 +755,14 @@ export async function getElevesARisque(): Promise<ActionResult<{
       absents_non_justifies: number;
     }> = {};
 
-    presences?.forEach((p: any) => {
+    presences.forEach(p => {
       const eleveId = p.eleve_id;
       if (!statsParEleve[eleveId]) {
         statsParEleve[eleveId] = {
           eleve_id: eleveId,
-          prenom: p.eleve?.prenom || '',
-          nom: p.eleve?.nom || '',
-          classe_nom: p.classe?.nom || '',
+          prenom: p.eleve_prenom || '',
+          nom: p.eleve_nom || '',
+          classe_nom: p.classe_nom || '',
           total: 0,
           presents: 0,
           absents: 0,
@@ -880,7 +814,6 @@ export async function getPlanningSemaine(): Promise<ActionResult<{
   classes: { id: string; nom: string; horaire_debut: string | null; horaire_fin: string | null }[];
 }[]>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -890,15 +823,20 @@ export async function getPlanningSemaine(): Promise<ActionResult<{
     const professeurId = account.professeur_id;
 
     // Récupérer les classes avec leurs horaires
-    const { data: affectations, error } = await supabase
-      .from('affectations_profs_classes')
-      .select(`
-        classes(id, nom, jours_semaine, horaire_debut, horaire_fin, horaires_par_jour)
-      `)
-      .eq('professeur_id', professeurId)
-      .eq('actif', true);
-
-    if (error) throw error;
+    const affectations = await query<{
+      classe_id: string;
+      classe_nom: string;
+      jours_semaine: string[] | null;
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      horaires_par_jour: any;
+    }>(
+      `SELECT c.id as classe_id, c.nom as classe_nom, c.jours_semaine, c.horaire_debut, c.horaire_fin, c.horaires_par_jour
+       FROM affectations_profs_classes apc
+       LEFT JOIN classes c ON c.id = apc.classe_id
+       WHERE apc.professeur_id = $1 AND apc.actif = true`,
+      [professeurId]
+    );
 
     const joursOrdre = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
     const joursNoms: Record<string, string> = {
@@ -916,22 +854,20 @@ export async function getPlanningSemaine(): Promise<ActionResult<{
 
     joursOrdre.forEach(j => { planningParJour[j] = []; });
 
-    affectations?.forEach((aff: any) => {
-      const classe = aff.classes;
-      if (!classe) return;
+    affectations.forEach(aff => {
+      if (!aff.classe_id) return;
 
-      const joursClasse = (classe.jours_semaine || []).map((j: string) => j.toLowerCase());
+      const joursClasse = (aff.jours_semaine || []).map((j: string) => j.toLowerCase());
 
       joursClasse.forEach((jour: string) => {
         if (planningParJour[jour]) {
-          // Déterminer l'horaire (par jour si dispo)
-          let horaire_debut = classe.horaire_debut;
-          let horaire_fin = classe.horaire_fin;
+          let horaire_debut = aff.horaire_debut;
+          let horaire_fin = aff.horaire_fin;
 
-          if (classe.horaires_par_jour) {
-            const horairesJour = typeof classe.horaires_par_jour === 'string'
-              ? JSON.parse(classe.horaires_par_jour)
-              : classe.horaires_par_jour;
+          if (aff.horaires_par_jour) {
+            const horairesJour = typeof aff.horaires_par_jour === 'string'
+              ? JSON.parse(aff.horaires_par_jour)
+              : aff.horaires_par_jour;
 
             if (horairesJour[jour]) {
               horaire_debut = horairesJour[jour].debut || horaire_debut;
@@ -940,8 +876,8 @@ export async function getPlanningSemaine(): Promise<ActionResult<{
           }
 
           planningParJour[jour].push({
-            id: classe.id,
-            nom: classe.nom,
+            id: aff.classe_id,
+            nom: aff.classe_nom,
             horaire_debut,
             horaire_fin,
           });
@@ -990,7 +926,6 @@ export async function getRecapHebdo(): Promise<ActionResult<{
   par_classe: { classe: string; presents: number; absents: number; retards: number }[];
 }>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -1011,13 +946,13 @@ export async function getRecapHebdo(): Promise<ActionResult<{
     const dateFin = finSemaine.toISOString().split('T')[0];
 
     // Récupérer les classes du professeur
-    const { data: affectations } = await supabase
-      .from('affectations_profs_classes')
-      .select('classe_id')
-      .eq('professeur_id', professeurId)
-      .eq('actif', true);
+    const affectations = await query<{ classe_id: string }>(
+      `SELECT classe_id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND actif = true`,
+      [professeurId]
+    );
 
-    const classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
+    const classeIds = affectations.map(aff => aff.classe_id);
 
     if (classeIds.length === 0) {
       return {
@@ -1036,18 +971,18 @@ export async function getRecapHebdo(): Promise<ActionResult<{
     }
 
     // Récupérer les présences de la semaine
-    const { data: presences, error: presencesError } = await supabase
-      .from('presences')
-      .select(`
-        statut,
-        eleve_id,
-        classe:classes!presences_classe_id_fkey(nom)
-      `)
-      .in('classe_id', classeIds)
-      .gte('date', dateDebut)
-      .lte('date', dateFin);
-
-    if (presencesError) throw presencesError;
+    const placeholders = classeIds.map((_, i) => `$${i + 3}`).join(', ');
+    const presences = await query<{
+      statut: string;
+      eleve_id: string;
+      classe_nom: string;
+    }>(
+      `SELECT p.statut, p.eleve_id, c.nom as classe_nom
+       FROM presences p
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2`,
+      [dateDebut, dateFin, ...classeIds]
+    );
 
     // Calculer les stats globales
     const elevesVus = new Set<string>();
@@ -1056,9 +991,9 @@ export async function getRecapHebdo(): Promise<ActionResult<{
     let retards = 0;
     const parClasse: Record<string, { classe: string; presents: number; absents: number; retards: number }> = {};
 
-    presences?.forEach((p: any) => {
+    presences.forEach(p => {
       elevesVus.add(p.eleve_id);
-      const classeNom = p.classe?.nom || 'Inconnue';
+      const classeNom = p.classe_nom || 'Inconnue';
 
       if (!parClasse[classeNom]) {
         parClasse[classeNom] = { classe: classeNom, presents: 0, absents: 0, retards: 0 };

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
@@ -110,8 +110,6 @@ export async function creerRecitation(data: {
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Utiliser directement professeur_id de professeur_accounts
     const professeurId = account.professeur_id;
     logger.log('🔍 [creerRecitation] Professeur ID (depuis account):', professeurId);
@@ -123,13 +121,11 @@ export async function creerRecitation(data: {
 
     // Vérifier que le professeur est bien affecté à cette classe (si professeur)
     if (role === 'professeur') {
-      const { data: affectation } = await supabase
-        .from('affectations_profs_classes')
-        .select('id')
-        .eq('professeur_id', professeurId)
-        .eq('classe_id', data.classeId)
-        .eq('actif', true)
-        .maybeSingle();
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [professeurId, data.classeId]
+      );
 
       logger.log('🔍 [creerRecitation] Affectation:', affectation);
 
@@ -169,43 +165,43 @@ export async function creerRecitation(data: {
     const organisationId = await getCurrentUserOrganisationId();
     logger.log('🔍 [creerRecitation] Organisation ID:', organisationId);
 
-    const insertData = {
-      eleve_id: data.eleveId,
-      professeur_id: professeurId || account.professeur_id!,
-      classe_id: data.classeId,
-      sourate_debut_numero: data.sourateDebutNumero,
-      sourate_debut_nom: data.sourateDebutNom,
-      sourate_fin_numero: data.sourateFinNumero,
-      sourate_fin_nom: data.sourateFinNom,
-      verset_debut: data.versetDebut,
-      verset_fin: data.versetFin,
-      note: data.note,
-      remarque: data.remarque || null,
-      organisation_id: organisationId || undefined,
-    };
-    logger.log('📝 [creerRecitation] Données à insérer:', insertData);
+    logger.log('📝 [creerRecitation] Données à insérer');
 
     // Créer la récitation
-    logger.log('⏳ [creerRecitation] Insertion dans Supabase...');
-    const { data: recitation, error } = await (supabase
-      .from('recitations_coran') as any)
-      .insert(insertData)
-      .select()
-      .maybeSingle();
+    logger.log('⏳ [creerRecitation] Insertion dans PostgreSQL...');
+    const recitation = await queryOne<Recitation>(
+      `INSERT INTO recitations_coran (
+        eleve_id, professeur_id, classe_id, sourate_debut_numero, sourate_debut_nom,
+        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      RETURNING *`,
+      [
+        data.eleveId,
+        professeurId || account.professeur_id!,
+        data.classeId,
+        data.sourateDebutNumero,
+        data.sourateDebutNom,
+        data.sourateFinNumero,
+        data.sourateFinNom,
+        data.versetDebut,
+        data.versetFin,
+        data.note,
+        data.remarque || null,
+        organisationId || null,
+      ]
+    );
 
-    if (error) {
-      logger.error('❌ [creerRecitation] Erreur insertion:', error);
-      throw error;
+    if (!recitation) {
+      throw new Error('Échec de la création de la récitation');
     }
 
     logger.log('✅ [creerRecitation] Récitation créée:', recitation);
 
     // Envoyer notification push aux parents
-    const { data: eleve } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -270,41 +266,33 @@ export async function getRecitationsEleve(
       return { success: false, error: 'Rôle non défini' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier accès selon le rôle
     if (role === 'parent') {
-      const { data: liaison } = await supabase
-        .from('parent_eleves')
-        .select('id')
-        .eq('parent_account_id', account.id)
-        .eq('eleve_id', eleveId)
-        .eq('actif', true)
-        .maybeSingle();
+      const liaison = await queryOne<{ id: string }>(
+        `SELECT id FROM parent_eleves
+         WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true`,
+        [account.id, eleveId]
+      );
 
       if (!liaison) {
         return { success: false, error: 'Accès refusé' };
       }
     } else if (role === 'professeur') {
       // Vérifier que l'élève est dans une classe du professeur
-      const { data: affectation } = await supabase
-        .from('eleves')
-        .select('classe_id')
-        .eq('id', eleveId)
-        .maybeSingle();
+      const affData = await queryOne<{ classe_id: string | null }>(
+        `SELECT classe_id FROM eleves WHERE id = $1`,
+        [eleveId]
+      );
 
-      const affData = affectation as any;
       if (!affData?.classe_id) {
         return { success: false, error: 'Élève sans classe' };
       }
 
-      const { data: profAffectation } = await supabase
-        .from('affectations_profs_classes')
-        .select('id')
-        .eq('professeur_id', account.professeur_id!)
-        .eq('classe_id', affData.classe_id)
-        .eq('actif', true)
-        .maybeSingle();
+      const profAffectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [account.professeur_id!, affData.classe_id]
+      );
 
       if (!profAffectation) {
         return { success: false, error: 'Accès refusé' };
@@ -312,28 +300,33 @@ export async function getRecitationsEleve(
     }
 
     // Construire la query
-    let query = supabase
-      .from('recitations_coran')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .eq('eleve_id', eleveId)
-      .order('date_recitation', { ascending: false });
+    let sql = `
+      SELECT r.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+      FROM recitations_coran r
+      LEFT JOIN eleves e ON e.id = r.eleve_id
+      LEFT JOIN professeurs p ON p.id = r.professeur_id
+      LEFT JOIN classes c ON c.id = r.classe_id
+      WHERE r.eleve_id = $1
+    `;
+    const params: unknown[] = [eleveId];
+    let paramIndex = 2;
 
     if (options?.sourateNumero) {
-      query = query.eq('sourate_numero', options.sourateNumero);
+      sql += ` AND r.sourate_numero = $${paramIndex++}`;
+      params.push(options.sourateNumero);
     }
+
+    sql += ` ORDER BY r.date_recitation DESC`;
 
     if (options?.limit) {
-      query = query.limit(options.limit);
+      sql += ` LIMIT $${paramIndex++}`;
+      params.push(options.limit);
     }
 
-    const { data: recitations, error } = await query;
-
-    if (error) throw error;
+    const recitations = await query<RecitationAvecDetails>(sql, params);
 
     return {
       success: true,
@@ -368,44 +361,45 @@ export async function getRecitationsClasse(
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier affectation si professeur
     if (role === 'professeur') {
-      const { data: affectation } = await supabase
-        .from('affectations_profs_classes')
-        .select('id')
-        .eq('professeur_id', account.professeur_id!)
-        .eq('classe_id', classeId)
-        .eq('actif', true)
-        .maybeSingle();
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [account.professeur_id!, classeId]
+      );
 
       if (!affectation) {
         return { success: false, error: 'Accès refusé' };
       }
     }
 
-    let query = supabase
-      .from('recitations_coran')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .eq('classe_id', classeId)
-      .order('date_recitation', { ascending: false });
+    let sql = `
+      SELECT r.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+      FROM recitations_coran r
+      LEFT JOIN eleves e ON e.id = r.eleve_id
+      LEFT JOIN professeurs p ON p.id = r.professeur_id
+      LEFT JOIN classes c ON c.id = r.classe_id
+      WHERE r.classe_id = $1
+    `;
+    const params: unknown[] = [classeId];
+    let paramIndex = 2;
 
     if (options?.dateDebut) {
-      query = query.gte('date_recitation', options.dateDebut);
+      sql += ` AND r.date_recitation >= $${paramIndex++}`;
+      params.push(options.dateDebut);
     }
     if (options?.dateFin) {
-      query = query.lte('date_recitation', options.dateFin);
+      sql += ` AND r.date_recitation <= $${paramIndex++}`;
+      params.push(options.dateFin);
     }
 
-    const { data: recitations, error } = await query;
+    sql += ` ORDER BY r.date_recitation DESC`;
 
-    if (error) throw error;
+    const recitations = await query<RecitationAvecDetails>(sql, params);
 
     return {
       success: true,
@@ -440,13 +434,11 @@ export async function getDerniereProgression(
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Appeler la fonction PostgreSQL
-    const { data, error } = await (supabase as any)
-      .rpc('get_derniere_progression_eleve', { p_eleve_id: eleveId });
-
-    if (error) throw error;
+    const data = await query<DerniereProgression>(
+      `SELECT * FROM get_derniere_progression_eleve($1)`,
+      [eleveId]
+    );
 
     // Si aucune progression trouvée, retourner null
     if (!data || data.length === 0) {
@@ -490,34 +482,41 @@ export async function modifierRecitation(
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que la récitation appartient au professeur (si professeur)
     if (role === 'professeur') {
-      const { data: recitation } = await supabase
-        .from('recitations_coran')
-        .select('professeur_id, eleve_id')
-        .eq('id', recitationId)
-        .maybeSingle();
+      const recData = await queryOne<{ professeur_id: string; eleve_id: string }>(
+        `SELECT professeur_id, eleve_id FROM recitations_coran WHERE id = $1`,
+        [recitationId]
+      );
 
-      const recData = recitation as any;
       if (!recData || recData.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }
 
-    const updateData: any = {};
-    if (data.note) updateData.note = data.note;
-    if (data.remarque !== undefined) updateData.remarque = data.remarque;
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
-    const { data: updated, error } = await (supabase
-      .from('recitations_coran') as any)
-      .update(updateData)
-      .eq('id', recitationId)
-      .select()
-      .maybeSingle();
+    if (data.note) {
+      setClauses.push(`note = $${paramIndex++}`);
+      params.push(data.note);
+    }
+    if (data.remarque !== undefined) {
+      setClauses.push(`remarque = $${paramIndex++}`);
+      params.push(data.remarque);
+    }
 
-    if (error) throw error;
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
+    }
+
+    params.push(recitationId);
+
+    const updated = await queryOne<Recitation>(
+      `UPDATE recitations_coran SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      params
+    );
 
     revalidatePath('/prof/recitations');
 
@@ -548,28 +547,19 @@ export async function supprimerRecitation(recitationId: string): Promise<ActionR
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier appartenance si professeur
     if (role === 'professeur') {
-      const { data: recitation } = await supabase
-        .from('recitations_coran')
-        .select('professeur_id')
-        .eq('id', recitationId)
-        .maybeSingle();
+      const recData2 = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM recitations_coran WHERE id = $1`,
+        [recitationId]
+      );
 
-      const recData2 = recitation as any;
       if (!recData2 || recData2.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }
 
-    const { error } = await supabase
-      .from('recitations_coran')
-      .delete()
-      .eq('id', recitationId);
-
-    if (error) throw error;
+    await execute(`DELETE FROM recitations_coran WHERE id = $1`, [recitationId]);
 
     revalidatePath('/prof/recitations');
     revalidatePath('/admin/recitations');
@@ -608,7 +598,6 @@ export async function creerEvaluationArabe(data: {
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
     const professeurId = account.professeur_id;
 
     if (!professeurId && role === 'professeur') {
@@ -617,13 +606,11 @@ export async function creerEvaluationArabe(data: {
 
     // Vérifier affectation si professeur
     if (role === 'professeur') {
-      const { data: affectation } = await supabase
-        .from('affectations_profs_classes')
-        .select('id')
-        .eq('professeur_id', professeurId)
-        .eq('classe_id', data.classeId)
-        .eq('actif', true)
-        .maybeSingle();
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [professeurId, data.classeId]
+      );
 
       if (!affectation) {
         return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
@@ -632,30 +619,30 @@ export async function creerEvaluationArabe(data: {
 
     const organisationId = await getCurrentUserOrganisationId();
 
-    const insertData = {
-      eleve_id: data.eleveId,
-      professeur_id: professeurId || account.professeur_id!,
-      classe_id: data.classeId,
-      appreciation: data.appreciation,
-      commentaire: data.commentaire || '',
-      date_evaluation: data.dateEvaluation || new Date().toISOString().split('T')[0],
-      organisation_id: organisationId!,
-    };
+    const evaluation = await queryOne<EvaluationArabe>(
+      `INSERT INTO evaluations_arabe (eleve_id, professeur_id, classe_id, appreciation, commentaire, date_evaluation, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        data.eleveId,
+        professeurId || account.professeur_id!,
+        data.classeId,
+        data.appreciation,
+        data.commentaire || '',
+        data.dateEvaluation || new Date().toISOString().split('T')[0],
+        organisationId!,
+      ]
+    );
 
-    const { data: evaluation, error } = await supabase
-      .from('evaluations_arabe')
-      .insert(insertData)
-      .select()
-      .maybeSingle();
-
-    if (error) throw error;
+    if (!evaluation) {
+      throw new Error('Échec de la création de l\'évaluation');
+    }
 
     // Envoyer notification push aux parents
-    const { data: eleve } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -722,35 +709,45 @@ export async function modifierEvaluationArabe(
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier appartenance si professeur
     if (role === 'professeur') {
-      const { data: evaluation } = await supabase
-        .from('evaluations_arabe')
-        .select('professeur_id')
-        .eq('id', evaluationId)
-        .maybeSingle();
+      const evalData = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM evaluations_arabe WHERE id = $1`,
+        [evaluationId]
+      );
 
-      const evalData = evaluation as any;
       if (!evalData || evalData.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }
 
-    const updateData: any = {};
-    if (data.appreciation) updateData.appreciation = data.appreciation;
-    if (data.commentaire !== undefined) updateData.commentaire = data.commentaire;
-    if (data.dateEvaluation) updateData.date_evaluation = data.dateEvaluation;
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
-    const { data: updated, error } = await supabase
-      .from('evaluations_arabe')
-      .update(updateData)
-      .eq('id', evaluationId)
-      .select()
-      .maybeSingle();
+    if (data.appreciation) {
+      setClauses.push(`appreciation = $${paramIndex++}`);
+      params.push(data.appreciation);
+    }
+    if (data.commentaire !== undefined) {
+      setClauses.push(`commentaire = $${paramIndex++}`);
+      params.push(data.commentaire);
+    }
+    if (data.dateEvaluation) {
+      setClauses.push(`date_evaluation = $${paramIndex++}`);
+      params.push(data.dateEvaluation);
+    }
 
-    if (error) throw error;
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
+    }
+
+    params.push(evaluationId);
+
+    const updated = await queryOne<EvaluationArabe>(
+      `UPDATE evaluations_arabe SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      params
+    );
 
     revalidatePath('/admin/recitations');
 
@@ -781,28 +778,19 @@ export async function supprimerEvaluationArabe(evaluationId: string): Promise<Ac
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier appartenance si professeur
     if (role === 'professeur') {
-      const { data: evaluation } = await supabase
-        .from('evaluations_arabe')
-        .select('professeur_id')
-        .eq('id', evaluationId)
-        .maybeSingle();
+      const evalData = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM evaluations_arabe WHERE id = $1`,
+        [evaluationId]
+      );
 
-      const evalData = evaluation as any;
       if (!evalData || evalData.professeur_id !== account.professeur_id) {
         return { success: false, error: 'Accès refusé' };
       }
     }
 
-    const { error } = await supabase
-      .from('evaluations_arabe')
-      .delete()
-      .eq('id', evaluationId);
-
-    if (error) throw error;
+    await execute(`DELETE FROM evaluations_arabe WHERE id = $1`, [evaluationId]);
 
     revalidatePath('/admin/recitations');
 
@@ -837,50 +825,54 @@ export async function getRecitationsParDate(
       return { success: false, error: 'Accès réservé aux admins' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer l'organisation de l'admin
     const organisationId = await getCurrentUserOrganisationId();
 
     // Récitations Coran - filtrées par organisation
-    let queryRecitations = supabase
-      .from('recitations_coran')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .eq('date_recitation', date)
-      .order('created_at', { ascending: false });
+    let sqlRecitations = `
+      SELECT r.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+      FROM recitations_coran r
+      LEFT JOIN eleves e ON e.id = r.eleve_id
+      LEFT JOIN professeurs p ON p.id = r.professeur_id
+      LEFT JOIN classes c ON c.id = r.classe_id
+      WHERE r.date_recitation = $1
+    `;
+    const paramsRecitations: unknown[] = [date];
 
     if (organisationId) {
-      queryRecitations = queryRecitations.eq('organisation_id', organisationId);
+      sqlRecitations += ` AND r.organisation_id = $2`;
+      paramsRecitations.push(organisationId);
     }
 
-    const { data: recitationsCoran, error: errorCoran } = await queryRecitations;
+    sqlRecitations += ` ORDER BY r.created_at DESC`;
 
-    if (errorCoran) throw errorCoran;
+    const recitationsCoran = await query<RecitationAvecDetails>(sqlRecitations, paramsRecitations);
 
     // Évaluations Arabe - filtrées par organisation
-    let queryEvaluations = supabase
-      .from('evaluations_arabe')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .eq('date_evaluation', date)
-      .order('created_at', { ascending: false });
+    let sqlEvaluations = `
+      SELECT ea.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+      FROM evaluations_arabe ea
+      LEFT JOIN eleves e ON e.id = ea.eleve_id
+      LEFT JOIN professeurs p ON p.id = ea.professeur_id
+      LEFT JOIN classes c ON c.id = ea.classe_id
+      WHERE ea.date_evaluation = $1
+    `;
+    const paramsEvaluations: unknown[] = [date];
 
     if (organisationId) {
-      queryEvaluations = queryEvaluations.eq('organisation_id', organisationId);
+      sqlEvaluations += ` AND ea.organisation_id = $2`;
+      paramsEvaluations.push(organisationId);
     }
 
-    const { data: evaluationsArabe, error: errorArabe } = await queryEvaluations;
+    sqlEvaluations += ` ORDER BY ea.created_at DESC`;
 
-    if (errorArabe) throw errorArabe;
+    const evaluationsArabe = await query<EvaluationArabeAvecDetails>(sqlEvaluations, paramsEvaluations);
 
     // Fusionner et typer
     const recitationsAvecType: RecitationOuEvaluation[] = [
@@ -939,57 +931,51 @@ export async function getRecitationsForParentByDate(
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les enfants du parent
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleve:eleves!eleve_id (
-          id,
-          nom,
-          prenom,
-          classe:classes!classe_id (nom)
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const liaisons = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true`,
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
-
-    const enfants = (liaisons || [])
-      .map((l: any) => l.eleve)
-      .filter(Boolean);
-
-    if (enfants.length === 0) {
+    if (liaisons.length === 0) {
       return {
         success: true,
         data: { recitations: [], enfants: [] },
       };
     }
 
-    const eleveIds = enfants.map((e: any) => e.id);
+    const eleveIds = liaisons.map(l => l.eleve_id);
+
+    // Récupérer les infos des enfants
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
+    const enfants = await query<{ id: string; nom: string; prenom: string; classe: { nom: string } | null }>(
+      `SELECT e.id, e.nom, e.prenom, json_build_object('nom', c.nom) as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.id IN (${placeholders})`,
+      eleveIds
+    );
 
     // Récupérer les récitations pour ces enfants à cette date
-    const { data: recitations, error: recError } = await supabase
-      .from('recitations_coran')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .eq('date_recitation', date)
-      .order('created_at', { ascending: false });
-
-    if (recError) throw recError;
+    const recitations = await query<RecitationAvecDetails>(
+      `SELECT r.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+       FROM recitations_coran r
+       LEFT JOIN eleves e ON e.id = r.eleve_id
+       LEFT JOIN professeurs p ON p.id = r.professeur_id
+       LEFT JOIN classes c ON c.id = r.classe_id
+       WHERE r.eleve_id IN (${placeholders}) AND r.date_recitation = $${eleveIds.length + 1}
+       ORDER BY r.created_at DESC`,
+      [...eleveIds, date]
+    );
 
     return {
       success: true,
       data: {
         recitations: (recitations || []) as RecitationAvecDetails[],
-        enfants,
+        enfants: enfants as any,
       },
     };
   } catch (error) {
@@ -1018,60 +1004,54 @@ export async function getAllRecitationsForParent(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les enfants du parent
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        eleve:eleves!eleve_id (
-          id,
-          nom,
-          prenom,
-          classe:classes!classe_id (nom)
-        )
-      `)
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
+    const liaisons = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true`,
+      [account.id]
+    );
 
-    if (liaisonsError) throw liaisonsError;
-
-    const enfants = (liaisons || [])
-      .map((l: any) => l.eleve)
-      .filter(Boolean);
-
-    if (enfants.length === 0) {
+    if (liaisons.length === 0) {
       return {
         success: true,
         data: { recitations: [], enfants: [] },
       };
     }
 
-    const eleveIds = enfants.map((e: any) => e.id);
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
+
+    // Récupérer les infos des enfants
+    const enfants = await query<{ id: string; nom: string; prenom: string; classe: { nom: string } | null }>(
+      `SELECT e.id, e.nom, e.prenom, json_build_object('nom', c.nom) as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.id IN (${placeholders})`,
+      eleveIds
+    );
 
     // Récupérer toutes les récitations pour ces enfants (30 derniers jours)
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const { data: recitations, error: recError } = await supabase
-      .from('recitations_coran')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (prenom, nom),
-        professeur:professeurs!professeur_id (nom, prenom),
-        classe:classes!classe_id (nom)
-      `)
-      .in('eleve_id', eleveIds)
-      .gte('date_recitation', thirtyDaysAgo.toISOString().split('T')[0])
-      .order('date_recitation', { ascending: false });
-
-    if (recError) throw recError;
+    const recitations = await query<RecitationAvecDetails>(
+      `SELECT r.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+       FROM recitations_coran r
+       LEFT JOIN eleves e ON e.id = r.eleve_id
+       LEFT JOIN professeurs p ON p.id = r.professeur_id
+       LEFT JOIN classes c ON c.id = r.classe_id
+       WHERE r.eleve_id IN (${placeholders}) AND r.date_recitation >= $${eleveIds.length + 1}
+       ORDER BY r.date_recitation DESC`,
+      [...eleveIds, thirtyDaysAgo.toISOString().split('T')[0]]
+    );
 
     return {
       success: true,
       data: {
         recitations: (recitations || []) as RecitationAvecDetails[],
-        enfants,
+        enfants: enfants as any,
       },
     };
   } catch (error) {
@@ -1115,23 +1095,20 @@ export async function getOrganisationType(): Promise<ActionResult<'coran' | 'ara
  */
 export async function getClasses(): Promise<ActionResult<{ id: string; nom: string }[]>> {
   try {
-    const supabase = await createClient();
-
     // Récupérer l'organisation de l'utilisateur connecté
     const organisationId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('classes')
-      .select('id, nom')
-      .order('nom');
+    let sql = `SELECT id, nom FROM classes`;
+    const params: unknown[] = [];
 
     if (organisationId) {
-      query = query.eq('organisation_id', organisationId);
+      sql += ` WHERE organisation_id = $1`;
+      params.push(organisationId);
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY nom`;
 
-    if (error) throw error;
+    const data = await query<{ id: string; nom: string }>(sql, params);
 
     return {
       success: true,
@@ -1152,16 +1129,10 @@ export async function getElevesParClasse(
   classeId: string
 ): Promise<ActionResult<{ id: string; prenom: string; nom: string }[]>> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('eleves')
-      .select('id, prenom, nom')
-      .eq('classe_id', classeId)
-      .eq('actif', true)
-      .order('nom');
-
-    if (error) throw error;
+    const data = await query<{ id: string; prenom: string; nom: string }>(
+      `SELECT id, prenom, nom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY nom`,
+      [classeId]
+    );
 
     return {
       success: true,
@@ -1182,15 +1153,9 @@ export async function getProfesseurs(): Promise<
   ActionResult<{ id: string; prenom: string; nom: string }[]>
 > {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('professeurs')
-      .select('id, prenom, nom')
-      .eq('actif', true)
-      .order('nom');
-
-    if (error) throw error;
+    const data = await query<{ id: string; prenom: string; nom: string }>(
+      `SELECT id, prenom, nom FROM professeurs WHERE actif = true ORDER BY nom`
+    );
 
     return {
       success: true,

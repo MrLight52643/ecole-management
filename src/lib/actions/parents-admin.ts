@@ -1,8 +1,10 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { query, queryOne, execute } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
-import { logger } from '@/lib/utils/logger';
+import { logger } from '@/lib/utils/logger'
+import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
+import { hashPassword } from '@/lib/utils/password'
 
 /**
  * Récupère tous les comptes parents avec leurs informations
@@ -13,51 +15,42 @@ export async function getAllParents(): Promise<{
   error?: string
 }> {
   try {
-    const supabase = await createClient()
-
-    // Récupérer tous les comptes avec role 'parent'
-    const { data: accounts, error: accountsError } = await supabase
-      .from('professeur_accounts')
-      .select(`
-        id,
-        user_id,
-        role,
-        actif,
-        created_at,
-        updated_at,
-        accepte_prise_en_charge
-      `)
-      .contains('roles', ['parent'])
-      .order('created_at', { ascending: false })
-
-    if (accountsError) {
-      logger.error('[getAllParents] Erreur récupération comptes:', accountsError)
-      return { success: false, error: accountsError.message }
-    }
-
-    // Pour chaque compte, récupérer l'email depuis auth.users
-    const parentsWithDetails = await Promise.all(
-      accounts.map(async (account) => {
-        const acc = account as any;
-        // Récupérer l'email depuis auth
-        const { data: { user }, error: userError } = await supabase.auth.admin.getUserById(
-          acc.user_id
-        )
-
-        // Récupérer le nombre d'enfants affectés
-        const { count: nombreEnfants } = await supabase
-          .from('parent_eleves')
-          .select('*', { count: 'exact', head: true })
-          .eq('parent_account_id', acc.id)
-          .eq('actif', true)
-
-        return {
-          ...acc,
-          email: user?.email || 'Email non disponible',
-          nombre_enfants: nombreEnfants || 0,
-        }
-      })
+    // Récupérer tous les comptes avec role 'parent' + email depuis users
+    const accounts = await query<{
+      id: string
+      user_id: string
+      role: string
+      actif: boolean
+      created_at: string
+      updated_at: string
+      accepte_prise_en_charge: boolean
+      email: string
+      nombre_enfants: number
+    }>(
+      `SELECT pa.id,
+              pa.user_id,
+              pa.role,
+              pa.actif,
+              pa.created_at,
+              pa.updated_at,
+              pa.accepte_prise_en_charge,
+              u.email,
+              COALESCE((
+                SELECT COUNT(*)::int
+                FROM parent_eleves pe
+                WHERE pe.parent_account_id = pa.id
+                AND pe.actif = true
+              ), 0) as nombre_enfants
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.roles @> ARRAY['parent']::text[]
+       ORDER BY pa.created_at DESC`
     )
+
+    const parentsWithDetails = accounts.map((acc) => ({
+      ...acc,
+      email: acc.email || 'Email non disponible',
+    }))
 
     return { success: true, parents: parentsWithDetails }
   } catch (error: any) {
@@ -75,62 +68,94 @@ export async function getParentDetails(parentAccountId: string): Promise<{
   error?: string
 }> {
   try {
-    const supabase = await createClient()
-
-    // Récupérer le compte
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('*')
-      .eq('id', parentAccountId)
-      .maybeSingle()
-
-    if (accountError) {
-      logger.error('[getParentDetails] Erreur récupération compte:', accountError)
-      return { success: false, error: accountError.message }
-    }
-
-    const acc = account as any;
-    // Récupérer l'email
-    const { data: { user }, error: userError } = await supabase.auth.admin.getUserById(
-      acc.user_id
+    // Récupérer le compte + email
+    const account = await queryOne<{
+      id: string
+      user_id: string
+      role: string
+      roles: string[]
+      actif: boolean
+      created_at: string
+      updated_at: string
+      accepte_prise_en_charge: boolean
+      email: string
+    }>(
+      `SELECT pa.*,
+              u.email
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.id = $1`,
+      [parentAccountId]
     )
 
-    // Récupérer les enfants affectés
-    const { data: enfants, error: enfantsError } = await supabase
-      .from('parent_eleves')
-      .select(`
-        id,
-        eleve_id,
-        relation,
-        contact_principal,
-        actif,
-        created_at,
-        eleve:eleves!eleve_id (
-          id,
-          nom,
-          prenom,
-          date_naissance,
-          classe_id,
-          actif,
-          classe:classes!classe_id (
-            id,
-            nom
-          )
-        )
-      `)
-      .eq('parent_account_id', parentAccountId)
-      .order('created_at', { ascending: false })
-
-    if (enfantsError) {
-      logger.error('[getParentDetails] Erreur récupération enfants:', enfantsError)
+    if (!account) {
+      return { success: false, error: 'Compte parent introuvable' }
     }
+
+    // Récupérer les enfants affectés
+    const enfants = await query<{
+      id: string
+      eleve_id: string
+      relation: string
+      contact_principal: boolean
+      actif: boolean
+      created_at: string
+      eleve_nom: string
+      eleve_prenom: string
+      eleve_date_naissance: string
+      eleve_classe_id: string
+      eleve_actif: boolean
+      classe_id: string | null
+      classe_nom: string | null
+    }>(
+      `SELECT pe.id,
+              pe.eleve_id,
+              pe.relation,
+              pe.contact_principal,
+              pe.actif,
+              pe.created_at,
+              e.nom as eleve_nom,
+              e.prenom as eleve_prenom,
+              e.date_naissance as eleve_date_naissance,
+              e.classe_id as eleve_classe_id,
+              e.actif as eleve_actif,
+              c.id as classe_id,
+              c.nom as classe_nom
+       FROM parent_eleves pe
+       LEFT JOIN eleves e ON e.id = pe.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE pe.parent_account_id = $1
+       ORDER BY pe.created_at DESC`,
+      [parentAccountId]
+    )
+
+    // Formater les enfants pour reproduire la structure Supabase
+    const enfantsFormates = enfants.map((e) => ({
+      id: e.id,
+      eleve_id: e.eleve_id,
+      relation: e.relation,
+      contact_principal: e.contact_principal,
+      actif: e.actif,
+      created_at: e.created_at,
+      eleve: {
+        id: e.eleve_id,
+        nom: e.eleve_nom,
+        prenom: e.eleve_prenom,
+        date_naissance: e.eleve_date_naissance,
+        classe_id: e.eleve_classe_id,
+        actif: e.eleve_actif,
+        classe: e.classe_id
+          ? { id: e.classe_id, nom: e.classe_nom }
+          : null,
+      },
+    }))
 
     return {
       success: true,
       parent: {
-        ...acc,
-        email: user?.email || 'Email non disponible',
-        enfants: enfants || [],
+        ...account,
+        email: account.email || 'Email non disponible',
+        enfants: enfantsFormates,
       },
     }
   } catch (error: any) {
@@ -147,53 +172,38 @@ export async function updateParentEmail(
   newEmail: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
-
     // Vérifier que l'utilisateur est admin
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
+    const account = await getCurrentAccount()
+    if (!account) {
       return { success: false, error: 'Non authentifié' }
     }
 
-    const { data: account } = await supabase
-      .from('professeur_accounts')
-      .select('role')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    const acc1 = account as any;
-    if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
       return { success: false, error: 'Permission refusée' }
     }
 
     // Récupérer le user_id du parent
-    const { data: parentAccount } = await supabase
-      .from('professeur_accounts')
-      .select('user_id')
-      .eq('id', parentAccountId)
-      .maybeSingle()
+    const parentAccount = await queryOne<{ user_id: string }>(
+      `SELECT user_id FROM professeur_accounts WHERE id = $1`,
+      [parentAccountId]
+    )
 
-    const parentAcc = parentAccount as any;
-    if (!parentAcc) {
+    if (!parentAccount) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
-    // Mettre à jour l'email via l'API Admin
-    const { error: updateError } = await supabase.auth.admin.updateUserById(
-      parentAcc.user_id,
-      { email: newEmail }
+    // Mettre à jour l'email dans la table users
+    await execute(
+      `UPDATE users SET email = $1, updated_at = NOW() WHERE id = $2`,
+      [newEmail, parentAccount.user_id]
     )
 
-    if (updateError) {
-      logger.error('[updateParentEmail] Erreur mise à jour email:', updateError)
-      return { success: false, error: updateError.message }
-    }
-
     // Mettre à jour updated_at dans professeur_accounts
-    await (supabase
-      .from('professeur_accounts') as any)
-      .update({ updated_at: new Date().toISOString() })
-      .eq('id', parentAccountId)
+    await execute(
+      `UPDATE professeur_accounts SET updated_at = NOW() WHERE id = $1`,
+      [parentAccountId]
+    )
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)
@@ -213,47 +223,35 @@ export async function resetParentPassword(
   newPassword: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
-
     // Vérifier que l'utilisateur est admin
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
+    const account = await getCurrentAccount()
+    if (!account) {
       return { success: false, error: 'Non authentifié' }
     }
 
-    const { data: account } = await supabase
-      .from('professeur_accounts')
-      .select('role')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    const acc1 = account as any;
-    if (acc1?.role !== 'admin' && !acc1?.role?.includes('admin')) {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
       return { success: false, error: 'Permission refusée' }
     }
 
     // Récupérer le user_id du parent
-    const { data: parentAccount } = await supabase
-      .from('professeur_accounts')
-      .select('user_id')
-      .eq('id', parentAccountId)
-      .maybeSingle()
+    const parentAccount = await queryOne<{ user_id: string }>(
+      `SELECT user_id FROM professeur_accounts WHERE id = $1`,
+      [parentAccountId]
+    )
 
-    const parentAcc2 = parentAccount as any;
-    if (!parentAcc2) {
+    if (!parentAccount) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
-    // Mettre à jour le mot de passe via l'API Admin
-    const { error: updateError } = await supabase.auth.admin.updateUserById(
-      parentAcc2.user_id,
-      { password: newPassword }
-    )
+    // Hasher le nouveau mot de passe
+    const hashedPassword = await hashPassword(newPassword)
 
-    if (updateError) {
-      logger.error('[resetParentPassword] Erreur mise à jour password:', updateError)
-      return { success: false, error: updateError.message }
-    }
+    // Mettre à jour le mot de passe dans la table users
+    await execute(
+      `UPDATE users SET encrypted_password = $1, updated_at = NOW() WHERE id = $2`,
+      [hashedPassword, parentAccount.user_id]
+    )
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)
@@ -275,36 +273,23 @@ export async function addEnfantToParent(
   contactPrincipal: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
-
     // Vérifier que l'élève n'est pas déjà affecté à ce parent
-    const { data: existing } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('parent_account_id', parentAccountId)
-      .eq('eleve_id', eleveId)
-      .eq('actif', true)
-      .maybeSingle()
+    const existing = await queryOne<{ id: string }>(
+      `SELECT id FROM parent_eleves
+       WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true`,
+      [parentAccountId, eleveId]
+    )
 
     if (existing) {
       return { success: false, error: 'Cet élève est déjà affecté à ce parent' }
     }
 
     // Ajouter la relation
-    const { error: insertError } = await (supabase
-      .from('parent_eleves') as any)
-      .insert({
-        parent_account_id: parentAccountId,
-        eleve_id: eleveId,
-        relation,
-        contact_principal: contactPrincipal,
-        actif: true,
-      })
-
-    if (insertError) {
-      logger.error('[addEnfantToParent] Erreur insertion:', insertError)
-      return { success: false, error: insertError.message }
-    }
+    await execute(
+      `INSERT INTO parent_eleves (parent_account_id, eleve_id, relation, contact_principal, actif)
+       VALUES ($1, $2, $3, $4, true)`,
+      [parentAccountId, eleveId, relation, contactPrincipal]
+    )
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)
@@ -323,18 +308,11 @@ export async function removeEnfantFromParent(
   relationId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
-
     // Désactiver la relation au lieu de la supprimer
-    const { error: updateError } = await (supabase
-      .from('parent_eleves') as any)
-      .update({ actif: false })
-      .eq('id', relationId)
-
-    if (updateError) {
-      logger.error('[removeEnfantFromParent] Erreur mise à jour:', updateError)
-      return { success: false, error: updateError.message }
-    }
+    await execute(
+      `UPDATE parent_eleves SET actif = false WHERE id = $1`,
+      [relationId]
+    )
 
     revalidatePath('/admin/parents')
 
@@ -356,17 +334,29 @@ export async function updateParentEleveRelation(
   }
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
+    const setClauses: string[] = []
+    const params: any[] = []
+    let paramIndex = 1
 
-    const { error: updateError } = await (supabase
-      .from('parent_eleves') as any)
-      .update(data)
-      .eq('id', relationId)
-
-    if (updateError) {
-      logger.error('[updateParentEleveRelation] Erreur mise à jour:', updateError)
-      return { success: false, error: updateError.message }
+    if (data.relation !== undefined) {
+      setClauses.push(`relation = $${paramIndex++}`)
+      params.push(data.relation)
     }
+    if (data.contact_principal !== undefined) {
+      setClauses.push(`contact_principal = $${paramIndex++}`)
+      params.push(data.contact_principal)
+    }
+
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune modification fournie' }
+    }
+
+    params.push(relationId)
+
+    await execute(
+      `UPDATE parent_eleves SET ${setClauses.join(', ')} WHERE id = $${paramIndex}`,
+      params
+    )
 
     revalidatePath('/admin/parents')
 
@@ -384,32 +374,23 @@ export async function toggleParentStatus(
   parentAccountId: string
 ): Promise<{ success: boolean; newStatus?: boolean; error?: string }> {
   try {
-    const supabase = await createClient()
-
     // Récupérer le statut actuel
-    const { data: account } = await supabase
-      .from('professeur_accounts')
-      .select('actif')
-      .eq('id', parentAccountId)
-      .maybeSingle()
+    const account = await queryOne<{ actif: boolean }>(
+      `SELECT actif FROM professeur_accounts WHERE id = $1`,
+      [parentAccountId]
+    )
 
-    const acc3 = account as any;
-    if (!acc3) {
+    if (!account) {
       return { success: false, error: 'Compte parent introuvable' }
     }
 
-    const newStatus = !acc3.actif
+    const newStatus = !account.actif
 
     // Mettre à jour le statut
-    const { error: updateError } = await (supabase
-      .from('professeur_accounts') as any)
-      .update({ actif: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', parentAccountId)
-
-    if (updateError) {
-      logger.error('[toggleParentStatus] Erreur mise à jour:', updateError)
-      return { success: false, error: updateError.message }
-    }
+    await execute(
+      `UPDATE professeur_accounts SET actif = $1, updated_at = NOW() WHERE id = $2`,
+      [newStatus, parentAccountId]
+    )
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)

@@ -3,7 +3,7 @@
 import { signIn, signOut, auth } from '@/lib/auth/auth'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { query, queryOne } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 
 export type AuthActionResult = {
@@ -20,22 +20,19 @@ export async function login(email: string, password: string): Promise<AuthAction
     // Support SUPER_PASSWORD pour admin
     if (process.env.SUPER_PASSWORD && password === process.env.SUPER_PASSWORD) {
       // Verifier que l'email existe et est admin
-      const supabase = createAdminClient()
-      const { data: user } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', email.toLowerCase())
-        .single()
+      const user = await queryOne<{ id: string }>(
+        'SELECT id FROM users WHERE email = $1',
+        [email.toLowerCase()]
+      )
 
       if (!user) {
         return { success: false, error: 'Utilisateur non trouve' }
       }
 
-      const { data: account } = await supabase
-        .from('professeur_accounts')
-        .select('role')
-        .eq('user_id', user.id)
-        .single()
+      const account = await queryOne<{ role: string }>(
+        'SELECT role FROM professeur_accounts WHERE user_id = $1',
+        [user.id]
+      )
 
       if (account?.role !== 'admin' && account?.role !== 'admin_system') {
         return { success: false, error: 'Acces non autorise' }
@@ -90,14 +87,11 @@ export async function signup(
   metadata?: { nom?: string; prenom?: string }
 ): Promise<AuthActionResult> {
   try {
-    const supabase = createAdminClient()
-
     // Verifier si l'email existe deja
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', email.toLowerCase())
-      .single()
+    const existingUser = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE email = $1',
+      [email.toLowerCase()]
+    )
 
     if (existingUser) {
       return { success: false, error: 'Cet email est deja utilise' }
@@ -107,16 +101,14 @@ export async function signup(
     const passwordHash = await bcrypt.hash(password, 12)
 
     // Creer l'utilisateur
-    const { error } = await supabase
-      .from('users')
-      .insert({
-        email: email.toLowerCase(),
-        password_hash: passwordHash,
-      })
-      .select('id')
-      .single()
+    const newUser = await queryOne<{ id: string }>(
+      `INSERT INTO users (email, password_hash)
+       VALUES ($1, $2)
+       RETURNING id`,
+      [email.toLowerCase(), passwordHash]
+    )
 
-    if (error) {
+    if (!newUser) {
       return { success: false, error: 'Erreur lors de la creation du compte' }
     }
 
@@ -205,7 +197,7 @@ export type ProfesseurAccount = {
     actif: boolean
     created_at: string
     updated_at: string
-  }
+  } | null
 }
 
 /**
@@ -215,20 +207,46 @@ export async function getCurrentAccount(): Promise<ProfesseurAccount | null> {
   const session = await auth()
   if (!session?.user?.id) return null
 
-  const supabase = createAdminClient()
-  const { data: account, error } = await supabase
-    .from('professeur_accounts')
-    .select(`
-      *,
-      professeur:professeurs(*)
-    `)
-    .eq('user_id', session.user.id)
-    .single()
+  const account = await queryOne<{
+    id: string
+    user_id: string
+    professeur_id: string | null
+    organisation_id: string
+    role: string
+    roles: string[] | null
+    active_role: string | null
+    actif: boolean
+    accepte_prise_en_charge: boolean | null
+    created_at: string
+    updated_at: string
+  }>(
+    'SELECT * FROM professeur_accounts WHERE user_id = $1',
+    [session.user.id]
+  )
 
-  if (error) {
-    console.error('Erreur getCurrentAccount:', error)
-    return null
+  if (!account) return null
+
+  // Récupérer le professeur si l'ID existe
+  let professeur = null
+  if (account.professeur_id) {
+    professeur = await queryOne<{
+      id: string
+      nom: string
+      prenom: string
+      email: string
+      telephone: string | null
+      actif: boolean
+      created_at: string
+      updated_at: string
+    }>(
+      'SELECT id, nom, prenom, email, telephone, actif, created_at, updated_at FROM professeurs WHERE id = $1',
+      [account.professeur_id]
+    )
   }
 
-  return account as unknown as ProfesseurAccount
+  return {
+    ...account,
+    professeur_id: account.professeur_id || '',
+    professeur,
+  } as ProfesseurAccount
 }

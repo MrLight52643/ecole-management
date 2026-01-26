@@ -4,7 +4,6 @@ import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Camera, X, Upload } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
@@ -13,7 +12,7 @@ import { logger } from '@/lib/utils/logger';
 type Props = {
   onPhotoUploaded: (url: string) => void;
   initialPhotoUrl?: string | null;
-  eleveId?: string; // Pour l'organisation dans le storage
+  eleveId?: string;
 };
 
 export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: Props) {
@@ -33,7 +32,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     }
 
     // Validation de la taille (5 MB max)
-    const maxSize = 5 * 1024 * 1024; // 5 MB
+    const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
       toast.error('La photo ne doit pas dépasser 5 MB.');
       return;
@@ -42,33 +41,29 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     setUploading(true);
 
     try {
-      const supabase = createClient();
+      // Créer le FormData pour l'upload
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'photos-eleves');
+      if (eleveId) {
+        formData.append('eleveId', eleveId);
+      }
 
-      // Générer un nom de fichier unique
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${eleveId || Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = eleveId ? `${eleveId}/${fileName}` : fileName;
+      // Upload vers l'API locale
+      const response = await fetch('/api/uploads/upload', {
+        method: 'POST',
+        body: formData,
+      });
 
-      // Upload vers Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('photos-eleves')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      const result = await response.json();
 
-      if (uploadError) {
-        logger.error('Erreur upload:', uploadError);
-        toast.error(`Erreur lors de l'upload: ${uploadError.message}`);
+      if (!response.ok) {
+        logger.error('Erreur upload:', result.error);
+        toast.error(`Erreur lors de l'upload: ${result.error}`);
         return;
       }
 
-      // Obtenir l'URL publique (signée)
-      const { data: urlData } = supabase.storage
-        .from('photos-eleves')
-        .getPublicUrl(uploadData.path);
-
-      const publicUrl = urlData.publicUrl;
+      const publicUrl = result.url;
 
       setPhotoUrl(publicUrl);
       onPhotoUploaded(publicUrl);
@@ -120,7 +115,6 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {/* Label cliquable qui déclenche l'input file nativement (fonctionne sur mobile) */}
           <label
             htmlFor="photo-upload"
             className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}

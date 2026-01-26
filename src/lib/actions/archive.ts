@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { logger } from '@/lib/utils/logger';
@@ -38,7 +38,6 @@ export async function toggleInscriptionsOuvertes(
   transfererEleves: boolean = false
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
     if (!orgId) {
@@ -46,93 +45,92 @@ export async function toggleInscriptionsOuvertes(
     }
 
     // 1. Mettre à jour le statut inscriptions_ouvertes de l'organisation
-    const { error: updateOrgError } = await supabase
-      .from('organisations')
-      .update({ inscriptions_ouvertes: ouvert })
-      .eq('id', orgId);
-
-    if (updateOrgError) throw updateOrgError;
+    await execute(
+      'UPDATE organisations SET inscriptions_ouvertes = $1 WHERE id = $2',
+      [ouvert, orgId]
+    );
 
     // 2. Si on OUVRE les inscriptions ET qu'on veut transférer les élèves
     if (ouvert && transfererEleves) {
       const anneeScolaire = getCurrentAnneeScolaire();
 
-      // Récupérer tous les élèves actifs de cette organisation
-      const { data: elevesActifs, error: elevesError } = await supabase
-        .from('eleves')
-        .select(`
-          *,
-          parent_eleves!inner(
-            parent_account:parent_accounts(*)
-          )
-        `)
-        .eq('organisation_id', orgId)
-        .eq('actif', true);
-
-      if (elevesError) throw elevesError;
+      // Récupérer tous les élèves actifs de cette organisation avec infos parent
+      const elevesActifs = await query<{
+        id: string;
+        nom: string;
+        prenom: string;
+        date_naissance: string | null;
+        lieu_naissance: string | null;
+        sexe: string | null;
+        adresse: string | null;
+        ville: string | null;
+        code_postal: string | null;
+        formule_inscription: string | null;
+        photo_url: string | null;
+      }>(
+        `SELECT e.* FROM eleves e WHERE e.organisation_id = $1 AND e.actif = true`,
+        [orgId]
+      );
 
       if (elevesActifs && elevesActifs.length > 0) {
         // Pour chaque élève actif
         for (const eleve of elevesActifs) {
           // a) Récupérer les infos parent
-          const parentEleves = eleve.parent_eleves as any[];
-          const parentAccount = parentEleves?.[0]?.parent_account;
+          const parentAccount = await queryOne<{
+            nom: string;
+            prenom: string;
+            email: string;
+            telephone: string;
+          }>(
+            `SELECT pa.nom, pa.prenom, pa.email, pa.telephone
+             FROM parent_eleves pe
+             JOIN parent_accounts pa ON pa.id = pe.parent_account_id
+             WHERE pe.eleve_id = $1
+             LIMIT 1`,
+            [eleve.id]
+          );
 
           // b) Créer une inscription en attente
-          await supabase.from('inscriptions').insert({
-            nom: eleve.nom,
-            prenom: eleve.prenom,
-            date_naissance: eleve.date_naissance,
-            lieu_naissance: eleve.lieu_naissance || '',
-            sexe: eleve.sexe || '',
-            adresse: eleve.adresse,
-            ville: eleve.ville || '',
-            code_postal: eleve.code_postal || '',
-            nom_tuteur: parentAccount?.nom || '',
-            prenom_tuteur: parentAccount?.prenom || '',
-            email_tuteur: parentAccount?.email || '',
-            telephone_tuteur: parentAccount?.telephone || '',
-            telephone_maman: '',
-            formule_inscription: eleve.formule_inscription || '', // Reprendre la formule actuelle ou vide
-            statut: 'en_attente',
-            organisation_id: orgId,
-            photo_url: eleve.photo_url || null,
-          });
+          await execute(
+            `INSERT INTO inscriptions (nom, prenom, date_naissance, lieu_naissance, sexe, adresse, ville, code_postal,
+             nom_tuteur, prenom_tuteur, email_tuteur, telephone_tuteur, telephone_maman, formule_inscription,
+             statut, organisation_id, photo_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, '', $13, 'en_attente', $14, $15)`,
+            [
+              eleve.nom, eleve.prenom, eleve.date_naissance, eleve.lieu_naissance || '',
+              eleve.sexe || '', eleve.adresse, eleve.ville || '', eleve.code_postal || '',
+              parentAccount?.nom || '', parentAccount?.prenom || '',
+              parentAccount?.email || '', parentAccount?.telephone || '',
+              eleve.formule_inscription || '', orgId, eleve.photo_url
+            ]
+          );
 
           // c) Mettre à jour l'année scolaire sur toutes les données liées
-          await supabase
-            .from('presences')
-            .update({ annee_scolaire: anneeScolaire })
-            .eq('eleve_id', eleve.id)
-            .is('annee_scolaire', null);
+          await execute(
+            'UPDATE presences SET annee_scolaire = $1 WHERE eleve_id = $2 AND annee_scolaire IS NULL',
+            [anneeScolaire, eleve.id]
+          );
 
-          await supabase
-            .from('recitations_coran')
-            .update({ annee_scolaire: anneeScolaire })
-            .eq('eleve_id', eleve.id)
-            .is('annee_scolaire', null);
+          await execute(
+            'UPDATE recitations_coran SET annee_scolaire = $1 WHERE eleve_id = $2 AND annee_scolaire IS NULL',
+            [anneeScolaire, eleve.id]
+          );
 
-          await supabase
-            .from('deductions_points')
-            .update({ annee_scolaire: anneeScolaire })
-            .eq('eleve_id', eleve.id)
-            .is('annee_scolaire', null);
+          await execute(
+            'UPDATE deductions_points SET annee_scolaire = $1 WHERE eleve_id = $2 AND annee_scolaire IS NULL',
+            [anneeScolaire, eleve.id]
+          );
 
-          await supabase
-            .from('punitions')
-            .update({ annee_scolaire: anneeScolaire })
-            .eq('eleve_id', eleve.id)
-            .is('annee_scolaire', null);
+          await execute(
+            'UPDATE punitions SET annee_scolaire = $1 WHERE eleve_id = $2 AND annee_scolaire IS NULL',
+            [anneeScolaire, eleve.id]
+          );
 
           // d) Archiver l'élève
-          await supabase
-            .from('eleves')
-            .update({
-              actif: false,
-              archived: true,
-              annee_scolaire: anneeScolaire,
-            })
-            .eq('id', eleve.id);
+          await execute(
+            'UPDATE eleves SET actif = false, archived = true, annee_scolaire = $1 WHERE id = $2',
+            [anneeScolaire, eleve.id]
+          );
         }
 
         revalidatePath('/admin/eleves');
@@ -169,15 +167,9 @@ export async function toggleInscriptionsOuvertes(
  */
 export async function areInscriptionsOuvertes(): Promise<boolean> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('organisations')
-      .select('inscriptions_ouvertes')
-      .eq('inscriptions_ouvertes', true)
-      .limit(1);
-
-    if (error) throw error;
+    const data = await query<{ inscriptions_ouvertes: boolean }>(
+      'SELECT inscriptions_ouvertes FROM organisations WHERE inscriptions_ouvertes = true LIMIT 1'
+    );
 
     return data && data.length > 0;
   } catch (error) {

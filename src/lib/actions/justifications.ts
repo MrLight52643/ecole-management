@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
@@ -72,51 +72,56 @@ export async function getToutesJustifications(
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
-    let query = supabase
-      .from('justifications')
-      .select(`
-        id,
-        presence_id,
-        parent_account_id,
-        eleve_id,
-        motif,
-        pieces_jointes,
-        statut,
-        date_demande,
-        date_traitement,
-        valideur_id,
-        note_valideur,
-        raison_refus,
-        created_at,
-        updated_at,
-        presence:presences!presence_id (
-          id,
-          date,
-          statut,
-          classe_id,
-          classe:classes!classe_id (nom)
-        ),
-        eleve:eleves!eleve_id (prenom, nom, classe_id, nom_tuteur, prenom_tuteur, telephone_tuteur)
-      `)
-      .order('date_demande', { ascending: false });
+    let sql = `
+      SELECT
+        j.id, j.presence_id, j.parent_account_id, j.eleve_id, j.motif,
+        j.pieces_jointes, j.statut, j.date_demande, j.date_traitement,
+        j.valideur_id, j.note_valideur, j.raison_refus, j.created_at, j.updated_at,
+        json_build_object(
+          'id', p.id,
+          'date', p.date,
+          'statut', p.statut,
+          'classe_id', p.classe_id,
+          'classe', CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END
+        ) as presence,
+        json_build_object(
+          'prenom', e.prenom,
+          'nom', e.nom,
+          'classe_id', e.classe_id,
+          'nom_tuteur', e.nom_tuteur,
+          'prenom_tuteur', e.prenom_tuteur,
+          'telephone_tuteur', e.telephone_tuteur
+        ) as eleve
+      FROM justifications j
+      LEFT JOIN presences p ON p.id = j.presence_id
+      LEFT JOIN classes c ON c.id = p.classe_id
+      LEFT JOIN eleves e ON e.id = j.eleve_id
+      WHERE 1=1
+    `;
+
+    const params: any[] = [];
+    let paramIndex = 1;
 
     // Appliquer filtres
     if (filters?.statut && filters.statut !== 'tous') {
-      query = query.eq('statut', filters.statut);
+      sql += ` AND j.statut = $${paramIndex}`;
+      params.push(filters.statut);
+      paramIndex++;
     }
 
     if (filters?.eleveId) {
-      query = query.eq('eleve_id', filters.eleveId);
+      sql += ` AND j.eleve_id = $${paramIndex}`;
+      params.push(filters.eleveId);
+      paramIndex++;
     }
 
-    const { data, error } = await query;
+    sql += ' ORDER BY j.date_demande DESC';
 
-    if (error) throw error;
+    const data = await query<JustificationAvecDetails>(sql, params);
 
     return {
       success: true,
-      data: (data || []) as JustificationAvecDetails[],
+      data: data || [],
     };
   } catch (error) {
     return {
@@ -141,18 +146,13 @@ export async function getStatsJustifications(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('justifications')
-      .select('statut');
-
-    if (error) throw error;
+    const data = await query<{ statut: string | null }>('SELECT statut FROM justifications');
 
     const stats = {
-      en_attente: data?.filter((j: any) => j.statut === 'en_attente').length || 0,
-      validees: data?.filter((j: any) => j.statut === 'valide').length || 0,
-      refusees: data?.filter((j: any) => j.statut === 'refuse').length || 0,
-      total: data?.length || 0,
+      en_attente: data.filter(j => j.statut === 'en_attente').length,
+      validees: data.filter(j => j.statut === 'valide').length,
+      refusees: data.filter(j => j.statut === 'refuse').length,
+      total: data.length,
     };
 
     return {
@@ -185,8 +185,6 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Si professeur, récupérer ses classes affectées
     let classeIds: string[] | null = null;
     if (role === 'professeur') {
@@ -196,58 +194,48 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
         return { success: false, error: 'Professeur non trouvé' };
       }
 
-      const professeurId = account.professeur_id;
+      const affectations = await query<{ classe_id: string }>(
+        `SELECT classe_id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND actif = true AND date_fin IS NULL`,
+        [account.professeur_id]
+      );
 
-      const { data: affectations, error: affError } = await supabase
-        .from('affectations_profs_classes')
-        .select('classe_id')
-        .eq('professeur_id', professeurId)
-        .eq('actif', true)
-        .is('date_fin', null);
+      classeIds = affectations.map(a => a.classe_id);
 
-      if (affError) throw affError;
-
-      classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
-
-      // Si le prof n'a aucune classe affectée, retourner vide
       if (classeIds.length === 0) {
-        return {
-          success: true,
-          data: [],
-        };
+        return { success: true, data: [] };
       }
     }
 
-    // Construire la requête - TOUTES les absences (pas de filtre sur justifie)
-    let query = supabase
-      .from('presences')
-      .select(`
-        id,
-        eleve_id,
-        classe_id,
-        professeur_id,
-        date,
-        statut,
-        justifie,
-        classe:classes!classe_id (nom),
-        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur, telephone_maman, whatsapp_pere, whatsapp_maman)
-      `)
-      .eq('statut', 'absent')
-      .order('date', { ascending: false });
+    let sql = `
+      SELECT
+        p.id, p.eleve_id, p.classe_id, p.professeur_id, p.date, p.statut, p.justifie,
+        json_build_object('nom', c.nom) as classe,
+        json_build_object(
+          'prenom', e.prenom, 'nom', e.nom,
+          'nom_tuteur', e.nom_tuteur, 'prenom_tuteur', e.prenom_tuteur,
+          'telephone_tuteur', e.telephone_tuteur, 'telephone_maman', e.telephone_maman,
+          'whatsapp_pere', e.whatsapp_pere, 'whatsapp_maman', e.whatsapp_maman
+        ) as eleve
+      FROM presences p
+      LEFT JOIN classes c ON c.id = p.classe_id
+      LEFT JOIN eleves e ON e.id = p.eleve_id
+      WHERE p.statut = 'absent'
+    `;
 
-    // Si professeur, filtrer par ses classes
-    if (role === 'professeur' && classeIds) {
-      query = query.in('classe_id', classeIds);
+    const params: any[] = [];
+
+    if (role === 'professeur' && classeIds && classeIds.length > 0) {
+      const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
+      sql += ` AND p.classe_id IN (${placeholders})`;
+      params.push(...classeIds);
     }
 
-    const { data, error } = await query;
+    sql += ' ORDER BY p.date DESC';
 
-    if (error) throw error;
+    const data = await query<any>(sql, params);
 
-    return {
-      success: true,
-      data: data || [],
-    };
+    return { success: true, data: data || [] };
   } catch (error) {
     return {
       success: false,
@@ -259,8 +247,6 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
 /**
  * Récupère les absences non justifiées
  * Accessible par admin et professeur
- * - Admin : voit toutes les absences de l'organisation
- * - Professeur : voit uniquement les absences des élèves de ses classes
  */
 export async function getAbsencesNonJustifiees(): Promise<ActionResult<any[]>> {
   try {
@@ -269,9 +255,6 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<any[]>> {
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
-
-    // Si professeur, récupérer ses classes affectées
     let classeIds: string[] | null = null;
     if (role === 'professeur') {
       const account = await getCurrentAccount();
@@ -279,59 +262,47 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<any[]>> {
         return { success: false, error: 'Professeur non trouvé' };
       }
 
-      const professeurId = account.professeur_id;
+      const affectations = await query<{ classe_id: string }>(
+        `SELECT classe_id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND actif = true AND date_fin IS NULL`,
+        [account.professeur_id]
+      );
 
-      const { data: affectations, error: affError } = await supabase
-        .from('affectations_profs_classes')
-        .select('classe_id')
-        .eq('professeur_id', professeurId)
-        .eq('actif', true)
-        .is('date_fin', null);
+      classeIds = affectations.map(a => a.classe_id);
 
-      if (affError) throw affError;
-
-      classeIds = affectations?.map((aff: any) => aff.classe_id) || [];
-
-      // Si le prof n'a aucune classe affectée, retourner vide
       if (classeIds.length === 0) {
-        return {
-          success: true,
-          data: [],
-        };
+        return { success: true, data: [] };
       }
     }
 
-    // Construire la requête
-    let query = supabase
-      .from('presences')
-      .select(`
-        id,
-        eleve_id,
-        classe_id,
-        professeur_id,
-        date,
-        statut,
-        justifie,
-        classe:classes!classe_id (nom),
-        eleve:eleves!eleve_id (prenom, nom, nom_tuteur, prenom_tuteur, telephone_tuteur)
-      `)
-      .eq('statut', 'absent')
-      .eq('justifie', false)
-      .order('date', { ascending: false });
+    let sql = `
+      SELECT
+        p.id, p.eleve_id, p.classe_id, p.professeur_id, p.date, p.statut, p.justifie,
+        json_build_object('nom', c.nom) as classe,
+        json_build_object(
+          'prenom', e.prenom, 'nom', e.nom,
+          'nom_tuteur', e.nom_tuteur, 'prenom_tuteur', e.prenom_tuteur,
+          'telephone_tuteur', e.telephone_tuteur
+        ) as eleve
+      FROM presences p
+      LEFT JOIN classes c ON c.id = p.classe_id
+      LEFT JOIN eleves e ON e.id = p.eleve_id
+      WHERE p.statut = 'absent' AND p.justifie = false
+    `;
 
-    // Si professeur, filtrer par ses classes
-    if (role === 'professeur' && classeIds) {
-      query = query.in('classe_id', classeIds);
+    const params: any[] = [];
+
+    if (role === 'professeur' && classeIds && classeIds.length > 0) {
+      const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
+      sql += ` AND p.classe_id IN (${placeholders})`;
+      params.push(...classeIds);
     }
 
-    const { data, error } = await query;
+    sql += ' ORDER BY p.date DESC';
 
-    if (error) throw error;
+    const data = await query<any>(sql, params);
 
-    return {
-      success: true,
-      data: data || [],
-    };
+    return { success: true, data: data || [] };
   } catch (error) {
     return {
       success: false,
@@ -365,59 +336,45 @@ export async function soumettreJustification(data: {
       return { success: false, error: 'Accès réservé aux professeurs et parents' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que la présence existe et est bien une absence
-    const { data: presence, error: presenceError } = await supabase
-      .from('presences')
-      .select('id, statut, justifie, eleve_id, organisation_id')
-      .eq('id', data.presence_id)
-      .maybeSingle();
+    const presence = await queryOne<{ id: string; statut: string; justifie: boolean; eleve_id: string; organisation_id: string }>(
+      'SELECT id, statut, justifie, eleve_id, organisation_id FROM presences WHERE id = $1',
+      [data.presence_id]
+    );
 
-    if (presenceError) throw presenceError;
+    if (!presence) {
+      return { success: false, error: 'Présence non trouvée' };
+    }
 
-    const presenceData = presence as any;
-
-    if (presenceData.statut !== 'absent') {
+    if (presence.statut !== 'absent') {
       return { success: false, error: 'Cette présence n\'est pas une absence' };
     }
 
-    if (presenceData.justifie) {
+    if (presence.justifie) {
       return { success: false, error: 'Cette absence est déjà justifiée' };
     }
 
     // Créer la justification
-    const { data: justification, error: insertError } = await supabase
-      .from('justifications')
-      .insert({
-        presence_id: data.presence_id,
-        parent_account_id: account.id,
-        eleve_id: data.eleve_id,
-        motif: data.motif,
-        pieces_jointes: data.pieces_jointes || null,
-        statut: 'en_attente',
-        organisation_id: presenceData.organisation_id,
-      })
-      .select()
-      .maybeSingle();
-
-    if (insertError) throw insertError;
+    const justification = await queryOne<Justification>(
+      `INSERT INTO justifications (presence_id, parent_account_id, eleve_id, motif, pieces_jointes, statut, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, 'en_attente', $6)
+       RETURNING *`,
+      [data.presence_id, account.id, data.eleve_id, data.motif, data.pieces_jointes || null, presence.organisation_id]
+    );
 
     // Envoyer notification push aux admins
-    if (presenceData.organisation_id) {
+    if (presence.organisation_id) {
       try {
-        // Récupérer le nom de l'élève
-        const { data: eleve } = await supabase
-          .from('eleves')
-          .select('nom, prenom')
-          .eq('id', data.eleve_id)
-          .maybeSingle();
+        const eleve = await queryOne<{ nom: string; prenom: string }>(
+          'SELECT nom, prenom FROM eleves WHERE id = $1',
+          [data.eleve_id]
+        );
 
         if (eleve) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
           logger.log(`📤 [soumettreJustification] Envoi notification admin pour ${eleveNom}`);
 
-          const adminSubscriptions = await getAdminSubscriptionsForOrganisation(presenceData.organisation_id);
+          const adminSubscriptions = await getAdminSubscriptionsForOrganisation(presence.organisation_id);
 
           if (adminSubscriptions.length > 0) {
             await sendPushToSubscriptions(adminSubscriptions, {
@@ -438,11 +395,9 @@ export async function soumettreJustification(data: {
         }
       } catch (notifError) {
         logger.error('❌ [soumettreJustification] Erreur notification:', notifError);
-        // Ne pas bloquer si la notification échoue
       }
     }
 
-    // Revalidate paths
     revalidatePath('/admin/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
@@ -482,90 +437,78 @@ export async function validerJustification(
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
+    // Récupérer la justification
+    const justification = await queryOne<{ presence_id: string; statut: string }>(
+      'SELECT presence_id, statut FROM justifications WHERE id = $1',
+      [justificationId]
+    );
 
-    // Récupérer la justification pour avoir le presence_id
-    const { data: justification, error: fetchError } = await supabase
-      .from('justifications')
-      .select('presence_id, statut')
-      .eq('id', justificationId)
-      .maybeSingle();
+    if (!justification) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
 
-    if (fetchError) throw fetchError;
-
-    const justifData = justification as any;
-
-    if (justifData.statut !== 'en_attente') {
-      return {
-        success: false,
-        error: 'Cette justification a déjà été traitée',
-      };
+    if (justification.statut !== 'en_attente') {
+      return { success: false, error: 'Cette justification a déjà été traitée' };
     }
 
     // Update justification
-    const { data: updatedJustification, error: updateError } = await supabase
-      .from('justifications')
-      .update({
-        statut: 'valide',
-        date_traitement: new Date().toISOString(),
-        valideur_id: account.id,
-        note_valideur: noteValideur || null,
-        raison_refus: null,
-      })
-      .eq('id', justificationId)
-      .select()
-      .maybeSingle();
-
-    if (updateError) throw updateError;
+    const updatedJustification = await queryOne<Justification>(
+      `UPDATE justifications
+       SET statut = 'valide', date_traitement = NOW(), valideur_id = $1, note_valideur = $2, raison_refus = NULL
+       WHERE id = $3
+       RETURNING *`,
+      [account.id, noteValideur || null, justificationId]
+    );
 
     // Update presence.justifie = true
-    const { error: presenceError } = await supabase
-      .from('presences')
-      .update({ justifie: true })
-      .eq('id', justifData.presence_id);
-
-    if (presenceError) throw presenceError;
+    await execute(
+      'UPDATE presences SET justifie = true WHERE id = $1',
+      [justification.presence_id]
+    );
 
     // Envoyer notification push au parent
     logger.log('📤 [validerJustification] Préparation notification');
 
-    // Récupérer l'élève depuis la présence
-    const { data: presenceData } = await supabase
-      .from('presences')
-      .select('eleve:eleves!eleve_id(id, nom, prenom)')
-      .eq('id', justifData.presence_id)
-      .maybeSingle();
+    const presenceData = await queryOne<{ eleve_id: string }>(
+      'SELECT eleve_id FROM presences WHERE id = $1',
+      [justification.presence_id]
+    );
 
-    if (presenceData?.eleve) {
-      const eleve = presenceData.eleve as any;
-      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-      logger.log('📤 [validerJustification] Élève trouvé:', eleveNom);
+    if (presenceData) {
+      const eleve = await queryOne<{ id: string; nom: string; prenom: string }>(
+        'SELECT id, nom, prenom FROM eleves WHERE id = $1',
+        [presenceData.eleve_id]
+      );
 
-      const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-      logger.log(`📤 [validerJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
+      if (eleve) {
+        const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+        logger.log('📤 [validerJustification] Élève trouvé:', eleveNom);
 
-      if (subscriptions.length > 0) {
-        const notifBody = `Justification d'absence validée ✅`;
+        const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
+        logger.log(`📤 [validerJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
 
-        const result = await sendPushToSubscriptions(subscriptions, {
-          title: eleveNom,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'absence',
-            eleveId: eleve.id,
-            url: `/parent/enfants/${eleve.id}`,
-          },
-        }).catch((error) => {
-          logger.error('❌ [validerJustification] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
-        });
+        if (subscriptions.length > 0) {
+          const notifBody = `Justification d'absence validée ✅`;
 
-        logger.log(`✅ [validerJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+          const result = await sendPushToSubscriptions(subscriptions, {
+            title: eleveNom,
+            body: notifBody,
+            icon: '/icon-192x192.png',
+            data: {
+              type: 'absence',
+              eleveId: eleve.id,
+              url: `/parent/enfants/${eleve.id}`,
+            },
+          }).catch((error) => {
+            logger.error('❌ [validerJustification] Erreur envoi notification:', error);
+            return { sent: 0, failed: subscriptions.length };
+          });
+
+          logger.log(`✅ [validerJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        }
       }
     }
 
-    // Revalidate paths
     revalidatePath('/admin/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
@@ -605,80 +548,72 @@ export async function refuserJustification(
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que la justification est en attente
-    const { data: justification, error: fetchError } = await supabase
-      .from('justifications')
-      .select('statut')
-      .eq('id', justificationId)
-      .maybeSingle();
+    const justification = await queryOne<{ statut: string; presence_id: string }>(
+      'SELECT statut, presence_id FROM justifications WHERE id = $1',
+      [justificationId]
+    );
 
-    if (fetchError) throw fetchError;
+    if (!justification) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
 
-    if ((justification as any).statut !== 'en_attente') {
-      return {
-        success: false,
-        error: 'Cette justification a déjà été traitée',
-      };
+    if (justification.statut !== 'en_attente') {
+      return { success: false, error: 'Cette justification a déjà été traitée' };
     }
 
     // Update justification
-    const { data: updatedJustification, error: updateError } = await supabase
-      .from('justifications')
-      .update({
-        statut: 'refuse',
-        date_traitement: new Date().toISOString(),
-        valideur_id: account.id,
-        raison_refus: raisonRefus,
-        note_valideur: null,
-      })
-      .eq('id', justificationId)
-      .select()
-      .maybeSingle();
-
-    if (updateError) throw updateError;
+    const updatedJustification = await queryOne<Justification>(
+      `UPDATE justifications
+       SET statut = 'refuse', date_traitement = NOW(), valideur_id = $1, raison_refus = $2, note_valideur = NULL
+       WHERE id = $3
+       RETURNING *`,
+      [account.id, raisonRefus, justificationId]
+    );
 
     // Envoyer notification push au parent
     logger.log('📤 [refuserJustification] Préparation notification');
 
-    // Récupérer la justification complète avec l'élève
-    const { data: justifComplete } = await supabase
-      .from('justifications')
-      .select('presence:presences!presence_id(eleve:eleves!eleve_id(id, nom, prenom))')
-      .eq('id', justificationId)
-      .maybeSingle();
+    const presenceData = await queryOne<{ eleve_id: string }>(
+      'SELECT eleve_id FROM presences WHERE id = $1',
+      [justification.presence_id]
+    );
 
-    if (justifComplete?.presence?.eleve) {
-      const eleve = (justifComplete.presence as any).eleve;
-      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-      logger.log('📤 [refuserJustification] Élève trouvé:', eleveNom);
+    if (presenceData) {
+      const eleve = await queryOne<{ id: string; nom: string; prenom: string }>(
+        'SELECT id, nom, prenom FROM eleves WHERE id = $1',
+        [presenceData.eleve_id]
+      );
 
-      const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-      logger.log(`📤 [refuserJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
+      if (eleve) {
+        const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+        logger.log('📤 [refuserJustification] Élève trouvé:', eleveNom);
 
-      if (subscriptions.length > 0) {
-        const notifBody = `Justification d'absence refusée ❌ - ${raisonRefus}`;
+        const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
+        logger.log(`📤 [refuserJustification] ${subscriptions.length} subscription(s) trouvée(s)`);
 
-        const result = await sendPushToSubscriptions(subscriptions, {
-          title: eleveNom,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'absence',
-            eleveId: eleve.id,
-            url: `/parent/enfants/${eleve.id}`,
-          },
-        }).catch((error) => {
-          logger.error('❌ [refuserJustification] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
-        });
+        if (subscriptions.length > 0) {
+          const notifBody = `Justification d'absence refusée ❌ - ${raisonRefus}`;
 
-        logger.log(`✅ [refuserJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+          const result = await sendPushToSubscriptions(subscriptions, {
+            title: eleveNom,
+            body: notifBody,
+            icon: '/icon-192x192.png',
+            data: {
+              type: 'absence',
+              eleveId: eleve.id,
+              url: `/parent/enfants/${eleve.id}`,
+            },
+          }).catch((error) => {
+            logger.error('❌ [refuserJustification] Erreur envoi notification:', error);
+            return { sent: 0, failed: subscriptions.length };
+          });
+
+          logger.log(`✅ [refuserJustification] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
+        }
       }
     }
 
-    // Revalidate paths
     revalidatePath('/admin/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');

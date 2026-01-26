@@ -1,11 +1,9 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
-import { generateTemporaryPassword } from '@/lib/utils/password';
-import { sendParentCredentials } from '@/lib/email/send-credentials';
 import { sendEmail } from '@/lib/email/send-email';
 import {
   confirmationInscriptionTemplate,
@@ -33,26 +31,21 @@ export type ActionResult<T = unknown> = {
  */
 export async function getInscriptions(): Promise<ActionResult<Inscription[]>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('inscriptions')
-      .select('*')
-      .order('created_at', { ascending: false });
+    let sql = `SELECT * FROM inscriptions`;
+    const params: unknown[] = [];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      sql += ` WHERE organisation_id = $1`;
+      params.push(orgId);
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY created_at DESC`;
 
-    if (error) throw error;
+    const data = await query<Inscription>(sql, params);
 
-    return { success: true, data: data || [] };
+    return { success: true, data };
   } catch (error) {
     logger.error('Erreur getInscriptions:', error);
     return {
@@ -69,24 +62,17 @@ export async function getInscriptionById(
   id: string
 ): Promise<ActionResult<Inscription>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('inscriptions')
-      .select('*')
-      .eq('id', id);
+    let sql = `SELECT * FROM inscriptions WHERE id = $1`;
+    const params: unknown[] = [id];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      sql += ` AND organisation_id = $2`;
+      params.push(orgId);
     }
 
-    const { data, error } = await query.maybeSingle();
-
-    if (error) throw error;
+    const data = await queryOne<Inscription>(sql, params);
 
     if (!data) {
       return { success: false, error: 'Inscription introuvable' };
@@ -109,15 +95,13 @@ export async function createInscription(
   formData: Omit<InscriptionInsert, 'id' | 'created_at' | 'updated_at'>
 ): Promise<ActionResult<Inscription>> {
   try {
-    const supabase = await createClient();
-
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
     // Récupérer les organisations
-    const { data: organisations } = await supabase
-      .from('organisations')
-      .select('id, nom');
+    const organisations = await query<{ id: string; nom: string }>(
+      `SELECT id, nom FROM organisations`
+    );
 
     if (organisations && organisations.length > 0) {
       const formule = formData.formule_inscription?.toLowerCase() || '';
@@ -136,21 +120,33 @@ export async function createInscription(
       }
     }
 
-    // Toujours créer avec statut "en_attente"
-    const dataToInsert: InscriptionInsert = {
+    // Construire la requête INSERT dynamiquement
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    const placeholders: string[] = [];
+    let paramIndex = 1;
+
+    const dataToInsert = {
       ...formData,
       statut: 'en_attente',
-      organisation_id: organisationId || undefined,
-      type_inscrit: 'enfant', // Marquer comme inscription enfant
+      organisation_id: organisationId,
+      type_inscrit: 'enfant',
     };
 
-    const { data, error } = await supabase
-      .from('inscriptions')
-      .insert(dataToInsert)
-      .select()
-      .maybeSingle();
+    for (const [key, value] of Object.entries(dataToInsert)) {
+      if (value !== undefined) {
+        fields.push(key);
+        values.push(value);
+        placeholders.push(`$${paramIndex++}`);
+      }
+    }
 
-    if (error) throw error;
+    const data = await queryOne<Inscription>(
+      `INSERT INTO inscriptions (${fields.join(', ')})
+       VALUES (${placeholders.join(', ')})
+       RETURNING *`,
+      values
+    );
 
     if (!data) {
       return { success: false, error: 'Échec de la création de l\'inscription' };
@@ -225,41 +221,44 @@ export async function updateInscriptionStatut(
   raisonRefus?: string
 ): Promise<ActionResult<Inscription>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     // Vérifier que l'inscription appartient à la même organisation
     if (orgId) {
-      const { data: inscription } = await supabase
-        .from('inscriptions')
-        .select('organisation_id')
-        .eq('id', id)
-        .maybeSingle();
+      const inscription = await queryOne<{ organisation_id: string | null }>(
+        `SELECT organisation_id FROM inscriptions WHERE id = $1`,
+        [id]
+      );
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
       }
     }
 
-    const updateData: InscriptionUpdate = {
-      statut,
-      updated_at: new Date().toISOString(),
-    };
+    // Construire dynamiquement la requête UPDATE
+    const setClauses: string[] = ['statut = $1', 'updated_at = $2'];
+    const params: unknown[] = [statut, new Date().toISOString()];
+    let paramIndex = 3;
 
-    if (notes !== undefined) updateData.notes_admin = notes;
-    if (dateRdv !== undefined) updateData.date_rdv = dateRdv;
-    if (raisonRefus !== undefined) updateData.raison_refus = raisonRefus;
+    if (notes !== undefined) {
+      setClauses.push(`notes_admin = $${paramIndex++}`);
+      params.push(notes);
+    }
+    if (dateRdv !== undefined) {
+      setClauses.push(`date_rdv = $${paramIndex++}`);
+      params.push(dateRdv);
+    }
+    if (raisonRefus !== undefined) {
+      setClauses.push(`raison_refus = $${paramIndex++}`);
+      params.push(raisonRefus);
+    }
 
-    const { data, error } = await supabase
-      .from('inscriptions')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .maybeSingle();
+    params.push(id); // Pour le WHERE
 
-    if (error) throw error;
+    const data = await queryOne<Inscription>(
+      `UPDATE inscriptions SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      params
+    );
 
     if (!data) {
       return { success: false, error: 'Inscription non trouvée' };
@@ -327,25 +326,18 @@ export async function validerInscription(
   inscriptionId: string
 ): Promise<ActionResult<Tables<'eleves'>>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     // 1. Récupérer l'inscription
-    let query = supabase
-      .from('inscriptions')
-      .select('*')
-      .eq('id', inscriptionId);
+    let sql = `SELECT * FROM inscriptions WHERE id = $1`;
+    const params: unknown[] = [inscriptionId];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      sql += ` AND organisation_id = $2`;
+      params.push(orgId);
     }
 
-    const { data: inscription, error: fetchError } = await query.maybeSingle();
-
-    if (fetchError) throw fetchError;
+    const inscription = await queryOne<Inscription>(sql, params);
 
     // 2. Vérifier que tous les champs obligatoires sont remplis
     const inscriptionData = inscription as any;
@@ -418,16 +410,26 @@ export async function validerInscription(
 
     logger.log('📝 Données élève à créer - classe_id:', eleveData.classe_id);
 
-    const { data: eleve, error: createError } = await supabase
-      .from('eleves')
-      .insert(eleveData)
-      .select()
-      .maybeSingle();
+    // Construire la requête INSERT pour élève
+    const eleveFields: string[] = [];
+    const eleveValues: unknown[] = [];
+    const elevePlaceholders: string[] = [];
+    let eleveParamIndex = 1;
 
-    if (createError) {
-      logger.error('Erreur création élève:', createError);
-      throw new Error(`Erreur création élève: ${createError.message} (code: ${createError.code}, details: ${createError.details || 'N/A'})`);
+    for (const [key, value] of Object.entries(eleveData)) {
+      if (value !== undefined) {
+        eleveFields.push(key);
+        eleveValues.push(value);
+        elevePlaceholders.push(`$${eleveParamIndex++}`);
+      }
     }
+
+    const eleve = await queryOne<Tables<'eleves'>>(
+      `INSERT INTO eleves (${eleveFields.join(', ')})
+       VALUES (${elevePlaceholders.join(', ')})
+       RETURNING *`,
+      eleveValues
+    );
 
     if (!eleve) {
       throw new Error('Échec de la création de l\'élève');
@@ -463,29 +465,23 @@ export async function validerInscription(
     }
 
     // 4. Mettre à jour l'inscription (statut validé + lien vers élève + organisation)
-    const { error: updateError } = await supabase
-      .from('inscriptions')
-      .update({
-        statut: 'valide',
-        eleve_id: (eleve as any).id,
-        organisation_id: orgId || undefined,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', inscriptionId);
-
-    if (updateError) {
-      logger.error('Erreur mise à jour inscription:', updateError);
-      throw new Error(`Erreur mise à jour inscription: ${updateError.message} (code: ${updateError.code})`);
-    }
+    await execute(
+      `UPDATE inscriptions
+       SET statut = 'valide', eleve_id = $1, organisation_id = $2, updated_at = $3
+       WHERE id = $4`,
+      [(eleve as any).id, orgId || null, new Date().toISOString(), inscriptionId]
+    );
 
     // Envoyer notification push au parent (si email parent fourni)
     if (inscriptionData.email_tuteur) {
       logger.log('📤 [validerInscription] Préparation notification pour email:', inscriptionData.email_tuteur);
 
       try {
-        // Récupérer le user_id depuis l'email
-        const { data: authUser } = await supabase.auth.admin.listUsers();
-        const parentUser = authUser?.users?.find(u => u.email === inscriptionData.email_tuteur);
+        // Récupérer le user_id depuis l'email (table users)
+        const parentUser = await queryOne<{ id: string }>(
+          `SELECT id FROM users WHERE email = $1`,
+          [inscriptionData.email_tuteur]
+        );
 
         if (parentUser) {
           const subscriptions = await getUserSubscriptions(parentUser.id);
@@ -512,7 +508,7 @@ export async function validerInscription(
             logger.log(`✅ [validerInscription] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
           }
         } else {
-          logger.log('⚠️ [validerInscription] User auth non trouvé pour email:', inscriptionData.email_tuteur);
+          logger.log('⚠️ [validerInscription] User non trouvé pour email:', inscriptionData.email_tuteur);
         }
       } catch (error) {
         logger.error('❌ [validerInscription] Erreur récupération subscriptions:', error);
@@ -542,18 +538,14 @@ export async function refuserInscription(
   raison: string
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     // Vérifier que l'inscription appartient à la même organisation
     if (orgId) {
-      const { data: inscription } = await supabase
-        .from('inscriptions')
-        .select('organisation_id')
-        .eq('id', inscriptionId)
-        .maybeSingle();
+      const inscription = await queryOne<{ organisation_id: string | null }>(
+        `SELECT organisation_id FROM inscriptions WHERE id = $1`,
+        [inscriptionId]
+      );
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
@@ -561,22 +553,17 @@ export async function refuserInscription(
     }
 
     // Récupérer les infos de l'inscription avant de la mettre à jour
-    const { data: inscriptionInfo } = await supabase
-      .from('inscriptions')
-      .select('*')
-      .eq('id', inscriptionId)
-      .maybeSingle();
+    const inscriptionInfo = await queryOne<Inscription>(
+      `SELECT * FROM inscriptions WHERE id = $1`,
+      [inscriptionId]
+    );
 
-    const { error } = await supabase
-      .from('inscriptions')
-      .update({
-        statut: 'refuse',
-        raison_refus: raison,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', inscriptionId);
-
-    if (error) throw error;
+    await execute(
+      `UPDATE inscriptions
+       SET statut = 'refuse', raison_refus = $1, updated_at = $2
+       WHERE id = $3`,
+      [raison, new Date().toISOString(), inscriptionId]
+    );
 
     // Envoyer email ET notification push au parent
     const inscData = inscriptionInfo as any;
@@ -597,12 +584,15 @@ export async function refuserInscription(
         logger.error('❌ Erreur envoi email refus:', emailError);
       }
 
-      // 2. Notification push (NOUVEAU)
+      // 2. Notification push
       try {
         logger.log('📤 [refuserInscription] Préparation notification pour email:', inscData.email_tuteur);
 
-        const { data: authUser } = await supabase.auth.admin.listUsers();
-        const parentUser = authUser?.users?.find(u => u.email === inscData.email_tuteur);
+        // Récupérer le user_id depuis l'email (table users)
+        const parentUser = await queryOne<{ id: string }>(
+          `SELECT id FROM users WHERE email = $1`,
+          [inscData.email_tuteur]
+        );
 
         if (parentUser) {
           const subscriptions = await getUserSubscriptions(parentUser.id);
@@ -654,18 +644,15 @@ export async function updateInscriptionClasse(
 ): Promise<ActionResult> {
   try {
     logger.log('[updateInscriptionClasse] DÉBUT - inscriptionId:', inscriptionId, 'classeId:', classeId);
-    const supabase = await createClient();
 
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     // Vérifier que l'inscription appartient à la même organisation
     if (orgId) {
-      const { data: inscription } = await supabase
-        .from('inscriptions')
-        .select('organisation_id, statut')
-        .eq('id', inscriptionId)
-        .maybeSingle();
+      const inscription = await queryOne<{ organisation_id: string | null; statut: string }>(
+        `SELECT organisation_id, statut FROM inscriptions WHERE id = $1`,
+        [inscriptionId]
+      );
 
       if (inscription?.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
@@ -681,18 +668,11 @@ export async function updateInscriptionClasse(
     }
 
     logger.log('[updateInscriptionClasse] Mise à jour classe_id:', classeId, 'pour inscription:', inscriptionId);
-    const { error } = await supabase
-      .from('inscriptions')
-      .update({
-        classe_id: classeId,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', inscriptionId);
 
-    if (error) {
-      logger.error('[updateInscriptionClasse] ERREUR lors de la mise à jour:', error);
-      throw error;
-    }
+    await execute(
+      `UPDATE inscriptions SET classe_id = $1, updated_at = $2 WHERE id = $3`,
+      [classeId, new Date().toISOString(), inscriptionId]
+    );
 
     logger.log('[updateInscriptionClasse] ✅ Mise à jour réussie - classe_id:', classeId);
     revalidatePath('/admin/inscriptions');
@@ -740,17 +720,14 @@ export async function createInscriptionAdulte(
   logger.log('🟦 [ADULTE] formData reçu:', JSON.stringify(formData, null, 2));
 
   try {
-    const supabase = await createClient();
-    logger.log('✅ [ADULTE] Client Supabase créé');
-
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
-    const { data: organisations, error: orgError } = await supabase
-      .from('organisations')
-      .select('id, nom');
+    const organisations = await query<{ id: string; nom: string }>(
+      `SELECT id, nom FROM organisations`
+    );
 
-    logger.log('🟦 [ADULTE] Organisations récupérées:', organisations?.length, 'Error:', orgError);
+    logger.log('🟦 [ADULTE] Organisations récupérées:', organisations?.length);
 
     if (organisations && organisations.length > 0) {
       const formule = formData.formule_inscription?.toLowerCase() || '';
@@ -775,7 +752,7 @@ export async function createInscriptionAdulte(
     logger.log('🟦 [ADULTE] Photo URL finale (avec avatar si besoin):', generatedPhotoUrl);
 
     // Mapper les champs adulte vers les champs BDD
-    const dataToInsert: InscriptionInsert = {
+    const dataToInsert = {
       // Identité
       nom: formData.nom,
       prenom: formData.prenom,
@@ -802,7 +779,6 @@ export async function createInscriptionAdulte(
       autorisation_sortie: false, // N/A pour adultes
 
       // WhatsApp: au moins un doit être true (contrainte DB)
-      // Pour les adultes, on utilise le téléphone principal comme WhatsApp
       whatsapp_pere: true,
       whatsapp_maman: false,
 
@@ -814,32 +790,38 @@ export async function createInscriptionAdulte(
 
       // Formule, classe et photo
       formule_inscription: formData.formule_inscription,
-      classe_id: formData.classe_id || undefined,
+      classe_id: formData.classe_id,
       photo_url: generatedPhotoUrl,
       assurance_url: formData.assurance_url,
 
       // Métadonnées
       statut: 'en_attente',
-      organisation_id: organisationId || undefined,
+      organisation_id: organisationId,
       type_inscrit: 'adulte', // ← IMPORTANT : Marquer comme inscription adulte
     };
 
     logger.log('🟦 [ADULTE] dataToInsert préparé:', JSON.stringify(dataToInsert, null, 2));
 
-    const { data, error } = await supabase
-      .from('inscriptions')
-      .insert(dataToInsert)
-      .select()
-      .maybeSingle();
+    // Construire la requête INSERT dynamiquement
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    const placeholders: string[] = [];
+    let paramIndex = 1;
 
-    if (error) {
-      logger.error('❌ [ADULTE] Erreur Supabase insert:', error);
-      logger.error('❌ [ADULTE] Code erreur:', error.code);
-      logger.error('❌ [ADULTE] Message:', error.message);
-      logger.error('❌ [ADULTE] Details:', error.details);
-      logger.error('❌ [ADULTE] Hint:', error.hint);
-      throw error;
+    for (const [key, value] of Object.entries(dataToInsert)) {
+      if (value !== undefined) {
+        fields.push(key);
+        values.push(value);
+        placeholders.push(`$${paramIndex++}`);
+      }
     }
+
+    const data = await queryOne<Inscription>(
+      `INSERT INTO inscriptions (${fields.join(', ')})
+       VALUES (${placeholders.join(', ')})
+       RETURNING *`,
+      values
+    );
 
     if (!data) {
       return { success: false, error: 'Échec de la création de l\'inscription adulte' };
@@ -892,24 +874,20 @@ export async function supprimerInscription(
   inscriptionId: string
 ): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur pour vérification
     const orgId = await getCurrentUserOrganisationId();
 
     // Vérifier que l'inscription existe, appartient à l'organisation et est terminée
-    let query = supabase
-      .from('inscriptions')
-      .select('id, organisation_id, statut')
-      .eq('id', inscriptionId);
+    let sql = `SELECT id, organisation_id, statut FROM inscriptions WHERE id = $1`;
+    const params: unknown[] = [inscriptionId];
 
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      sql += ` AND organisation_id = $2`;
+      params.push(orgId);
     }
 
-    const { data: inscription, error: fetchError } = await query.maybeSingle();
+    const inscription = await queryOne<{ id: string; organisation_id: string | null; statut: string }>(sql, params);
 
-    if (fetchError || !inscription) {
+    if (!inscription) {
       return {
         success: false,
         error: 'Inscription introuvable ou accès non autorisé',
@@ -925,12 +903,7 @@ export async function supprimerInscription(
     }
 
     // Supprimer l'inscription
-    const { error: deleteError } = await supabase
-      .from('inscriptions')
-      .delete()
-      .eq('id', inscriptionId);
-
-    if (deleteError) throw deleteError;
+    await execute(`DELETE FROM inscriptions WHERE id = $1`, [inscriptionId]);
 
     revalidatePath('/admin/inscriptions');
 
@@ -951,9 +924,6 @@ export async function supprimerToutesLesInscriptions(): Promise<ActionResult<{
   count: number;
 }>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     if (orgId === undefined || orgId === null) {
@@ -964,28 +934,23 @@ export async function supprimerToutesLesInscriptions(): Promise<ActionResult<{
     }
 
     // Compter les inscriptions validées/refusées à supprimer
-    const { count, error: countError } = await supabase
-      .from('inscriptions')
-      .select('*', { count: 'exact', head: true })
-      .eq('organisation_id', orgId)
-      .in('statut', ['valide', 'refuse']);
-
-    if (countError) throw countError;
+    const countResult = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM inscriptions
+       WHERE organisation_id = $1 AND statut IN ('valide', 'refuse')`,
+      [orgId]
+    );
 
     // Supprimer uniquement les inscriptions validées ou refusées
-    const { error: deleteError } = await supabase
-      .from('inscriptions')
-      .delete()
-      .eq('organisation_id', orgId)
-      .in('statut', ['valide', 'refuse']);
-
-    if (deleteError) throw deleteError;
+    await execute(
+      `DELETE FROM inscriptions WHERE organisation_id = $1 AND statut IN ('valide', 'refuse')`,
+      [orgId]
+    );
 
     revalidatePath('/admin/inscriptions');
 
     return {
       success: true,
-      data: { count: count || 0 },
+      data: { count: Number(countResult?.count) || 0 },
     };
   } catch (error) {
     logger.error('Erreur supprimerToutesLesInscriptions:', error);

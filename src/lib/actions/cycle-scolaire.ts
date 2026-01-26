@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
+import { auth } from '@/lib/auth/auth';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 
 export type ActionResult<T = unknown> = {
@@ -51,39 +52,25 @@ export async function getStatsCycleScolaire(): Promise<ActionResult<StatsCycleSc
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Compter les élèves actifs
-    const { count: totalActifs, error: errorActifs } = await supabase
-      .from('eleves')
-      .select('id', { count: 'exact', head: true })
-      .eq('statut_eleve', 'actif')
-      .eq('actif', true);
-
-    if (errorActifs) throw errorActifs;
+    const totalActifsResult = await queryOne<{ count: string }>(
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true`
+    );
 
     // Compter les réinscrits
-    const { count: reinscrits, error: errorReinscrits } = await supabase
-      .from('eleves')
-      .select('id', { count: 'exact', head: true })
-      .eq('statut_eleve', 'actif')
-      .eq('actif', true)
-      .eq('reinscrit_annee_suivante', true);
-
-    if (errorReinscrits) throw errorReinscrits;
+    const reinscritsResult = await queryOne<{ count: string }>(
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true AND reinscrit_annee_suivante = true`
+    );
 
     // Compter les anciens élèves
-    const { count: anciensEleves, error: errorAnciens } = await supabase
-      .from('eleves')
-      .select('id', { count: 'exact', head: true })
-      .eq('statut_eleve', 'ancien_eleve');
+    const anciensResult = await queryOne<{ count: string }>(
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'ancien_eleve'`
+    );
 
-    if (errorAnciens) throw errorAnciens;
-
-    const total = totalActifs || 0;
-    const reinsc = reinscrits || 0;
+    const total = parseInt(totalActifsResult?.count || '0', 10);
+    const reinsc = parseInt(reinscritsResult?.count || '0', 10);
     const nonReinsc = total - reinsc;
-    const anciens = anciensEleves || 0;
+    const anciens = parseInt(anciensResult?.count || '0', 10);
     const tauxReinsc = total > 0 ? Math.round((reinsc / total) * 100) : 0;
 
     return {
@@ -117,14 +104,10 @@ export async function marquerReinscription(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await (supabase.from('eleves') as any)
-      .update({ reinscrit_annee_suivante: reinscrit })
-      .eq('id', eleveId)
-      .eq('statut_eleve', 'actif');
-
-    if (error) throw error;
+    await execute(
+      `UPDATE eleves SET reinscrit_annee_suivante = $1 WHERE id = $2 AND statut_eleve = 'actif'`,
+      [reinscrit, eleveId]
+    );
 
     revalidatePath('/admin/cycle-scolaire');
     revalidatePath(`/admin/eleves/${eleveId}`);
@@ -143,7 +126,7 @@ export async function marquerReinscription(
  */
 export async function archiverElevesNonReinscrits(): Promise<ActionResult<{
   nb_archivages: number;
-  eleves_archives: any;
+  eleves_archives: unknown;
 }>> {
   try {
     const role = await getCurrentUserRole();
@@ -151,12 +134,10 @@ export async function archiverElevesNonReinscrits(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Appeler la fonction PostgreSQL
-    const { data, error } = await supabase.rpc('archiver_eleves_non_reinscrits');
-
-    if (error) throw error;
+    const data = await query<{ nb_archivages: number; eleves_archives: unknown }>(
+      'SELECT * FROM archiver_eleves_non_reinscrits()'
+    );
 
     revalidatePath('/admin/cycle-scolaire');
     revalidatePath('/admin/eleves');
@@ -186,19 +167,17 @@ export async function reinitialiserReinscriptions(): Promise<ActionResult<number
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Appeler la fonction PostgreSQL
-    const { data, error } = await supabase.rpc('reinitialiser_reinscriptions');
-
-    if (error) throw error;
+    const result = await queryOne<{ reinitialiser_reinscriptions: number }>(
+      'SELECT reinitialiser_reinscriptions()'
+    );
 
     revalidatePath('/admin/cycle-scolaire');
     revalidatePath('/admin/eleves');
 
     return {
       success: true,
-      data: data || 0,
+      data: result?.reinitialiser_reinscriptions || 0,
     };
   } catch (error) {
     return {
@@ -221,17 +200,13 @@ export async function reactiverAncienEleve(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Appeler la fonction PostgreSQL
-    const { data, error } = await supabase.rpc('reactiver_ancien_eleve', {
-      p_eleve_id: eleveId,
-      p_note: note || undefined,
-    });
+    const result = await queryOne<{ reactiver_ancien_eleve: boolean }>(
+      'SELECT reactiver_ancien_eleve($1, $2)',
+      [eleveId, note || null]
+    );
 
-    if (error) throw error;
-
-    if (!data) {
+    if (!result?.reactiver_ancien_eleve) {
       return { success: false, error: 'Élève non trouvé ou déjà actif' };
     }
 
@@ -258,31 +233,22 @@ export async function getElevesAReincrire(): Promise<ActionResult<EleveAvecClass
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { data: eleves, error } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom,
-        formule_inscription,
-        statut_eleve,
-        reinscrit_annee_suivante,
-        date_changement_statut,
-        note_changement_statut,
-        classe:classes!eleves_classe_id_fkey (nom, niveau)
-      `)
-      .eq('statut_eleve', 'actif')
-      .eq('actif', true)
-      .order('reinscrit_annee_suivante', { ascending: true })
-      .order('nom');
-
-    if (error) throw error;
+    const eleves = await query<EleveAvecClasse>(
+      `SELECT e.id, e.nom, e.prenom, e.formule_inscription, e.statut_eleve,
+              e.reinscrit_annee_suivante, e.date_changement_statut, e.note_changement_statut,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('nom', c.nom, 'niveau', c.niveau)
+                   ELSE NULL
+              END as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.statut_eleve = 'actif' AND e.actif = true
+       ORDER BY e.reinscrit_annee_suivante ASC, e.nom ASC`
+    );
 
     return {
       success: true,
-      data: eleves as unknown as EleveAvecClasse[],
+      data: eleves,
     };
   } catch (error) {
     return {
@@ -302,30 +268,22 @@ export async function getAnciensEleves(): Promise<ActionResult<EleveAvecClasse[]
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { data: eleves, error } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom,
-        formule_inscription,
-        statut_eleve,
-        reinscrit_annee_suivante,
-        date_changement_statut,
-        note_changement_statut,
-        classe:classes!eleves_classe_id_fkey (nom, niveau)
-      `)
-      .eq('statut_eleve', 'ancien_eleve')
-      .order('date_changement_statut', { ascending: false, nullsFirst: false })
-      .order('nom');
-
-    if (error) throw error;
+    const eleves = await query<EleveAvecClasse>(
+      `SELECT e.id, e.nom, e.prenom, e.formule_inscription, e.statut_eleve,
+              e.reinscrit_annee_suivante, e.date_changement_statut, e.note_changement_statut,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('nom', c.nom, 'niveau', c.niveau)
+                   ELSE NULL
+              END as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.statut_eleve = 'ancien_eleve'
+       ORDER BY e.date_changement_statut DESC NULLS LAST, e.nom ASC`
+    );
 
     return {
       success: true,
-      data: eleves as unknown as EleveAvecClasse[],
+      data: eleves,
     };
   } catch (error) {
     return {
@@ -343,24 +301,26 @@ export async function getAnciensEleves(): Promise<ActionResult<EleveAvecClasse[]
 // CONTRÔLE MANUEL - NOUVELLES FONCTIONS
 // =====================================================
 
+type ParametreSysteme = {
+  id: string;
+  cle: string;
+  valeur: string;
+  description?: string;
+};
+
 /**
  * Récupérer tous les paramètres système
  */
-export async function getParametresSysteme(): Promise<ActionResult<any[]>> {
+export async function getParametresSysteme(): Promise<ActionResult<ParametreSysteme[]>> {
   try {
     const role = await getCurrentUserRole();
     if (role !== 'admin') {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('parametres_systeme')
-      .select('*')
-      .order('cle');
-
-    if (error) throw error;
+    const data = await query<ParametreSysteme>(
+      'SELECT * FROM parametres_systeme ORDER BY cle'
+    );
 
     return { success: true, data };
   } catch (error) {
@@ -381,37 +341,28 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer la valeur actuelle
-    const { data: currentParam } = await supabase
-      .from('parametres_systeme')
-      .select('valeur')
-      .eq('cle', 'periode_inscription_active')
-      .maybeSingle();
+    const currentParam = await queryOne<{ valeur: string }>(
+      `SELECT valeur FROM parametres_systeme WHERE cle = 'periode_inscription_active'`
+    );
 
-    const currentValue = (currentParam as { valeur: string } | null)?.valeur === 'true';
+    const currentValue = currentParam?.valeur === 'true';
     const newValue = !currentValue;
 
     // Mettre à jour
-    const { error } = await supabase
-      .from('parametres_systeme')
-      .update({ valeur: newValue ? 'true' : 'false', updated_at: new Date().toISOString() })
-      .eq('cle', 'periode_inscription_active');
-
-    if (error) throw error;
+    await execute(
+      `UPDATE parametres_systeme SET valeur = $1, updated_at = $2 WHERE cle = 'periode_inscription_active'`,
+      [newValue ? 'true' : 'false', new Date().toISOString()]
+    );
 
     // Enregistrer dans l'historique
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase
-        .from('historique_actions_admin')
-        .insert({
-          admin_user_id: user.id,
-          action_type: 'toggle_periode_inscription',
-          action_cible: 'periode_inscription_active',
-          details: { nouvelle_valeur: newValue },
-        });
+    const session = await auth();
+    if (session?.user?.id) {
+      await execute(
+        `INSERT INTO historique_actions_admin (admin_user_id, action_type, action_cible, details)
+         VALUES ($1, $2, $3, $4)`,
+        [session.user.id, 'toggle_periode_inscription', 'periode_inscription_active', JSON.stringify({ nouvelle_valeur: newValue })]
+      );
     }
 
     revalidatePath('/admin/cycle-scolaire');
@@ -440,29 +391,19 @@ export async function toggleReinscriptionEleve(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('eleves')
-      .update({
-        reinscrit_annee_suivante: reinscrit,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', eleveId);
-
-    if (error) throw error;
+    await execute(
+      `UPDATE eleves SET reinscrit_annee_suivante = $1, updated_at = $2 WHERE id = $3`,
+      [reinscrit, new Date().toISOString(), eleveId]
+    );
 
     // Enregistrer dans l'historique
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase
-        .from('historique_actions_admin')
-        .insert({
-          admin_user_id: user.id,
-          action_type: 'toggle_reinscription_manuel',
-          action_cible: eleveId,
-          details: { reinscrit, note: note || null },
-        });
+    const session = await auth();
+    if (session?.user?.id) {
+      await execute(
+        `INSERT INTO historique_actions_admin (admin_user_id, action_type, action_cible, details)
+         VALUES ($1, $2, $3, $4)`,
+        [session.user.id, 'toggle_reinscription_manuel', eleveId, JSON.stringify({ reinscrit, note: note || null })]
+      );
     }
 
     revalidatePath('/admin/cycle-scolaire');
@@ -491,32 +432,23 @@ export async function archiverEleveManuel(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('eleves')
-      .update({
-        statut_eleve: 'ancien_eleve',
-        actif: false,
-        date_changement_statut: new Date().toISOString(),
-        note_changement_statut: note || 'Archivage manuel par admin',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', eleveId);
-
-    if (error) throw error;
+    const now = new Date().toISOString();
+    await execute(
+      `UPDATE eleves
+       SET statut_eleve = 'ancien_eleve', actif = false, date_changement_statut = $1,
+           note_changement_statut = $2, updated_at = $3
+       WHERE id = $4`,
+      [now, note || 'Archivage manuel par admin', now, eleveId]
+    );
 
     // Enregistrer dans l'historique
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase
-        .from('historique_actions_admin')
-        .insert({
-          admin_user_id: user.id,
-          action_type: 'archiver_eleve_manuel',
-          action_cible: eleveId,
-          details: { note: note || null },
-        });
+    const session = await auth();
+    if (session?.user?.id) {
+      await execute(
+        `INSERT INTO historique_actions_admin (admin_user_id, action_type, action_cible, details)
+         VALUES ($1, $2, $3, $4)`,
+        [session.user.id, 'archiver_eleve_manuel', eleveId, JSON.stringify({ note: note || null })]
+      );
     }
 
     revalidatePath('/admin/cycle-scolaire');

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 
@@ -53,7 +53,6 @@ export async function demarrerSession(
   heureArrivee: string // Format: "HH:MM"
 ): Promise<ActionResult<SessionCours>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -61,14 +60,12 @@ export async function demarrerSession(
     }
 
     // Récupérer les horaires de la classe
-    const { data: classe, error: classeError } = await supabase
-      .from('classes')
-      .select('horaire_debut, horaire_fin')
-      .eq('id', classeId)
-      .maybeSingle();
+    const classeData = await queryOne<{ horaire_debut: string | null; horaire_fin: string | null }>(
+      'SELECT horaire_debut, horaire_fin FROM classes WHERE id = $1',
+      [classeId]
+    );
 
-    const classeData = classe as any;
-    if (classeError || !classeData) {
+    if (!classeData) {
       return { success: false, error: 'Classe non trouvée' };
     }
 
@@ -79,14 +76,11 @@ export async function demarrerSession(
     const today = new Date().toISOString().split('T')[0];
 
     // Vérifier si une session existe déjà aujourd'hui
-    const { data: existingSession } = await supabase
-      .from('sessions_cours')
-      .select('*')
-      .eq('professeur_id', account.professeur_id)
-      .eq('classe_id', classeId)
-      .eq('date', today)
-      .neq('statut', 'annule')
-      .maybeSingle();
+    const existingSession = await queryOne<{ id: string }>(
+      `SELECT id FROM sessions_cours
+       WHERE professeur_id = $1 AND classe_id = $2 AND date = $3 AND statut != 'annule'`,
+      [account.professeur_id, classeId, today]
+    );
 
     if (existingSession) {
       return { success: false, error: 'Une session est déjà en cours pour cette classe aujourd\'hui' };
@@ -96,30 +90,22 @@ export async function demarrerSession(
     const organisationId = await getCurrentUserOrganisationId();
 
     // Créer la session
-    const { data: session, error: insertError} = await (supabase
-      .from('sessions_cours') as any)
-      .insert({
-        professeur_id: account.professeur_id,
-        classe_id: classeId,
-        date: today,
-        heure_arrivee: heureArrivee,
-        heure_prevue_debut: classeData.horaire_debut,
-        heure_prevue_fin: classeData.horaire_fin,
-        statut: 'en_cours',
-        organisation_id: organisationId || undefined,
-      })
-      .select()
-      .maybeSingle();
+    const session = await queryOne<SessionCours>(
+      `INSERT INTO sessions_cours (professeur_id, classe_id, date, heure_arrivee, heure_prevue_debut, heure_prevue_fin, statut, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 'en_cours', $7)
+       RETURNING *`,
+      [account.professeur_id, classeId, today, heureArrivee, classeData.horaire_debut, classeData.horaire_fin, organisationId]
+    );
 
-    if (insertError) {
-      return { success: false, error: insertError.message };
+    if (!session) {
+      return { success: false, error: 'Erreur lors de la création de la session' };
     }
 
     revalidatePath('/prof');
 
     return {
       success: true,
-      data: session as SessionCours,
+      data: session,
       message: `Session démarrée à ${heureArrivee}`,
     };
   } catch (error) {
@@ -138,27 +124,20 @@ export async function terminerSession(
   heureDepart: string // Format: "HH:MM"
 ): Promise<ActionResult<SessionCours>> {
   try {
-    const supabase = await createClient();
+    const session = await queryOne<SessionCours>(
+      `UPDATE sessions_cours SET heure_depart = $1, statut = 'termine' WHERE id = $2 RETURNING *`,
+      [heureDepart, sessionId]
+    );
 
-    const { data: session, error: updateError } = await (supabase
-      .from('sessions_cours') as any)
-      .update({
-        heure_depart: heureDepart,
-        statut: 'termine',
-      })
-      .eq('id', sessionId)
-      .select()
-      .maybeSingle();
-
-    if (updateError) {
-      return { success: false, error: updateError.message };
+    if (!session) {
+      return { success: false, error: 'Session non trouvée' };
     }
 
     revalidatePath('/prof');
 
     return {
       success: true,
-      data: session as SessionCours,
+      data: session,
       message: `Session terminée à ${heureDepart}`,
     };
   } catch (error) {
@@ -174,7 +153,6 @@ export async function terminerSession(
  */
 export async function getSessionEnCours(classeId: string): Promise<ActionResult<SessionCours | null>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -183,22 +161,15 @@ export async function getSessionEnCours(classeId: string): Promise<ActionResult<
 
     const today = new Date().toISOString().split('T')[0];
 
-    const { data: session, error } = await supabase
-      .from('sessions_cours')
-      .select('*')
-      .eq('professeur_id', account.professeur_id)
-      .eq('classe_id', classeId)
-      .eq('date', today)
-      .eq('statut', 'en_cours')
-      .maybeSingle();
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const session = await queryOne<SessionCours>(
+      `SELECT * FROM sessions_cours
+       WHERE professeur_id = $1 AND classe_id = $2 AND date = $3 AND statut = 'en_cours'`,
+      [account.professeur_id, classeId, today]
+    );
 
     return {
       success: true,
-      data: session as SessionCours | null,
+      data: session,
     };
   } catch (error) {
     return {
@@ -217,7 +188,6 @@ export async function getSessionsProfesseur(
   dateFin?: string
 ): Promise<ActionResult<SessionCours[]>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     // Si pas de professeurId fourni, utiliser celui du compte connecté
@@ -227,34 +197,40 @@ export async function getSessionsProfesseur(
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    let query = supabase
-      .from('sessions_cours')
-      .select(`
-        *,
-        classe:classes(id, nom, niveau),
-        professeur:professeurs(id, nom, prenom)
-      `)
-      .eq('professeur_id', targetProfesseurId)
-      .neq('statut', 'annule')
-      .order('date', { ascending: false })
-      .order('heure_arrivee', { ascending: false });
+    let sql = `
+      SELECT s.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe,
+             CASE WHEN p.id IS NOT NULL
+                  THEN json_build_object('id', p.id, 'nom', p.nom, 'prenom', p.prenom)
+                  ELSE NULL
+             END as professeur
+      FROM sessions_cours s
+      LEFT JOIN classes c ON c.id = s.classe_id
+      LEFT JOIN professeurs p ON p.id = s.professeur_id
+      WHERE s.professeur_id = $1 AND s.statut != 'annule'
+    `;
+    const params: unknown[] = [targetProfesseurId];
+    let paramIndex = 2;
 
     if (dateDebut) {
-      query = query.gte('date', dateDebut);
+      sql += ` AND s.date >= $${paramIndex++}`;
+      params.push(dateDebut);
     }
     if (dateFin) {
-      query = query.lte('date', dateFin);
+      sql += ` AND s.date <= $${paramIndex++}`;
+      params.push(dateFin);
     }
 
-    const { data: sessions, error } = await query;
+    sql += ' ORDER BY s.date DESC, s.heure_arrivee DESC';
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const sessions = await query<SessionCours>(sql, params);
 
     return {
       success: true,
-      data: sessions as any,
+      data: sessions,
     };
   } catch (error) {
     return {
@@ -272,35 +248,40 @@ export async function getToutesSessions(
   dateFin?: string
 ): Promise<ActionResult<SessionCours[]>> {
   try {
-    const supabase = await createClient();
-
-    let query = supabase
-      .from('sessions_cours')
-      .select(`
-        *,
-        classe:classes(id, nom, niveau),
-        professeur:professeurs(id, nom, prenom)
-      `)
-      .neq('statut', 'annule')
-      .order('date', { ascending: false })
-      .order('heure_arrivee', { ascending: false });
+    let sql = `
+      SELECT s.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe,
+             CASE WHEN p.id IS NOT NULL
+                  THEN json_build_object('id', p.id, 'nom', p.nom, 'prenom', p.prenom)
+                  ELSE NULL
+             END as professeur
+      FROM sessions_cours s
+      LEFT JOIN classes c ON c.id = s.classe_id
+      LEFT JOIN professeurs p ON p.id = s.professeur_id
+      WHERE s.statut != 'annule'
+    `;
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
     if (dateDebut) {
-      query = query.gte('date', dateDebut);
+      sql += ` AND s.date >= $${paramIndex++}`;
+      params.push(dateDebut);
     }
     if (dateFin) {
-      query = query.lte('date', dateFin);
+      sql += ` AND s.date <= $${paramIndex++}`;
+      params.push(dateFin);
     }
 
-    const { data: sessions, error } = await query;
+    sql += ' ORDER BY s.date DESC, s.heure_arrivee DESC';
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const sessions = await query<SessionCours>(sql, params);
 
     return {
       success: true,
-      data: sessions as any,
+      data: sessions,
     };
   } catch (error) {
     return {
@@ -319,7 +300,6 @@ export async function getStatsProfesseur(
   dateFin?: string
 ): Promise<ActionResult<StatsSessionsProfesseur>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     const targetProfesseurId = professeurId || account?.professeur_id;
@@ -328,15 +308,10 @@ export async function getStatsProfesseur(
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    const { data, error } = await (supabase as any).rpc('get_stats_sessions_professeur', {
-      p_professeur_id: targetProfesseurId,
-      p_date_debut: dateDebut || undefined,
-      p_date_fin: dateFin || undefined,
-    });
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<StatsSessionsProfesseur>(
+      'SELECT * FROM get_stats_sessions_professeur($1, $2, $3)',
+      [targetProfesseurId, dateDebut || null, dateFin || null]
+    );
 
     if (!data || data.length === 0) {
       return {
@@ -359,7 +334,7 @@ export async function getStatsProfesseur(
 
     return {
       success: true,
-      data: data[0] as StatsSessionsProfesseur,
+      data: data[0],
     };
   } catch (error) {
     return {
@@ -382,17 +357,39 @@ export async function modifierSession(
   }
 ): Promise<ActionResult<SessionCours>> {
   try {
-    const supabase = await createClient();
+    const updates: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-    const { data: session, error: updateError } = await (supabase
-      .from('sessions_cours') as any)
-      .update(data)
-      .eq('id', sessionId)
-      .select()
-      .maybeSingle();
+    if (data.heure_arrivee !== undefined) {
+      updates.push(`heure_arrivee = $${paramIndex++}`);
+      values.push(data.heure_arrivee);
+    }
+    if (data.heure_depart !== undefined) {
+      updates.push(`heure_depart = $${paramIndex++}`);
+      values.push(data.heure_depart);
+    }
+    if (data.notes !== undefined) {
+      updates.push(`notes = $${paramIndex++}`);
+      values.push(data.notes);
+    }
+    if (data.statut !== undefined) {
+      updates.push(`statut = $${paramIndex++}`);
+      values.push(data.statut);
+    }
 
-    if (updateError) {
-      return { success: false, error: updateError.message };
+    if (updates.length === 0) {
+      return { success: false, error: 'Aucune modification fournie' };
+    }
+
+    values.push(sessionId);
+    const session = await queryOne<SessionCours>(
+      `UPDATE sessions_cours SET ${updates.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      values
+    );
+
+    if (!session) {
+      return { success: false, error: 'Session non trouvée' };
     }
 
     revalidatePath('/prof');
@@ -400,7 +397,7 @@ export async function modifierSession(
 
     return {
       success: true,
-      data: session as SessionCours,
+      data: session,
       message: 'Session modifiée avec succès',
     };
   } catch (error) {
@@ -417,7 +414,6 @@ export async function modifierSession(
  */
 export async function fermerSessionsAutomatiquement(): Promise<ActionResult<number>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -429,16 +425,15 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
     const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
 
     // Récupérer toutes les sessions en cours du professeur aujourd'hui
-    const { data: sessionsEnCours, error: fetchError } = await supabase
-      .from('sessions_cours')
-      .select('*')
-      .eq('professeur_id', account.professeur_id)
-      .eq('date', today)
-      .eq('statut', 'en_cours');
-
-    if (fetchError) {
-      return { success: false, error: fetchError.message };
-    }
+    const sessionsEnCours = await query<{
+      id: string;
+      notes: string | null;
+      heure_prevue_fin: string;
+    }>(
+      `SELECT id, notes, heure_prevue_fin FROM sessions_cours
+       WHERE professeur_id = $1 AND date = $2 AND statut = 'en_cours'`,
+      [account.professeur_id, today]
+    );
 
     if (!sessionsEnCours || sessionsEnCours.length === 0) {
       return { success: true, data: 0, message: 'Aucune session à fermer' };
@@ -447,23 +442,20 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
     let sessionsFermees = 0;
 
     // Pour chaque session en cours, vérifier si l'heure de fin est dépassée
-    for (const session of sessionsEnCours) {
-      const sess = session as any;
+    for (const sess of sessionsEnCours) {
       const heureFin = sess.heure_prevue_fin;
 
       // Comparer les heures (format HH:MM)
       if (currentTime >= heureFin) {
         // Fermer la session automatiquement à l'heure de fin prévue
-        await (supabase
-          .from('sessions_cours') as any)
-          .update({
-            heure_depart: heureFin,
-            statut: 'termine',
-            notes: sess.notes
-              ? `${sess.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
-              : '⚠️ Session fermée automatiquement à l\'heure de fin prévue.',
-          })
-          .eq('id', sess.id);
+        const newNotes = sess.notes
+          ? `${sess.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
+          : '⚠️ Session fermée automatiquement à l\'heure de fin prévue.';
+
+        await execute(
+          `UPDATE sessions_cours SET heure_depart = $1, statut = 'termine', notes = $2 WHERE id = $3`,
+          [heureFin, newNotes, sess.id]
+        );
 
         sessionsFermees++;
       }
@@ -489,9 +481,8 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
 /**
  * Récupérer les cours du jour pour le professeur avec leurs sessions
  */
-export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
+export async function getCoursAujourdhui(): Promise<ActionResult<unknown[]>> {
   try {
-    const supabase = await createClient();
     const account = await getCurrentAccount();
 
     if (!account || !account.professeur_id) {
@@ -504,16 +495,18 @@ export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
     const todayStr = today.toISOString().split('T')[0];
 
     // Récupérer les classes du professeur qui ont cours aujourd'hui
-    const { data: classes, error: classesError } = await supabase
-      .from('classes')
-      .select('id, nom, horaire_debut, horaire_fin, jours_semaine')
-      .eq('professeur_id', account.professeur_id)
-      .eq('actif', true)
-      .contains('jours_semaine', [jourAujourdhui]);
-
-    if (classesError) {
-      return { success: false, error: classesError.message };
-    }
+    const classes = await query<{
+      id: string;
+      nom: string;
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      jours_semaine: string[] | null;
+    }>(
+      `SELECT id, nom, horaire_debut, horaire_fin, jours_semaine
+       FROM classes
+       WHERE professeur_id = $1 AND actif = true AND jours_semaine @> ARRAY[$2]::text[]`,
+      [account.professeur_id, jourAujourdhui]
+    );
 
     if (!classes || classes.length === 0) {
       return { success: true, data: [] };
@@ -521,17 +514,13 @@ export async function getCoursAujourdhui(): Promise<ActionResult<any[]>> {
 
     // Pour chaque classe, récupérer la session du jour (en cours ou terminée)
     const coursAvecSessions = await Promise.all(
-      classes.map(async (classe: any) => {
-        const { data: sessions } = await supabase
-          .from('sessions_cours')
-          .select('*')
-          .eq('professeur_id', account.professeur_id)
-          .eq('classe_id', classe.id)
-          .eq('date', todayStr)
-          .neq('statut', 'annule')
-          .maybeSingle();
+      classes.map(async (classe) => {
+        const sessionData = await queryOne<SessionCours>(
+          `SELECT * FROM sessions_cours
+           WHERE professeur_id = $1 AND classe_id = $2 AND date = $3 AND statut != 'annule'`,
+          [account.professeur_id, classe.id, todayStr]
+        );
 
-        const sessionData = sessions as any;
         const sessionEnCours = sessionData?.statut === 'en_cours' ? sessionData : null;
         const sessionTerminee = sessionData?.statut === 'termine' ? sessionData : null;
 

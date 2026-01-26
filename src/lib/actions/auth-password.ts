@@ -1,7 +1,7 @@
 'use server'
 
 import { auth } from '@/lib/auth/auth'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { query, queryOne, execute } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { sendEmail } from '@/lib/email/send-email'
 import { passwordChangedTemplate } from '@/lib/email/templates'
@@ -25,16 +25,13 @@ export async function changePassword(
       return { success: false, error: 'Non authentifie' }
     }
 
-    const supabase = createAdminClient()
-
     // Recuperer le hash actuel
-    const { data: user, error: fetchError } = await supabase
-      .from('users')
-      .select('password_hash, email')
-      .eq('id', session.user.id)
-      .single()
+    const user = await queryOne<{ password_hash: string; email: string }>(
+      'SELECT password_hash, email FROM users WHERE id = $1',
+      [session.user.id]
+    )
 
-    if (fetchError || !user) {
+    if (!user) {
       return { success: false, error: 'Utilisateur non trouve' }
     }
 
@@ -48,14 +45,10 @@ export async function changePassword(
     const newHash = await bcrypt.hash(newPassword, 12)
 
     // Mettre a jour
-    const { error: updateError } = await supabase
-      .from('users')
-      .update({ password_hash: newHash })
-      .eq('id', session.user.id)
-
-    if (updateError) {
-      return { success: false, error: 'Erreur lors de la mise a jour' }
-    }
+    await execute(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [newHash, session.user.id]
+    )
 
     // Envoyer email de notification
     try {
@@ -83,14 +76,11 @@ export async function changePassword(
  */
 export async function requestPasswordReset(email: string): Promise<PasswordResult> {
   try {
-    const supabase = createAdminClient()
-
     // Verifier que l'email existe
-    const { data: user } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', email.toLowerCase())
-      .single()
+    const user = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE email = $1',
+      [email.toLowerCase()]
+    )
 
     if (!user) {
       // Ne pas reveler si l'email existe ou non
@@ -102,10 +92,10 @@ export async function requestPasswordReset(email: string): Promise<PasswordResul
     const tempPassword = Math.random().toString(36).slice(-8) + 'A1!'
     const hash = await bcrypt.hash(tempPassword, 12)
 
-    await supabase
-      .from('users')
-      .update({ password_hash: hash })
-      .eq('id', user.id)
+    await execute(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [hash, user.id]
+    )
 
     // TODO: Envoyer l'email avec le mot de passe temporaire via Brevo
     console.log(`Mot de passe temporaire pour ${email}: ${tempPassword}`)

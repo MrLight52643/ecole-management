@@ -1,8 +1,10 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
+import { hashPassword } from '@/lib/utils/password';
 import { sendEmail } from '@/lib/email/send-email';
 import { logger } from '@/lib/utils/logger';
+import { randomUUID } from 'crypto';
 
 type OrphanProf = {
   id: string;
@@ -36,45 +38,32 @@ function generateTempPassword(): string {
  */
 export async function fixAliMehedbhi(): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
     // Récupérer son account actuel
-    const { data: account, error: fetchError } = await supabase
-      .from('professeur_accounts')
-      .select('*')
-      .eq('user_id', '37812775-001f-446d-ac33-fb32bda09799')
-      .maybeSingle();
+    const account = await queryOne<{ id: string; roles: string[] | null }>(
+      `SELECT id, roles FROM professeur_accounts WHERE user_id = '37812775-001f-446d-ac33-fb32bda09799'`
+    );
 
-    if (fetchError || !account) {
+    if (!account) {
       return { success: false, error: 'Compte admin d\'Ali introuvable' };
     }
 
     // Récupérer l'ID du professeur Ali
-    const { data: prof } = await supabase
-      .from('professeurs')
-      .select('id')
-      .eq('email', 'mehedhbiali78@gmail.com')
-      .maybeSingle();
+    const prof = await queryOne<{ id: string }>(
+      `SELECT id FROM professeurs WHERE email = 'mehedhbiali78@gmail.com'`
+    );
 
     if (!prof) {
       return { success: false, error: 'Fiche professeur d\'Ali introuvable' };
     }
 
     // Mettre à jour son account pour ajouter le rôle professeur et lier au prof
-    const newRoles = Array.from(new Set([...(account.roles || []), 'professeur']));
+    const currentRoles = account.roles || [];
+    const newRoles = Array.from(new Set([...currentRoles, 'professeur']));
 
-    const { error: updateError } = await supabase
-      .from('professeur_accounts')
-      .update({
-        professeur_id: prof.id,
-        roles: newRoles,
-        active_role: 'admin', // Garde admin comme rôle actif
-      })
-      .eq('id', account.id);
-
-    if (updateError) {
-      return { success: false, error: `Erreur mise à jour: ${updateError.message}` };
-    }
+    await execute(
+      `UPDATE professeur_accounts SET professeur_id = $1, roles = $2, active_role = 'admin' WHERE id = $3`,
+      [prof.id, newRoles, account.id]
+    );
 
     logger.log('✅ Ali Mehedbhi: rôle professeur ajouté');
     return { success: true, fixed: 1 };
@@ -89,12 +78,10 @@ export async function fixAliMehedbhi(): Promise<ActionResult> {
 }
 
 /**
- * Crée les comptes auth.users + professeur_accounts pour les profs orphelins
+ * Crée les comptes users + professeur_accounts pour les profs orphelins
  */
 export async function createOrphanProfsAccounts(): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
     // Liste des profs orphelins (sans Ali Mehedbhi qui est déjà géré)
     const orphanProfs: OrphanProf[] = [
       { id: '5b1a7b6c-78dc-4996-8224-9e45393b3bfa', nom: 'BERRIRI', prenom: 'NOUR', email: 'Nourberriri25@icloud.com', telephone: null },
@@ -112,54 +99,30 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
 
     for (const prof of orphanProfs) {
       try {
-        // Générer mot de passe temporaire
+        // Générer mot de passe temporaire et le hasher
         const tempPassword = generateTempPassword();
+        const hashedPassword = await hashPassword(tempPassword);
 
-        // Créer le compte auth.users
-        const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-          email: prof.email,
-          password: tempPassword,
-          email_confirm: true, // Auto-confirmer l'email
-          user_metadata: {
-            nom: prof.nom,
-            prenom: prof.prenom,
-          },
-        });
+        // Créer le compte users
+        const userId = randomUUID();
+        await execute(
+          `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
+           VALUES ($1, $2, $3, NOW(), $4, NOW(), NOW())`,
+          [userId, prof.email.toLowerCase(), hashedPassword, JSON.stringify({ nom: prof.nom, prenom: prof.prenom })]
+        );
 
-        if (authError || !authData.user) {
-          logger.error(`❌ Erreur création user ${prof.email}:`, authError);
-          results.push({ email: prof.email, error: authError?.message || 'Erreur inconnue' });
-          continue;
-        }
-
-        logger.log(`✅ User créé: ${prof.email} (${authData.user.id})`);
+        logger.log(`✅ User créé: ${prof.email} (${userId})`);
 
         // Récupérer l'organisation (pour l'instant on prend la première)
-        const { data: orgs } = await supabase
-          .from('organisations')
-          .select('id')
-          .limit(1);
-
+        const orgs = await query<{ id: string }>('SELECT id FROM organisations LIMIT 1');
         const orgId = orgs?.[0]?.id || null;
 
         // Créer le professeur_accounts
-        const { error: accountError } = await supabase
-          .from('professeur_accounts')
-          .insert({
-            user_id: authData.user.id,
-            professeur_id: prof.id,
-            organisation_id: orgId,
-            role: 'professeur',
-            roles: ['professeur'],
-            active_role: 'professeur',
-            actif: true,
-          });
-
-        if (accountError) {
-          logger.error(`❌ Erreur création account ${prof.email}:`, accountError);
-          results.push({ email: prof.email, error: accountError.message });
-          continue;
-        }
+        await execute(
+          `INSERT INTO professeur_accounts (user_id, professeur_id, organisation_id, role, roles, active_role, actif)
+           VALUES ($1, $2, $3, 'professeur', ARRAY['professeur'], 'professeur', true)`,
+          [userId, prof.id, orgId]
+        );
 
         logger.log(`✅ Account créé pour: ${prof.email}`);
 

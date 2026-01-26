@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 
 export type ActionResult<T = unknown> = {
@@ -36,41 +36,18 @@ export async function getClassesProfesseur(): Promise<ActionResult<ClasseProfess
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les classes du professeur
-    const { data: affectations, error: affectationsError } = await supabase
-      .from('affectations_profs_classes')
-      .select(`
-        classe_id,
-        classes!inner (
-          id,
-          nom,
-          niveau
-        )
-      `)
-      .eq('professeur_id', account.professeur_id!)
-      .eq('actif', true);
-
-    if (affectationsError) throw affectationsError;
-
-    if (!affectations || affectations.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Extraire les classes
-    const classes = affectations.map(aff => {
-      const classe = (aff as any).classes;
-      return {
-        id: classe.id,
-        nom: classe.nom,
-        niveau: classe.niveau,
-      };
-    });
+    const classes = await query<ClasseProfesseur>(
+      `SELECT c.id, c.nom, c.niveau
+       FROM affectations_profs_classes apc
+       JOIN classes c ON c.id = apc.classe_id
+       WHERE apc.professeur_id = $1 AND apc.actif = true`,
+      [account.professeur_id]
+    );
 
     return {
       success: true,
-      data: classes,
+      data: classes || [],
     };
   } catch (error) {
     return {
@@ -95,17 +72,13 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que le professeur a accès à cette classe
     if (role === 'professeur') {
-      const { data: affectation } = await supabase
-        .from('affectations_profs_classes')
-        .select('id')
-        .eq('professeur_id', account.professeur_id!)
-        .eq('classe_id', classeId)
-        .eq('actif', true)
-        .maybeSingle();
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [account.professeur_id, classeId]
+      );
 
       if (!affectation) {
         return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
@@ -113,18 +86,14 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
     }
 
     // Récupérer les élèves de la classe
-    const { data: eleves, error: elevesError } = await supabase
-      .from('eleves')
-      .select('id, prenom, nom')
-      .eq('classe_id', classeId)
-      .eq('actif', true)
-      .order('prenom');
-
-    if (elevesError) throw elevesError;
+    const eleves = await query<EleveClasse>(
+      'SELECT id, prenom, nom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY prenom',
+      [classeId]
+    );
 
     return {
       success: true,
-      data: (eleves || []) as EleveClasse[],
+      data: eleves || [],
     };
   } catch (error) {
     return {

@@ -1,6 +1,7 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { auth } from '@/lib/auth/auth'
+import { query, queryOne, execute } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 
 import type { UserRole } from '@/lib/utils/role-utils'
@@ -16,42 +17,36 @@ export async function getUserRoles(): Promise<{
   error?: string
 }> {
   try {
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
+    const session = await auth()
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' }
     }
 
-    // Appeler la fonction SQL get_user_roles()
-    const { data: rolesData, error: rolesError } = await supabase.rpc('get_user_roles')
+    // Récupérer les rôles et le rôle actif depuis professeur_accounts
+    const account = await queryOne<{
+      roles: string[] | null
+      role: string
+      active_role: string | null
+    }>(
+      'SELECT roles, role, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
-    if (rolesError) {
-      logger.error('[getUserRoles] Erreur RPC get_user_roles:', rolesError)
-      return { success: false, error: rolesError.message }
+    if (!account) {
+      return { success: false, error: 'Compte non trouvé' }
     }
 
-    // Appeler la fonction SQL get_active_role()
-    const { data: activeRoleData, error: activeRoleError } = await supabase.rpc('get_active_role')
-
-    if (activeRoleError) {
-      logger.error('[getUserRoles] Erreur RPC get_active_role:', activeRoleError)
-      return { success: false, error: activeRoleError.message }
-    }
-
-    const roles = (rolesData as string[]) || []
-    const activeRole = (activeRoleData as UserRole) || null
+    const roles = account.roles || [account.role]
+    const activeRole = account.active_role || account.roles?.[0] || account.role
 
     return {
       success: true,
       roles: roles as UserRole[],
-      activeRole,
+      activeRole: activeRole as UserRole,
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[getUserRoles] Erreur:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }
 
@@ -65,16 +60,10 @@ export async function switchActiveRole(
   const startTime = Date.now()
 
   try {
-    logger.log('[switchActiveRole] 1. Création client Supabase...')
-    const supabase = await createClient()
+    const session = await auth()
+    logger.log('[switchActiveRole] User:', session?.user?.email || 'Non connecté', 'ID:', session?.user?.id)
 
-    logger.log('[switchActiveRole] 2. Récupération utilisateur...')
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    logger.log('[switchActiveRole] User:', user?.email || 'Non connecté', 'ID:', user?.id)
-
-    if (!user) {
+    if (!session?.user?.id) {
       logger.log('[switchActiveRole] ❌ Non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
@@ -90,22 +79,17 @@ export async function switchActiveRole(
       return { success: false, error: 'Vous ne possédez pas ce rôle' }
     }
 
-    // Appeler la fonction SQL set_active_role()
-    logger.log('[switchActiveRole] 4. Appel RPC set_active_role avec:', newRole)
-    const rpcStart = Date.now()
-    const { data, error } = await supabase.rpc('set_active_role', {
-      new_active_role: newRole,
-    })
-    logger.log('[switchActiveRole] RPC terminé en', Date.now() - rpcStart, 'ms')
-    logger.log('[switchActiveRole] RPC data:', data, 'error:', error?.message)
+    // Mettre à jour le rôle actif
+    logger.log('[switchActiveRole] 4. Mise à jour active_role:', newRole)
+    const updateStart = Date.now()
+    const result = await execute(
+      'UPDATE professeur_accounts SET active_role = $1 WHERE user_id = $2',
+      [newRole, session.user.id]
+    )
+    logger.log('[switchActiveRole] Update terminé en', Date.now() - updateStart, 'ms')
 
-    if (error) {
-      logger.error('[switchActiveRole] ❌ Erreur RPC set_active_role:', error)
-      return { success: false, error: error.message }
-    }
-
-    if (!data) {
-      logger.log('[switchActiveRole] ❌ RPC retourné false')
+    if (result.rowCount === 0) {
+      logger.log('[switchActiveRole] ❌ Aucune ligne mise à jour')
       return { success: false, error: 'Impossible de changer le rôle actif' }
     }
 
@@ -116,8 +100,8 @@ export async function switchActiveRole(
     const totalTime = Date.now() - startTime
     logger.log('[switchActiveRole] ✅ SUCCÈS en', totalTime, 'ms')
     return { success: true }
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[switchActiveRole] ❌ EXCEPTION:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }

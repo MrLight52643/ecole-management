@@ -1,6 +1,7 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth/auth';
+import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import type { DevoirFormData, MarquerDevoirVuData } from '@/lib/validations/devoir';
 import { devoirSchema, marquerDevoirVuSchema } from '@/lib/validations/devoir';
@@ -8,34 +9,36 @@ import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscript
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
-type ActionResult = {
+type ActionResult<T = unknown> = {
   success: boolean;
   error?: string;
-  data?: any;
+  data?: T;
 };
 
 /**
  * Récupère le compte professeur/admin de l'utilisateur connecté
  */
 async function getCurrentUserAccount() {
-  const supabase = await createClient();
-
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
-  if (userError || !user) {
+  const session = await auth();
+  if (!session?.user?.id) {
     return { error: 'Non authentifié' };
   }
 
-  const { data: account, error: accountError } = await supabase
-    .from('professeur_accounts')
-    .select('id, organisation_id, role, active_role')
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const account = await queryOne<{
+    id: string;
+    organisation_id: string | null;
+    role: string;
+    active_role: string | null;
+  }>(
+    'SELECT id, organisation_id, role, active_role FROM professeur_accounts WHERE user_id = $1',
+    [session.user.id]
+  );
 
-  if (accountError || !account) {
+  if (!account) {
     return { error: 'Compte introuvable' };
   }
 
-  return { user, account };
+  return { user: { id: session.user.id }, account };
 }
 
 /**
@@ -58,36 +61,28 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
       return { success: false, error: 'Accès non autorisé' };
     }
 
-    const supabase = await createClient();
-
-    // Préparer les données
-    const devoirData: any = {
-      titre: validated.titre,
-      description: validated.description || null,
-      note: validated.note || null,
-      deadline: validated.deadline || null,
-      created_by: user!.id,
-      organisation_id: account!.organisation_id,
-    };
-
-    // Assignation
-    if (validated.assignation_type === 'eleve') {
-      devoirData.eleve_id = validated.eleve_id;
-      devoirData.classe_id = null;
-    } else {
-      devoirData.classe_id = validated.classe_id;
-      devoirData.eleve_id = null;
-    }
+    // Déterminer l'assignation
+    const eleveId = validated.assignation_type === 'eleve' ? validated.eleve_id : null;
+    const classeId = validated.assignation_type === 'classe' ? validated.classe_id : null;
 
     // Insérer
-    const { data: devoir, error } = await supabase
-      .from('devoirs')
-      .insert(devoirData)
-      .select()
-      .maybeSingle();
+    const devoir = await queryOne<{ id: string }>(
+      `INSERT INTO devoirs (titre, description, note, deadline, created_by, organisation_id, eleve_id, classe_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        validated.titre,
+        validated.description || null,
+        validated.note || null,
+        validated.deadline || null,
+        user!.id,
+        account!.organisation_id,
+        eleveId,
+        classeId,
+      ]
+    );
 
-    if (error) {
-      logger.error('Erreur création devoir:', error);
+    if (!devoir) {
       return { success: false, error: 'Erreur lors de la création du devoir' };
     }
 
@@ -97,11 +92,10 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
 
       try {
         // Récupérer tous les élèves de la classe
-        const { data: eleves } = await supabase
-          .from('eleves')
-          .select('id, nom, prenom')
-          .eq('classe_id', data.classe_id)
-          .eq('actif', true);
+        const eleves = await query<{ id: string; nom: string; prenom: string }>(
+          'SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true',
+          [data.classe_id]
+        );
 
         if (eleves && eleves.length > 0) {
           logger.log(`📤 [createDevoir] ${eleves.length} élève(s) dans la classe`);
@@ -142,9 +136,9 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
     revalidatePath('/parent/devoirs');
 
     return { success: true, data: devoir };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur createDevoir:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
@@ -162,16 +156,13 @@ export async function updateDevoir(
       return { success: false, error: authError };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que le devoir existe et appartient à l'utilisateur (ou admin)
-    const { data: existingDevoir, error: fetchError } = await supabase
-      .from('devoirs')
-      .select('*')
-      .eq('id', devoirId)
-      .maybeSingle();
+    const existingDevoir = await queryOne<{ created_by: string }>(
+      'SELECT created_by FROM devoirs WHERE id = $1',
+      [devoirId]
+    );
 
-    if (fetchError || !existingDevoir) {
+    if (!existingDevoir) {
       return { success: false, error: 'Devoir introuvable' };
     }
 
@@ -183,44 +174,61 @@ export async function updateDevoir(
       return { success: false, error: 'Accès non autorisé' };
     }
 
-    // Préparer les données de mise à jour
-    const updateData: any = {};
+    // Construire la requête de mise à jour dynamiquement
+    const updates: string[] = [];
+    const values: unknown[] = [];
+    let paramIndex = 1;
 
-    if (data.titre !== undefined) updateData.titre = data.titre;
-    if (data.description !== undefined) updateData.description = data.description || null;
-    if (data.note !== undefined) updateData.note = data.note || null;
-    if (data.deadline !== undefined) updateData.deadline = data.deadline || null;
+    if (data.titre !== undefined) {
+      updates.push(`titre = $${paramIndex++}`);
+      values.push(data.titre);
+    }
+    if (data.description !== undefined) {
+      updates.push(`description = $${paramIndex++}`);
+      values.push(data.description || null);
+    }
+    if (data.note !== undefined) {
+      updates.push(`note = $${paramIndex++}`);
+      values.push(data.note || null);
+    }
+    if (data.deadline !== undefined) {
+      updates.push(`deadline = $${paramIndex++}`);
+      values.push(data.deadline || null);
+    }
 
     // Assignation
     if (data.assignation_type) {
       if (data.assignation_type === 'eleve') {
-        updateData.eleve_id = data.eleve_id;
-        updateData.classe_id = null;
+        updates.push(`eleve_id = $${paramIndex++}`);
+        values.push(data.eleve_id);
+        updates.push(`classe_id = $${paramIndex++}`);
+        values.push(null);
       } else {
-        updateData.classe_id = data.classe_id;
-        updateData.eleve_id = null;
+        updates.push(`classe_id = $${paramIndex++}`);
+        values.push(data.classe_id);
+        updates.push(`eleve_id = $${paramIndex++}`);
+        values.push(null);
       }
     }
 
-    // Mettre à jour
-    const { error } = await supabase
-      .from('devoirs')
-      .update(updateData)
-      .eq('id', devoirId);
-
-    if (error) {
-      logger.error('Erreur update devoir:', error);
-      return { success: false, error: 'Erreur lors de la mise à jour' };
+    if (updates.length === 0) {
+      return { success: true }; // Rien à mettre à jour
     }
+
+    values.push(devoirId);
+    await execute(
+      `UPDATE devoirs SET ${updates.join(', ')} WHERE id = $${paramIndex}`,
+      values
+    );
 
     revalidatePath('/admin/devoirs');
     revalidatePath('/prof/devoirs');
     revalidatePath('/parent/devoirs');
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur updateDevoir:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
@@ -235,16 +243,13 @@ export async function deleteDevoir(devoirId: string): Promise<ActionResult> {
       return { success: false, error: authError };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que le devoir existe
-    const { data: existingDevoir, error: fetchError } = await supabase
-      .from('devoirs')
-      .select('*')
-      .eq('id', devoirId)
-      .maybeSingle();
+    const existingDevoir = await queryOne<{ created_by: string }>(
+      'SELECT created_by FROM devoirs WHERE id = $1',
+      [devoirId]
+    );
 
-    if (fetchError || !existingDevoir) {
+    if (!existingDevoir) {
       return { success: false, error: 'Devoir introuvable' };
     }
 
@@ -257,93 +262,110 @@ export async function deleteDevoir(devoirId: string): Promise<ActionResult> {
     }
 
     // Supprimer
-    const { error } = await supabase
-      .from('devoirs')
-      .delete()
-      .eq('id', devoirId);
-
-    if (error) {
-      logger.error('Erreur delete devoir:', error);
-      return { success: false, error: 'Erreur lors de la suppression' };
-    }
+    await execute('DELETE FROM devoirs WHERE id = $1', [devoirId]);
 
     revalidatePath('/admin/devoirs');
     revalidatePath('/prof/devoirs');
     revalidatePath('/parent/devoirs');
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur deleteDevoir:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
+
+type DevoirWithRelations = {
+  id: string;
+  titre: string;
+  description: string | null;
+  eleve_id: string | null;
+  classe_id: string | null;
+  date_limite: string | null;
+  statut: string;
+  created_at: string;
+  updated_at: string;
+  eleve: { id: string; nom: string; prenom: string } | null;
+  classe: { id: string; nom: string } | null;
+};
 
 /**
  * Récupérer tous les devoirs (admin: tous, prof: seulement les siens)
  */
-export async function getDevoirs(): Promise<ActionResult> {
+export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>> {
   try {
-    const { account, error: authError } = await getCurrentUserAccount();
+    const { error: authError } = await getCurrentUserAccount();
     if (authError) {
       return { success: false, error: authError };
     }
 
-    const supabase = await createClient();
-
     // Récupérer avec relations (élève, classe)
-    const { data: devoirs, error } = await supabase
-      .from('devoirs')
-      .select(`
-        *,
-        eleve:eleves(id, nom, prenom),
-        classe:classes(id, nom)
-      `)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      logger.error('Erreur fetch devoirs:', error);
-      return { success: false, error: 'Erreur lors de la récupération' };
-    }
+    const devoirs = await query<DevoirWithRelations>(
+      `SELECT d.*,
+              CASE WHEN e.id IS NOT NULL
+                   THEN json_build_object('id', e.id, 'nom', e.nom, 'prenom', e.prenom)
+                   ELSE NULL
+              END as eleve,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('id', c.id, 'nom', c.nom)
+                   ELSE NULL
+              END as classe
+       FROM devoirs d
+       LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes c ON c.id = d.classe_id
+       ORDER BY d.created_at DESC`
+    );
 
     return { success: true, data: devoirs };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur getDevoirs:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
 /**
  * Récupérer les devoirs pour un parent (devoirs de ses enfants)
  */
-export async function getDevoirsForParent(): Promise<ActionResult> {
+export async function getDevoirsForParent(): Promise<ActionResult<any[]>> {
   try {
-    const supabase = await createClient();
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
+    const session = await auth();
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' };
     }
 
     // Récupérer les devoirs avec relations et statut "vu"
-    const { data: devoirs, error } = await supabase
-      .from('devoirs')
-      .select(`
-        *,
-        eleve:eleves(id, nom, prenom, classe_id, classe:classes(id, nom)),
-        classe:classes(id, nom),
-        devoirs_vus(id, vu_at, eleve_id)
-      `)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      logger.error('Erreur fetch devoirs parent:', error);
-      return { success: false, error: 'Erreur lors de la récupération' };
-    }
+    const devoirs = await query<any>(
+      `SELECT d.*,
+              CASE WHEN e.id IS NOT NULL
+                   THEN json_build_object(
+                     'id', e.id,
+                     'nom', e.nom,
+                     'prenom', e.prenom,
+                     'classe_id', e.classe_id,
+                     'classe', CASE WHEN ec.id IS NOT NULL THEN json_build_object('id', ec.id, 'nom', ec.nom) ELSE NULL END
+                   )
+                   ELSE NULL
+              END as eleve,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('id', c.id, 'nom', c.nom)
+                   ELSE NULL
+              END as classe,
+              COALESCE(
+                (SELECT json_agg(json_build_object('id', dv.id, 'vu_at', dv.vu_at, 'eleve_id', dv.eleve_id))
+                 FROM devoirs_vus dv WHERE dv.devoir_id = d.id),
+                '[]'::json
+              ) as devoirs_vus
+       FROM devoirs d
+       LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes ec ON ec.id = e.classe_id
+       LEFT JOIN classes c ON c.id = d.classe_id
+       ORDER BY d.created_at DESC`
+    );
 
     return { success: true, data: devoirs };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur getDevoirsForParent:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
@@ -355,59 +377,45 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
     // Validation
     const validated = marquerDevoirVuSchema.parse(data);
 
-    const supabase = await createClient();
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
+    const session = await auth();
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' };
     }
 
     // Récupérer le compte parent
-    const { data: parentAccount, error: parentAccountError } = await supabase
-      .from('professeur_accounts')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('role', 'parent')
-      .maybeSingle();
+    const parentAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts WHERE user_id = $1 AND role = 'parent'`,
+      [session.user.id]
+    );
 
-    if (parentAccountError || !parentAccount) {
+    if (!parentAccount) {
       return { success: false, error: 'Compte parent introuvable' };
     }
 
     // Vérifier que le parent est bien lié à cet élève
-    const { data: parentEleve, error: checkError } = await supabase
-      .from('parent_eleves')
-      .select('id')
-      .eq('eleve_id', validated.eleve_id)
-      .eq('parent_account_id', parentAccount.id)
-      .maybeSingle();
+    const parentEleve = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE eleve_id = $1 AND parent_account_id = $2',
+      [validated.eleve_id, parentAccount.id]
+    );
 
-    if (checkError || !parentEleve) {
+    if (!parentEleve) {
       return { success: false, error: 'Vous n\'êtes pas autorisé à voir ce devoir' };
     }
 
-    // Insérer ou ignorer si déjà vu
-    const { error } = await supabase
-      .from('devoirs_vus')
-      .upsert({
-        devoir_id: validated.devoir_id,
-        eleve_id: validated.eleve_id,
-        parent_user_id: user.id,
-      }, {
-        onConflict: 'devoir_id,eleve_id,parent_user_id',
-      });
-
-    if (error) {
-      logger.error('Erreur marquer devoir vu:', error);
-      return { success: false, error: 'Erreur lors du marquage' };
-    }
+    // Insérer ou ignorer si déjà vu (upsert)
+    await execute(
+      `INSERT INTO devoirs_vus (devoir_id, eleve_id, parent_user_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (devoir_id, eleve_id, parent_user_id) DO NOTHING`,
+      [validated.devoir_id, validated.eleve_id, session.user.id]
+    );
 
     revalidatePath('/parent/devoirs');
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur marquerDevoirVu:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
 
@@ -426,53 +434,54 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
       return { success: false, error: 'Accès non autorisé' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer le devoir avec ses vus
-    const { data: devoir, error: devoirError } = await supabase
-      .from('devoirs')
-      .select(`
-        *,
-        devoirs_vus(
-          id,
-          vu_at,
-          eleve_id,
-          parent_user_id
-        ),
-        eleve:eleves(id, nom, prenom),
-        classe:classes(id, nom)
-      `)
-      .eq('id', devoirId)
-      .maybeSingle();
-
-    if (devoirError) {
-      logger.error('Erreur fetch devoir statuts:', devoirError);
-      return { success: false, error: 'Erreur lors de la récupération' };
-    }
+    const devoir = await queryOne<{
+      id: string;
+      classe_id: string | null;
+      eleve_id: string | null;
+      devoirs_vus: unknown[];
+      eleve: { id: string; nom: string; prenom: string } | null;
+      classe: { id: string; nom: string } | null;
+    }>(
+      `SELECT d.*,
+              COALESCE(
+                (SELECT json_agg(json_build_object('id', dv.id, 'vu_at', dv.vu_at, 'eleve_id', dv.eleve_id, 'parent_user_id', dv.parent_user_id))
+                 FROM devoirs_vus dv WHERE dv.devoir_id = d.id),
+                '[]'::json
+              ) as devoirs_vus,
+              CASE WHEN e.id IS NOT NULL
+                   THEN json_build_object('id', e.id, 'nom', e.nom, 'prenom', e.prenom)
+                   ELSE NULL
+              END as eleve,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('id', c.id, 'nom', c.nom)
+                   ELSE NULL
+              END as classe
+       FROM devoirs d
+       LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes c ON c.id = d.classe_id
+       WHERE d.id = $1`,
+      [devoirId]
+    );
 
     if (!devoir) {
       return { success: false, error: 'Devoir non trouvé' };
     }
 
     // Si devoir de classe, récupérer tous les élèves
-    let eleves: any[] = [];
+    let eleves: { id: string; nom: string; prenom: string }[] = [];
     if (devoir.classe_id) {
-      const { data: elevesData, error: elevesError } = await supabase
-        .from('eleves')
-        .select('id, nom, prenom')
-        .eq('classe_id', devoir.classe_id)
-        .eq('actif', true);
-
-      if (!elevesError) {
-        eleves = elevesData || [];
-      }
-    } else if (devoir.eleve_id) {
+      eleves = await query<{ id: string; nom: string; prenom: string }>(
+        'SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true',
+        [devoir.classe_id]
+      );
+    } else if (devoir.eleve_id && devoir.eleve) {
       eleves = [devoir.eleve];
     }
 
     return { success: true, data: { devoir, eleves } };
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('Erreur getDevoirStatutsVus:', error);
-    return { success: false, error: error.message || 'Erreur inconnue' };
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }

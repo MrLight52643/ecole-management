@@ -1,11 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
-import { getParentSubscriptionsForEleve, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
+import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
@@ -16,28 +16,22 @@ export type ActionResult<T = unknown> = {
 };
 
 type PriseEnCharge = Tables<'prises_en_charge'>;
-type Eleve = Tables<'eleves'>;
-type ProfesseurAccount = Tables<'professeur_accounts'>;
 
 // =====================================================
 // Types étendus avec relations
 // =====================================================
 
 type PriseEnChargeAvecDetails = PriseEnCharge & {
-  eleve: Pick<Eleve, 'id' | 'nom' | 'prenom' | 'date_naissance' | 'formule_inscription' | 'classe_id'> & {
+  eleve: {
+    id: string;
+    nom: string;
+    prenom: string;
+    date_naissance: string;
+    formule_inscription: string;
+    classe_id: string | null;
     classe: { nom: string; niveau: string | null } | null;
   };
-  parent_eleve?: Pick<Eleve, 'id' | 'nom' | 'prenom'> | null;
-};
-
-type ParentDisponible = {
-  id: string;
-  user_id: string;
-  accepte_prise_en_charge: boolean | null;
-  email?: string;
-  nom?: string;
-  prenom?: string;
-  nombre_prises_en_charge?: number;
+  parent_eleve?: { id: string; nom: string; prenom: string } | null;
 };
 
 // =====================================================
@@ -57,14 +51,10 @@ export async function marquerBesoinPriseEnCharge(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await (supabase
-      .from('eleves') as any)
-      .update({ besoin_prise_en_charge: besoin })
-      .eq('id', eleveId);
-
-    if (error) throw error;
+    await execute(
+      `UPDATE eleves SET besoin_prise_en_charge = $1 WHERE id = $2`,
+      [besoin, eleveId]
+    );
 
     revalidatePath('/admin/eleves');
     revalidatePath(`/admin/eleves/${eleveId}`);
@@ -98,37 +88,37 @@ export async function getElevesNecessitantPriseEnCharge(): Promise<ActionResult<
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
+    const eleves = await query<{
+      id: string;
+      nom: string;
+      prenom: string;
+      date_naissance: string;
+      formule_inscription: string;
+      classe_id: string | null;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+    }>(
+      `SELECT e.id, e.nom, e.prenom, e.date_naissance, e.formule_inscription, e.classe_id,
+              c.nom as classe_nom, c.niveau as classe_niveau
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.actif = true AND e.besoin_prise_en_charge = true`
+    );
 
-    // Récupérer uniquement les élèves marqués comme ayant besoin d'une prise en charge
-    // Note: besoin_prise_en_charge est automatiquement mis à false lors de l'assignation
-    const { data: eleves, error: elevesError } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom,
-        date_naissance,
-        formule_inscription,
-        classe_id,
-        classe:classes!eleves_classe_id_fkey (nom, niveau)
-      `)
-      .eq('actif', true)
-      .eq('besoin_prise_en_charge', true);
-
-    if (elevesError) throw elevesError;
-    if (!eleves) return { success: true, data: [] };
-
-    // Ajouter le flag a_prise_en_charge_active (toujours false car besoin_prise_en_charge = true)
-    const elevesAvecStatut = eleves.map((eleve: any) => ({
-      ...eleve,
-      a_prise_en_charge_active: false, // Toujours false car si assigné, besoin_prise_en_charge serait false
+    const elevesAvecStatut = eleves.map((eleve) => ({
+      id: eleve.id,
+      nom: eleve.nom,
+      prenom: eleve.prenom,
+      date_naissance: eleve.date_naissance,
+      formule_inscription: eleve.formule_inscription,
+      classe_id: eleve.classe_id,
+      classe: eleve.classe_nom
+        ? { nom: eleve.classe_nom, niveau: eleve.classe_niveau }
+        : null,
+      a_prise_en_charge_active: false,
     }));
 
-    return {
-      success: true,
-      data: elevesAvecStatut,
-    };
+    return { success: true, data: elevesAvecStatut };
   } catch (error) {
     return {
       success: false,
@@ -155,50 +145,40 @@ export async function getParentsDisponibles(): Promise<ActionResult<Array<{
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Récupérer les inscriptions validées dont les tuteurs acceptent de prendre en charge
-    const { data: inscriptions, error } = await supabase
-      .from('inscriptions')
-      .select('id, eleve_id, nom_tuteur, prenom_tuteur, email_tuteur, telephone_tuteur')
-      .eq('statut', 'valide')
-      .eq('accepte_prise_en_charge', true)
-      .not('eleve_id', 'is', null);
-
-    if (error) throw error;
-
-    if (!inscriptions || inscriptions.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Pour chaque parent, compter les prises en charge actives
-    const parentsAvecStats = await Promise.all(
-      inscriptions.map(async (inscription: any) => {
-        // Compter les prises en charge actives via parent_eleve_id (simplified system)
-        const { count } = await supabase
-          .from('prises_en_charge')
-          .select('id', { count: 'exact', head: true })
-          .eq('parent_eleve_id', inscription.eleve_id)
-          .in('statut', ['en_attente', 'accepte']);
-
-        const nombrePrisesEnCharge = count || 0;
-
-        return {
-          inscription_id: inscription.id,
-          eleve_id: inscription.eleve_id,
-          nom: inscription.nom_tuteur,
-          prenom: inscription.prenom_tuteur,
-          email: inscription.email_tuteur || '',
-          telephone: inscription.telephone_tuteur,
-          nombre_prises_en_charge: nombrePrisesEnCharge,
-        };
-      })
+    const inscriptions = await query<{
+      id: string;
+      eleve_id: string;
+      nom_tuteur: string;
+      prenom_tuteur: string;
+      email_tuteur: string | null;
+      telephone_tuteur: string;
+      nombre_prises_en_charge: number;
+    }>(
+      `SELECT i.id, i.eleve_id, i.nom_tuteur, i.prenom_tuteur, i.email_tuteur, i.telephone_tuteur,
+              COALESCE((
+                SELECT COUNT(*)::int
+                FROM prises_en_charge pc
+                WHERE pc.parent_eleve_id = i.eleve_id
+                AND pc.statut IN ('en_attente', 'accepte')
+              ), 0) as nombre_prises_en_charge
+       FROM inscriptions i
+       WHERE i.statut = 'valide'
+       AND i.accepte_prise_en_charge = true
+       AND i.eleve_id IS NOT NULL`
     );
 
-    return {
-      success: true,
-      data: parentsAvecStats,
-    };
+    const parentsAvecStats = inscriptions.map((insc) => ({
+      inscription_id: insc.id,
+      eleve_id: insc.eleve_id,
+      nom: insc.nom_tuteur,
+      prenom: insc.prenom_tuteur,
+      email: insc.email_tuteur || '',
+      telephone: insc.telephone_tuteur,
+      nombre_prises_en_charge: insc.nombre_prises_en_charge,
+    }));
+
+    return { success: true, data: parentsAvecStats };
   } catch (error) {
     return {
       success: false,
@@ -209,11 +189,10 @@ export async function getParentsDisponibles(): Promise<ActionResult<Array<{
 
 /**
  * Assigner un élève nécessitant une prise en charge à un parent volontaire (ADMIN uniquement)
- * Version simplifiée : on enregistre juste l'élève du parent volontaire (prise en charge financière)
  */
 export async function assignerPriseEnCharge(data: {
   eleveId: string;
-  parentEleveId: string; // ID de l'élève dont le parent est volontaire
+  parentEleveId: string;
   noteAdmin?: string;
 }): Promise<ActionResult<PriseEnCharge>> {
   try {
@@ -222,153 +201,109 @@ export async function assignerPriseEnCharge(data: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Vérifier que l'élève à prendre en charge existe et besoin prise en charge
-    const { data: eleve, error: eleveError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom, besoin_prise_en_charge')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ id: string; nom: string; prenom: string; besoin_prise_en_charge: boolean }>(
+      `SELECT id, nom, prenom, besoin_prise_en_charge FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
-    const eleveData = eleve as any;
-    if (eleveError || !eleveData) {
+    if (!eleve) {
       return { success: false, error: 'Élève non trouvé' };
     }
 
-    if (!eleveData.besoin_prise_en_charge) {
-      return { success: false, error: 'Cet élève n\'est pas marqué comme nécessitant une prise en charge' };
+    if (!eleve.besoin_prise_en_charge) {
+      return { success: false, error: "Cet élève n'est pas marqué comme nécessitant une prise en charge" };
     }
 
     // Vérifier que l'élève du parent volontaire existe
-    const { data: parentEleve, error: parentEleveError } = await supabase
-      .from('eleves')
-      .select('id, nom, prenom')
-      .eq('id', data.parentEleveId)
-      .maybeSingle();
+    const parentEleve = await queryOne<{ id: string; nom: string; prenom: string }>(
+      `SELECT id, nom, prenom FROM eleves WHERE id = $1`,
+      [data.parentEleveId]
+    );
 
-    if (parentEleveError || !parentEleve) {
+    if (!parentEleve) {
       return { success: false, error: 'Élève du parent volontaire non trouvé' };
     }
 
     // Vérifier que l'inscription du parent accepte les prises en charge
-    const { data: inscription, error: inscriptionError } = await supabase
-      .from('inscriptions')
-      .select('id, accepte_prise_en_charge')
-      .eq('eleve_id', data.parentEleveId)
-      .eq('statut', 'valide')
-      .maybeSingle();
+    const inscription = await queryOne<{ id: string; accepte_prise_en_charge: boolean }>(
+      `SELECT id, accepte_prise_en_charge FROM inscriptions
+       WHERE eleve_id = $1 AND statut = 'valide'`,
+      [data.parentEleveId]
+    );
 
-    const inscriptionData = inscription as any;
-    if (inscriptionError || !inscriptionData || !inscriptionData.accepte_prise_en_charge) {
-      return { success: false, error: 'Ce parent n\'a pas accepté de prendre en charge des élèves' };
+    if (!inscription || !inscription.accepte_prise_en_charge) {
+      return { success: false, error: "Ce parent n'a pas accepté de prendre en charge des élèves" };
     }
 
     // Vérifier qu'il n'y a pas déjà une prise en charge active pour cet élève
-    const { data: existante, error: existanteError } = await supabase
-      .from('prises_en_charge')
-      .select('id, statut')
-      .eq('eleve_id', data.eleveId)
-      .in('statut', ['en_attente', 'accepte'])
-      .maybeSingle();
+    const existante = await queryOne<{ id: string; statut: string }>(
+      `SELECT id, statut FROM prises_en_charge
+       WHERE eleve_id = $1 AND statut IN ('en_attente', 'accepte')`,
+      [data.eleveId]
+    );
 
-    if (existanteError) throw existanteError;
-
-    const existanteData = existante as any;
-    if (existanteData) {
+    if (existante) {
       return {
         success: false,
-        error: `Une prise en charge ${existanteData.statut === 'en_attente' ? 'en attente' : 'active'} existe déjà pour cet élève`,
+        error: `Une prise en charge ${existante.statut === 'en_attente' ? 'en attente' : 'active'} existe déjà pour cet élève`,
       };
     }
 
-    // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
 
-    // Créer la prise en charge (simplified - just record the parent's child ID)
-    const { data: priseEnCharge, error: createError } = await (supabase
-      .from('prises_en_charge') as any)
-      .insert({
-        eleve_id: data.eleveId,
-        parent_eleve_id: data.parentEleveId,
-        statut: 'accepte', // Directement accepté car c'est l'admin qui assigne
-        note_admin: data.noteAdmin || null,
-        actif: true,
-        date_reponse: new Date().toISOString(),
-        organisation_id: organisationId || undefined,
-      })
-      .select()
-      .maybeSingle();
+    // Créer la prise en charge
+    const priseEnCharge = await queryOne<PriseEnCharge>(
+      `INSERT INTO prises_en_charge (eleve_id, parent_eleve_id, statut, note_admin, actif, date_reponse, organisation_id)
+       VALUES ($1, $2, 'accepte', $3, true, NOW(), $4)
+       RETURNING *`,
+      [data.eleveId, data.parentEleveId, data.noteAdmin || null, organisationId]
+    );
 
-    if (createError) {
-      logger.error('Erreur création prise en charge:', createError);
-      throw createError;
-    }
-
-    // Marquer automatiquement l'élève comme pris en charge (besoin_prise_en_charge = false)
-    const { error: updateEleveError } = await (supabase
-      .from('eleves') as any)
-      .update({ besoin_prise_en_charge: false })
-      .eq('id', data.eleveId);
-
-    if (updateEleveError) {
-      logger.error('Erreur mise à jour élève:', updateEleveError);
-      // Ne pas bloquer l'opération si cette mise à jour échoue
-    }
+    // Marquer automatiquement l'élève comme pris en charge
+    await execute(
+      `UPDATE eleves SET besoin_prise_en_charge = false WHERE id = $1`,
+      [data.eleveId]
+    );
 
     // Envoyer notification au parent de l'enfant
     logger.log('📤 [assignerPriseEnCharge] Préparation notification pour élève:', data.eleveId);
 
-    const { data: eleveNotif } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+    const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
 
-    if (eleveNotif) {
-      const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;
-      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+    if (subscriptions.length > 0) {
+      const notifBody = `Un parent bénévole a été assigné pour la prise en charge`;
 
-      if (subscriptions.length > 0) {
-        const notifBody = `Un parent bénévole a été assigné pour la prise en charge`;
-
-        const result = await sendPushToSubscriptions(subscriptions, {
-          title: eleveNom,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'deduction',
-            eleveId: data.eleveId,
-            url: `/parent/enfants/${data.eleveId}`,
-          },
-        }).catch((error) => {
-          logger.error('❌ [assignerPriseEnCharge] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
-        });
-
-        logger.log(`✅ [assignerPriseEnCharge] Résultat: ${result.sent} envoyées`);
-      }
+      await sendPushToSubscriptions(subscriptions, {
+        title: eleveNom,
+        body: notifBody,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'deduction',
+          eleveId: data.eleveId,
+          url: `/parent/enfants/${data.eleveId}`,
+        },
+      }).catch((error) => {
+        logger.error('❌ [assignerPriseEnCharge] Erreur envoi notification:', error);
+      });
     }
 
     revalidatePath('/admin/prises-en-charge');
     revalidatePath(`/admin/eleves/${data.eleveId}`);
 
-    return {
-      success: true,
-      data: priseEnCharge,
-    };
+    return { success: true, data: priseEnCharge as PriseEnCharge };
   } catch (error) {
     logger.error('Erreur assignerPriseEnCharge:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de l\'assignation',
+      error: error instanceof Error ? error.message : "Erreur lors de l'assignation",
     };
   }
 }
 
 /**
  * Supprimer une prise en charge (ADMIN uniquement)
- * Note: On supprime complètement, pas d'historique
  */
 export async function terminerPriseEnCharge(
   priseEnChargeId: string,
@@ -380,41 +315,30 @@ export async function terminerPriseEnCharge(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
+    // Récupérer l'élève concerné avant de supprimer
+    const priseEnCharge = await queryOne<{ eleve_id: string }>(
+      `SELECT eleve_id FROM prises_en_charge WHERE id = $1`,
+      [priseEnChargeId]
+    );
 
-    // Récupérer l'élève concerné avant de supprimer la prise en charge
-    const { data: priseEnCharge, error: fetchError } = await supabase
-      .from('prises_en_charge')
-      .select('eleve_id')
-      .eq('id', priseEnChargeId)
-      .maybeSingle();
-
-    const priseData = priseEnCharge as any;
-    if (fetchError || !priseData) {
+    if (!priseEnCharge) {
       return { success: false, error: 'Prise en charge non trouvée' };
     }
 
-    // Supprimer complètement la prise en charge (pas d'historique)
-    const { error } = await supabase
-      .from('prises_en_charge')
-      .delete()
-      .eq('id', priseEnChargeId);
+    // Supprimer la prise en charge
+    await execute(
+      `DELETE FROM prises_en_charge WHERE id = $1`,
+      [priseEnChargeId]
+    );
 
-    if (error) throw error;
-
-    // Remettre l'élève en état "besoin_prise_en_charge = true" pour pouvoir le réassigner
-    const { error: updateEleveError } = await (supabase
-      .from('eleves') as any)
-      .update({ besoin_prise_en_charge: true })
-      .eq('id', priseData.eleve_id);
-
-    if (updateEleveError) {
-      logger.error('Erreur mise à jour élève:', updateEleveError);
-      // Ne pas bloquer l'opération si cette mise à jour échoue
-    }
+    // Remettre l'élève en état "besoin_prise_en_charge = true"
+    await execute(
+      `UPDATE eleves SET besoin_prise_en_charge = true WHERE id = $1`,
+      [priseEnCharge.eleve_id]
+    );
 
     revalidatePath('/admin/prises-en-charge');
-    revalidatePath(`/admin/eleves/${priseData.eleve_id}`);
+    revalidatePath(`/admin/eleves/${priseEnCharge.eleve_id}`);
 
     return { success: true };
   } catch (error) {
@@ -435,35 +359,76 @@ export async function getAllPrisesEnCharge(): Promise<ActionResult<PriseEnCharge
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
+    const prisesEnCharge = await query<{
+      id: string;
+      eleve_id: string;
+      parent_eleve_id: string | null;
+      parent_responsable_id: string | null;
+      statut: string;
+      date_demande: string;
+      date_reponse: string | null;
+      note_admin: string | null;
+      note_parent: string | null;
+      actif: boolean;
+      organisation_id: string | null;
+      created_at: string;
+      updated_at: string;
+      eleve_nom: string;
+      eleve_prenom: string;
+      eleve_date_naissance: string;
+      eleve_formule_inscription: string;
+      eleve_classe_id: string | null;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+      parent_eleve_nom: string | null;
+      parent_eleve_prenom: string | null;
+    }>(
+      `SELECT pc.*,
+              e.nom as eleve_nom,
+              e.prenom as eleve_prenom,
+              e.date_naissance as eleve_date_naissance,
+              e.formule_inscription as eleve_formule_inscription,
+              e.classe_id as eleve_classe_id,
+              c.nom as classe_nom,
+              c.niveau as classe_niveau,
+              pe.nom as parent_eleve_nom,
+              pe.prenom as parent_eleve_prenom
+       FROM prises_en_charge pc
+       LEFT JOIN eleves e ON e.id = pc.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       LEFT JOIN eleves pe ON pe.id = pc.parent_eleve_id
+       ORDER BY pc.date_demande DESC`
+    );
 
-    const { data: prisesEnCharge, error } = await supabase
-      .from('prises_en_charge')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (
-          id,
-          nom,
-          prenom,
-          date_naissance,
-          formule_inscription,
-          classe_id,
-          classe:classes!eleves_classe_id_fkey (nom, niveau)
-        ),
-        parent_eleve:eleves!parent_eleve_id (
-          id,
-          nom,
-          prenom
-        )
-      `)
-      .order('date_demande', { ascending: false });
+    const formatted = prisesEnCharge.map((pc) => ({
+      id: pc.id,
+      eleve_id: pc.eleve_id,
+      parent_eleve_id: pc.parent_eleve_id,
+      parent_responsable_id: pc.parent_responsable_id,
+      statut: pc.statut,
+      date_demande: pc.date_demande,
+      date_reponse: pc.date_reponse,
+      note_admin: pc.note_admin,
+      note_parent: pc.note_parent,
+      actif: pc.actif,
+      organisation_id: pc.organisation_id,
+      created_at: pc.created_at,
+      updated_at: pc.updated_at,
+      eleve: {
+        id: pc.eleve_id,
+        nom: pc.eleve_nom,
+        prenom: pc.eleve_prenom,
+        date_naissance: pc.eleve_date_naissance,
+        formule_inscription: pc.eleve_formule_inscription,
+        classe_id: pc.eleve_classe_id,
+        classe: pc.classe_nom ? { nom: pc.classe_nom, niveau: pc.classe_niveau } : null,
+      },
+      parent_eleve: pc.parent_eleve_nom
+        ? { id: pc.parent_eleve_id!, nom: pc.parent_eleve_nom, prenom: pc.parent_eleve_prenom! }
+        : null,
+    }));
 
-    if (error) throw error;
-
-    return {
-      success: true,
-      data: prisesEnCharge as unknown as PriseEnChargeAvecDetails[],
-    };
+    return { success: true, data: formatted as PriseEnChargeAvecDetails[] };
   } catch (error) {
     return {
       success: false,
@@ -491,14 +456,20 @@ export async function updateAcceptePriseEnCharge(accepte: boolean): Promise<Acti
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Récupérer l'account_id dans professeur_accounts
+    const profAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts WHERE user_id = $1`,
+      [account.id]
+    );
 
-    const { error } = await (supabase
-      .from('professeur_accounts') as any)
-      .update({ accepte_prise_en_charge: accepte })
-      .eq('id', account.id);
+    if (!profAccount) {
+      return { success: false, error: 'Compte non trouvé' };
+    }
 
-    if (error) throw error;
+    await execute(
+      `UPDATE professeur_accounts SET accepte_prise_en_charge = $1 WHERE id = $2`,
+      [accepte, profAccount.id]
+    );
 
     revalidatePath('/parent/profil');
     revalidatePath('/parent/dashboard');
@@ -527,32 +498,80 @@ export async function getMesPrisesEnCharge(): Promise<ActionResult<PriseEnCharge
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Récupérer l'account_id
+    const profAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts WHERE user_id = $1`,
+      [account.id]
+    );
 
-    const { data: prisesEnCharge, error } = await supabase
-      .from('prises_en_charge')
-      .select(`
-        *,
-        eleve:eleves!eleve_id (
-          id,
-          nom,
-          prenom,
-          date_naissance,
-          formule_inscription,
-          classe_id,
-          classe:classes!eleves_classe_id_fkey (nom, niveau)
-        )
-      `)
-      .eq('parent_responsable_id', account.id)
-      .order('date_demande', { ascending: false });
+    if (!profAccount) {
+      return { success: true, data: [] };
+    }
 
-    if (error) throw error;
+    const prisesEnCharge = await query<{
+      id: string;
+      eleve_id: string;
+      parent_eleve_id: string | null;
+      parent_responsable_id: string | null;
+      statut: string;
+      date_demande: string;
+      date_reponse: string | null;
+      note_admin: string | null;
+      note_parent: string | null;
+      actif: boolean;
+      organisation_id: string | null;
+      created_at: string;
+      updated_at: string;
+      eleve_nom: string;
+      eleve_prenom: string;
+      eleve_date_naissance: string;
+      eleve_formule_inscription: string;
+      eleve_classe_id: string | null;
+      classe_nom: string | null;
+      classe_niveau: string | null;
+    }>(
+      `SELECT pc.*,
+              e.nom as eleve_nom,
+              e.prenom as eleve_prenom,
+              e.date_naissance as eleve_date_naissance,
+              e.formule_inscription as eleve_formule_inscription,
+              e.classe_id as eleve_classe_id,
+              c.nom as classe_nom,
+              c.niveau as classe_niveau
+       FROM prises_en_charge pc
+       LEFT JOIN eleves e ON e.id = pc.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE pc.parent_responsable_id = $1
+       ORDER BY pc.date_demande DESC`,
+      [profAccount.id]
+    );
 
-    // Note: Les parents ne voient PAS les infos du parent biologique (RLS)
-    return {
-      success: true,
-      data: prisesEnCharge as unknown as PriseEnChargeAvecDetails[],
-    };
+    const formatted = prisesEnCharge.map((pc) => ({
+      id: pc.id,
+      eleve_id: pc.eleve_id,
+      parent_eleve_id: pc.parent_eleve_id,
+      parent_responsable_id: pc.parent_responsable_id,
+      statut: pc.statut,
+      date_demande: pc.date_demande,
+      date_reponse: pc.date_reponse,
+      note_admin: pc.note_admin,
+      note_parent: pc.note_parent,
+      actif: pc.actif,
+      organisation_id: pc.organisation_id,
+      created_at: pc.created_at,
+      updated_at: pc.updated_at,
+      eleve: {
+        id: pc.eleve_id,
+        nom: pc.eleve_nom,
+        prenom: pc.eleve_prenom,
+        date_naissance: pc.eleve_date_naissance,
+        formule_inscription: pc.eleve_formule_inscription,
+        classe_id: pc.eleve_classe_id,
+        classe: pc.classe_nom ? { nom: pc.classe_nom, niveau: pc.classe_niveau } : null,
+      },
+    }));
+
+    return { success: true, data: formatted as PriseEnChargeAvecDetails[] };
   } catch (error) {
     return {
       success: false,
@@ -580,77 +599,71 @@ export async function repondrePriseEnCharge(
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Récupérer l'account_id
+    const profAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts WHERE user_id = $1`,
+      [account.id]
+    );
+
+    if (!profAccount) {
+      return { success: false, error: 'Compte non trouvé' };
+    }
 
     // Vérifier que cette prise en charge appartient au parent
-    const { data: priseEnCharge, error: checkError } = await supabase
-      .from('prises_en_charge')
-      .select('statut, parent_responsable_id')
-      .eq('id', priseEnChargeId)
-      .maybeSingle();
+    const priseEnCharge = await queryOne<{ statut: string; parent_responsable_id: string; eleve_id: string }>(
+      `SELECT statut, parent_responsable_id, eleve_id FROM prises_en_charge WHERE id = $1`,
+      [priseEnChargeId]
+    );
 
-    const priseData2 = priseEnCharge as any;
-    if (checkError || !priseData2) {
+    if (!priseEnCharge) {
       return { success: false, error: 'Prise en charge non trouvée' };
     }
 
-    if (priseData2.parent_responsable_id !== account.id) {
+    if (priseEnCharge.parent_responsable_id !== profAccount.id) {
       return { success: false, error: 'Accès refusé' };
     }
 
-    if (priseData2.statut !== 'en_attente') {
+    if (priseEnCharge.statut !== 'en_attente') {
       return { success: false, error: 'Vous avez déjà répondu à cette demande' };
     }
 
     // Mettre à jour le statut
-    const { error: updateError } = await (supabase
-      .from('prises_en_charge') as any)
-      .update({
-        statut: accepte ? 'accepte' : 'refuse',
-        date_reponse: new Date().toISOString(),
-        note_parent: noteParent || null,
-        actif: accepte, // Active seulement si accepté
-      })
-      .eq('id', priseEnChargeId);
-
-    if (updateError) throw updateError;
+    await execute(
+      `UPDATE prises_en_charge
+       SET statut = $1, date_reponse = NOW(), note_parent = $2, actif = $3
+       WHERE id = $4`,
+      [accepte ? 'accepte' : 'refuse', noteParent || null, accepte, priseEnChargeId]
+    );
 
     // Notifier le parent de l'élève pris en charge
     logger.log('📤 [repondrePriseEnCharge] Préparation notification');
 
-    // Récupérer les infos de la prise en charge
-    const { data: priseEnChargeNotif } = await supabase
-      .from('prises_en_charge')
-      .select('eleve_id, eleve:eleves!eleve_id(id, nom, prenom)')
-      .eq('id', priseEnChargeId)
-      .maybeSingle();
+    const eleveInfo = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [priseEnCharge.eleve_id]
+    );
 
-    if (priseEnChargeNotif?.eleve_id) {
-      const eleve = (priseEnChargeNotif.eleve as any);
-      const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-
-      const subscriptions = await getParentSubscriptionsForEleve(priseEnChargeNotif.eleve_id);
+    if (eleveInfo) {
+      const eleveNom = `${eleveInfo.prenom} ${eleveInfo.nom}`;
+      const subscriptions = await getParentSubscriptionsForEleve(priseEnCharge.eleve_id);
 
       if (subscriptions.length > 0) {
         const notifBody = accepte
           ? `Prise en charge acceptée pour ${eleveNom} ✅`
           : `Prise en charge refusée pour ${eleveNom} ❌`;
 
-        const result = await sendPushToSubscriptions(subscriptions, {
+        await sendPushToSubscriptions(subscriptions, {
           title: 'Réponse prise en charge',
           body: notifBody,
           icon: '/icon-192x192.png',
           data: {
             type: 'deduction',
-            eleveId: eleve.id,
+            eleveId: priseEnCharge.eleve_id,
             url: '/parent/dashboard',
           },
         }).catch((error) => {
           logger.error('❌ [repondrePriseEnCharge] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
         });
-
-        logger.log(`✅ [repondrePriseEnCharge] Résultat: ${result.sent} envoyées`);
       }
     }
 
@@ -687,48 +700,56 @@ export async function getEnfantsPrisEnCharge(): Promise<ActionResult<Array<{
       return { success: false, error: 'Accès réservé aux parents' };
     }
 
-    const supabase = await createClient();
+    // Récupérer l'account_id
+    const profAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts WHERE user_id = $1`,
+      [account.id]
+    );
 
-    // Récupérer les enfants du parent
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select('eleve_id')
-      .eq('parent_account_id', account.id)
-      .eq('actif', true);
-
-    if (liaisonsError) throw liaisonsError;
-    if (!liaisons || liaisons.length === 0) {
+    if (!profAccount) {
       return { success: true, data: [] };
     }
 
-    const eleveIds = liaisons.map((l: any) => l.eleve_id);
+    // Récupérer les enfants du parent
+    const liaisons = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM parent_eleves
+       WHERE parent_account_id = $1 AND actif = true`,
+      [profAccount.id]
+    );
+
+    if (liaisons.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const eleveIds = liaisons.map((l) => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
 
     // Vérifier si ces enfants ont des prises en charge actives
-    const { data: prisesEnCharge, error: prisesError } = await supabase
-      .from('prises_en_charge')
-      .select(`
-        eleve_id,
-        statut,
-        date_reponse,
-        eleve:eleves!eleve_id (nom, prenom)
-      `)
-      .in('eleve_id', eleveIds)
-      .in('statut', ['en_attente', 'accepte']);
+    const prisesEnCharge = await query<{
+      eleve_id: string;
+      statut: string;
+      date_reponse: string | null;
+      eleve_nom: string;
+      eleve_prenom: string;
+    }>(
+      `SELECT pc.eleve_id, pc.statut, pc.date_reponse,
+              e.nom as eleve_nom, e.prenom as eleve_prenom
+       FROM prises_en_charge pc
+       LEFT JOIN eleves e ON e.id = pc.eleve_id
+       WHERE pc.eleve_id IN (${placeholders})
+       AND pc.statut IN ('en_attente', 'accepte')`,
+      eleveIds
+    );
 
-    if (prisesError) throw prisesError;
-
-    const result = prisesEnCharge?.map((pc: any) => ({
+    const result = prisesEnCharge.map((pc) => ({
       eleve_id: pc.eleve_id,
-      eleve_nom: pc.eleve?.nom || '',
-      eleve_prenom: pc.eleve?.prenom || '',
+      eleve_nom: pc.eleve_nom || '',
+      eleve_prenom: pc.eleve_prenom || '',
       statut_prise_en_charge: pc.statut,
       date_debut: pc.date_reponse || undefined,
-    })) || [];
+    }));
 
-    return {
-      success: true,
-      data: result,
-    };
+    return { success: true, data: result };
   } catch (error) {
     return {
       success: false,

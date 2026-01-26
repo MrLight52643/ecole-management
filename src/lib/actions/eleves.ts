@@ -1,12 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute, transaction } from '@/lib/db';
 import { eleveSchema, type EleveFormData } from '@/lib/validations/eleve';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
-import { createOrLinkParentAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import { logger } from '@/lib/utils/logger';
+import { deleteFileByUrl } from '@/lib/storage/local';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -23,38 +23,39 @@ export type EleveSimple = {
   prenom: string;
 };
 
+type EleveWithClasse = Eleve & {
+  classe: { id: string; nom: string; niveau: string | null } | null;
+};
+
 /**
  * Récupérer tous les élèves actifs avec leur classe
  */
-export async function getEleves(): Promise<ActionResult<Eleve[]>> {
+export async function getEleves(): Promise<ActionResult<EleveWithClasse[]>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes!left(id, nom, niveau)
-      `)
-      .eq('actif', true)
-      .order('nom', { ascending: true })
-      .order('prenom', { ascending: true });
+    let sql = `
+      SELECT e.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe
+      FROM eleves e
+      LEFT JOIN classes c ON c.id = e.classe_id
+      WHERE e.actif = true
+    `;
+    const params: unknown[] = [];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY e.nom ASC, e.prenom ASC`;
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<EleveWithClasse>(sql, params);
 
-    return { success: true, data: data as Eleve[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -68,27 +69,21 @@ export async function getEleves(): Promise<ActionResult<Eleve[]>> {
  */
 export async function getElevesActifs(): Promise<ActionResult<EleveSimple[]>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('eleves')
-      .select('id, nom, prenom')
-      .eq('actif', true)
-      .order('nom', { ascending: true })
-      .order('prenom', { ascending: true });
+    let sql = `SELECT id, nom, prenom FROM eleves WHERE actif = true`;
+    const params: unknown[] = [];
 
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY nom ASC, prenom ASC`;
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<EleveSimple>(sql, params);
 
-    return { success: true, data: data as EleveSimple[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -100,45 +95,38 @@ export async function getElevesActifs(): Promise<ActionResult<EleveSimple[]>> {
 /**
  * Récupérer un élève par ID
  */
-export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
+export async function getEleveById(id: string): Promise<ActionResult<EleveWithClasse>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    // Vérifier l'utilisateur connecté
-    const { data: { user } } = await supabase.auth.getUser();
-    logger.log('[getEleveById] User:', user?.email || 'Non connecté');
     logger.log('[getEleveById] ID recherché:', id);
 
-    let query = supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes!left(id, nom, niveau)
-      `)
-      .eq('id', id);
+    let sql = `
+      SELECT e.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe
+      FROM eleves e
+      LEFT JOIN classes c ON c.id = e.classe_id
+      WHERE e.id = $1
+    `;
+    const params: unknown[] = [id];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query.maybeSingle();
+    const data = await queryOne<EleveWithClasse>(sql, params);
 
-    logger.log('[getEleveById] Résultat:', { data: !!data, error: error?.message });
-
-    if (error) {
-      logger.error('[getEleveById] Erreur Supabase:', error);
-      return { success: false, error: error.message };
-    }
+    logger.log('[getEleveById] Résultat:', { data: !!data });
 
     if (!data) {
       return { success: false, error: 'Élève non trouvé' };
     }
 
-    return { success: true, data: data as Eleve };
+    return { success: true, data };
   } catch (error) {
     logger.error('[getEleveById] Exception:', error);
     return {
@@ -154,61 +142,65 @@ export async function getEleveById(id: string): Promise<ActionResult<Eleve>> {
 export async function createEleve(formData: EleveFormData): Promise<ActionResult<Eleve>> {
   logger.log('📝 [createEleve] START with data:', formData);
   try {
-    // Valider les données
     const validatedData = eleveSchema.parse(formData);
     logger.log('✅ [createEleve] Data validated');
 
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
     logger.log('🔐 [createEleve] Organisation ID:', orgId);
 
-    // Préparer les données pour l'insertion
-    const insertData: TablesInsert<'eleves'> = {
-      nom: validatedData.nom,
-      prenom: validatedData.prenom,
-      date_naissance: validatedData.date_naissance,
-      lieu_naissance: validatedData.lieu_naissance || null,
-      sexe: validatedData.sexe,
-      nom_tuteur: validatedData.nom_tuteur,
-      prenom_tuteur: validatedData.prenom_tuteur,
-      telephone_tuteur: validatedData.telephone_tuteur,
-      telephone_maman: validatedData.telephone_maman,
-      telephone_tuteur_2: validatedData.telephone_tuteur_2 || null,
-      email_tuteur: validatedData.email_tuteur || null,
-      adresse: validatedData.adresse,
-      code_postal: validatedData.code_postal || null,
-      ville: validatedData.ville || null,
-      situation_parents: validatedData.situation_parents || null,
-      nombre_freres_soeurs: validatedData.nombre_freres_soeurs,
-      handicap: validatedData.handicap || null,
-      allergies: validatedData.allergies || null,
-      autorisation_sortie: validatedData.autorisation_sortie,
-      autorisation_photo: validatedData.autorisation_photo,
-      besoin_prise_en_charge: validatedData.besoin_prise_en_charge,
-      whatsapp_pere: validatedData.whatsapp_pere || false,
-      whatsapp_maman: validatedData.whatsapp_maman || false,
-      formule_inscription: validatedData.formule_inscription,
-      classe_id: validatedData.classe_id,
-      actif: validatedData.actif,
-      organisation_id: orgId || undefined,
-    };
+    const sql = `
+      INSERT INTO eleves (
+        nom, prenom, date_naissance, lieu_naissance, sexe,
+        nom_tuteur, prenom_tuteur, telephone_tuteur, telephone_maman, telephone_tuteur_2,
+        email_tuteur, adresse, code_postal, ville, situation_parents,
+        nombre_freres_soeurs, handicap, allergies, autorisation_sortie, autorisation_photo,
+        besoin_prise_en_charge, whatsapp_pere, whatsapp_maman, formule_inscription,
+        classe_id, actif, organisation_id
+      ) VALUES (
+        $1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, $15,
+        $16, $17, $18, $19, $20,
+        $21, $22, $23, $24,
+        $25, $26, $27
+      ) RETURNING *
+    `;
 
-    logger.log('💾 [createEleve] Inserting data:', insertData);
+    const params = [
+      validatedData.nom,
+      validatedData.prenom,
+      validatedData.date_naissance,
+      validatedData.lieu_naissance || null,
+      validatedData.sexe,
+      validatedData.nom_tuteur,
+      validatedData.prenom_tuteur,
+      validatedData.telephone_tuteur,
+      validatedData.telephone_maman,
+      validatedData.telephone_tuteur_2 || null,
+      validatedData.email_tuteur || null,
+      validatedData.adresse,
+      validatedData.code_postal || null,
+      validatedData.ville || null,
+      validatedData.situation_parents || null,
+      validatedData.nombre_freres_soeurs,
+      validatedData.handicap || null,
+      validatedData.allergies || null,
+      validatedData.autorisation_sortie,
+      validatedData.autorisation_photo,
+      validatedData.besoin_prise_en_charge,
+      validatedData.whatsapp_pere || false,
+      validatedData.whatsapp_maman || false,
+      validatedData.formule_inscription,
+      validatedData.classe_id,
+      validatedData.actif,
+      orgId || null,
+    ];
 
-    const { data, error } = await supabase
-      .from('eleves')
-      .insert(insertData)
-      .select()
-      .maybeSingle();
+    logger.log('💾 [createEleve] Inserting...');
 
-    logger.log('📊 [createEleve] Insert result:', { hasData: !!data, error });
+    const data = await queryOne<Eleve>(sql, params);
 
-    if (error) {
-      logger.error('❌ [createEleve] Database error:', error);
-      return { success: false, error: error.message };
-    }
+    logger.log('📊 [createEleve] Insert result:', { hasData: !!data });
 
     if (!data) {
       return { success: false, error: 'Échec de la création de l\'élève' };
@@ -229,12 +221,12 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
           nom: validatedData.nom_tuteur,
           prenom: validatedData.prenom_tuteur,
         },
-        data.id // ✅ Passer l'ID de l'élève pour créer automatiquement la liaison
+        data.id
       );
 
       if (!accountResult.success) {
         // Rollback: supprimer l'élève créé
-        await supabase.from('eleves').delete().eq('id', data.id);
+        await execute('DELETE FROM eleves WHERE id = $1', [data.id]);
         return { success: false, error: accountResult.error };
       }
 
@@ -263,64 +255,71 @@ export async function createEleve(formData: EleveFormData): Promise<ActionResult
  */
 export async function updateEleve(id: string, formData: Partial<EleveFormData>): Promise<ActionResult<Eleve>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
     // Récupérer l'élève actuel avec son ancien email
-    const { data: currentEleve } = await supabase
-      .from('eleves')
-      .select('email_tuteur, organisation_id')
-      .eq('id', id)
-      .maybeSingle();
+    const currentEleve = await queryOne<{ email_tuteur: string | null; organisation_id: string | null; nom_tuteur: string; prenom_tuteur: string }>(
+      'SELECT email_tuteur, organisation_id, nom_tuteur, prenom_tuteur FROM eleves WHERE id = $1',
+      [id]
+    );
 
-    const oldEmail = (currentEleve as any)?.email_tuteur;
+    const oldEmail = currentEleve?.email_tuteur;
 
     // Vérifier que l'élève appartient à la même organisation
-    if (orgId && (currentEleve as any)?.organisation_id !== orgId) {
+    if (orgId && currentEleve?.organisation_id !== orgId) {
       return { success: false, error: 'Élève d\'une autre organisation' };
     }
 
-    // Préparer les données pour la mise à jour
-    const updateData: TablesUpdate<'eleves'> = { ...formData };
+    // Construire la requête UPDATE dynamiquement
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
-    // Ne convertir en null que les champs qui sont présents dans formData
-    if ('lieu_naissance' in formData) {
-      updateData.lieu_naissance = formData.lieu_naissance || null;
-    }
-    if ('telephone_tuteur_2' in formData) {
-      updateData.telephone_tuteur_2 = formData.telephone_tuteur_2 || null;
-    }
-    if ('email_tuteur' in formData) {
-      updateData.email_tuteur = formData.email_tuteur || null;
-    }
-    if ('code_postal' in formData) {
-      updateData.code_postal = formData.code_postal || null;
-    }
-    if ('ville' in formData) {
-      updateData.ville = formData.ville || null;
-    }
-    if ('situation_parents' in formData) {
-      updateData.situation_parents = formData.situation_parents || null;
-    }
-    if ('handicap' in formData) {
-      updateData.handicap = formData.handicap || null;
-    }
-    if ('allergies' in formData) {
-      updateData.allergies = formData.allergies || null;
+    const fieldMappings: Record<string, unknown> = {
+      nom: formData.nom,
+      prenom: formData.prenom,
+      date_naissance: formData.date_naissance,
+      lieu_naissance: formData.lieu_naissance ?? null,
+      sexe: formData.sexe,
+      nom_tuteur: formData.nom_tuteur,
+      prenom_tuteur: formData.prenom_tuteur,
+      telephone_tuteur: formData.telephone_tuteur,
+      telephone_maman: formData.telephone_maman,
+      telephone_tuteur_2: formData.telephone_tuteur_2 ?? null,
+      email_tuteur: formData.email_tuteur ?? null,
+      adresse: formData.adresse,
+      code_postal: formData.code_postal ?? null,
+      ville: formData.ville ?? null,
+      situation_parents: formData.situation_parents ?? null,
+      nombre_freres_soeurs: formData.nombre_freres_soeurs,
+      handicap: formData.handicap ?? null,
+      allergies: formData.allergies ?? null,
+      autorisation_sortie: formData.autorisation_sortie,
+      autorisation_photo: formData.autorisation_photo,
+      besoin_prise_en_charge: formData.besoin_prise_en_charge,
+      whatsapp_pere: formData.whatsapp_pere,
+      whatsapp_maman: formData.whatsapp_maman,
+      formule_inscription: formData.formule_inscription,
+      classe_id: formData.classe_id,
+      actif: formData.actif,
+    };
+
+    for (const [field, value] of Object.entries(fieldMappings)) {
+      if (value !== undefined) {
+        setClauses.push(`${field} = $${paramIndex}`);
+        params.push(value);
+        paramIndex++;
+      }
     }
 
-    const { data, error } = await supabase
-      .from('eleves')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      return { success: false, error: error.message };
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
     }
+
+    params.push(id);
+    const sql = `UPDATE eleves SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`;
+
+    const data = await queryOne<Eleve>(sql, params);
 
     if (!data) {
       return { success: false, error: 'Élève non trouvé' };
@@ -331,25 +330,24 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking');
 
       // Désactiver les anciens liens parent-élève AVANT de créer le nouveau
-      await supabase
-        .from('parent_eleves')
-        .update({ actif: false })
-        .eq('eleve_id', id);
+      await execute(
+        'UPDATE parent_eleves SET actif = false WHERE eleve_id = $1',
+        [id]
+      );
 
       // Créer ou lier le nouveau compte parent (avec liaison automatique)
       const accountResult = await createOrLinkParentAccountNew(
         formData.email_tuteur,
         orgId || '',
         {
-          nom: formData.nom_tuteur || data.nom_tuteur,
-          prenom: formData.prenom_tuteur || data.prenom_tuteur,
+          nom: formData.nom_tuteur || currentEleve?.nom_tuteur || '',
+          prenom: formData.prenom_tuteur || currentEleve?.prenom_tuteur || '',
         },
-        id // ✅ Passer l'ID de l'élève pour créer automatiquement la liaison
+        id
       );
 
       if (!accountResult.success) {
         logger.error('[updateEleve] Erreur création/liaison compte parent:', accountResult.error);
-        // Ne pas bloquer la mise à jour de l'élève si le compte parent échoue
       }
     }
 
@@ -374,16 +372,7 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
  */
 export async function deleteEleve(id: string): Promise<ActionResult> {
   try {
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('eleves')
-      .update({ actif: false })
-      .eq('id', id);
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    await execute('UPDATE eleves SET actif = false WHERE id = $1', [id]);
 
     revalidatePath('/admin/eleves');
 
@@ -402,35 +391,34 @@ export async function deleteEleve(id: string): Promise<ActionResult> {
 /**
  * Rechercher des élèves
  */
-export async function searchEleves(query: string): Promise<ActionResult<Eleve[]>> {
+export async function searchEleves(searchQuery: string): Promise<ActionResult<EleveWithClasse[]>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
+    const searchPattern = `%${searchQuery}%`;
 
-    let q = supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes!left(id, nom, niveau)
-      `)
-      .eq('actif', true)
-      .or(`nom.ilike.%${query}%,prenom.ilike.%${query}%,nom_tuteur.ilike.%${query}%,prenom_tuteur.ilike.%${query}%`)
-      .order('nom', { ascending: true });
+    let sql = `
+      SELECT e.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe
+      FROM eleves e
+      LEFT JOIN classes c ON c.id = e.classe_id
+      WHERE e.actif = true
+        AND (e.nom ILIKE $1 OR e.prenom ILIKE $1 OR e.nom_tuteur ILIKE $1 OR e.prenom_tuteur ILIKE $1)
+    `;
+    const params: unknown[] = [searchPattern];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      q = q.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await q;
+    sql += ` ORDER BY e.nom ASC`;
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<EleveWithClasse>(sql, params);
 
-    return { success: true, data: data as Eleve[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -444,27 +432,19 @@ export async function searchEleves(query: string): Promise<ActionResult<Eleve[]>
  */
 export async function getClasses() {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('classes')
-      .select('id, nom, niveau')
-      .eq('actif', true)
-      .order('nom', { ascending: true });
+    let sql = `SELECT id, nom, niveau FROM classes WHERE actif = true`;
+    const params: unknown[] = [];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY nom ASC`;
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<{ id: string; nom: string; niveau: string | null }>(sql, params);
 
     return { success: true, data };
   } catch (error) {
@@ -483,16 +463,10 @@ export async function getClasses() {
  */
 export async function getClassesByFormule(formule: string) {
   try {
-    const supabase = await createClient();
-
     // Récupérer toutes les organisations
-    const { data: organisations, error: orgError } = await supabase
-      .from('organisations')
-      .select('id, nom');
-
-    if (orgError) {
-      return { success: false, error: orgError.message };
-    }
+    const organisations = await query<{ id: string; nom: string }>(
+      'SELECT id, nom FROM organisations'
+    );
 
     if (!organisations || organisations.length === 0) {
       return { success: false, error: 'Aucune organisation trouvée' };
@@ -518,16 +492,13 @@ export async function getClassesByFormule(formule: string) {
     }
 
     // Récupérer les classes de cette organisation
-    const { data, error } = await supabase
-      .from('classes')
-      .select('id, nom, niveau, description')
-      .eq('organisation_id', organisationId)
-      .eq('actif', true)
-      .order('nom', { ascending: true });
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<{ id: string; nom: string; niveau: string | null; description: string | null }>(
+      `SELECT id, nom, niveau, description
+       FROM classes
+       WHERE organisation_id = $1 AND actif = true
+       ORDER BY nom ASC`,
+      [organisationId]
+    );
 
     return { success: true, data };
   } catch (error) {
@@ -544,14 +515,7 @@ export async function getClassesByFormule(formule: string) {
  */
 export async function archiverEleve(eleveId: string): Promise<ActionResult<void>> {
   try {
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from("eleves")
-      .update({ actif: false })
-      .eq("id", eleveId);
-
-    if (error) throw error;
+    await execute('UPDATE eleves SET actif = false WHERE id = $1', [eleveId]);
 
     revalidatePath("/admin/eleves");
     revalidatePath(`/admin/eleves/${eleveId}`);
@@ -570,14 +534,7 @@ export async function archiverEleve(eleveId: string): Promise<ActionResult<void>
  */
 export async function desarchiverEleve(eleveId: string): Promise<ActionResult<void>> {
   try {
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from("eleves")
-      .update({ actif: true })
-      .eq("id", eleveId);
-
-    if (error) throw error;
+    await execute('UPDATE eleves SET actif = true WHERE id = $1', [eleveId]);
 
     revalidatePath("/admin/eleves");
     revalidatePath(`/admin/eleves/${eleveId}`);
@@ -595,35 +552,32 @@ export async function desarchiverEleve(eleveId: string): Promise<ActionResult<vo
 /**
  * Récupérer tous les élèves désactivés
  */
-export async function getElevesDesactives(): Promise<ActionResult<Eleve[]>> {
+export async function getElevesDesactives(): Promise<ActionResult<EleveWithClasse[]>> {
   try {
-    const supabase = await createClient();
-
-    // Récupérer l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes!left(id, nom, niveau)
-      `)
-      .eq('actif', false)
-      .order('nom', { ascending: true })
-      .order('prenom', { ascending: true });
+    let sql = `
+      SELECT e.*,
+             CASE WHEN c.id IS NOT NULL
+                  THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                  ELSE NULL
+             END as classe
+      FROM eleves e
+      LEFT JOIN classes c ON c.id = e.classe_id
+      WHERE e.actif = false
+    `;
+    const params: unknown[] = [];
 
-    // Si l'utilisateur a une organisation, filtrer par celle-ci
     if (orgId !== undefined && orgId !== null) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY e.nom ASC, e.prenom ASC`;
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    const data = await query<EleveWithClasse>(sql, params);
 
-    return { success: true, data: data as Eleve[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -638,16 +592,12 @@ export async function getElevesDesactives(): Promise<ActionResult<Eleve[]>> {
  */
 export async function deleteElevePermanently(eleveId: string): Promise<ActionResult<void>> {
   try {
-    const supabase = await createClient();
-
-    // Vérifier que l'élève appartient à l'organisation de l'utilisateur
     const orgId = await getCurrentUserOrganisationId();
 
-    const { data: eleve } = await supabase
-      .from('eleves')
-      .select('organisation_id, photo_url')
-      .eq('id', eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ organisation_id: string | null; photo_url: string | null }>(
+      'SELECT organisation_id, photo_url FROM eleves WHERE id = $1',
+      [eleveId]
+    );
 
     if (!eleve) {
       return { success: false, error: 'Élève introuvable' };
@@ -660,69 +610,45 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
     // Supprimer la photo de storage si elle existe
     if (eleve.photo_url) {
       try {
-        const photoPath = eleve.photo_url.split('/').pop();
-        if (photoPath) {
-          await supabase.storage
-            .from('eleves-photos')
-            .remove([photoPath]);
-        }
+        await deleteFileByUrl(eleve.photo_url);
       } catch (err) {
         logger.error('Erreur lors de la suppression de la photo:', err);
-        // On continue même si la suppression de la photo échoue
       }
     }
 
     // Supprimer toutes les données liées (dans l'ordre pour respecter les contraintes FK)
-    // 1. Présences
-    await supabase.from('presences').delete().eq('eleve_id', eleveId);
+    await execute('DELETE FROM presences WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM recitations_coran WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM deductions_points WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM punitions WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM solde_points_eleves WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM justifications WHERE eleve_id = $1', [eleveId]);
+    await execute('DELETE FROM prises_en_charge WHERE eleve_id = $1', [eleveId]);
 
-    // 2. Récitations Coran
-    await supabase.from('recitations_coran').delete().eq('eleve_id', eleveId);
-
-    // 3. Déductions de points
-    await supabase.from('deductions_points').delete().eq('eleve_id', eleveId);
-
-    // 4. Punitions
-    await supabase.from('punitions').delete().eq('eleve_id', eleveId);
-
-    // 5. Soldes comportement
-    await supabase.from('solde_points_eleves').delete().eq('eleve_id', eleveId);
-
-    // 6. Justifications
-    await supabase.from('justifications').delete().eq('eleve_id', eleveId);
-
-    // 7. Prises en charge
-    await supabase.from('prises_en_charge').delete().eq('eleve_id', eleveId);
-
-    // 8. Gérer les comptes parents avant de supprimer les liaisons
+    // Gérer les comptes parents avant de supprimer les liaisons
     logger.log('[deleteElevePermanently] Vérification des parents liés à l\'élève:', eleveId);
 
-    // Récupérer tous les parents liés à cet élève
-    const { data: parentLinks } = await supabase
-      .from('parent_eleves')
-      .select('parent_account_id')
-      .eq('eleve_id', eleveId);
+    const parentLinks = await query<{ parent_account_id: string }>(
+      'SELECT parent_account_id FROM parent_eleves WHERE eleve_id = $1',
+      [eleveId]
+    );
 
     if (parentLinks && parentLinks.length > 0) {
       logger.log('[deleteElevePermanently] Nombre de parents liés:', parentLinks.length);
 
-      // Pour chaque parent, vérifier ses rôles et ses autres enfants
       for (const link of parentLinks) {
         const parentAccountId = link.parent_account_id;
 
-        // Récupérer les informations du compte parent (rôles)
-        const { data: parentAccount } = await supabase
-          .from('professeur_accounts')
-          .select('user_id, role, roles')
-          .eq('id', parentAccountId)
-          .maybeSingle();
+        const parentAccount = await queryOne<{ user_id: string; role: string; roles: string[] | null }>(
+          'SELECT user_id, role, roles FROM professeur_accounts WHERE id = $1',
+          [parentAccountId]
+        );
 
         if (!parentAccount) {
           logger.error('[deleteElevePermanently] Compte parent introuvable:', parentAccountId);
           continue;
         }
 
-        // Vérifier si le parent a un rôle admin ou professeur
         const hasAdminOrProfRole =
           parentAccount.role === 'admin' ||
           parentAccount.role === 'professeur' ||
@@ -730,89 +656,57 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
           parentAccount.roles?.includes('professeur');
 
         if (hasAdminOrProfRole) {
-          // NE PAS supprimer le compte, seulement la liaison parent-élève
           logger.log('[deleteElevePermanently] Parent a un rôle admin/professeur → Conservation du compte');
-          await supabase
-            .from('parent_eleves')
-            .delete()
-            .eq('parent_account_id', parentAccountId)
-            .eq('eleve_id', eleveId);
+          await execute(
+            'DELETE FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
+            [parentAccountId, eleveId]
+          );
           continue;
         }
 
-        // Compter le nombre total d'enfants de ce parent
-        const { data: allChildren, count } = await supabase
-          .from('parent_eleves')
-          .select('eleve_id', { count: 'exact' })
-          .eq('parent_account_id', parentAccountId);
+        const childCount = await queryOne<{ count: string }>(
+          'SELECT COUNT(*) as count FROM parent_eleves WHERE parent_account_id = $1',
+          [parentAccountId]
+        );
 
+        const count = parseInt(childCount?.count || '0');
         logger.log('[deleteElevePermanently] Parent', parentAccountId, 'a', count, 'enfant(s)');
 
-        // Si c'est le dernier enfant, supprimer le compte parent complet
         if (count === 1) {
           logger.log('[deleteElevePermanently] Dernier enfant → Suppression du compte parent', parentAccountId);
 
-          const { createAdminClient } = await import('@/lib/supabase/admin');
-          const adminClient = createAdminClient();
-
-          // Supprimer d'abord la liaison parent_eleves (avant le compte)
-          logger.log('[deleteElevePermanently] Suppression liaison parent-élève pour parent:', parentAccountId);
-          await supabase
-            .from('parent_eleves')
-            .delete()
-            .eq('parent_account_id', parentAccountId)
-            .eq('eleve_id', eleveId);
-
-          // Supprimer le compte professeur_accounts
-          logger.log('[deleteElevePermanently] Suppression professeur_account:', parentAccountId);
-          const { error: accountDeleteError } = await adminClient
-            .from('professeur_accounts')
-            .delete()
-            .eq('id', parentAccountId);
-
-          if (accountDeleteError) {
-            logger.error('[deleteElevePermanently] Erreur suppression professeur_account:', accountDeleteError);
-          } else {
-            logger.log('[deleteElevePermanently] Professeur_account supprimé');
-          }
-
-          // Supprimer le compte auth en dernier
-          logger.log('[deleteElevePermanently] Suppression compte auth:', parentAccount.user_id);
-          const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(
-            parentAccount.user_id
+          // Supprimer la liaison parent-élève
+          await execute(
+            'DELETE FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
+            [parentAccountId, eleveId]
           );
 
-          if (authDeleteError) {
-            logger.error('[deleteElevePermanently] Erreur suppression auth:', authDeleteError);
-          } else {
-            logger.log('[deleteElevePermanently] ✅ Compte parent supprimé complètement');
-          }
+          // Supprimer le compte professeur_accounts
+          await execute('DELETE FROM professeur_accounts WHERE id = $1', [parentAccountId]);
+
+          // Supprimer le compte auth (table users)
+          await execute('DELETE FROM users WHERE id = $1', [parentAccount.user_id]);
+
+          logger.log('[deleteElevePermanently] ✅ Compte parent supprimé complètement');
         } else {
-          // Parent a d'autres enfants → supprimer uniquement la liaison avec cet élève
           logger.log('[deleteElevePermanently] Parent a d\'autres enfants → Suppression uniquement de la liaison');
-          await supabase
-            .from('parent_eleves')
-            .delete()
-            .eq('parent_account_id', parentAccountId)
-            .eq('eleve_id', eleveId);
+          await execute(
+            'DELETE FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
+            [parentAccountId, eleveId]
+          );
         }
       }
     }
 
-    // 9. Les liens parent-élève ont déjà été supprimés dans la boucle ci-dessus
-
-    // 10. Archives élèves (si table existe)
-    await (supabase as any).from('eleves_archives').delete().eq('eleve_id', eleveId);
-
-    // 11. Enfin, supprimer l'élève lui-même
-    const { error: deleteError } = await supabase
-      .from('eleves')
-      .delete()
-      .eq('id', eleveId);
-
-    if (deleteError) {
-      return { success: false, error: deleteError.message };
+    // Archives élèves (si table existe)
+    try {
+      await execute('DELETE FROM eleves_archives WHERE eleve_id = $1', [eleveId]);
+    } catch {
+      // Table n'existe peut-être pas
     }
+
+    // Enfin, supprimer l'élève lui-même
+    await execute('DELETE FROM eleves WHERE id = $1', [eleveId]);
 
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/archives');
@@ -838,25 +732,19 @@ export async function archiveMultipleEleves(ids: string[]): Promise<ActionResult
   }
 
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    const query = supabase
-      .from('eleves')
-      .update({ actif: false })
-      .in('id', ids);
-    
-    // S'assurer que l'action ne s'applique qu'à l'organisation de l'utilisateur
+    // Construire la requête avec IN clause
+    const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ');
+    let sql = `UPDATE eleves SET actif = false WHERE id IN (${placeholders})`;
+    const params: unknown[] = [...ids];
+
     if (orgId) {
-      query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { error } = await query;
-
-    if (error) {
-      logger.error("Erreur lors de l'archivage multiple:", error);
-      return { success: false, error: error.message };
-    }
+    await execute(sql, params);
 
     revalidatePath('/admin/eleves');
 
@@ -873,26 +761,19 @@ export async function archiveMultipleEleves(ids: string[]): Promise<ActionResult
  */
 export async function archiveAllEleves(): Promise<ActionResult<{ count: number }>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('eleves')
-      .update({ actif: false })
-      .eq('actif', true)
-      .select('id'); // Sélectionner les IDs des élèves mis à jour pour compter
+    let sql = `UPDATE eleves SET actif = false WHERE actif = true`;
+    const params: unknown[] = [];
 
-    // S'assurer que l'action ne s'applique qu'à l'organisation de l'utilisateur
     if (orgId) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` RETURNING id`;
 
-    if (error) {
-      logger.error("Erreur lors de l'archivage de tous les élèves:", error);
-      return { success: false, error: error.message };
-    }
+    const data = await query<{ id: string }>(sql, params);
 
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/archives');
@@ -914,25 +795,18 @@ export async function reactiverMultipleEleves(ids: string[]): Promise<ActionResu
   }
 
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    const query = supabase
-      .from('eleves')
-      .update({ actif: true })
-      .in('id', ids);
-    
-    // S'assurer que l'action ne s'applique qu'à l'organisation de l'utilisateur
+    const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ');
+    let sql = `UPDATE eleves SET actif = true WHERE id IN (${placeholders})`;
+    const params: unknown[] = [...ids];
+
     if (orgId) {
-      query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { error } = await query;
-
-    if (error) {
-      logger.error("Erreur lors de la réactivation multiple:", error);
-      return { success: false, error: error.message };
-    }
+    await execute(sql, params);
 
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/archives');
@@ -950,26 +824,19 @@ export async function reactiverMultipleEleves(ids: string[]): Promise<ActionResu
  */
 export async function reactiverTousLesEleves(): Promise<ActionResult<{ count: number }>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('eleves')
-      .update({ actif: true })
-      .eq('actif', false)
-      .select('id');
+    let sql = `UPDATE eleves SET actif = true WHERE actif = false`;
+    const params: unknown[] = [];
 
-    // S'assurer que l'action ne s'applique qu'à l'organisation de l'utilisateur
     if (orgId) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` AND organisation_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ` RETURNING id`;
 
-    if (error) {
-      logger.error("Erreur lors de la réactivation de tous les élèves:", error);
-      return { success: false, error: error.message };
-    }
+    const data = await query<{ id: string }>(sql, params);
 
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/archives');
@@ -997,8 +864,6 @@ export async function deleteMultipleElevesPermanently(ids: string[]): Promise<Ac
       if (result.success) {
         deletedCount++;
       } else {
-        // En cas d'erreur sur un élève, on peut soit arrêter, soit continuer.
-        // Ici, on log l'erreur et on continue.
         logger.error(`Erreur lors de la suppression de l'élève ${id}:`, result.error);
       }
     }
@@ -1031,21 +896,24 @@ export async function getStatistiquesEleves(): Promise<ActionResult<{
   avgAge: number;
 }>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    // Récupérer tous les élèves de l'organisation
-    let query = supabase
-      .from('eleves')
-      .select('id, actif, formule_inscription, classe_id, sexe, date_naissance');
+    let sql = `SELECT id, actif, formule_inscription, classe_id, sexe, date_naissance FROM eleves`;
+    const params: unknown[] = [];
 
     if (orgId) {
-      query = query.eq('organisation_id', orgId);
+      params.push(orgId);
+      sql += ` WHERE organisation_id = $${params.length}`;
     }
 
-    const { data: eleves, error } = await query;
-
-    if (error) throw error;
+    const eleves = await query<{
+      id: string;
+      actif: boolean;
+      formule_inscription: string | null;
+      classe_id: string | null;
+      sexe: string | null;
+      date_naissance: string | null;
+    }>(sql, params);
 
     if (!eleves || eleves.length === 0) {
       return {
@@ -1132,20 +1000,16 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
   tauxPresence: number;
 }[]>> {
   try {
-    const supabase = await createClient();
-
     // Calculer les dates des 6 derniers mois
     const today = new Date();
     const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 5, 1);
 
-    const { data: presences, error } = await supabase
-      .from('presences')
-      .select('date, statut')
-      .eq('eleve_id', eleveId)
-      .gte('date', sixMonthsAgo.toISOString().split('T')[0])
-      .order('date', { ascending: true });
-
-    if (error) throw error;
+    const presences = await query<{ date: string; statut: string }>(
+      `SELECT date, statut FROM presences
+       WHERE eleve_id = $1 AND date >= $2
+       ORDER BY date ASC`,
+      [eleveId, sixMonthsAgo.toISOString().split('T')[0]]
+    );
 
     // Grouper par mois
     const monthlyData: Record<string, { presents: number; absents: number; retards: number }> = {};
@@ -1173,7 +1037,6 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
     const result = Object.entries(monthlyData).map(([key, data]) => {
       const [year, month] = key.split('-');
       const total = data.presents + data.absents + data.retards;
-      // Retards comptent comme présents pour le taux
       const tauxPresence = total > 0 ? Math.round(((data.presents + data.retards) / total) * 100) : 0;
       return {
         mois: `${moisNoms[parseInt(month) - 1]} ${year.slice(2)}`,
@@ -1194,4 +1057,3 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
     };
   }
 }
-

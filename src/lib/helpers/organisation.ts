@@ -1,7 +1,8 @@
 'use server'
 
 import { cache } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { auth } from '@/lib/auth/auth'
+import { queryOne } from '@/lib/db'
 
 /**
  * Récupère l'organisation_id de l'utilisateur connecté
@@ -10,18 +11,16 @@ import { createClient } from '@/lib/supabase/server'
  * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP au lieu de ~50
  */
 export const getCurrentUserOrganisationId = cache(async (): Promise<string | null | undefined> => {
-  const supabase = await createClient()
+  const session = await auth()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
+  if (!session?.user?.id) {
     return undefined
   }
 
-  const { data: accountData } = await supabase
-    .from('professeur_accounts')
-    .select('organisation_id')
-    .eq('user_id', user.id)
-    .maybeSingle()
+  const accountData = await queryOne<{ organisation_id: string | null }>(
+    'SELECT organisation_id FROM professeur_accounts WHERE user_id = $1',
+    [session.user.id]
+  )
 
   return accountData?.organisation_id ?? undefined
 })
@@ -32,18 +31,16 @@ export const getCurrentUserOrganisationId = cache(async (): Promise<string | nul
  * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP
  */
 export const isAdmin = cache(async (): Promise<boolean> => {
-  const supabase = await createClient()
+  const session = await auth()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
+  if (!session?.user?.id) {
     return false
   }
 
-  const { data: accountData } = await supabase
-    .from('professeur_accounts')
-    .select('role, roles, active_role')
-    .eq('user_id', user.id)
-    .maybeSingle()
+  const accountData = await queryOne<{ role: string; roles: string[] | null; active_role: string | null }>(
+    'SELECT role, roles, active_role FROM professeur_accounts WHERE user_id = $1',
+    [session.user.id]
+  )
 
   if (!accountData) {
     return false
@@ -63,28 +60,25 @@ export const isAdmin = cache(async (): Promise<boolean> => {
  * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP
  */
 export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 'arabe' | null> => {
-  const supabase = await createClient()
+  const session = await auth()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
+  if (!session?.user?.id) {
     return null
   }
 
-  const { data: accountData } = await supabase
-    .from('professeur_accounts')
-    .select('organisation_id')
-    .eq('user_id', user.id)
-    .maybeSingle()
+  const accountData = await queryOne<{ organisation_id: string | null }>(
+    'SELECT organisation_id FROM professeur_accounts WHERE user_id = $1',
+    [session.user.id]
+  )
 
   if (!accountData?.organisation_id) {
     return null
   }
 
-  const { data: orgData } = await supabase
-    .from('organisations')
-    .select('nom')
-    .eq('id', accountData.organisation_id)
-    .maybeSingle()
+  const orgData = await queryOne<{ nom: string }>(
+    'SELECT nom FROM organisations WHERE id = $1',
+    [accountData.organisation_id]
+  )
 
   if (!orgData?.nom) {
     return null

@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import type { Tables } from '@/types/database.types';
 
@@ -30,21 +30,19 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
+    const data = await query<EleveArchive>(
+      `SELECT e.*,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                   ELSE NULL
+              END as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.actif = false
+       ORDER BY e.nom ASC, e.prenom ASC`
+    );
 
-    const { data, error } = await supabase
-      .from('eleves')
-      .select(`
-        *,
-        classe:classes(id, nom, niveau)
-      `)
-      .eq('actif', false)
-      .order('nom', { ascending: true })
-      .order('prenom', { ascending: true });
-
-    if (error) throw error;
-
-    return { success: true, data: (data || []) as EleveArchive[] };
+    return { success: true, data: data || [] };
   } catch (error) {
     return {
       success: false,

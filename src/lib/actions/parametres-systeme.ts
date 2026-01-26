@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { logger } from '@/lib/utils/logger';
 
@@ -27,15 +27,10 @@ type ParametreSysteme = {
  */
 export async function getParametreSysteme(cle: string): Promise<ActionResult<ParametreSysteme>> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('parametres_systeme')
-      .select('*')
-      .eq('cle', cle)
-      .maybeSingle();
-
-    if (error) throw error;
+    const data = await queryOne<ParametreSysteme>(
+      'SELECT * FROM parametres_systeme WHERE cle = $1',
+      [cle]
+    );
 
     if (!data) {
       return { success: false, error: 'Paramètre non trouvé' };
@@ -59,18 +54,9 @@ export async function getParametreSysteme(cle: string): Promise<ActionResult<Par
  */
 export async function isInscriptionsActives(): Promise<boolean> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('organisations')
-      .select('inscriptions_ouvertes')
-      .eq('inscriptions_ouvertes', true)
-      .limit(1);
-
-    if (error) {
-      logger.error('Erreur vérification inscriptions actives:', error);
-      return false;
-    }
+    const data = await query<{ inscriptions_ouvertes: boolean }>(
+      'SELECT inscriptions_ouvertes FROM organisations WHERE inscriptions_ouvertes = true LIMIT 1'
+    );
 
     return data && data.length > 0;
   } catch (error) {
@@ -89,17 +75,12 @@ export async function toggleInscriptions(actif: boolean): Promise<ActionResult<v
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('parametres_systeme')
-      .update({
-        valeur: actif ? 'true' : 'false',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('cle', 'periode_inscription_active');
-
-    if (error) throw error;
+    await execute(
+      `UPDATE parametres_systeme
+       SET valeur = $1, updated_at = $2
+       WHERE cle = 'periode_inscription_active'`,
+      [actif ? 'true' : 'false', new Date().toISOString()]
+    );
 
     // Revalider toutes les pages qui peuvent afficher le bouton d'inscription
     revalidatePath('/');
@@ -124,14 +105,9 @@ export async function getAllParametres(): Promise<ActionResult<ParametreSysteme[
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('parametres_systeme')
-      .select('*')
-      .order('cle');
-
-    if (error) throw error;
+    const data = await query<ParametreSysteme>(
+      'SELECT * FROM parametres_systeme ORDER BY cle'
+    );
 
     return {
       success: true,

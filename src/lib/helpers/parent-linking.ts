@@ -1,8 +1,7 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { generateSecurePassword } from '@/lib/utils/password';
+import { query, queryOne, execute } from '@/lib/db';
+import { generateSecurePassword, hashPassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { logger } from '@/lib/utils/logger';
 
@@ -24,66 +23,51 @@ export async function createOrLinkParentAccountNew(
   error?: string;
 }> {
   try {
-    const supabase = await createClient();
-    const supabaseAdmin = createAdminClient();
-
     // Normaliser l'email (insensible à la casse)
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Vérifier si l'email existe déjà dans auth.users (avec client admin)
-    const { data: users } = await supabaseAdmin.auth.admin.listUsers();
-    const existingUser = users?.users.find(u => u.email?.toLowerCase() === normalizedEmail);
+    // 1. Vérifier si l'email existe déjà dans users
+    const existingUser = await queryOne<{ id: string; email: string }>(
+      'SELECT id, email FROM users WHERE LOWER(email) = $1',
+      [normalizedEmail]
+    );
 
     if (existingUser) {
       // Compte auth existe
       // Vérifier si professeur_accounts existe
-      const { data: account } = await supabase
-        .from('professeur_accounts')
-        .select('id, roles')
-        .eq('user_id', existingUser.id)
-        .maybeSingle();
+      const account = await queryOne<{ id: string; roles: string[] | null }>(
+        'SELECT id, roles FROM professeur_accounts WHERE user_id = $1',
+        [existingUser.id]
+      );
 
       if (account) {
         // Compte professeur_accounts existe
-        const currentRoles = (account.roles as string[]) || [];
+        const currentRoles = account.roles || [];
 
         // Ajouter "parent" si pas déjà présent
         if (!currentRoles.includes('parent')) {
           const newRoles = [...currentRoles, 'parent'];
 
-          await supabase
-            .from('professeur_accounts')
-            .update({
-              roles: newRoles,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', account.id);
+          await execute(
+            'UPDATE professeur_accounts SET roles = $1, updated_at = NOW() WHERE id = $2',
+            [newRoles, account.id]
+          );
         }
 
         // Créer la liaison parent-élève si eleveId fourni
         if (eleveId && account.id) {
           // Vérifier si la liaison existe déjà
-          const { data: existingLink } = await supabase
-            .from('parent_eleves')
-            .select('id')
-            .eq('parent_account_id', account.id)
-            .eq('eleve_id', eleveId)
-            .maybeSingle();
+          const existingLink = await queryOne<{ id: string }>(
+            'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
+            [account.id, eleveId]
+          );
 
           if (!existingLink) {
-            const { error: liaisonError } = await supabase
-              .from('parent_eleves')
-              .insert({
-                parent_account_id: account.id,
-                eleve_id: eleveId,
-                organisation_id: organisationId,
-                actif: true,
-              });
-
-            if (liaisonError) {
-              logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-              return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
-            }
+            await execute(
+              `INSERT INTO parent_eleves (parent_account_id, eleve_id, organisation_id, actif)
+               VALUES ($1, $2, $3, true)`,
+              [account.id, eleveId, organisationId]
+            );
             logger.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
           } else {
             logger.log(`ℹ️  Liaison parent-élève existe déjà (compte existant, eleve: ${eleveId}, account: ${account.id})`);
@@ -98,38 +82,24 @@ export async function createOrLinkParentAccountNew(
         };
       } else {
         // Auth existe mais pas de professeur_accounts → créer
-        const { data: newAccount, error: accountError } = await supabase
-          .from('professeur_accounts')
-          .insert({
-            user_id: existingUser.id,
-            roles: ['parent'],
-            role: 'parent', // Pour compatibilité
-            active_role: 'parent',
-            organisation_id: organisationId,
-            actif: true,
-          })
-          .select('id')
-          .maybeSingle();
+        const newAccount = await queryOne<{ id: string }>(
+          `INSERT INTO professeur_accounts (user_id, roles, role, active_role, organisation_id, actif)
+           VALUES ($1, $2, 'parent', 'parent', $3, true)
+           RETURNING id`,
+          [existingUser.id, ['parent'], organisationId]
+        );
 
-        if (accountError || !newAccount) {
-          return { success: false, error: accountError?.message || 'Impossible de créer le compte professeur' };
+        if (!newAccount) {
+          return { success: false, error: 'Impossible de créer le compte professeur' };
         }
 
         // Créer la liaison parent-élève si eleveId fourni
         if (eleveId && newAccount.id) {
-          const { error: liaisonError } = await supabase
-            .from('parent_eleves')
-            .insert({
-              parent_account_id: newAccount.id,
-              eleve_id: eleveId,
-              organisation_id: organisationId,
-              actif: true,
-            });
-
-          if (liaisonError) {
-            logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-            return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
-          }
+          await execute(
+            `INSERT INTO parent_eleves (parent_account_id, eleve_id, organisation_id, actif)
+             VALUES ($1, $2, $3, true)`,
+            [newAccount.id, eleveId, organisationId]
+          );
           logger.log(`✅ Liaison parent-élève créée (account nouveau, eleve: ${eleveId}, account: ${newAccount.id})`);
         }
 
@@ -144,37 +114,32 @@ export async function createOrLinkParentAccountNew(
 
     // 2. Aucun compte n'existe → créer tout
     const password = generateSecurePassword();
+    const passwordHash = await hashPassword(password);
 
-    // Créer compte auth (avec client admin) - utiliser l'email normalisé
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email: normalizedEmail,
-      password,
-      email_confirm: true,
-      user_metadata: metadata,
-    });
+    // Créer compte users
+    const newUser = await queryOne<{ id: string }>(
+      `INSERT INTO users (email, password_hash)
+       VALUES ($1, $2)
+       RETURNING id`,
+      [normalizedEmail, passwordHash]
+    );
 
-    if (authError || !authData.user) {
-      return { success: false, error: authError?.message || 'Erreur création auth' };
+    if (!newUser) {
+      return { success: false, error: 'Erreur création utilisateur' };
     }
 
     // Créer professeur_accounts avec rôle parent
-    const { data: newAccount, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .insert({
-        user_id: authData.user.id,
-        roles: ['parent'],
-        role: 'parent',
-        active_role: 'parent',
-        organisation_id: organisationId,
-        actif: true,
-      })
-      .select('id')
-      .maybeSingle();
+    const newAccount = await queryOne<{ id: string }>(
+      `INSERT INTO professeur_accounts (user_id, roles, role, active_role, organisation_id, actif)
+       VALUES ($1, $2, 'parent', 'parent', $3, true)
+       RETURNING id`,
+      [newUser.id, ['parent'], organisationId]
+    );
 
-    if (accountError || !newAccount) {
-      // Rollback: supprimer compte auth (avec client admin)
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-      return { success: false, error: accountError?.message || 'Impossible de créer le compte professeur' };
+    if (!newAccount) {
+      // Rollback: supprimer compte auth
+      await execute('DELETE FROM users WHERE id = $1', [newUser.id]);
+      return { success: false, error: 'Impossible de créer le compte professeur' };
     }
 
     // Envoyer email avec identifiants
@@ -189,26 +154,18 @@ export async function createOrLinkParentAccountNew(
 
     // Créer la liaison parent-élève si eleveId fourni
     if (eleveId && newAccount.id) {
-      const { error: liaisonError } = await supabase
-        .from('parent_eleves')
-        .insert({
-          parent_account_id: newAccount.id,
-          eleve_id: eleveId,
-          organisation_id: organisationId,
-          actif: true,
-        });
-
-      if (liaisonError) {
-        logger.error('[createOrLinkParentAccountNew] Erreur liaison parent-élève:', liaisonError);
-        return { success: false, error: `Impossible de créer la liaison parent-élève: ${liaisonError.message}` };
-      }
+      await execute(
+        `INSERT INTO parent_eleves (parent_account_id, eleve_id, organisation_id, actif)
+         VALUES ($1, $2, $3, true)`,
+        [newAccount.id, eleveId, organisationId]
+      );
       logger.log(`✅ Liaison parent-élève créée automatiquement (eleve: ${eleveId}, account: ${newAccount.id})`);
     }
 
     return {
       success: true,
       accountId: newAccount.id,
-      userId: authData.user.id,
+      userId: newUser.id,
       password,
       isNewAccount: true,
     };

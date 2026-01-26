@@ -1,12 +1,12 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { generateSecurePassword } from '@/lib/utils/password';
+import { query, queryOne, execute, transaction } from '@/lib/db';
+import { generateSecurePassword, hashPassword } from '@/lib/utils/password';
 import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { syncRoleEntities, type RoleSyncResult } from '@/lib/helpers/role-sync';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { logger } from '@/lib/utils/logger';
+import { randomUUID } from 'crypto';
 
 type UserRole = 'admin' | 'professeur' | 'parent';
 
@@ -29,8 +29,6 @@ export type CreateAccountData = {
  */
 export async function createNewAccount(data: CreateAccountData): Promise<CreateAccountResult> {
   try {
-    const supabase = await createClient();
-    const supabaseAdmin = createAdminClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -38,59 +36,52 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
     }
 
     // Vérifier que l'email n'existe pas déjà
-    const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
-    const emailExists = existingUsers?.users.some(u => u.email === data.email);
+    const existingUser = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE email = $1',
+      [data.email.toLowerCase()]
+    );
 
-    if (emailExists) {
+    if (existingUser) {
       return { success: false, error: 'Un compte avec cet email existe déjà' };
     }
 
-    // Générer mot de passe
+    // Générer mot de passe et le hasher
     const password = generateSecurePassword();
+    const hashedPassword = await hashPassword(password);
 
-    // Créer compte auth.users (avec client admin)
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        nom: data.nom,
-        prenom: data.prenom,
-      },
+    // Créer le compte dans une transaction
+    const result = await transaction(async (client) => {
+      // Créer l'utilisateur dans la table users
+      const userId = randomUUID();
+      await client.query(
+        `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
+         VALUES ($1, $2, $3, NOW(), $4, NOW(), NOW())`,
+        [
+          userId,
+          data.email.toLowerCase(),
+          hashedPassword,
+          JSON.stringify({ nom: data.nom, prenom: data.prenom }),
+        ]
+      );
+
+      // Créer professeur_accounts avec rôles
+      const accountResult = await client.query(
+        `INSERT INTO professeur_accounts (user_id, roles, role, active_role, organisation_id, actif)
+         VALUES ($1, $2, $3, $4, $5, true)
+         RETURNING id`,
+        [userId, data.roles, data.roles[0], data.roles[0], organisationId]
+      );
+
+      const newAccount = accountResult.rows[0];
+      if (!newAccount) {
+        throw new Error('Échec de la création du compte');
+      }
+
+      return { userId, accountId: newAccount.id };
     });
 
-    if (authError || !authData.user) {
-      return { success: false, error: authError?.message || 'Erreur création auth' };
-    }
-
-    // Créer professeur_accounts avec rôles
-    const { data: newAccount, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .insert({
-        user_id: authData.user.id,
-        roles: data.roles,
-        role: data.roles[0], // Pour compatibilité
-        active_role: data.roles[0],
-        organisation_id: organisationId,
-        actif: true,
-      })
-      .select('id')
-      .maybeSingle();
-
-    if (accountError) {
-      // Rollback: supprimer auth.users (avec client admin)
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-      return { success: false, error: accountError.message };
-    }
-
-    if (!newAccount) {
-      // Rollback: supprimer auth.users (avec client admin)
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-      return { success: false, error: 'Échec de la création du compte' };
-    }
-
     // Synchroniser les entités liées (professeurs, etc.)
-    const syncResult = await syncRoleEntities(newAccount.id, data.roles, organisationId);
+    const syncResult = await syncRoleEntities(result.accountId, data.roles, organisationId);
 
     if (!syncResult.success) {
       logger.error('[createNewAccount] Sync warning:', syncResult.error);
@@ -108,7 +99,7 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
 
     return {
       success: true,
-      accountId: newAccount.id,
+      accountId: result.accountId,
       syncActions: syncResult.actions,
     };
   } catch (error) {

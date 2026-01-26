@@ -1,9 +1,11 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { auth } from '@/lib/auth/auth'
+import { query, queryOne, execute } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
-import { logger } from '@/lib/utils/logger';
+import { logger } from '@/lib/utils/logger'
+import { hashPassword } from '@/lib/utils/password'
+import bcrypt from 'bcryptjs'
 
 /**
  * Récupère les informations du profil utilisateur
@@ -27,30 +29,45 @@ export async function getUserProfile(): Promise<{
   }
   error?: string
 }> {
-  const supabase = await createClient()
-
   try {
-    // Récupérer l'utilisateur connecté
-    logger.log('[getUserProfile] 1. Récupération utilisateur...')
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    logger.log('[getUserProfile] User:', user?.email, 'Error:', userError?.message)
+    // Récupérer l'utilisateur connecté via NextAuth
+    const session = await auth()
+    logger.log('[getUserProfile] 1. Session:', session?.user?.email)
 
-    if (userError || !user) {
+    if (!session?.user?.id) {
       logger.log('[getUserProfile] ❌ Non authentifié')
       return { success: false, error: 'Non authentifié' }
     }
 
+    // Récupérer l'utilisateur et son compte
+    const user = await queryOne<{
+      id: string
+      email: string
+      raw_user_meta_data: Record<string, unknown> | null
+    }>(
+      'SELECT id, email, raw_user_meta_data FROM users WHERE id = $1',
+      [session.user.id]
+    )
+
+    if (!user) {
+      return { success: false, error: 'Utilisateur non trouvé' }
+    }
+
     // Récupérer le compte professeur_accounts
     logger.log('[getUserProfile] 2. Récupération compte pour user_id:', user.id)
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('role, roles, active_role, professeur_id')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    const account = await queryOne<{
+      role: string
+      roles: string[] | null
+      active_role: string | null
+      professeur_id: string | null
+    }>(
+      'SELECT role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
+      [user.id]
+    )
 
-    logger.log('[getUserProfile] Account:', account, 'Error:', accountError?.message)
+    logger.log('[getUserProfile] Account:', account)
 
-    if (accountError || !account) {
+    if (!account) {
       logger.log('[getUserProfile] ❌ Compte introuvable')
       return { success: false, error: 'Compte introuvable' }
     }
@@ -66,23 +83,26 @@ export async function getUserProfile(): Promise<{
 
       if (account.professeur_id) {
         logger.log('[getUserProfile] 5a. Récupération fiche professeur:', account.professeur_id)
-        const { data: professeur } = await supabase
-          .from('professeurs')
-          .select('nom, prenom, telephone, email')
-          .eq('id', account.professeur_id)
-          .maybeSingle()
+        const professeur = await queryOne<{
+          nom: string
+          prenom: string
+          telephone: string | null
+          email: string
+        }>(
+          'SELECT nom, prenom, telephone, email FROM professeurs WHERE id = $1',
+          [account.professeur_id]
+        )
 
         logger.log('[getUserProfile] Professeur trouvé:', professeur)
         professeurData = professeur
       } else {
         logger.log('[getUserProfile] 5b. Fallback user_metadata')
-        // Compte professeur sans fiche professeur liée
-        // Utiliser les métadonnées utilisateur comme fallback
+        const metadata = user.raw_user_meta_data || {}
         professeurData = {
-          nom: user.user_metadata?.nom || '',
-          prenom: user.user_metadata?.prenom || '',
-          telephone: user.user_metadata?.telephone || null,
-          email: user.email!,
+          nom: (metadata.nom as string) || '',
+          prenom: (metadata.prenom as string) || '',
+          telephone: (metadata.telephone as string) || null,
+          email: user.email,
         }
         logger.log('[getUserProfile] professeurData fallback:', professeurData)
       }
@@ -91,17 +111,18 @@ export async function getUserProfile(): Promise<{
     // Si parent, récupérer les données depuis user_metadata
     let parentData = null
     if (activeRole === 'parent' || account.roles?.includes('parent')) {
+      const metadata = user.raw_user_meta_data || {}
       parentData = {
-        nom: user.user_metadata?.nom || '',
-        prenom: user.user_metadata?.prenom || '',
-        telephone: user.user_metadata?.telephone || null,
+        nom: (metadata.nom as string) || '',
+        prenom: (metadata.prenom as string) || '',
+        telephone: (metadata.telephone as string) || null,
       }
     }
 
     const result = {
       success: true,
       data: {
-        email: user.email!,
+        email: user.email,
         role: activeRole,
         professeur: professeurData,
         parent: parentData,
@@ -116,9 +137,9 @@ export async function getUserProfile(): Promise<{
     })
 
     return result
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[getUserProfile] ❌ Exception:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }
 
@@ -129,38 +150,40 @@ export async function updatePassword(data: {
   currentPassword: string
   newPassword: string
 }): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient()
-
   try {
-    // Récupérer l'utilisateur connecté
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
+    // Récupérer l'utilisateur connecté via NextAuth
+    const session = await auth()
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' }
     }
 
-    // Vérifier le mot de passe actuel en essayant de se connecter
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: user.email!,
-      password: data.currentPassword,
-    })
+    // Récupérer le hash du mot de passe actuel
+    const user = await queryOne<{ encrypted_password: string }>(
+      'SELECT encrypted_password FROM users WHERE id = $1',
+      [session.user.id]
+    )
 
-    if (signInError) {
+    if (!user) {
+      return { success: false, error: 'Utilisateur non trouvé' }
+    }
+
+    // Vérifier le mot de passe actuel
+    const isValid = await bcrypt.compare(data.currentPassword, user.encrypted_password)
+    if (!isValid) {
       return { success: false, error: 'Mot de passe actuel incorrect' }
     }
 
-    // Mettre à jour le mot de passe
-    const { error: updateError } = await supabase.auth.updateUser({
-      password: data.newPassword,
-    })
-
-    if (updateError) {
-      return { success: false, error: updateError.message }
-    }
+    // Hasher et mettre à jour le nouveau mot de passe
+    const hashedPassword = await hashPassword(data.newPassword)
+    await execute(
+      'UPDATE users SET encrypted_password = $1, updated_at = NOW() WHERE id = $2',
+      [hashedPassword, session.user.id]
+    )
 
     return { success: true }
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[updatePassword] Erreur:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }
 
@@ -172,49 +195,39 @@ export async function updateProfesseurProfile(data: {
   prenom: string
   telephone: string
 }): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient()
-
   try {
-    // Récupérer l'utilisateur connecté
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
+    // Récupérer l'utilisateur connecté via NextAuth
+    const session = await auth()
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' }
     }
 
     // Récupérer le compte professeur_accounts
-    const { data: account, error: accountError } = await supabase
-      .from('professeur_accounts')
-      .select('professeur_id')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    const account = await queryOne<{ professeur_id: string | null }>(
+      'SELECT professeur_id FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
-    if (accountError || !account || !account.professeur_id) {
+    if (!account || !account.professeur_id) {
       return { success: false, error: 'Compte professeur introuvable' }
     }
 
     // Mettre à jour les données du professeur
-    const { error: updateError } = await supabase
-      .from('professeurs')
-      .update({
-        nom: data.nom,
-        prenom: data.prenom,
-        telephone: data.telephone || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', account.professeur_id)
-
-    if (updateError) {
-      return { success: false, error: updateError.message }
-    }
+    await execute(
+      `UPDATE professeurs
+       SET nom = $1, prenom = $2, telephone = $3, updated_at = $4
+       WHERE id = $5`,
+      [data.nom, data.prenom, data.telephone || null, new Date().toISOString(), account.professeur_id]
+    )
 
     // Revalider les pages concernées
     revalidatePath('/prof/parametres')
     revalidatePath('/prof/dashboard')
 
     return { success: true }
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[updateProfesseurProfile] Erreur:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }
 
@@ -226,21 +239,22 @@ export async function updateParentProfile(data: {
   prenom: string
   telephone: string
 }): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient()
-
   try {
-    // Récupérer l'utilisateur connecté
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
+    // Récupérer l'utilisateur connecté via NextAuth
+    const session = await auth()
+    if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' }
     }
 
     // Vérifier que c'est bien un parent
-    const { data: account } = await supabase
-      .from('professeur_accounts')
-      .select('roles, role, active_role')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    const account = await queryOne<{
+      roles: string[] | null
+      role: string
+      active_role: string | null
+    }>(
+      'SELECT roles, role, active_role FROM professeur_accounts WHERE user_id = $1',
+      [session.user.id]
+    )
 
     const activeRole = account?.active_role || account?.roles?.[0] || account?.role
 
@@ -248,26 +262,32 @@ export async function updateParentProfile(data: {
       return { success: false, error: 'Cette action est réservée aux parents' }
     }
 
-    // Mettre à jour les user_metadata
-    const { error: updateError } = await supabase.auth.updateUser({
-      data: {
-        nom: data.nom,
-        prenom: data.prenom,
-        telephone: data.telephone || null,
-      },
-    })
+    // Mettre à jour les raw_user_meta_data dans la table users
+    const user = await queryOne<{ raw_user_meta_data: Record<string, unknown> | null }>(
+      'SELECT raw_user_meta_data FROM users WHERE id = $1',
+      [session.user.id]
+    )
 
-    if (updateError) {
-      return { success: false, error: updateError.message }
+    const currentMetadata = user?.raw_user_meta_data || {}
+    const newMetadata = {
+      ...currentMetadata,
+      nom: data.nom,
+      prenom: data.prenom,
+      telephone: data.telephone || null,
     }
+
+    await execute(
+      'UPDATE users SET raw_user_meta_data = $1, updated_at = NOW() WHERE id = $2',
+      [JSON.stringify(newMetadata), session.user.id]
+    )
 
     // Revalider les pages concernées
     revalidatePath('/parent/parametres')
     revalidatePath('/parent/dashboard')
 
     return { success: true }
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('[updateParentProfile] Erreur:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' }
   }
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,31 +36,26 @@ export function PhotoUpload({ value, onChange, disabled }: PhotoUploadProps) {
 
       setUploading(true);
 
-      const supabase = createClient();
+      // Créer le FormData pour l'upload
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'photos-eleves');
 
-      // Générer un nom de fichier unique
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-      const filePath = `eleves/${fileName}`;
+      // Upload vers l'API locale
+      const response = await fetch('/api/uploads/upload', {
+        method: 'POST',
+        body: formData,
+      });
 
-      // Upload vers Supabase Storage
-      const { error: uploadError } = await supabase.storage
-        .from('photos-eleves')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      const result = await response.json();
 
-      if (uploadError) {
-        logger.error('Erreur upload:', uploadError);
+      if (!response.ok) {
+        logger.error('Erreur upload:', result.error);
         alert('Erreur lors de l\'upload de la photo');
         return;
       }
 
-      // Récupérer l'URL publique
-      const { data: { publicUrl } } = supabase.storage
-        .from('photos-eleves')
-        .getPublicUrl(filePath);
+      const publicUrl = result.url;
 
       setPreviewUrl(publicUrl);
       onChange(publicUrl);

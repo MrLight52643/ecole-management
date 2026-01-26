@@ -4,14 +4,13 @@ import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { FileText, X, Upload } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { logger } from '@/lib/utils/logger';
 
 type Props = {
   onAssuranceUploaded: (url: string) => void;
   initialAssuranceUrl?: string | null;
-  eleveId?: string; // Pour l'organisation dans le storage
+  eleveId?: string;
 };
 
 export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl, eleveId }: Props) {
@@ -20,14 +19,12 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  logger.log('🟡 [UploadAssurance] Render - assuranceUrl:', assuranceUrl);
-  logger.log('🟡 [UploadAssurance] Render - initialAssuranceUrl (prop):', initialAssuranceUrl);
+  logger.log('[UploadAssurance] Render - assuranceUrl:', assuranceUrl);
+  logger.log('[UploadAssurance] Render - initialAssuranceUrl (prop):', initialAssuranceUrl);
 
-  // Ne PAS écraser le state local si on a déjà une URL uploadée
-  // Seulement synchroniser si initialAssuranceUrl change et qu'on n'a pas encore d'URL locale
   useEffect(() => {
     if (initialAssuranceUrl && !assuranceUrl) {
-      logger.log('📥 [UploadAssurance] Synchro initialAssuranceUrl:', initialAssuranceUrl);
+      logger.log('[UploadAssurance] Synchro initialAssuranceUrl:', initialAssuranceUrl);
       setAssuranceUrl(initialAssuranceUrl);
     }
   }, [initialAssuranceUrl, assuranceUrl]);
@@ -36,7 +33,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validation du type de fichier (PDF uniquement)
+    // Validation du type de fichier
     const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
     if (!validTypes.includes(file.type)) {
       toast.error('Format de fichier non supporté. Utilisez PDF, JPG ou PNG.');
@@ -44,7 +41,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     }
 
     // Validation de la taille (5 MB max)
-    const maxSize = 5 * 1024 * 1024; // 5 MB
+    const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
       toast.error('Le fichier ne doit pas dépasser 5 MB.');
       return;
@@ -53,39 +50,34 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     setUploading(true);
 
     try {
-      const supabase = createClient();
+      // Créer le FormData pour l'upload
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'assurances-eleves');
+      if (eleveId) {
+        formData.append('eleveId', eleveId);
+      }
 
-      // Générer un nom de fichier unique
-      const fileExt = file.name.split('.').pop();
-      const generatedFileName = `${eleveId || Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = eleveId ? `${eleveId}/${generatedFileName}` : generatedFileName;
+      // Upload vers l'API locale
+      const response = await fetch('/api/uploads/upload', {
+        method: 'POST',
+        body: formData,
+      });
 
-      // Upload vers Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('assurances-eleves')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      const result = await response.json();
 
-      if (uploadError) {
-        logger.error('Erreur upload:', uploadError);
-        toast.error(`Erreur lors de l'upload: ${uploadError.message}`);
+      if (!response.ok) {
+        logger.error('Erreur upload:', result.error);
+        toast.error(`Erreur lors de l'upload: ${result.error}`);
         return;
       }
 
-      // Obtenir l'URL publique
-      const { data: urlData } = supabase.storage
-        .from('assurances-eleves')
-        .getPublicUrl(uploadData.path);
+      const publicUrl = result.url;
 
-      const publicUrl = urlData.publicUrl;
-
-      logger.log('✅ [UploadAssurance] URL générée:', publicUrl);
-      logger.log('✅ [UploadAssurance] Appel setAssuranceUrl avec:', publicUrl);
+      logger.log('[UploadAssurance] URL générée:', publicUrl);
       setAssuranceUrl(publicUrl);
       setFileName(file.name);
-      logger.log('✅ [UploadAssurance] Appel onAssuranceUploaded avec:', publicUrl);
+      logger.log('[UploadAssurance] Appel onAssuranceUploaded avec:', publicUrl);
       onAssuranceUploaded(publicUrl);
       toast.success('Assurance uploadée avec succès !');
 
@@ -144,7 +136,6 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {/* Label cliquable qui déclenche l'input file nativement (fonctionne sur mobile) */}
           <label
             htmlFor="assurance-upload"
             className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : ''}`}

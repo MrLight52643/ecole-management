@@ -52,6 +52,11 @@ services:
       AUTH_TRUST_HOST: "true"
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       NEXTAUTH_URL: ${NEXTAUTH_URL}
+
+      # Storage local
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,3 +139,4 @@ networks:
 volumes:
   postgres_data:
   redis_data:
+  uploads_data:

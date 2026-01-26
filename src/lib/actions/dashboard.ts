@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne } from '@/lib/db';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
@@ -68,14 +68,9 @@ export type ComparatifStats = {
 
 /**
  * Récupère les statistiques globales du dashboard
- *
- * ⚡ OPTIMISÉ : Requêtes parallèles avec Promise.all()
- * Avant : 5 requêtes séquentielles = ~200ms
- * Après : 5 requêtes parallèles = ~50ms (-75%)
  */
 export async function getDashboardStats(): Promise<ActionResult<DashboardStats>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -84,79 +79,34 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
 
     const aujourdhui = new Date().toISOString().split('T')[0];
 
-    // ✅ OPTIMISATION : Toutes les requêtes en parallèle avec Promise.all()
-    const [
-      { count: totalEleves },
-      { count: totalClasses },
-      { count: totalProfesseurs },
-      { count: inscriptionsEnAttente },
-      { data: presencesData },
-    ] = await Promise.all([
-      // Total élèves actifs (filtrés par organisation)
-      supabase
-        .from('eleves')
-        .select('*', { count: 'exact', head: true })
-        .eq('actif', true)
-        .eq('organisation_id', organisationId),
-
-      // Total classes actives (filtrées par organisation)
-      supabase
-        .from('classes')
-        .select('*', { count: 'exact', head: true })
-        .eq('actif', true)
-        .eq('organisation_id', organisationId),
-
-      // Total professeurs actifs (filtrés par organisation)
-      supabase
-        .from('professeurs')
-        .select('*', { count: 'exact', head: true })
-        .eq('actif', true)
-        .eq('organisation_id', organisationId),
-
-      // Inscriptions en attente (filtrées par organisation)
-      supabase
-        .from('inscriptions')
-        .select('*', { count: 'exact', head: true })
-        .eq('organisation_id', organisationId)
-        .in('statut', ['en_attente', 'contacte', 'rdv_fixe']),
-
-      // Présences aujourd'hui
-      supabase
-        .from('presences')
-        .select('statut')
-        .eq('date', aujourdhui),
+    // Requêtes parallèles
+    const [totalEleves, totalClasses, totalProfesseurs, inscriptionsEnAttente, presencesData] = await Promise.all([
+      queryOne<{ count: string }>('SELECT COUNT(*)::text as count FROM eleves WHERE actif = true AND organisation_id = $1', [organisationId]),
+      queryOne<{ count: string }>('SELECT COUNT(*)::text as count FROM classes WHERE actif = true AND organisation_id = $1', [organisationId]),
+      queryOne<{ count: string }>('SELECT COUNT(*)::text as count FROM professeurs WHERE actif = true AND organisation_id = $1', [organisationId]),
+      queryOne<{ count: string }>(`SELECT COUNT(*)::text as count FROM inscriptions WHERE organisation_id = $1 AND statut IN ('en_attente', 'contacte', 'rdv_fixe')`, [organisationId]),
+      query<{ statut: string }>('SELECT statut FROM presences WHERE date = $1', [aujourdhui]),
     ]);
 
-    const presents = presencesData?.filter((p: any) => p.statut === 'present').length || 0;
-    const absents = presencesData?.filter((p: any) => p.statut === 'absent').length || 0;
-    const retards = presencesData?.filter((p: any) => p.statut === 'retard').length || 0;
-    // Le total des cours = present + retard + absent (TOUS les statuts)
+    const presents = presencesData.filter(p => p.statut === 'present').length;
+    const absents = presencesData.filter(p => p.statut === 'absent').length;
+    const retards = presencesData.filter(p => p.statut === 'retard').length;
     const total = presents + retards + absents;
-    // Un retard = présent, donc on compte presents + retards
     const tauxPresence = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
 
     return {
       success: true,
       data: {
-        totalEleves: totalEleves || 0,
-        totalClasses: totalClasses || 0,
-        totalProfesseurs: totalProfesseurs || 0,
-        inscriptionsEnAttente: inscriptionsEnAttente || 0,
-        presencesAujourdhui: {
-          presents,
-          absents,
-          retards,
-          total,
-          tauxPresence,
-        },
+        totalEleves: parseInt(totalEleves?.count || '0'),
+        totalClasses: parseInt(totalClasses?.count || '0'),
+        totalProfesseurs: parseInt(totalProfesseurs?.count || '0'),
+        inscriptionsEnAttente: parseInt(inscriptionsEnAttente?.count || '0'),
+        presencesAujourdhui: { presents, absents, retards, total, tauxPresence },
       },
     };
   } catch (error) {
     logger.error('❌ Erreur getDashboardStats:', error);
-    return {
-      success: false,
-      error: 'Impossible de récupérer les statistiques',
-    };
+    return { success: false, error: 'Impossible de récupérer les statistiques' };
   }
 }
 
@@ -165,7 +115,6 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
  */
 export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJour[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -175,35 +124,22 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
     const dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
     const dateFin = format(new Date(), 'yyyy-MM-dd');
 
-
-    // Filtrer les présences via JOIN avec élèves pour isoler par organisation
-    const { data, error } = await supabase
-      .from('presences')
-      .select('date, statut, eleve:eleves!inner(organisation_id)')
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId)
-      .order('date', { ascending: true });
-
-
-    if (error) {
-      logger.error('❌ [getPresencesEvolution] Query error details:', error);
-      throw error;
-    }
+    const data = await query<{ date: string; statut: string }>(
+      `SELECT p.date, p.statut
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       WHERE p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3
+       ORDER BY p.date ASC`,
+      [dateDebut, dateFin, organisationId]
+    );
 
     // Grouper par date
     const groupedByDate: Record<string, PresenceParJour> = {};
 
-    data?.forEach((presence: any) => {
+    data.forEach((presence) => {
       if (!groupedByDate[presence.date]) {
-        groupedByDate[presence.date] = {
-          date: presence.date,
-          presents: 0,
-          absents: 0,
-          retards: 0,
-        };
+        groupedByDate[presence.date] = { date: presence.date, presents: 0, absents: 0, retards: 0 };
       }
-
       if (presence.statut === 'present') groupedByDate[presence.date].presents++;
       else if (presence.statut === 'absent') groupedByDate[presence.date].absents++;
       else if (presence.statut === 'retard') groupedByDate[presence.date].retards++;
@@ -213,17 +149,10 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 
-    return {
-      success: true,
-      data: result,
-    };
+    return { success: true, data: result };
   } catch (error) {
     logger.error('Erreur getPresencesEvolution:', error);
-    // Retourner un tableau vide au lieu d'une erreur
-    return {
-      success: true,
-      data: [],
-    };
+    return { success: true, data: [] };
   }
 }
 
@@ -232,7 +161,6 @@ export async function getPresencesEvolution(): Promise<ActionResult<PresenceParJ
  */
 export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParClasse[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -242,49 +170,29 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
     const dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = format(endOfMonth(new Date()), 'yyyy-MM-dd');
 
-
-    // Filtrer via JOIN avec élèves pour isoler par organisation
-    const { data, error } = await supabase
-      .from('presences')
-      .select(`
-        statut,
-        classe:classes(nom),
-        eleve:eleves!inner(organisation_id)
-      `)
-      .eq('statut', 'absent')
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId);
-
-
-    if (error) {
-      logger.error('❌ [getAbsencesParClasse] Query error details:', error);
-      throw error;
-    }
+    const data = await query<{ classe_nom: string }>(
+      `SELECT COALESCE(c.nom, 'Non affecté') as classe_nom
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.statut = 'absent' AND p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3`,
+      [dateDebut, dateFin, organisationId]
+    );
 
     // Grouper par classe
     const groupedByClasse: Record<string, number> = {};
-
-    data?.forEach((presence: any) => {
-      const classeNom = presence.classe?.nom || 'Non affecté';
-      groupedByClasse[classeNom] = (groupedByClasse[classeNom] || 0) + 1;
+    data.forEach((row) => {
+      groupedByClasse[row.classe_nom] = (groupedByClasse[row.classe_nom] || 0) + 1;
     });
 
     const result = Object.entries(groupedByClasse)
       .map(([classe, absences]) => ({ classe, absences }))
       .sort((a, b) => b.absences - a.absences);
 
-    return {
-      success: true,
-      data: result,
-    };
+    return { success: true, data: result };
   } catch (error) {
     logger.error('Erreur getAbsencesParClasse:', error);
-    // Retourner un tableau vide au lieu d'une erreur
-    return {
-      success: true,
-      data: [],
-    };
+    return { success: true, data: [] };
   }
 }
 
@@ -293,30 +201,21 @@ export async function getAbsencesParClasse(): Promise<ActionResult<AbsencesParCl
  */
 export async function getRepartitionFormules(): Promise<ActionResult<RepartitionFormules[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const { data, error } = await supabase
-      .from('eleves')
-      .select('formule_inscription')
-      .eq('actif', true)
-      .eq('organisation_id', organisationId);
-
-
-    if (error) {
-      logger.error('❌ [getRepartitionFormules] Query error details:', error);
-      throw error;
-    }
+    const data = await query<{ formule_inscription: string }>(
+      'SELECT formule_inscription FROM eleves WHERE actif = true AND organisation_id = $1',
+      [organisationId]
+    );
 
     // Grouper par formule
     const groupedByFormule: Record<string, number> = {};
-
-    data?.forEach((eleve: any) => {
-      const formule = eleve.formule_inscription;
+    data.forEach((eleve) => {
+      const formule = eleve.formule_inscription || 'Non défini';
       groupedByFormule[formule] = (groupedByFormule[formule] || 0) + 1;
     });
 
@@ -324,26 +223,18 @@ export async function getRepartitionFormules(): Promise<ActionResult<Repartition
       .map(([formule, count]) => ({ formule, count }))
       .sort((a, b) => b.count - a.count);
 
-    return {
-      success: true,
-      data: result,
-    };
+    return { success: true, data: result };
   } catch (error) {
     logger.error('Erreur getRepartitionFormules:', error);
-    // Retourner un tableau vide au lieu d'une erreur
-    return {
-      success: true,
-      data: [],
-    };
+    return { success: true, data: [] };
   }
 }
 
 /**
- * Récupère les alertes importantes (absences répétées, inscriptions en attente, etc.)
+ * Récupère les alertes importantes
  */
 export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -354,30 +245,22 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
     const dateDebut = format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = format(new Date(), 'yyyy-MM-dd');
 
-    // 1. Absences répétées (> 3 absences ce mois) - filtré par organisation
-    const { data: absencesData } = await supabase
-      .from('presences')
-      .select(`
-        eleve_id,
-        eleve:eleves!inner(nom, prenom, organisation_id)
-      `)
-      .eq('statut', 'absent')
-      .eq('justifie', false)
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId);
+    // 1. Absences répétées (> 3 absences ce mois)
+    const absencesData = await query<{ eleve_id: string; nom: string; prenom: string }>(
+      `SELECT p.eleve_id, e.nom, e.prenom
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       WHERE p.statut = 'absent' AND p.justifie = false
+         AND p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3`,
+      [dateDebut, dateFin, organisationId]
+    );
 
     // Grouper par élève
     const absencesParEleve: Record<string, { count: number; nom: string; prenom: string }> = {};
-
-    absencesData?.forEach((absence: any) => {
+    absencesData.forEach((absence) => {
       const eleveId = absence.eleve_id;
       if (!absencesParEleve[eleveId]) {
-        absencesParEleve[eleveId] = {
-          count: 0,
-          nom: absence.eleve?.nom || '',
-          prenom: absence.eleve?.prenom || '',
-        };
+        absencesParEleve[eleveId] = { count: 0, nom: absence.nom, prenom: absence.prenom };
       }
       absencesParEleve[eleveId].count++;
     });
@@ -397,39 +280,34 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
       }
     });
 
-    // 2. Inscriptions en attente (filtré par organisation)
-    const { data: inscriptionsData, count: inscriptionsCount } = await supabase
-      .from('inscriptions')
-      .select('id, nom, prenom, created_at', { count: 'exact' })
-      .eq('organisation_id', organisationId)
-      .in('statut', ['en_attente', 'contacte']);
+    // 2. Inscriptions en attente
+    const inscriptionsCount = await queryOne<{ count: string }>(
+      `SELECT COUNT(*)::text as count FROM inscriptions
+       WHERE organisation_id = $1 AND statut IN ('en_attente', 'contacte')`,
+      [organisationId]
+    );
 
-    if (inscriptionsCount && inscriptionsCount > 0) {
+    const count = parseInt(inscriptionsCount?.count || '0');
+    if (count > 0) {
       alertes.push({
         id: 'inscriptions-en-attente',
         type: 'inscription',
-        severite: inscriptionsCount >= 5 ? 'haute' : 'moyenne',
+        severite: count >= 5 ? 'haute' : 'moyenne',
         titre: 'Inscriptions en attente',
-        description: `${inscriptionsCount} inscription${inscriptionsCount > 1 ? 's' : ''} en attente de traitement`,
+        description: `${count} inscription${count > 1 ? 's' : ''} en attente de traitement`,
       });
     }
 
-    // Trier par sévérité (haute > moyenne > basse)
+    // Trier par sévérité
     alertes.sort((a, b) => {
       const severiteOrder = { haute: 0, moyenne: 1, basse: 2 };
       return severiteOrder[a.severite] - severiteOrder[b.severite];
     });
 
-    return {
-      success: true,
-      data: alertes,
-    };
+    return { success: true, data: alertes };
   } catch (error) {
     logger.error('Erreur getAlertes:', error);
-    return {
-      success: false,
-      error: 'Impossible de récupérer les alertes',
-    };
+    return { success: false, error: 'Impossible de récupérer les alertes' };
   }
 }
 
@@ -438,23 +316,18 @@ export async function getAlertes(): Promise<ActionResult<Alerte[]>> {
  */
 export async function getClassesForFilter(): Promise<ActionResult<{ id: string; nom: string }[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const { data, error } = await supabase
-      .from('classes')
-      .select('id, nom')
-      .eq('actif', true)
-      .eq('organisation_id', organisationId)
-      .order('nom');
+    const data = await query<{ id: string; nom: string }>(
+      'SELECT id, nom FROM classes WHERE actif = true AND organisation_id = $1 ORDER BY nom',
+      [organisationId]
+    );
 
-    if (error) throw error;
-
-    return { success: true, data: data || [] };
+    return { success: true, data };
   } catch (error) {
     logger.error('Erreur getClassesForFilter:', error);
     return { success: false, error: 'Erreur récupération classes' };
@@ -466,14 +339,12 @@ export async function getClassesForFilter(): Promise<ActionResult<{ id: string; 
  */
 export async function getPresencesEvolutionFiltered(filters: DashboardFilters): Promise<ActionResult<PresenceParJour[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Calculer les dates selon la période
     let dateDebut: string;
     let dateFin: string = format(new Date(), 'yyyy-MM-dd');
 
@@ -482,49 +353,36 @@ export async function getPresencesEvolutionFiltered(filters: DashboardFilters): 
       dateFin = filters.dateFin;
     } else {
       switch (filters.periode) {
-        case 'semaine':
-          dateDebut = format(subDays(new Date(), 7), 'yyyy-MM-dd');
-          break;
-        case 'trimestre':
-          dateDebut = format(subDays(new Date(), 90), 'yyyy-MM-dd');
-          break;
-        case 'annee':
-          dateDebut = format(subDays(new Date(), 365), 'yyyy-MM-dd');
-          break;
-        default: // mois
-          dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
+        case 'semaine': dateDebut = format(subDays(new Date(), 7), 'yyyy-MM-dd'); break;
+        case 'trimestre': dateDebut = format(subDays(new Date(), 90), 'yyyy-MM-dd'); break;
+        case 'annee': dateDebut = format(subDays(new Date(), 365), 'yyyy-MM-dd'); break;
+        default: dateDebut = format(subDays(new Date(), 30), 'yyyy-MM-dd');
       }
     }
 
-    let query = supabase
-      .from('presences')
-      .select('date, statut, classe_id, eleve:eleves!inner(organisation_id)')
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId)
-      .order('date', { ascending: true });
+    let sql = `
+      SELECT p.date, p.statut
+      FROM presences p
+      JOIN eleves e ON e.id = p.eleve_id
+      WHERE p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3
+    `;
+    const params: unknown[] = [dateDebut, dateFin, organisationId];
 
     if (filters.classeId) {
-      query = query.eq('classe_id', filters.classeId);
+      params.push(filters.classeId);
+      sql += ` AND p.classe_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
+    sql += ' ORDER BY p.date ASC';
 
-    if (error) throw error;
+    const data = await query<{ date: string; statut: string }>(sql, params);
 
     // Grouper par date
     const groupedByDate: Record<string, PresenceParJour> = {};
-
-    data?.forEach((presence: any) => {
+    data.forEach((presence) => {
       if (!groupedByDate[presence.date]) {
-        groupedByDate[presence.date] = {
-          date: presence.date,
-          presents: 0,
-          absents: 0,
-          retards: 0,
-        };
+        groupedByDate[presence.date] = { date: presence.date, presents: 0, absents: 0, retards: 0 };
       }
-
       if (presence.statut === 'present') groupedByDate[presence.date].presents++;
       else if (presence.statut === 'absent') groupedByDate[presence.date].absents++;
       else if (presence.statut === 'retard') groupedByDate[presence.date].retards++;
@@ -546,14 +404,12 @@ export async function getPresencesEvolutionFiltered(filters: DashboardFilters): 
  */
 export async function getAbsencesParClasseFiltered(filters: DashboardFilters): Promise<ActionResult<AbsencesParClasse[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Calculer les dates
     let dateDebut: string;
     let dateFin: string = format(new Date(), 'yyyy-MM-dd');
 
@@ -565,40 +421,30 @@ export async function getAbsencesParClasseFiltered(filters: DashboardFilters): P
       dateFin = format(endOfMonth(new Date()), 'yyyy-MM-dd');
     }
 
-    let query = supabase
-      .from('presences')
-      .select(`
-        statut,
-        classe:classes(id, nom),
-        eleve:eleves!inner(organisation_id)
-      `)
-      .eq('statut', 'absent')
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId);
+    let sql = `
+      SELECT COALESCE(c.nom, 'Non affecté') as classe_nom
+      FROM presences p
+      JOIN eleves e ON e.id = p.eleve_id
+      LEFT JOIN classes c ON c.id = p.classe_id
+      WHERE p.statut = 'absent' AND p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3
+    `;
+    const params: unknown[] = [dateDebut, dateFin, organisationId];
 
     if (filters.classeId) {
-      query = query.eq('classe_id', filters.classeId);
+      params.push(filters.classeId);
+      sql += ` AND p.classe_id = $${params.length}`;
     }
 
-    const { data, error } = await query;
-
-    if (error) throw error;
+    const data = await query<{ classe_nom: string }>(sql, params);
 
     // Grouper par classe
-    const groupedByClasse: Record<string, { classe: string; classeId: string; absences: number }> = {};
-
-    data?.forEach((presence: any) => {
-      const classeId = presence.classe?.id || 'non-affecte';
-      const classeNom = presence.classe?.nom || 'Non affecté';
-      if (!groupedByClasse[classeId]) {
-        groupedByClasse[classeId] = { classe: classeNom, classeId, absences: 0 };
-      }
-      groupedByClasse[classeId].absences++;
+    const groupedByClasse: Record<string, number> = {};
+    data.forEach((row) => {
+      groupedByClasse[row.classe_nom] = (groupedByClasse[row.classe_nom] || 0) + 1;
     });
 
-    const result = Object.values(groupedByClasse)
-      .map(({ classe, absences }) => ({ classe, absences }))
+    const result = Object.entries(groupedByClasse)
+      .map(([classe, absences]) => ({ classe, absences }))
       .sort((a, b) => b.absences - a.absences);
 
     return { success: true, data: result };
@@ -613,14 +459,12 @@ export async function getAbsencesParClasseFiltered(filters: DashboardFilters): P
  */
 export async function getComparatifPeriode(filters: DashboardFilters): Promise<ActionResult<ComparatifStats>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Calculer les périodes
     const now = new Date();
     let joursPeriode: number;
 
@@ -637,41 +481,37 @@ export async function getComparatifPeriode(filters: DashboardFilters): Promise<A
     const periodePrecedenteFin = format(subDays(now, joursPeriode + 1), 'yyyy-MM-dd');
 
     // Requêtes parallèles
-    let queryActuelle = supabase
-      .from('presences')
-      .select('statut, eleve:eleves!inner(organisation_id)')
-      .gte('date', periodeActuelleDebut)
-      .lte('date', periodeActuelleFin)
-      .eq('eleve.organisation_id', organisationId);
+    let sqlBase = `
+      SELECT statut FROM presences p
+      JOIN eleves e ON e.id = p.eleve_id
+      WHERE p.date >= $1 AND p.date <= $2 AND e.organisation_id = $3
+    `;
 
-    let queryPrecedente = supabase
-      .from('presences')
-      .select('statut, eleve:eleves!inner(organisation_id)')
-      .gte('date', periodePrecedenteDebut)
-      .lte('date', periodePrecedenteFin)
-      .eq('eleve.organisation_id', organisationId);
+    const paramsActuelle: unknown[] = [periodeActuelleDebut, periodeActuelleFin, organisationId];
+    const paramsPrecedente: unknown[] = [periodePrecedenteDebut, periodePrecedenteFin, organisationId];
 
     if (filters.classeId) {
-      queryActuelle = queryActuelle.eq('classe_id', filters.classeId);
-      queryPrecedente = queryPrecedente.eq('classe_id', filters.classeId);
+      sqlBase += ' AND p.classe_id = $4';
+      paramsActuelle.push(filters.classeId);
+      paramsPrecedente.push(filters.classeId);
     }
 
-    const [{ data: dataActuelle }, { data: dataPrecedente }] = await Promise.all([
-      queryActuelle,
-      queryPrecedente,
+    const [dataActuelle, dataPrecedente] = await Promise.all([
+      query<{ statut: string }>(sqlBase, paramsActuelle),
+      query<{ statut: string }>(sqlBase, paramsPrecedente),
     ]);
 
-    const calculerStats = (data: any[]) => {
-      const presents = data?.filter((p: any) => p.statut === 'present').length || 0;
-      const absents = data?.filter((p: any) => p.statut === 'absent').length || 0;
-      const retards = data?.filter((p: any) => p.statut === 'retard').length || 0;
+    const calculerStats = (data: { statut: string }[]) => {
+      const presents = data.filter(p => p.statut === 'present').length;
+      const absents = data.filter(p => p.statut === 'absent').length;
+      const retards = data.filter(p => p.statut === 'retard').length;
       const total = presents + absents + retards;
       const taux = total > 0 ? Math.round(((presents + retards) / total) * 100) : 0;
       return { presents, absents, retards, total, taux };
     };
 
-    const actuelle = calculerStats(dataActuelle || []);
-    const precedente = calculerStats(dataPrecedente || []);
+    const actuelle = calculerStats(dataActuelle);
+    const precedente = calculerStats(dataPrecedente);
 
     const evolution = {
       presents: precedente.presents > 0 ? Math.round(((actuelle.presents - precedente.presents) / precedente.presents) * 100) : 0,
@@ -682,11 +522,7 @@ export async function getComparatifPeriode(filters: DashboardFilters): Promise<A
 
     return {
       success: true,
-      data: {
-        periode_actuelle: actuelle,
-        periode_precedente: precedente,
-        evolution,
-      },
+      data: { periode_actuelle: actuelle, periode_precedente: precedente, evolution },
     };
   } catch (error) {
     logger.error('Erreur getComparatifPeriode:', error);
@@ -695,7 +531,7 @@ export async function getComparatifPeriode(filters: DashboardFilters): Promise<A
 }
 
 /**
- * Récupère le détail des absences pour une classe (drill-down)
+ * Récupère le détail des absences pour une classe
  */
 export async function getAbsencesDetailClasse(classeId: string, filters?: DashboardFilters): Promise<ActionResult<{
   eleve: string;
@@ -704,7 +540,6 @@ export async function getAbsencesDetailClasse(classeId: string, filters?: Dashbo
   nonJustifiees: number;
 }[]>> {
   try {
-    const supabase = await createClient();
     const organisationId = await getCurrentUserOrganisationId();
 
     if (!organisationId) {
@@ -714,27 +549,21 @@ export async function getAbsencesDetailClasse(classeId: string, filters?: Dashbo
     const dateDebut = filters?.dateDebut || format(startOfMonth(new Date()), 'yyyy-MM-dd');
     const dateFin = filters?.dateFin || format(endOfMonth(new Date()), 'yyyy-MM-dd');
 
-    const { data, error } = await supabase
-      .from('presences')
-      .select(`
-        statut,
-        justifie,
-        eleve:eleves!inner(id, prenom, nom, organisation_id)
-      `)
-      .eq('statut', 'absent')
-      .eq('classe_id', classeId)
-      .gte('date', dateDebut)
-      .lte('date', dateFin)
-      .eq('eleve.organisation_id', organisationId);
-
-    if (error) throw error;
+    const data = await query<{ eleve_id: string; prenom: string; nom: string; justifie: boolean }>(
+      `SELECT p.eleve_id, e.prenom, e.nom, p.justifie
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       WHERE p.statut = 'absent' AND p.classe_id = $1
+         AND p.date >= $2 AND p.date <= $3 AND e.organisation_id = $4`,
+      [classeId, dateDebut, dateFin, organisationId]
+    );
 
     // Grouper par élève
     const groupedByEleve: Record<string, { eleve: string; absences: number; justifiees: number; nonJustifiees: number }> = {};
 
-    data?.forEach((presence: any) => {
-      const eleveId = presence.eleve?.id;
-      const eleveNom = `${presence.eleve?.prenom} ${presence.eleve?.nom}`;
+    data.forEach((presence) => {
+      const eleveId = presence.eleve_id;
+      const eleveNom = `${presence.prenom} ${presence.nom}`;
 
       if (!groupedByEleve[eleveId]) {
         groupedByEleve[eleveId] = { eleve: eleveNom, absences: 0, justifiees: 0, nonJustifiees: 0 };

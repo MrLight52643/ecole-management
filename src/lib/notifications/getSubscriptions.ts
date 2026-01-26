@@ -1,7 +1,8 @@
 'use server';
 
-
+import { query } from '@/lib/db';
 import { logger } from '@/lib/utils/logger';
+
 export type NotificationSubscription = {
   id: string;
   user_id: string;
@@ -19,22 +20,13 @@ export type NotificationSubscription = {
  */
 export async function getUserSubscriptions(userId: string): Promise<NotificationSubscription[]> {
   try {
-    // Utiliser service role pour bypasser RLS
-    const { createAdminClient } = await import('@/lib/supabase/admin');
-    const supabase = createAdminClient();
+    const subscriptions = await query<NotificationSubscription>(
+      `SELECT * FROM notification_subscriptions
+       WHERE user_id = $1 AND actif = true`,
+      [userId]
+    );
 
-    const { data, error } = await supabase
-      .from('notification_subscriptions')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('actif', true);
-
-    if (error) {
-      logger.error('❌ [getSubscriptions] Erreur:', error);
-      return [];
-    }
-
-    return data as NotificationSubscription[];
+    return subscriptions;
   } catch (error) {
     logger.error('❌ [getSubscriptions] Exception:', error);
     return [];
@@ -46,51 +38,44 @@ export async function getUserSubscriptions(userId: string): Promise<Notification
  */
 export async function getParentSubscriptionsForEleve(eleveId: string): Promise<NotificationSubscription[]> {
   try {
-    // Utiliser service role pour bypasser RLS
-    const { createAdminClient } = await import('@/lib/supabase/admin');
-    const supabase = createAdminClient();
-
     // 1. Récupérer les parent_account_id liés à cet élève
-    const { data: liaisons, error: liaisonsError } = await supabase
-      .from('parent_eleves')
-      .select('parent_account_id')
-      .eq('eleve_id', eleveId)
-      .eq('actif', true);
+    const liaisons = await query<{ parent_account_id: string }>(
+      `SELECT parent_account_id FROM parent_eleves
+       WHERE eleve_id = $1 AND actif = true`,
+      [eleveId]
+    );
 
-    if (liaisonsError || !liaisons || liaisons.length === 0) {
+    if (!liaisons || liaisons.length === 0) {
       logger.log(`ℹ️ [getParentSubscriptions] Aucun parent trouvé pour élève: ${eleveId}`);
       return [];
     }
 
-    const parentAccountIds = liaisons.map((l: any) => l.parent_account_id);
+    const parentAccountIds = liaisons.map((l) => l.parent_account_id);
 
     // 2. Récupérer les user_id depuis professeur_accounts
-    const { data: accounts, error: accountsError } = await supabase
-      .from('professeur_accounts')
-      .select('user_id')
-      .in('id', parentAccountIds);
+    const placeholders = parentAccountIds.map((_, i) => `$${i + 1}`).join(', ');
+    const accounts = await query<{ user_id: string }>(
+      `SELECT user_id FROM professeur_accounts WHERE id IN (${placeholders})`,
+      parentAccountIds
+    );
 
-    if (accountsError || !accounts || accounts.length === 0) {
+    if (!accounts || accounts.length === 0) {
       logger.log(`ℹ️ [getParentSubscriptions] Aucun compte auth trouvé pour les parents`);
       return [];
     }
 
-    const userIds = accounts.map((a: any) => a.user_id);
+    const userIds = accounts.map((a) => a.user_id);
 
     // 3. Récupérer les subscriptions actives de ces users
-    const { data: subscriptions, error: subsError } = await supabase
-      .from('notification_subscriptions')
-      .select('*')
-      .in('user_id', userIds)
-      .eq('actif', true);
-
-    if (subsError) {
-      logger.error('❌ [getParentSubscriptions] Erreur subscriptions:', subsError);
-      return [];
-    }
+    const userPlaceholders = userIds.map((_, i) => `$${i + 1}`).join(', ');
+    const subscriptions = await query<NotificationSubscription>(
+      `SELECT * FROM notification_subscriptions
+       WHERE user_id IN (${userPlaceholders}) AND actif = true`,
+      userIds
+    );
 
     logger.log(`✅ [getParentSubscriptions] ${subscriptions?.length || 0} subscription(s) trouvée(s) pour élève ${eleveId}`);
-    return subscriptions as NotificationSubscription[];
+    return subscriptions;
   } catch (error) {
     logger.error('❌ [getParentSubscriptions] Exception:', error);
     return [];
@@ -102,39 +87,33 @@ export async function getParentSubscriptionsForEleve(eleveId: string): Promise<N
  */
 export async function getAdminSubscriptionsForOrganisation(organisationId: string): Promise<NotificationSubscription[]> {
   try {
-    // Utiliser service role pour bypasser RLS
-    const { createAdminClient } = await import('@/lib/supabase/admin');
-    const supabase = createAdminClient();
-
     // 1. Récupérer les user_id des admins de cette organisation
-    const { data: adminAccounts, error: adminsError } = await supabase
-      .from('professeur_accounts')
-      .select('user_id')
-      .eq('organisation_id', organisationId)
-      .contains('roles', ['admin']) // Admins (roles array contient 'admin')
-      .eq('actif', true);
+    // Utiliser @> pour vérifier si le tableau roles contient 'admin'
+    const adminAccounts = await query<{ user_id: string }>(
+      `SELECT user_id FROM professeur_accounts
+       WHERE organisation_id = $1
+         AND roles @> ARRAY['admin']::text[]
+         AND actif = true`,
+      [organisationId]
+    );
 
-    if (adminsError || !adminAccounts || adminAccounts.length === 0) {
+    if (!adminAccounts || adminAccounts.length === 0) {
       logger.log(`ℹ️ [getAdminSubscriptions] Aucun admin trouvé pour org: ${organisationId}`);
       return [];
     }
 
-    const userIds = adminAccounts.map((a: any) => a.user_id);
+    const userIds = adminAccounts.map((a) => a.user_id);
 
     // 2. Récupérer les subscriptions actives de ces admins
-    const { data: subscriptions, error: subsError } = await supabase
-      .from('notification_subscriptions')
-      .select('*')
-      .in('user_id', userIds)
-      .eq('actif', true);
-
-    if (subsError) {
-      logger.error('❌ [getAdminSubscriptions] Erreur subscriptions:', subsError);
-      return [];
-    }
+    const placeholders = userIds.map((_, i) => `$${i + 1}`).join(', ');
+    const subscriptions = await query<NotificationSubscription>(
+      `SELECT * FROM notification_subscriptions
+       WHERE user_id IN (${placeholders}) AND actif = true`,
+      userIds
+    );
 
     logger.log(`✅ [getAdminSubscriptions] ${subscriptions?.length || 0} subscription(s) admin trouvée(s) pour org ${organisationId}`);
-    return subscriptions as NotificationSubscription[];
+    return subscriptions;
   } catch (error) {
     logger.error('❌ [getAdminSubscriptions] Exception:', error);
     return [];

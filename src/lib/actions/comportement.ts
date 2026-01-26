@@ -1,8 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
-import { getCurrentUserRole } from '@/lib/auth/actions';
+import { query, queryOne, execute } from '@/lib/db';
+import { getCurrentUserRole, getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
@@ -25,24 +25,19 @@ export async function forcerResetComportementMensuel(): Promise<ActionResult<{ a
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
     // Appeler la fonction PostgreSQL
-    const { error } = await (supabase as any).rpc('reinitialiser_comportement_mensuel');
-
-    if (error) throw error;
+    await execute(`SELECT reinitialiser_comportement_mensuel()`);
 
     // Compter les élèves affectés (réinitialisés à 100 points)
-    const { count } = await supabase
-      .from('solde_points_eleves')
-      .select('*', { count: 'exact', head: true })
-      .eq('points_actuels', 100);
+    const countResult = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM solde_points_eleves WHERE points_actuels = 100`
+    );
 
     revalidatePath('/admin/eleves');
 
     return {
       success: true,
-      data: { affectes: count || 0 },
+      data: { affectes: Number(countResult?.count) || 0 },
     };
   } catch (error) {
     return {
@@ -92,18 +87,11 @@ export async function getSoldeEleve(
   eleveId: string
 ): Promise<ActionResult<{ points_actuels: number; total_deduit: number }>> {
   try {
-    const supabase = await createClient();
-
     // Récupérer le solde actuel depuis la table dédiée
-    const { data: soldeDataRaw, error: soldeError } = await supabase
-      .from('solde_points_eleves')
-      .select('points_actuels, total_deduit')
-      .eq('eleve_id', eleveId)
-      .maybeSingle();
-
-    if (soldeError) throw soldeError;
-
-    const soldeData = soldeDataRaw as { points_actuels: number; total_deduit: number } | null;
+    const soldeData = await queryOne<{ points_actuels: number; total_deduit: number }>(
+      `SELECT points_actuels, total_deduit FROM solde_points_eleves WHERE eleve_id = $1`,
+      [eleveId]
+    );
 
     // Si pas de ligne pour cet élève, retourner les valeurs par défaut
     if (!soldeData) {
@@ -139,23 +127,17 @@ export async function getDeductionsEleve(
   options: { limit?: number } = {}
 ): Promise<ActionResult<DeductionAvecDetails[]>> {
   try {
-    const supabase = await createClient();
-
-    let query = supabase
-      .from('deductions_points')
-      .select('*')
-      .eq('eleve_id', eleveId)
-      .order('date_deduction', { ascending: false });
+    let sql = `SELECT * FROM deductions_points WHERE eleve_id = $1 ORDER BY date_deduction DESC`;
+    const params: unknown[] = [eleveId];
 
     if (options.limit) {
-      query = query.limit(options.limit);
+      sql += ` LIMIT $2`;
+      params.push(options.limit);
     }
 
-    const { data, error } = await query;
+    const data = await query<DeductionAvecDetails>(sql, params);
 
-    if (error) throw error;
-
-    return { success: true, data: data as DeductionAvecDetails[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -172,23 +154,17 @@ export async function getPunitionsEleve(
   options: { limit?: number } = {}
 ): Promise<ActionResult<PunitionAvecDetails[]>> {
   try {
-    const supabase = await createClient();
-
-    let query = supabase
-      .from('punitions')
-      .select('*')
-      .eq('eleve_id', eleveId)
-      .order('date_punition', { ascending: false });
+    let sql = `SELECT * FROM punitions WHERE eleve_id = $1 ORDER BY date_punition DESC`;
+    const params: unknown[] = [eleveId];
 
     if (options.limit) {
-      query = query.limit(options.limit);
+      sql += ` LIMIT $2`;
+      params.push(options.limit);
     }
 
-    const { data, error } = await query;
+    const data = await query<PunitionAvecDetails>(sql, params);
 
-    if (error) throw error;
-
-    return { success: true, data: data as PunitionAvecDetails[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -230,25 +206,21 @@ export type SoldeAvecEleve = {
  */
 export async function getMotifsComportement(): Promise<ActionResult<MotifComportement[]>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('motifs_comportement')
-      .select('*')
-      .eq('actif', true)
-      .order('categorie', { ascending: true })
-      .order('motif', { ascending: true });
+    let sql = `SELECT * FROM motifs_comportement WHERE actif = true`;
+    const params: unknown[] = [];
 
     if (orgId) {
-      query = query.or(`organisation_id.eq.${orgId},organisation_id.is.null`);
+      sql += ` AND (organisation_id = $1 OR organisation_id IS NULL)`;
+      params.push(orgId);
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY categorie ASC, motif ASC`;
 
-    if (error) throw error;
+    const data = await query<MotifComportement>(sql, params);
 
-    return { success: true, data: data as MotifComportement[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -279,49 +251,39 @@ export async function creerDeduction(data: {
       return { success: false, error: 'Accès réservé aux professeurs et admins' };
     }
 
-    const supabase = await createClient();
-    const account = await supabase.auth.getUser();
-
-    if (!account.data.user) {
+    const account = await getCurrentAccount();
+    if (!account) {
       return { success: false, error: 'Non authentifié' };
     }
-
-    // Récupérer le professeur_id si c'est un prof
-    const { data: profAccountData } = await supabase
-      .from('professeur_accounts')
-      .select('professeur_id')
-      .eq('user_id', account.data.user.id)
-      .maybeSingle();
-
-    const profAccount = profAccountData as { professeur_id: string | null } | null
 
     // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
 
     // Créer la déduction
-    const { error } = await (supabase.from('deductions_points') as any).insert({
-      eleve_id: data.eleveId,
-      professeur_id: profAccount?.professeur_id || null,
-      classe_id: data.classeId,
-      motif_id: data.motifId,  // Changé de bareme_id à motif_id
-      motif: data.motif,
-      points_deduits: data.pointsDeduits,
-      remarque: data.remarque || null,
-      punition: data.punition || null,  // Punition optionnelle
-      date_deduction: new Date().toISOString().split('T')[0],
-      organisation_id: organisationId || undefined,
-    });
-
-    if (error) throw error;
+    await execute(
+      `INSERT INTO deductions_points (eleve_id, professeur_id, classe_id, motif_id, motif, points_deduits, remarque, punition, date_deduction, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        data.eleveId,
+        account.professeur_id || null,
+        data.classeId,
+        data.motifId,
+        data.motif,
+        data.pointsDeduits,
+        data.remarque || null,
+        data.punition || null,
+        new Date().toISOString().split('T')[0],
+        organisationId || null,
+      ]
+    );
 
     // Envoyer notification push aux parents
     logger.log('📤 [creerDeduction] Préparation notification pour élève:', data.eleveId);
 
-    const { data: eleve } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
     if (eleve) {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
@@ -380,21 +342,11 @@ export async function creerDeduction(data: {
  */
 export async function getSoldesClasse(classeId: string): Promise<ActionResult<SoldeAvecEleve[]>> {
   try {
-    const supabase = await createClient();
-
     // Récupérer les élèves de la classe avec leurs soldes
-    const { data: elevesData, error: elevesError } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom
-      `)
-      .eq('classe_id', classeId)
-      .eq('actif', true)
-      .order('nom', { ascending: true });
-
-    if (elevesError) throw elevesError;
+    const elevesData = await query<{ id: string; nom: string; prenom: string }>(
+      `SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY nom ASC`,
+      [classeId]
+    );
 
     if (!elevesData || elevesData.length === 0) {
       return { success: true, data: [] };
@@ -402,12 +354,11 @@ export async function getSoldesClasse(classeId: string): Promise<ActionResult<So
 
     // Récupérer les soldes pour ces élèves
     const eleveIds = elevesData.map((e) => e.id);
-    const { data: soldesData, error: soldesError } = await supabase
-      .from('solde_points_eleves')
-      .select('eleve_id, points_actuels, total_deduit')
-      .in('eleve_id', eleveIds);
-
-    if (soldesError) throw soldesError;
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
+    const soldesData = await query<{ eleve_id: string; points_actuels: number; total_deduit: number }>(
+      `SELECT eleve_id, points_actuels, total_deduit FROM solde_points_eleves WHERE eleve_id IN (${placeholders})`,
+      eleveIds
+    );
 
     // Créer un map des soldes par eleve_id
     const soldesMap = new Map(
@@ -456,23 +407,14 @@ export async function creerMotif(data: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    const { data: motif, error } = await supabase
-      .from('motifs_comportement')
-      .insert({
-        motif: data.motif,
-        points_deduits: data.pointsDeduits,
-        categorie: data.categorie || null,
-        description: data.description || null,
-        organisation_id: orgId,
-        actif: true,
-      })
-      .select()
-      .maybeSingle();
-
-    if (error) throw error;
+    const motif = await queryOne<MotifComportement>(
+      `INSERT INTO motifs_comportement (motif, points_deduits, categorie, description, organisation_id, actif)
+       VALUES ($1, $2, $3, $4, $5, true)
+       RETURNING *`,
+      [data.motif, data.pointsDeduits, data.categorie || null, data.description || null, orgId]
+    );
 
     revalidatePath('/admin/comportements');
     revalidatePath('/prof/comportement');
@@ -505,16 +447,41 @@ export async function modifierMotif(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
+    const setClauses: string[] = [];
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
-    const { data: motif, error } = await supabase
-      .from('motifs_comportement')
-      .update(data)
-      .eq('id', motifId)
-      .select()
-      .maybeSingle();
+    if (data.motif !== undefined) {
+      setClauses.push(`motif = $${paramIndex++}`);
+      params.push(data.motif);
+    }
+    if (data.pointsDeduits !== undefined) {
+      setClauses.push(`points_deduits = $${paramIndex++}`);
+      params.push(data.pointsDeduits);
+    }
+    if (data.categorie !== undefined) {
+      setClauses.push(`categorie = $${paramIndex++}`);
+      params.push(data.categorie);
+    }
+    if (data.description !== undefined) {
+      setClauses.push(`description = $${paramIndex++}`);
+      params.push(data.description);
+    }
+    if (data.actif !== undefined) {
+      setClauses.push(`actif = $${paramIndex++}`);
+      params.push(data.actif);
+    }
 
-    if (error) throw error;
+    if (setClauses.length === 0) {
+      return { success: false, error: 'Aucune donnée à mettre à jour' };
+    }
+
+    params.push(motifId);
+
+    const motif = await queryOne<MotifComportement>(
+      `UPDATE motifs_comportement SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
+      params
+    );
 
     revalidatePath('/admin/comportements');
     revalidatePath('/prof/comportement');
@@ -538,14 +505,7 @@ export async function supprimerMotif(motifId: string): Promise<ActionResult<void
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('motifs_comportement')
-      .delete()
-      .eq('id', motifId);
-
-    if (error) throw error;
+    await execute(`DELETE FROM motifs_comportement WHERE id = $1`, [motifId]);
 
     revalidatePath('/admin/comportements');
     revalidatePath('/prof/comportement');
@@ -569,24 +529,21 @@ export async function getTousLesMotifs(): Promise<ActionResult<MotifComportement
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('motifs_comportement')
-      .select('*')
-      .order('categorie', { ascending: true })
-      .order('motif', { ascending: true });
+    let sql = `SELECT * FROM motifs_comportement`;
+    const params: unknown[] = [];
 
     if (orgId) {
-      query = query.or(`organisation_id.eq.${orgId},organisation_id.is.null`);
+      sql += ` WHERE (organisation_id = $1 OR organisation_id IS NULL)`;
+      params.push(orgId);
     }
 
-    const { data, error } = await query;
+    sql += ` ORDER BY categorie ASC, motif ASC`;
 
-    if (error) throw error;
+    const data = await query<MotifComportement>(sql, params);
 
-    return { success: true, data: data as MotifComportement[] };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -636,37 +593,41 @@ export async function getHistoriqueComplet(options?: {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
-    let query = supabase
-      .from('deductions_points')
-      .select(`
-        *,
-        eleve:eleves!left(nom, prenom),
-        professeur:professeurs!left(nom, prenom),
-        classe:classes!left(nom)
-      `)
-      .order('date_deduction', { ascending: false })
-      .order('created_at', { ascending: false });
+    let sql = `
+      SELECT d.*,
+        json_build_object('nom', e.nom, 'prenom', e.prenom) as eleve,
+        json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
+        json_build_object('nom', c.nom) as classe
+      FROM deductions_points d
+      LEFT JOIN eleves e ON e.id = d.eleve_id
+      LEFT JOIN professeurs p ON p.id = d.professeur_id
+      LEFT JOIN classes c ON c.id = d.classe_id
+    `;
+    const params: unknown[] = [];
+    let paramIndex = 1;
 
     if (orgId) {
-      query = query.eq('organisation_id', orgId);
+      sql += ` WHERE d.organisation_id = $${paramIndex++}`;
+      params.push(orgId);
     }
 
+    sql += ` ORDER BY d.date_deduction DESC, d.created_at DESC`;
+
     if (options?.limit) {
-      query = query.limit(options.limit);
+      sql += ` LIMIT $${paramIndex++}`;
+      params.push(options.limit);
     }
 
     if (options?.offset) {
-      query = query.range(options.offset, options.offset + (options.limit || 50) - 1);
+      sql += ` OFFSET $${paramIndex++}`;
+      params.push(options.offset);
     }
 
-    const { data, error } = await query;
+    const data = await query<DeductionHistorique>(sql, params);
 
-    if (error) throw error;
-
-    return { success: true, data: data as any };
+    return { success: true, data };
   } catch (error) {
     return {
       success: false,
@@ -685,14 +646,7 @@ export async function supprimerDeduction(deductionId: string): Promise<ActionRes
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('deductions_points')
-      .delete()
-      .eq('id', deductionId);
-
-    if (error) throw error;
+    await execute(`DELETE FROM deductions_points WHERE id = $1`, [deductionId]);
 
     revalidatePath('/admin/comportements');
     revalidatePath('/prof/comportement');
@@ -716,19 +670,16 @@ export async function supprimerDeductionsMultiples(deductionIds: string[]): Prom
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const supabase = await createClient();
-
-    const { error, count } = await supabase
-      .from('deductions_points')
-      .delete({ count: 'exact' })
-      .in('id', deductionIds);
-
-    if (error) throw error;
+    const placeholders = deductionIds.map((_, i) => `$${i + 1}`).join(', ');
+    const result = await execute(
+      `DELETE FROM deductions_points WHERE id IN (${placeholders})`,
+      deductionIds
+    );
 
     revalidatePath('/admin/comportements');
     revalidatePath('/prof/comportement');
 
-    return { success: true, data: { count: count || 0 } };
+    return { success: true, data: { count: result.rowCount } };
   } catch (error) {
     return {
       success: false,
@@ -767,36 +718,20 @@ export async function ajusterPointsAdmin(data: {
       return { success: false, error: 'Le motif est obligatoire' };
     }
 
-    const supabase = await createClient();
-    const account = await supabase.auth.getUser();
-
-    if (!account.data.user) {
+    const account = await getCurrentAccount();
+    if (!account) {
       return { success: false, error: 'Non authentifié' };
     }
 
     // Récupérer l'élève pour obtenir sa classe
-    const { data: eleveData, error: eleveError } = await supabase
-      .from('eleves')
-      .select('classe_id')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleve = await queryOne<{ classe_id: string | null }>(
+      `SELECT classe_id FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
-    if (eleveError) throw eleveError;
-
-    const eleve = eleveData as { classe_id: string | null };
-
-    if (!eleve.classe_id) {
+    if (!eleve?.classe_id) {
       return { success: false, error: 'L\'élève n\'est pas affecté à une classe' };
     }
-
-    // Récupérer le professeur_id de l'admin (peut être null)
-    const { data: profAccountData } = await supabase
-      .from('professeur_accounts')
-      .select('professeur_id')
-      .eq('user_id', account.data.user.id)
-      .maybeSingle();
-
-    const profAccount = profAccountData as { professeur_id: string | null } | null;
 
     // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
@@ -805,28 +740,29 @@ export async function ajusterPointsAdmin(data: {
     const pointsDeduits = data.type === 'ajout' ? -data.points : data.points;
     const motifComplet = `[ADMIN ${data.type.toUpperCase()}] ${data.motif}`;
 
-    const { error } = await (supabase.from('deductions_points') as any).insert({
-      eleve_id: data.eleveId,
-      professeur_id: profAccount?.professeur_id || null,
-      classe_id: eleve.classe_id,
-      motif_id: null, // Pas de motif prédéfini pour ajustements admin
-      motif: motifComplet,
-      points_deduits: pointsDeduits,
-      remarque: data.remarque || null,
-      date_deduction: new Date().toISOString().split('T')[0],
-      organisation_id: organisationId || undefined,
-    });
-
-    if (error) throw error;
+    await execute(
+      `INSERT INTO deductions_points (eleve_id, professeur_id, classe_id, motif_id, motif, points_deduits, remarque, date_deduction, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        data.eleveId,
+        account.professeur_id || null,
+        eleve.classe_id,
+        null,
+        motifComplet,
+        pointsDeduits,
+        data.remarque || null,
+        new Date().toISOString().split('T')[0],
+        organisationId || null,
+      ]
+    );
 
     // Envoyer notification push aux parents (comme dans creerDeduction)
     logger.log('📤 [ajusterPointsAdmin] Préparation notification pour élève:', data.eleveId);
 
-    const { data: eleveNotif } = await supabase
-      .from('eleves')
-      .select('nom, prenom')
-      .eq('id', data.eleveId)
-      .maybeSingle();
+    const eleveNotif = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
 
     if (eleveNotif) {
       const eleveNom = `${eleveNotif.prenom} ${eleveNotif.nom}`;

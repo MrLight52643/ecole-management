@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { query, queryOne } from '@/lib/db';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { logger } from '@/lib/utils/logger';
 
@@ -30,35 +30,27 @@ export type EleveArchive = {
  */
 export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>> {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
     if (!orgId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const { data, error } = await supabase
-      .from('eleves')
-      .select(`
-        id,
-        nom,
-        prenom,
-        date_naissance,
-        sexe,
-        photo_url,
-        annee_scolaire,
-        actif,
-        archived,
-        classe:classes(nom)
-      `)
-      .eq('organisation_id', orgId)
-      .eq('archived', true)
-      .order('annee_scolaire', { ascending: false })
-      .order('nom', { ascending: true });
+    const data = await query<EleveArchive>(
+      `SELECT e.id, e.nom, e.prenom, e.date_naissance, e.sexe, e.photo_url,
+              e.annee_scolaire, e.actif, e.archived,
+              CASE WHEN c.id IS NOT NULL
+                   THEN json_build_object('nom', c.nom)
+                   ELSE NULL
+              END as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.organisation_id = $1 AND e.archived = true
+       ORDER BY e.annee_scolaire DESC, e.nom ASC`,
+      [orgId]
+    );
 
-    if (error) throw error;
-
-    return { success: true, data: data as EleveArchive[] };
+    return { success: true, data };
   } catch (error) {
     logger.error('Erreur getElevesArchives:', error);
     return {
@@ -73,7 +65,6 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
  */
 export async function getEleveArchiveDetails(eleveId: string) {
   try {
-    const supabase = await createClient();
     const orgId = await getCurrentUserOrganisationId();
 
     if (!orgId) {
@@ -81,75 +72,54 @@ export async function getEleveArchiveDetails(eleveId: string) {
     }
 
     // Récupérer l'élève
-    const { data: eleve, error: eleveError } = await supabase
-      .from('eleves')
-      .select('*')
-      .eq('id', eleveId)
-      .eq('organisation_id', orgId)
-      .eq('archived', true)
-      .maybeSingle();
-
-    if (eleveError) throw eleveError;
+    const eleve = await queryOne<{ id: string; annee_scolaire: string | null } & Record<string, unknown>>(
+      `SELECT * FROM eleves WHERE id = $1 AND organisation_id = $2 AND archived = true`,
+      [eleveId, orgId]
+    );
 
     if (!eleve) {
       return { success: false, error: 'Élève archivé non trouvé' };
     }
 
     // Récupérer les présences archivées
-    let presencesQuery = supabase
-      .from('presences')
-      .select('*')
-      .eq('eleve_id', eleveId);
-
+    let presencesSql = 'SELECT * FROM presences WHERE eleve_id = $1';
+    const presencesParams: unknown[] = [eleveId];
     if (eleve.annee_scolaire) {
-      presencesQuery = presencesQuery.eq('annee_scolaire', eleve.annee_scolaire);
+      presencesSql += ' AND annee_scolaire = $2';
+      presencesParams.push(eleve.annee_scolaire);
     }
-
-    const { data: presences, error: presencesError } = await presencesQuery.order('date', { ascending: false });
-
-    if (presencesError) throw presencesError;
+    presencesSql += ' ORDER BY date DESC';
+    const presences = await query<unknown>(presencesSql, presencesParams);
 
     // Récupérer les récitations archivées
-    let recitationsQuery = supabase
-      .from('recitations_coran')
-      .select('*')
-      .eq('eleve_id', eleveId);
-
+    let recitationsSql = 'SELECT * FROM recitations_coran WHERE eleve_id = $1';
+    const recitationsParams: unknown[] = [eleveId];
     if (eleve.annee_scolaire) {
-      recitationsQuery = recitationsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+      recitationsSql += ' AND annee_scolaire = $2';
+      recitationsParams.push(eleve.annee_scolaire);
     }
-
-    const { data: recitations, error: recitationsError } = await recitationsQuery.order('date_recitation', { ascending: false });
-
-    if (recitationsError) throw recitationsError;
+    recitationsSql += ' ORDER BY date_recitation DESC';
+    const recitations = await query<unknown>(recitationsSql, recitationsParams);
 
     // Récupérer les déductions de points archivées
-    let deductionsQuery = supabase
-      .from('deductions_points')
-      .select('*')
-      .eq('eleve_id', eleveId);
-
+    let deductionsSql = 'SELECT * FROM deductions_points WHERE eleve_id = $1';
+    const deductionsParams: unknown[] = [eleveId];
     if (eleve.annee_scolaire) {
-      deductionsQuery = deductionsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+      deductionsSql += ' AND annee_scolaire = $2';
+      deductionsParams.push(eleve.annee_scolaire);
     }
-
-    const { data: deductions, error: deductionsError } = await deductionsQuery.order('date', { ascending: false });
-
-    if (deductionsError) throw deductionsError;
+    deductionsSql += ' ORDER BY date DESC';
+    const deductions = await query<unknown>(deductionsSql, deductionsParams);
 
     // Récupérer les punitions archivées
-    let punitionsQuery = supabase
-      .from('punitions')
-      .select('*')
-      .eq('eleve_id', eleveId);
-
+    let punitionsSql = 'SELECT * FROM punitions WHERE eleve_id = $1';
+    const punitionsParams: unknown[] = [eleveId];
     if (eleve.annee_scolaire) {
-      punitionsQuery = punitionsQuery.eq('annee_scolaire', eleve.annee_scolaire);
+      punitionsSql += ' AND annee_scolaire = $2';
+      punitionsParams.push(eleve.annee_scolaire);
     }
-
-    const { data: punitions, error: punitionsError } = await punitionsQuery.order('date_creation', { ascending: false });
-
-    if (punitionsError) throw punitionsError;
+    punitionsSql += ' ORDER BY date_creation DESC';
+    const punitions = await query<unknown>(punitionsSql, punitionsParams);
 
     return {
       success: true,
