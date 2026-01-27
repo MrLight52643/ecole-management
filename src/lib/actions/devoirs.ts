@@ -493,17 +493,17 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
  */
 export async function supprimerTousDevoirs(): Promise<ActionResult<{ count: number }>> {
   try {
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
+    const { account, error: authError } = await getCurrentUserAccount();
+    if (authError) {
+      return { success: false, error: authError };
     }
 
-    const role = await getCurrentUserRole();
-    if (role !== 'admin') {
+    const userRole = account!.active_role || account!.role;
+    if (userRole !== 'admin') {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const organisationId = await getCurrentUserOrganisationId();
+    const organisationId = account!.organisation_id;
     if (!organisationId) {
       return { success: false, error: 'Organisation non trouvée' };
     }
