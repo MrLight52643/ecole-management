@@ -58,13 +58,12 @@ export const adulteSchema = z.object({
     message: 'Vous devez accepter le règlement intérieur',
   }),
 
-  // Photo
-  photo_url: z.string().url('URL de photo invalide').nullable().or(z.literal('')),
+  // Photo (optionnelle pour adultes)
+  photo_url: z.string().nullable().or(z.literal('')),
 
   // Assurance (obligatoire)
   assurance_url: z.string()
-    .min(1, 'L\'attestation d\'assurance est obligatoire')
-    .url('URL d\'assurance invalide'),
+    .min(1, 'L\'attestation d\'assurance est obligatoire'),
 
   // Formule inscription
   formule_inscription: z.enum([

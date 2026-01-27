@@ -64,13 +64,10 @@ export function InscriptionWizardAdulte() {
     criteriaMode: 'all',
   });
 
-  // Surveiller les erreurs de validation et les afficher
+  // Debug uniquement - NE PAS appeler onError ici (sinon popup à chaque validation)
   useEffect(() => {
-    logger.log('👀 [DEBUG] useEffect errors déclenché, nombre erreurs:', Object.keys(errors).length);
-    logger.log('👀 [DEBUG] Contenu errors:', errors);
     if (Object.keys(errors).length > 0) {
-      logger.log('🔴 [VALIDATION] Erreurs détectées dans formState:', errors);
-      onError(errors);
+      logger.log('👀 [DEBUG] Erreurs présentes dans formState:', Object.keys(errors));
     }
   }, [errors]);
 
@@ -686,9 +683,7 @@ export function InscriptionWizardAdulte() {
                 onAssuranceUploaded={(url) => {
                   logger.log('🔵 [Adulte] Assurance uploadée, URL reçue:', url);
                   setAssuranceUrl(url);
-                  // IMPORTANT: Mettre à jour le champ du formulaire pour la validation Zod
-                  setValue('assurance_url', url, { shouldValidate: true });
-                  logger.log('🔵 [Adulte] setValue assurance_url appelé avec:', url);
+                  setValue('assurance_url', url);
                 }}
                 initialAssuranceUrl={assuranceUrl}
               />
