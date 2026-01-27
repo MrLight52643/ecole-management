@@ -250,3 +250,11 @@ export async function getCurrentAccount(): Promise<ProfesseurAccount | null> {
     professeur,
   } as ProfesseurAccount
 }
+
+/**
+ * Récupérer l'organisation_id de l'utilisateur connecté
+ */
+export async function getCurrentUserOrganisationId(): Promise<string | null> {
+  const account = await getCurrentAccount()
+  return account?.organisation_id || null
+}
