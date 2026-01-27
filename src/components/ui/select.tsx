@@ -86,10 +86,11 @@ const SelectContent = React.forwardRef<
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1 bg-white dark:bg-gray-900",
+          "p-1 bg-white dark:bg-gray-900 max-h-[300px] overflow-y-auto",
           position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]"
+            "w-full min-w-[var(--radix-select-trigger-width)]"
         )}
+        onWheel={(e) => e.stopPropagation()}
       >
         {children}
       </SelectPrimitive.Viewport>

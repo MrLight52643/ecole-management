@@ -137,7 +137,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
             type="file"
             accept="image/jpeg,image/jpg,image/png,image/webp"
             onChange={handleFileSelect}
-            className="absolute w-px h-px opacity-0 overflow-hidden -z-10"
+            className="sr-only"
             disabled={uploading}
           />
           <span className="text-xs text-gray-500">

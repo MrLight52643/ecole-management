@@ -158,7 +158,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
             type="file"
             accept="application/pdf,image/jpeg,image/jpg,image/png"
             onChange={handleFileSelect}
-            className="absolute w-px h-px opacity-0 overflow-hidden -z-10"
+            className="sr-only"
             disabled={uploading}
           />
           <span className="text-xs text-gray-500">
