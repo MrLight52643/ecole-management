@@ -43,9 +43,8 @@ export async function getUserProfile(): Promise<{
     const user = await queryOne<{
       id: string
       email: string
-      raw_user_meta_data: Record<string, unknown> | null
     }>(
-      'SELECT id, email, raw_user_meta_data FROM users WHERE id = $1',
+      'SELECT id, email FROM users WHERE id = $1',
       [session.user.id]
     )
 
@@ -96,26 +95,33 @@ export async function getUserProfile(): Promise<{
         logger.log('[getUserProfile] Professeur trouvé:', professeur)
         professeurData = professeur
       } else {
-        logger.log('[getUserProfile] 5b. Fallback user_metadata')
-        const metadata = user.raw_user_meta_data || {}
+        logger.log('[getUserProfile] 5b. Pas de professeur_id, données vides')
         professeurData = {
-          nom: (metadata.nom as string) || '',
-          prenom: (metadata.prenom as string) || '',
-          telephone: (metadata.telephone as string) || null,
+          nom: '',
+          prenom: '',
+          telephone: null,
           email: user.email,
         }
-        logger.log('[getUserProfile] professeurData fallback:', professeurData)
       }
     }
 
-    // Si parent, récupérer les données depuis user_metadata
+    // Si parent, récupérer les données depuis l'élève lié
     let parentData = null
     if (activeRole === 'parent' || account.roles?.includes('parent')) {
-      const metadata = user.raw_user_meta_data || {}
+      // Récupérer les infos depuis le premier élève lié
+      const eleveInfo = await queryOne<{ nom_tuteur: string; prenom_tuteur: string; telephone_tuteur: string | null }>(
+        `SELECT e.nom_tuteur, e.prenom_tuteur, e.telephone_tuteur
+         FROM eleves e
+         JOIN parent_eleves pe ON pe.eleve_id = e.id
+         JOIN professeur_accounts pa ON pa.id = pe.parent_account_id
+         WHERE pa.user_id = $1
+         LIMIT 1`,
+        [session.user.id]
+      )
       parentData = {
-        nom: (metadata.nom as string) || '',
-        prenom: (metadata.prenom as string) || '',
-        telephone: (metadata.telephone as string) || null,
+        nom: eleveInfo?.nom_tuteur || '',
+        prenom: eleveInfo?.prenom_tuteur || '',
+        telephone: eleveInfo?.telephone_tuteur || null,
       }
     }
 
@@ -262,24 +268,22 @@ export async function updateParentProfile(data: {
       return { success: false, error: 'Cette action est réservée aux parents' }
     }
 
-    // Mettre à jour les raw_user_meta_data dans la table users
-    const user = await queryOne<{ raw_user_meta_data: Record<string, unknown> | null }>(
-      'SELECT raw_user_meta_data FROM users WHERE id = $1',
+    // Mettre à jour les infos tuteur dans tous les élèves liés au parent
+    const parentAccount = await queryOne<{ id: string }>(
+      'SELECT id FROM professeur_accounts WHERE user_id = $1',
       [session.user.id]
     )
 
-    const currentMetadata = user?.raw_user_meta_data || {}
-    const newMetadata = {
-      ...currentMetadata,
-      nom: data.nom,
-      prenom: data.prenom,
-      telephone: data.telephone || null,
+    if (parentAccount) {
+      await execute(
+        `UPDATE eleves
+         SET nom_tuteur = $1, prenom_tuteur = $2, telephone_tuteur = $3, updated_at = NOW()
+         WHERE id IN (
+           SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $4
+         )`,
+        [data.nom, data.prenom, data.telephone || null, parentAccount.id]
+      )
     }
-
-    await execute(
-      'UPDATE users SET raw_user_meta_data = $1, updated_at = NOW() WHERE id = $2',
-      [JSON.stringify(newMetadata), session.user.id]
-    )
 
     // Revalider les pages concernées
     revalidatePath('/parent/parametres')

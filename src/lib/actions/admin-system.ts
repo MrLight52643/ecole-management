@@ -67,7 +67,6 @@ export async function getAllAccounts(): Promise<{
     let sql = `
       SELECT pa.*,
              u.email as auth_email,
-             u.raw_user_meta_data as user_metadata,
              json_build_object(
                'id', p.id,
                'nom', p.nom,
@@ -91,27 +90,12 @@ export async function getAllAccounts(): Promise<{
 
     const accounts = await query<any>(sql, params)
 
-    // Enrichir avec les métadonnées pour les parents
+    // Enrichir les comptes
     const enrichedAccounts = accounts.map((account) => {
-      const activeRole = account.active_role || account.roles?.[0] || account.role
-
-      // Si c'est un parent, extraire les métadonnées
-      if (activeRole === 'parent' || account.roles?.includes('parent')) {
-        const metadata = account.user_metadata || {}
-        return {
-          ...account,
-          professeur: account.professeur?.id ? account.professeur : null,
-          parent_metadata: {
-            nom: metadata.nom || '',
-            prenom: metadata.prenom || '',
-            telephone: metadata.telephone || null,
-          },
-        }
-      }
-
       return {
         ...account,
         professeur: account.professeur?.id ? account.professeur : null,
+        parent_metadata: null,
       }
     })
 
@@ -159,13 +143,12 @@ export async function createAccount(
       const userId = randomUUID()
 
       await client.query(
-        `INSERT INTO users (id, email, encrypted_password, raw_user_meta_data, email_confirmed_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, NOW(), NOW(), NOW())`,
+        `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+         VALUES ($1, $2, $3, NOW(), NOW(), NOW())`,
         [
           userId,
           data.email.toLowerCase(),
           hashedPassword,
-          JSON.stringify({ nom: data.nom, prenom: data.prenom }),
         ]
       )
 
