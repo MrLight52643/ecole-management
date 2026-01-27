@@ -152,6 +152,13 @@ export function InscriptionWizardShared({
   // Wrapper pour capturer les erreurs de validation manuellement
   const handleFormValidation = (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Ne valider que si on est à la dernière étape
+    if (currentStep !== STEPS.length) {
+      logger.log('⏭️ [SUBMIT] Pas à la dernière étape, ignoré');
+      return;
+    }
+
     logger.log('\n╔═══════════════════════════════════════════════╗');
     logger.log('║  🚀 BOUTON SUBMIT CLIQUÉ                     ║');
     logger.log('╚═══════════════════════════════════════════════╝');
@@ -281,13 +288,9 @@ export function InscriptionWizardShared({
     setValidationErrors(champsManquants);
     logger.log('✅ [VALIDATION] State validationErrors mis à jour avec', champsManquants.length, 'erreur(s)\n');
 
-    // 1. Ouvrir la pop-up d'erreur UNIQUEMENT à la dernière étape (étape 5)
-    if (currentStep === STEPS.length) {
-      logger.log('🔔 [VALIDATION] Ouverture de la pop-up d\'erreur (étape finale)...');
-      setShowErrorDialog(true);
-    } else {
-      logger.log('⏭️ [VALIDATION] Pas de pop-up (pas à la dernière étape)');
-    }
+    // 1. Ouvrir la pop-up d'erreur
+    logger.log('🔔 [VALIDATION] Ouverture de la pop-up d\'erreur...');
+    setShowErrorDialog(true);
 
     // 2. Scroll vers le haut
     logger.log('⬆️  [VALIDATION] Scroll vers le haut...');

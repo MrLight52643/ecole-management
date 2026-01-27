@@ -83,13 +83,11 @@ export const eleveSchema = z.object({
 
   // Photo élève (OBLIGATOIRE pour les enfants)
   photo_url: z.string()
-    .min(1, 'La photo de l\'élève est obligatoire')
-    .url('URL de photo invalide'),
+    .min(1, 'La photo de l\'élève est obligatoire'),
 
   // Assurance élève (obligatoire)
   assurance_url: z.string()
-    .min(1, 'L\'assurance est obligatoire')
-    .url('URL d\'assurance invalide'),
+    .min(1, 'L\'assurance est obligatoire'),
 
   // Formule inscription
   formule_inscription: z.enum([
