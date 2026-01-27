@@ -4,7 +4,8 @@ import { auth } from '@/lib/auth/auth'
 import { query, queryOne, execute } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { sendEmail } from '@/lib/email/send-email'
-import { passwordChangedTemplate } from '@/lib/email/templates'
+import { passwordChangedTemplate, resetPasswordTemplate } from '@/lib/email/templates'
+import { logger } from '@/lib/utils/logger'
 
 type PasswordResult = {
   success: boolean
@@ -101,9 +102,28 @@ export async function requestPasswordReset(email: string): Promise<PasswordResul
       [token, expiresAt.toISOString(), user.id]
     )
 
-    // TODO: Envoyer l'email avec le lien de reset via Brevo
+    // Envoyer l'email avec le lien de reset via Brevo
     const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${token}`
-    console.log(`Lien de reset pour ${email}: ${resetUrl}`)
+
+    try {
+      const emailResult = await sendEmail({
+        to: email,
+        subject: 'Réinitialisation de votre mot de passe',
+        html: resetPasswordTemplate({
+          userName: email,
+          resetLink: resetUrl,
+        }),
+      })
+
+      if (!emailResult.success) {
+        logger.error('Erreur envoi email reset password:', emailResult.error)
+      } else {
+        logger.log('✅ Email de reset password envoyé à:', email)
+      }
+    } catch (emailError) {
+      logger.error('Exception envoi email reset:', emailError)
+      // Ne pas bloquer si l'email échoue
+    }
 
     return { success: true, message: 'Un email de reinitialisation a ete envoye' }
 

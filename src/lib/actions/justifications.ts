@@ -72,6 +72,9 @@ export async function getToutesJustifications(
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
     let sql = `
       SELECT
         j.id, j.presence_id, j.parent_account_id, j.eleve_id, j.motif,
@@ -101,6 +104,13 @@ export async function getToutesJustifications(
 
     const params: any[] = [];
     let paramIndex = 1;
+
+    // Filtrer par organisation
+    if (orgId) {
+      sql += ` AND j.organisation_id = $${paramIndex}`;
+      params.push(orgId);
+      paramIndex++;
+    }
 
     // Appliquer filtres
     if (filters?.statut && filters.statut !== 'tous') {
@@ -146,7 +156,18 @@ export async function getStatsJustifications(): Promise<ActionResult<{
       return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
     }
 
-    const data = await query<{ statut: string | null }>('SELECT statut FROM justifications');
+    // Récupérer l'organisation de l'utilisateur
+    const orgId = await getCurrentUserOrganisationId();
+
+    let sql = 'SELECT statut FROM justifications';
+    const params: any[] = [];
+
+    if (orgId) {
+      sql += ' WHERE organisation_id = $1';
+      params.push(orgId);
+    }
+
+    const data = await query<{ statut: string | null }>(sql, params);
 
     const stats = {
       en_attente: data.filter(j => j.statut === 'en_attente').length,
