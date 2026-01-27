@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle, Clock, XCircle } from 'lucide-react';
 import { getToutesJustifications, getStatsJustifications } from '@/lib/actions/justifications';
 import { JustificationsTable } from './justifications-table';
 import { ExportJustificationsButton } from './export-justifications-button';
+import { SupprimerHistoriqueButton } from './supprimer-historique-button';
 import { format } from 'date-fns';
 
 export default async function JustificationsPage() {
@@ -31,10 +32,13 @@ export default async function JustificationsPage() {
             Gérez les demandes de justification des parents
           </p>
         </div>
-        <ExportJustificationsButton
-          justifications={justifications}
-          fileName={`justifications_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
-        />
+        <div className="flex gap-2">
+          <SupprimerHistoriqueButton totalJustifications={stats.validees + stats.refusees} />
+          <ExportJustificationsButton
+            justifications={justifications}
+            fileName={`justifications_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
+          />
+        </div>
       </div>
 
       {/* Statistiques */}

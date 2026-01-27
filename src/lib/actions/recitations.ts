@@ -1168,3 +1168,77 @@ export async function getProfesseurs(): Promise<
     };
   }
 }
+
+/**
+ * Supprimer toutes les récitations/évaluations d'une date donnée
+ */
+export async function supprimerToutesRecitationsParDate(date: string): Promise<ActionResult<{ count: number }>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await getCurrentUserOrganisationId();
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Compter les récitations Coran
+    const countCoran = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM recitations_coran rc
+       JOIN classes c ON c.id = rc.classe_id
+       WHERE rc.date_recitation = $1 AND c.organisation_id = $2`,
+      [date, organisationId]
+    );
+
+    // Compter les évaluations Arabe
+    const countArabe = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM evaluations_arabe ea
+       JOIN classes c ON c.id = ea.classe_id
+       WHERE ea.date_evaluation = $1 AND c.organisation_id = $2`,
+      [date, organisationId]
+    );
+
+    const totalCount = (Number(countCoran?.count) || 0) + (Number(countArabe?.count) || 0);
+
+    // Supprimer les récitations Coran
+    await execute(
+      `DELETE FROM recitations_coran WHERE id IN (
+        SELECT rc.id FROM recitations_coran rc
+        JOIN classes c ON c.id = rc.classe_id
+        WHERE rc.date_recitation = $1 AND c.organisation_id = $2
+      )`,
+      [date, organisationId]
+    );
+
+    // Supprimer les évaluations Arabe
+    await execute(
+      `DELETE FROM evaluations_arabe WHERE id IN (
+        SELECT ea.id FROM evaluations_arabe ea
+        JOIN classes c ON c.id = ea.classe_id
+        WHERE ea.date_evaluation = $1 AND c.organisation_id = $2
+      )`,
+      [date, organisationId]
+    );
+
+    revalidatePath('/admin/recitations');
+    revalidatePath('/prof/recitations');
+
+    return {
+      success: true,
+      data: { count: totalCount },
+    };
+  } catch (error) {
+    logger.error('Erreur supprimerToutesRecitationsParDate:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,10 +22,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { CheckCircle, XCircle, Search, Eye } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { CheckCircle, XCircle, Search, Eye, Trash2, Loader2 } from 'lucide-react';
 import { ValiderJustificationModal } from './valider-justification-modal';
 import { RefuserJustificationModal } from './refuser-justification-modal';
 import { VoirJustificationModal } from './voir-justification-modal';
+import { supprimerJustification } from '@/lib/actions/justifications';
+import { toast } from 'sonner';
 
 type JustificationAvecDetails = {
   id: string;
@@ -57,10 +70,13 @@ interface JustificationsTableProps {
 }
 
 export function JustificationsTable({ justifications }: JustificationsTableProps) {
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [statutFilter, setStatutFilter] = useState<string>('tous');
   const [selectedJustification, setSelectedJustification] = useState<JustificationAvecDetails | null>(null);
   const [actionModal, setActionModal] = useState<'voir' | 'valider' | 'refuser' | null>(null);
+  const [justificationToDelete, setJustificationToDelete] = useState<JustificationAvecDetails | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // Filtrage
   const filteredJustifications = justifications.filter(j => {
@@ -98,6 +114,29 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
   const handleCloseModal = () => {
     setSelectedJustification(null);
     setActionModal(null);
+  };
+
+  const handleSupprimer = (justification: JustificationAvecDetails) => {
+    if (justification.statut === 'en_attente') {
+      toast.error('Impossible de supprimer une justification en attente');
+      return;
+    }
+    setJustificationToDelete(justification);
+  };
+
+  const confirmerSuppression = () => {
+    if (!justificationToDelete) return;
+
+    startTransition(async () => {
+      const result = await supprimerJustification(justificationToDelete.id);
+      if (result.success) {
+        toast.success('Justification supprimée avec succès');
+        setJustificationToDelete(null);
+        router.refresh();
+      } else {
+        toast.error(result.error || 'Erreur lors de la suppression');
+      }
+    });
   };
 
   return (
@@ -187,7 +226,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                         <Eye className="h-4 w-4 mr-1" />
                         Voir
                       </Button>
-                      {justification.statut === 'en_attente' && (
+                      {justification.statut === 'en_attente' ? (
                         <>
                           <Button
                             variant="outline"
@@ -208,6 +247,15 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                             Refuser
                           </Button>
                         </>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleSupprimer(justification)}
+                          disabled={isPending}
+                        >
+                          <Trash2 className="h-4 w-4 text-red-600" />
+                        </Button>
                       )}
                     </div>
                   </TableCell>
@@ -237,6 +285,37 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
           onClose={handleCloseModal}
         />
       )}
+
+      {/* Dialog de confirmation de suppression */}
+      <AlertDialog open={!!justificationToDelete} onOpenChange={() => setJustificationToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
+            <AlertDialogDescription>
+              Voulez-vous vraiment supprimer cette justification pour{' '}
+              <strong>{justificationToDelete?.eleve?.prenom} {justificationToDelete?.eleve?.nom}</strong> ?
+              Cette action est irréversible.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmerSuppression}
+              disabled={isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Suppression...
+                </>
+              ) : (
+                'Supprimer'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

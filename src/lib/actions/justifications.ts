@@ -629,3 +629,105 @@ export async function refuserJustification(
     };
   }
 }
+
+/**
+ * Supprime une justification (historique traitée uniquement)
+ */
+export async function supprimerJustification(
+  justificationId: string
+): Promise<ActionResult> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const orgId = await getCurrentUserOrganisationId();
+
+    // Vérifier que la justification existe et est traitée
+    const justification = await queryOne<{ statut: string; organisation_id: string | null }>(
+      'SELECT statut, organisation_id FROM justifications WHERE id = $1',
+      [justificationId]
+    );
+
+    if (!justification) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
+
+    // Vérifier l'organisation
+    if (orgId !== undefined && orgId !== null && justification.organisation_id !== orgId) {
+      return { success: false, error: 'Accès non autorisé' };
+    }
+
+    // Seules les justifications traitées peuvent être supprimées
+    if (justification.statut === 'en_attente') {
+      return { success: false, error: 'Impossible de supprimer une justification en attente. Veuillez d\'abord la valider ou la refuser.' };
+    }
+
+    await execute('DELETE FROM justifications WHERE id = $1', [justificationId]);
+
+    revalidatePath('/admin/justifications');
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur supprimerJustification:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}
+
+/**
+ * Supprime toutes les justifications traitées (historique)
+ */
+export async function supprimerToutesJustifications(): Promise<ActionResult<{ count: number }>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const orgId = await getCurrentUserOrganisationId();
+
+    if (orgId === undefined || orgId === null) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Compter les justifications traitées à supprimer
+    const countResult = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM justifications
+       WHERE organisation_id = $1 AND statut IN ('valide', 'refuse')`,
+      [orgId]
+    );
+
+    // Supprimer uniquement les justifications traitées
+    await execute(
+      `DELETE FROM justifications WHERE organisation_id = $1 AND statut IN ('valide', 'refuse')`,
+      [orgId]
+    );
+
+    revalidatePath('/admin/justifications');
+
+    return {
+      success: true,
+      data: { count: Number(countResult?.count) || 0 },
+    };
+  } catch (error) {
+    logger.error('Erreur supprimerToutesJustifications:', error);
+    return {
+      success: false,
+      error: 'Erreur lors de la suppression des justifications',
+    };
+  }
+}

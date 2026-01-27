@@ -440,7 +440,6 @@ export async function getAccountById(accountId: string): Promise<{
                'nom', p.nom,
                'prenom', p.prenom,
                'telephone', p.telephone,
-               'specialite', p.specialite,
                'actif', p.actif
              ) as professeur
       FROM professeur_accounts pa

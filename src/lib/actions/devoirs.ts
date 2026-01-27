@@ -487,3 +487,52 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
     return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }
+
+/**
+ * Supprimer tous les devoirs (pour admin uniquement)
+ */
+export async function supprimerTousDevoirs(): Promise<ActionResult<{ count: number }>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await getCurrentUserOrganisationId();
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // Compter les devoirs à supprimer
+    const countResult = await queryOne<{ count: number }>(
+      `SELECT COUNT(*) as count FROM devoirs WHERE organisation_id = $1`,
+      [organisationId]
+    );
+
+    // Supprimer tous les devoirs de l'organisation
+    await execute(
+      `DELETE FROM devoirs WHERE organisation_id = $1`,
+      [organisationId]
+    );
+
+    revalidatePath('/admin/devoirs');
+    revalidatePath('/prof/devoirs');
+    revalidatePath('/parent/devoirs');
+
+    return {
+      success: true,
+      data: { count: Number(countResult?.count) || 0 },
+    };
+  } catch (error) {
+    logger.error('Erreur supprimerTousDevoirs:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}

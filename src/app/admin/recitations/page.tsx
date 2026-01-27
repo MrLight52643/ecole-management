@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { format, addDays, subDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Calendar, Plus, BookOpen, FileText, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar, Plus, BookOpen, FileText, Pencil, Trash2, Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +58,7 @@ import {
   creerEvaluationArabe,
   modifierEvaluationArabe,
   supprimerEvaluationArabe,
+  supprimerToutesRecitationsParDate,
   getClasses,
   getElevesParClasse,
   getProfesseurs,
@@ -94,6 +95,8 @@ export default function AdminRecitationsPage() {
   const [openEditCoran, setOpenEditCoran] = useState(false);
   const [openEditArabe, setOpenEditArabe] = useState(false);
   const [selectedItem, setSelectedItem] = useState<RecitationOuEvaluation | null>(null);
+  const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form states
   const [formCoran, setFormCoran] = useState({
@@ -284,6 +287,21 @@ export default function AdminRecitationsPage() {
     }
   }
 
+  async function handleDeleteAll() {
+    setIsDeleting(true);
+    const dateStr = format(dateSelectionnee, 'yyyy-MM-dd');
+    const result = await supprimerToutesRecitationsParDate(dateStr);
+    setIsDeleting(false);
+
+    if (result.success) {
+      toast.success(`${result.data?.count || 0} entrée(s) supprimée(s)`);
+      setShowDeleteAllDialog(false);
+      chargerRecitations();
+    } else {
+      toast.error(result.error || 'Erreur lors de la suppression');
+    }
+  }
+
   const classesNoms = Object.keys(recitationsParClasse);
   const totalRecitations = Object.values(recitationsParClasse).reduce((sum, arr) => sum + arr.length, 0);
 
@@ -332,6 +350,22 @@ export default function AdminRecitationsPage() {
               <span className="text-sm font-medium">Total : {totalRecitations} entrées</span>
             </div>
             <div className="flex gap-2 ml-auto">
+              {/* Bouton Supprimer tout - visible si des entrées existent */}
+              {totalRecitations > 0 && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowDeleteAllDialog(true)}
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4 mr-2" />
+                  )}
+                  Supprimer tout ({totalRecitations})
+                </Button>
+              )}
               {/* Bouton Récitation Coran - visible pour tous */}
               <Dialog open={openCreateCoran} onOpenChange={(open) => {
                 setOpenCreateCoran(open);
@@ -786,6 +820,66 @@ export default function AdminRecitationsPage() {
           })}
         </Tabs>
       )}
+
+      {/* Dialog de confirmation pour supprimer tout */}
+      <AlertDialog open={showDeleteAllDialog} onOpenChange={setShowDeleteAllDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
+                <AlertTriangle className="h-6 w-6 text-red-600" />
+              </div>
+              <AlertDialogTitle className="text-xl">
+                Supprimer toutes les entrées ?
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-base">
+              Cette action est irréversible. Voulez-vous vraiment supprimer toutes les récitations et évaluations du{' '}
+              <strong>{format(dateSelectionnee, 'dd MMMM yyyy', { locale: fr })}</strong> ?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="my-4">
+            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
+              <p className="text-sm font-semibold text-red-800 mb-2">
+                Attention :
+              </p>
+              <ul className="space-y-1.5 text-sm text-red-700">
+                <li className="flex items-start gap-2">
+                  <span className="text-red-500 font-bold mt-0.5">•</span>
+                  <span>Cette action supprimera {totalRecitations} entrée(s)</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-red-500 font-bold mt-0.5">•</span>
+                  <span>Toutes les récitations Coran seront supprimées</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-red-500 font-bold mt-0.5">•</span>
+                  <span>Toutes les évaluations Arabe seront supprimées</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteAll}
+              disabled={isDeleting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Suppression...
+                </>
+              ) : (
+                'Supprimer tout'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { logger } from '@/lib/utils/logger';
 import { DevoirForm } from '@/components/devoirs/devoir-form';
 import { DevoirsList } from '@/components/devoirs/devoirs-list';
 import { DevoirStatutsVus } from '@/components/devoirs/devoir-statuts-vus';
+import { SupprimerTousDevoirsButton } from '@/components/devoirs/supprimer-tous-devoirs-button';
 import { getDevoirs } from '@/lib/actions/devoirs';
 import { getElevesForDevoirs } from '@/lib/actions/eleves';
 import { getClassesActives } from '@/lib/actions/groupes';
@@ -83,10 +84,13 @@ export default function AdminDevoirsPage() {
             Gérer les devoirs et suivre leur lecture
           </p>
         </div>
-        <Button onClick={() => setShowCreateDialog(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nouveau devoir
-        </Button>
+        <div className="flex gap-2">
+          <SupprimerTousDevoirsButton totalDevoirs={devoirs.length} onSuccess={fetchData} />
+          <Button onClick={() => setShowCreateDialog(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Nouveau devoir
+          </Button>
+        </div>
       </div>
 
       {/* Liste des devoirs */}
