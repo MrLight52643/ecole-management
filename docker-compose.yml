@@ -9,9 +9,12 @@ services:
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
         VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
         VAPID_SUBJECT: ${VAPID_SUBJECT}
-        BREVO_API_KEY: ${BREVO_API_KEY}
-        BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL}
-        BREVO_FROM_NAME: ${BREVO_FROM_NAME}
+        SMTP_HOST: ${SMTP_HOST}
+        SMTP_PORT: ${SMTP_PORT}
+        SMTP_USER: ${SMTP_USER}
+        SMTP_PASSWORD: ${SMTP_PASSWORD}
+        SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL}
+        SMTP_FROM_NAME: ${SMTP_FROM_NAME}
         SUPER_PASSWORD: ${SUPER_PASSWORD}
     image: ecole-management:latest
     container_name: ecole-app
@@ -22,10 +25,14 @@ services:
       # Base de données PostgreSQL
       DATABASE_URL: postgresql://ecole_user:${DB_PASSWORD}@postgres:5432/ecole_management
 
-      # Email Brevo
-      BREVO_API_KEY: ${BREVO_API_KEY}
-      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL}
-      BREVO_FROM_NAME: ${BREVO_FROM_NAME}
+      # Email SMTP Hostinger
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME}
 
       # Push notifications
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
