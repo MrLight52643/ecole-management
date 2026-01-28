@@ -1,6 +1,6 @@
 'use server';
 
-import * as brevo from '@getbrevo/brevo';
+import nodemailer from 'nodemailer';
 import { logger } from '@/lib/utils/logger';
 
 export type EmailResult = {
@@ -10,7 +10,7 @@ export type EmailResult = {
 };
 
 /**
- * Service centralisé d'envoi d'emails via Brevo
+ * Service centralisé d'envoi d'emails via SMTP Hostinger
  */
 export async function sendEmail(params: {
   to: string;
@@ -19,43 +19,48 @@ export async function sendEmail(params: {
 }): Promise<EmailResult> {
   try {
     // Vérifier la configuration
-    if (!process.env.BREVO_API_KEY) {
-      logger.error('❌ BREVO_API_KEY non configurée');
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      logger.error('❌ Configuration SMTP manquante');
       return {
         success: false,
-        error: 'Configuration email manquante',
+        error: 'Configuration SMTP manquante',
       };
     }
 
-    const apiInstance = new brevo.TransactionalEmailsApi();
-    apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '465'),
+      secure: process.env.SMTP_SECURE !== 'false',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD,
+      },
+    });
 
-    const fromEmail = process.env.BREVO_FROM_EMAIL || 'noreply@updates.brevo.com';
-    const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
+    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
+    const fromName = process.env.SMTP_FROM_NAME || 'Mosquée Omar';
 
-    // Log pour debug
-    logger.log('📧 Envoi email (BREVO):', {
+    logger.log('📧 Envoi email (SMTP Hostinger):', {
       to: params.to,
       subject: params.subject,
       from: `${fromName} <${fromEmail}>`,
     });
 
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
-    sendSmtpEmail.sender = { name: fromName, email: fromEmail };
-    sendSmtpEmail.to = [{ email: params.to }];
-    sendSmtpEmail.subject = params.subject;
-    sendSmtpEmail.htmlContent = params.html;
+    const result = await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to: params.to,
+      subject: params.subject,
+      html: params.html,
+    });
 
-    // Envoyer l'email
-    await apiInstance.sendTransacEmail(sendSmtpEmail);
-
-    logger.log('✅ Email envoyé via Brevo');
+    logger.log('✅ Email envoyé via SMTP Hostinger');
 
     return {
       success: true,
+      emailId: result.messageId,
     };
   } catch (error: any) {
-    logger.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur SMTP:', error);
     return {
       success: false,
       error: error.message || 'Erreur inconnue',
