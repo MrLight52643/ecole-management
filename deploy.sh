@@ -13,6 +13,6 @@ git commit -m "$MESSAGE"
 git push
 
 echo "🚀 Déploiement sur le VPS..."
-ssh root@MosqueeOmar "cd /opt/ecole-management/ecole-management && git pull && docker compose build && docker compose up -d"
+ssh root@46.225.2.79 "cd /opt/ecole-management/ecole-management && git pull && docker compose build && docker compose up -d"
 
 echo "✅ Déploiement terminé !"

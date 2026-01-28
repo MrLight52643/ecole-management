@@ -1,10 +1,7 @@
 /**
- * Retourne l'URL de l'image Supabase Storage
- * Les buckets sont publics, pas besoin de proxy
+ * Retourne l'URL de l'image
  */
-export function getProxiedImageUrl(supabaseUrl: string | null | undefined): string {
-  if (!supabaseUrl) return '/placeholder-avatar.png';
-
-  // Retourner directement l'URL Supabase (les buckets sont publics)
-  return supabaseUrl;
+export function getProxiedImageUrl(imageUrl: string | null | undefined): string {
+  if (!imageUrl) return '/placeholder-avatar.png';
+  return imageUrl;
 }

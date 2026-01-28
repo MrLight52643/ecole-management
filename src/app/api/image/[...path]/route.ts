@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readFile } from 'fs/promises';
+import { join } from 'path';
 import { logger } from '@/lib/utils/logger';
 
 export async function GET(
@@ -8,25 +10,23 @@ export async function GET(
   try {
     const { path: pathArray } = await params;
     const path = pathArray.join('/');
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const uploadDir = process.env.UPLOAD_DIR || './uploads';
+    const filePath = join(uploadDir, path);
 
-    if (!supabaseUrl) {
-      return NextResponse.json({ error: 'Supabase URL not configured' }, { status: 500 });
-    }
+    const file = await readFile(filePath);
 
-    const imageUrl = `${supabaseUrl}/storage/v1/object/public/${path}`;
-    const response = await fetch(imageUrl, {
-      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
-    });
+    // Déterminer le content-type
+    const ext = path.split('.').pop()?.toLowerCase();
+    const contentTypes: Record<string, string> = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      gif: 'image/gif',
+      webp: 'image/webp',
+    };
+    const contentType = contentTypes[ext || ''] || 'image/jpeg';
 
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Image not found' }, { status: response.status });
-    }
-
-    const blob = await response.blob();
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
-
-    return new NextResponse(blob, {
+    return new NextResponse(file, {
       status: 200,
       headers: {
         'Content-Type': contentType,
@@ -34,7 +34,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    logger.error('Error proxying image:', error);
-    return NextResponse.json({ error: 'Failed to fetch image' }, { status: 500 });
+    logger.error('Error serving image:', error);
+    return NextResponse.json({ error: 'Image not found' }, { status: 404 });
   }
 }

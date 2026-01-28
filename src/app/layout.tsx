@@ -38,11 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr" suppressHydrationWarning>
-      <head>
-        {/* Preconnect to Supabase for faster image loading */}
-        <link rel="preconnect" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
-        <link rel="dns-prefetch" href="https://mxhvcgxzjrophndsklmb.supabase.co" />
-      </head>
+      <head />
       <body className={inter.className} suppressHydrationWarning>
         <SessionProvider>
           <ThemeProvider
