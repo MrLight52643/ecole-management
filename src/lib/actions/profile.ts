@@ -164,8 +164,8 @@ export async function updatePassword(data: {
     }
 
     // Récupérer le hash du mot de passe actuel
-    const user = await queryOne<{ encrypted_password: string }>(
-      'SELECT encrypted_password FROM users WHERE id = $1',
+    const user = await queryOne<{ password_hash: string }>(
+      'SELECT password_hash FROM users WHERE id = $1',
       [session.user.id]
     )
 
@@ -174,7 +174,7 @@ export async function updatePassword(data: {
     }
 
     // Vérifier le mot de passe actuel
-    const isValid = await bcrypt.compare(data.currentPassword, user.encrypted_password)
+    const isValid = await bcrypt.compare(data.currentPassword, user.password_hash)
     if (!isValid) {
       return { success: false, error: 'Mot de passe actuel incorrect' }
     }
@@ -182,7 +182,7 @@ export async function updatePassword(data: {
     // Hasher et mettre à jour le nouveau mot de passe
     const hashedPassword = await hashPassword(data.newPassword)
     await execute(
-      'UPDATE users SET encrypted_password = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
       [hashedPassword, session.user.id]
     )
 

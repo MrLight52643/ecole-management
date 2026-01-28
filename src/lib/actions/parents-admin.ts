@@ -249,7 +249,7 @@ export async function resetParentPassword(
 
     // Mettre à jour le mot de passe dans la table users
     await execute(
-      `UPDATE users SET encrypted_password = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
       [hashedPassword, parentAccount.user_id]
     )
 

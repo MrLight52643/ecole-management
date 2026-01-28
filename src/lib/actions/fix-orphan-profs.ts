@@ -106,7 +106,7 @@ export async function createOrphanProfsAccounts(): Promise<ActionResult> {
         // Créer le compte users
         const userId = randomUUID();
         await execute(
-          `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+          `INSERT INTO users (id, email, password_hash, email_confirmed_at, created_at, updated_at)
            VALUES ($1, $2, $3, NOW(), NOW(), NOW())`,
           [userId, prof.email.toLowerCase(), hashedPassword]
         );

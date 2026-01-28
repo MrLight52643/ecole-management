@@ -142,7 +142,7 @@ export async function createAccount(
       const userId = randomUUID()
 
       await client.query(
-        `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+        `INSERT INTO users (id, email, password_hash, email_confirmed_at, created_at, updated_at)
          VALUES ($1, $2, $3, NOW(), NOW(), NOW())`,
         [
           userId,
@@ -248,7 +248,7 @@ export async function resetUserPassword(
 
     // Mettre à jour le mot de passe dans la table users
     await execute(
-      `UPDATE users SET encrypted_password = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
       [hashedPassword, userId]
     )
 

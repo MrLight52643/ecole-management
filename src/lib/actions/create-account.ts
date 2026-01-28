@@ -54,7 +54,7 @@ export async function createNewAccount(data: CreateAccountData): Promise<CreateA
       // Créer l'utilisateur dans la table users
       const userId = randomUUID();
       await client.query(
-        `INSERT INTO users (id, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+        `INSERT INTO users (id, email, password_hash, email_confirmed_at, created_at, updated_at)
          VALUES ($1, $2, $3, NOW(), NOW(), NOW())`,
         [
           userId,
