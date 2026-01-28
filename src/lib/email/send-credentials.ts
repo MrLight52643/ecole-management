@@ -1,10 +1,10 @@
 'use server';
 
-import * as brevo from '@getbrevo/brevo';
+import nodemailer from 'nodemailer';
 import { logger } from '@/lib/utils/logger';
 
 /**
- * Envoie un email au professeur avec ses identifiants de connexion via Brevo
+ * Envoie un email au professeur avec ses identifiants de connexion via SMTP Hostinger
  */
 export async function sendProfesseurCredentials(
   email: string,
@@ -13,32 +13,35 @@ export async function sendProfesseurCredentials(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     logger.log('='.repeat(60));
-    logger.log('📧 ENVOI EMAIL AU PROFESSEUR (BREVO)');
+    logger.log('📧 ENVOI EMAIL AU PROFESSEUR (SMTP)');
     logger.log('='.repeat(60));
     logger.log(`Destinataire: ${email}`);
     logger.log(`Nom: ${professeurName}`);
     logger.log('─'.repeat(60));
 
-    if (!process.env.BREVO_API_KEY) {
-      logger.error('❌ BREVO_API_KEY non configurée');
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      logger.error('❌ Configuration SMTP manquante');
       return {
         success: false,
-        error: 'Configuration email manquante (BREVO_API_KEY)',
+        error: 'Configuration SMTP manquante',
       };
     }
 
-    const apiInstance = new brevo.TransactionalEmailsApi();
-    apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '465'),
+      secure: process.env.SMTP_SECURE !== 'false',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD,
+      },
+    });
 
-    const fromEmail = process.env.BREVO_FROM_EMAIL || 'noreply@updates.brevo.com';
-    const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
+    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
+    const fromName = process.env.SMTP_FROM_NAME || 'Mosquée Omar';
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
 
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
-    sendSmtpEmail.sender = { name: fromName, email: fromEmail };
-    sendSmtpEmail.to = [{ email, name: professeurName }];
-    sendSmtpEmail.subject = 'Vos identifiants de connexion - Espace Professeur';
-    sendSmtpEmail.htmlContent = `
+    const htmlContent = `
       <!DOCTYPE html>
       <html>
         <head>
@@ -89,14 +92,19 @@ export async function sendProfesseurCredentials(
       </html>
     `;
 
-    await apiInstance.sendTransacEmail(sendSmtpEmail);
+    await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to: email,
+      subject: 'Vos identifiants de connexion - Espace Professeur',
+      html: htmlContent,
+    });
 
-    logger.log('✅ Email envoyé avec succès via Brevo');
+    logger.log('✅ Email envoyé avec succès via SMTP');
     logger.log('='.repeat(60));
 
     return { success: true };
   } catch (error: any) {
-    logger.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur SMTP:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de l\'envoi de l\'email',
@@ -105,7 +113,7 @@ export async function sendProfesseurCredentials(
 }
 
 /**
- * Envoie un email au parent avec ses identifiants de connexion via Brevo
+ * Envoie un email au parent avec ses identifiants de connexion via SMTP Hostinger
  */
 export async function sendParentCredentials(
   email: string,
@@ -114,32 +122,35 @@ export async function sendParentCredentials(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     logger.log('='.repeat(60));
-    logger.log('📧 ENVOI EMAIL AU PARENT (BREVO)');
+    logger.log('📧 ENVOI EMAIL AU PARENT (SMTP)');
     logger.log('='.repeat(60));
     logger.log(`Destinataire: ${email}`);
     logger.log(`Nom: ${parentName}`);
     logger.log('─'.repeat(60));
 
-    if (!process.env.BREVO_API_KEY) {
-      logger.error('❌ BREVO_API_KEY non configurée');
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      logger.error('❌ Configuration SMTP manquante');
       return {
         success: false,
-        error: 'Configuration email manquante (BREVO_API_KEY)',
+        error: 'Configuration SMTP manquante',
       };
     }
 
-    const apiInstance = new brevo.TransactionalEmailsApi();
-    apiInstance.setApiKey(brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '465'),
+      secure: process.env.SMTP_SECURE !== 'false',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD,
+      },
+    });
 
-    const fromEmail = process.env.BREVO_FROM_EMAIL || 'noreply@updates.brevo.com';
-    const fromName = process.env.BREVO_FROM_NAME || 'Mosquée Omar';
+    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
+    const fromName = process.env.SMTP_FROM_NAME || 'Mosquée Omar';
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
 
-    const sendSmtpEmail = new brevo.SendSmtpEmail();
-    sendSmtpEmail.sender = { name: fromName, email: fromEmail };
-    sendSmtpEmail.to = [{ email, name: parentName }];
-    sendSmtpEmail.subject = 'Vos identifiants de connexion - Espace Parent';
-    sendSmtpEmail.htmlContent = `
+    const htmlContent = `
         <!DOCTYPE html>
         <html>
           <head>
@@ -190,14 +201,19 @@ export async function sendParentCredentials(
         </html>
       `;
 
-    await apiInstance.sendTransacEmail(sendSmtpEmail);
+    await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to: email,
+      subject: 'Vos identifiants de connexion - Espace Parent',
+      html: htmlContent,
+    });
 
-    logger.log('✅ Email envoyé avec succès via Brevo');
+    logger.log('✅ Email envoyé avec succès via SMTP');
     logger.log('='.repeat(60));
 
     return { success: true };
   } catch (error: any) {
-    logger.error('❌ Erreur Brevo:', error);
+    logger.error('❌ Erreur SMTP:', error);
     return {
       success: false,
       error: error.message || 'Erreur lors de l\'envoi de l\'email',
