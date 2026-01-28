@@ -64,7 +64,7 @@ export default function InstallerPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white dark:from-gray-900 dark:to-gray-950 py-12 px-4">
       <div className="max-w-2xl mx-auto space-y-8">
         {/* Header */}
         <div className="text-center space-y-4">
@@ -73,21 +73,21 @@ export default function InstallerPage() {
               <Download className="h-12 w-12 text-white" />
             </div>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Installer l'Application</h1>
-          <p className="text-gray-600">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Installer l'Application</h1>
+          <p className="text-gray-600 dark:text-gray-400">
             Installez notre application pour un accès rapide et une meilleure expérience
           </p>
         </div>
 
         {/* Statut installé */}
         {isInstalled && (
-          <Card className="border-green-200 bg-green-50">
+          <Card className="border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950">
             <CardContent className="pt-6">
-              <div className="flex items-center gap-3 text-green-700">
+              <div className="flex items-center gap-3 text-green-700 dark:text-green-400">
                 <CheckCircle2 className="h-8 w-8" />
                 <div>
                   <p className="font-semibold text-lg">Application installée</p>
-                  <p className="text-sm">Vous pouvez maintenant l'ouvrir depuis votre écran d'accueil</p>
+                  <p className="text-sm text-green-600 dark:text-green-500">Vous pouvez maintenant l'ouvrir depuis votre écran d'accueil</p>
                 </div>
               </div>
             </CardContent>
@@ -112,7 +112,7 @@ export default function InstallerPage() {
 
         {/* Instructions selon la plateforme */}
         <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-center text-gray-800">
+          <h2 className="text-xl font-semibold text-center text-gray-800 dark:text-gray-200">
             Instructions d'installation
           </h2>
 
@@ -127,21 +127,21 @@ export default function InstallerPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">1</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
                 <div className="flex-1">
                   <p>Appuyez sur le bouton <strong>Partager</strong></p>
                   <Share className="h-5 w-5 text-blue-500 mt-1" />
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">2</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
                 <div className="flex-1">
                   <p>Faites défiler et appuyez sur <strong>"Sur l'écran d'accueil"</strong></p>
-                  <PlusSquare className="h-5 w-5 text-gray-600 mt-1" />
+                  <PlusSquare className="h-5 w-5 text-gray-600 dark:text-gray-400 mt-1" />
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">3</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
                 <p className="flex-1">Appuyez sur <strong>"Ajouter"</strong></p>
               </div>
             </CardContent>
@@ -158,21 +158,21 @@ export default function InstallerPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {deferredPrompt ? (
-                <p className="text-green-600 font-medium">
+                <p className="text-green-600 dark:text-green-400 font-medium">
                   Utilisez le bouton "Installer l'application" ci-dessus
                 </p>
               ) : (
                 <>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">1</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
                     <p className="flex-1">Appuyez sur le menu <strong>(3 points)</strong> en haut à droite</p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">2</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
                     <p className="flex-1">Appuyez sur <strong>"Installer l'application"</strong> ou <strong>"Ajouter à l'écran d'accueil"</strong></p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">3</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
                     <p className="flex-1">Confirmez en appuyant sur <strong>"Installer"</strong></p>
                   </div>
                 </>
@@ -191,21 +191,21 @@ export default function InstallerPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {deferredPrompt ? (
-                <p className="text-green-600 font-medium">
+                <p className="text-green-600 dark:text-green-400 font-medium">
                   Utilisez le bouton "Installer l'application" ci-dessus
                 </p>
               ) : (
                 <>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">1</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
                     <p className="flex-1">Cherchez l'icône d'installation dans la barre d'adresse (à droite)</p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">2</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
                     <p className="flex-1">Ou cliquez sur le menu <strong>(3 points)</strong> puis <strong>"Installer..."</strong></p>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold">3</div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
                     <p className="flex-1">Confirmez l'installation</p>
                   </div>
                 </>
@@ -215,26 +215,26 @@ export default function InstallerPage() {
         </div>
 
         {/* Avantages */}
-        <Card className="bg-gray-50">
+        <Card className="bg-gray-50 dark:bg-gray-900">
           <CardHeader>
             <CardTitle className="text-center">Pourquoi installer l'application ?</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-2">
+            <ul className="space-y-2 text-gray-700 dark:text-gray-300">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
                 <span>Accès rapide depuis l'écran d'accueil</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
                 <span>Fonctionne hors connexion (mode limité)</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
                 <span>Notifications push</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
                 <span>Expérience plein écran</span>
               </li>
             </ul>
