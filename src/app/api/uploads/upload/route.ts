@@ -31,16 +31,23 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validation du type de fichier
+    // Validation du type de fichier (inclut HEIC/HEIF pour iOS)
     const validTypes = [
       'image/jpeg',
       'image/jpg',
       'image/png',
       'image/webp',
+      'image/heic',
+      'image/heif',
       'application/pdf',
     ]
 
-    if (!validTypes.includes(file.type)) {
+    // Accepter si le type est dans la liste OU si c'est une image (pour compatibilité iOS)
+    const isValidType = validTypes.includes(file.type) ||
+                        file.type.startsWith('image/') ||
+                        file.type === ''
+
+    if (!isValidType) {
       return NextResponse.json(
         { error: 'Format de fichier non supporté' },
         { status: 400 }
