@@ -56,6 +56,7 @@ export function InscriptionWizardAdulte() {
     handleSubmit,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<AdulteFormData>({
     resolver: zodResolver(adulteSchema),
@@ -256,9 +257,68 @@ export function InscriptionWizardAdulte() {
     logger.log('✅ [SUBMIT] handleSubmit appelé');
   };
 
+  // Champs requis par étape
+  const requiredFieldsByStep: Record<number, string[]> = {
+    1: ['nom', 'prenom', 'date_naissance', 'sexe'],
+    2: ['telephone_principal', 'email', 'adresse', 'code_postal', 'ville'],
+    3: [], // Étape 3 : champs optionnels
+    4: ['formule_inscription', 'classe_id'],
+    5: ['accepte_reglement', 'assurance_url'],
+  };
+
+  // Labels pour les messages d'erreur
+  const fieldLabels: Record<string, string> = {
+    nom: 'Nom',
+    prenom: 'Prénom',
+    date_naissance: 'Date de naissance',
+    sexe: 'Sexe',
+    telephone_principal: 'Téléphone principal',
+    email: 'Email',
+    adresse: 'Adresse',
+    code_postal: 'Code postal',
+    ville: 'Ville',
+    formule_inscription: 'Formule d\'inscription',
+    classe_id: 'Classe',
+    accepte_reglement: 'Règlement intérieur',
+    assurance_url: 'Attestation d\'assurance',
+  };
+
+  const validateCurrentStep = (): boolean => {
+    const requiredFields = requiredFieldsByStep[currentStep] || [];
+    const values = getValues();
+    const missingFields: string[] = [];
+
+    requiredFields.forEach((field) => {
+      // Cas spécial : assurance_url est dans un state séparé
+      if (field === 'assurance_url') {
+        if (!assuranceUrl) {
+          missingFields.push(fieldLabels[field] || field);
+        }
+        return;
+      }
+
+      const value = values[field as keyof typeof values];
+      // Vérifier si le champ est vide
+      if (value === undefined || value === null || value === '' || value === false) {
+        missingFields.push(fieldLabels[field] || field);
+      }
+    });
+
+    if (missingFields.length > 0) {
+      setValidationErrors(missingFields);
+      setShowErrorDialog(true);
+      return false;
+    }
+
+    return true;
+  };
+
   const nextStep = () => {
     if (currentStep < STEPS.length) {
-      setCurrentStep(currentStep + 1);
+      // Valider l'étape courante avant de passer à la suivante
+      if (validateCurrentStep()) {
+        setCurrentStep(currentStep + 1);
+      }
     }
   };
 

@@ -64,6 +64,7 @@ export function InscriptionWizardShared({
     handleSubmit,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<EleveFormData>({
     resolver: zodResolver(eleveSchema),
@@ -305,9 +306,77 @@ export function InscriptionWizardShared({
     logger.log('╚═══════════════════════════════════════════════╝\n');
   };
 
+  // Champs requis par étape
+  const requiredFieldsByStep: Record<number, string[]> = {
+    1: ['nom', 'prenom', 'date_naissance', 'sexe'],
+    2: ['nom_tuteur', 'prenom_tuteur', 'telephone_tuteur', 'telephone_maman', 'adresse', 'whatsapp_check'],
+    3: ['nombre_freres_soeurs'],
+    4: ['formule_inscription'],
+    5: ['accepte_reglement', 'assurance_url'],
+  };
+
+  // Labels pour les messages d'erreur
+  const fieldLabels: Record<string, string> = {
+    nom: 'Nom de l\'élève',
+    prenom: 'Prénom de l\'élève',
+    date_naissance: 'Date de naissance',
+    sexe: 'Sexe',
+    nom_tuteur: 'Nom du tuteur',
+    prenom_tuteur: 'Prénom du tuteur',
+    telephone_tuteur: 'Téléphone père',
+    telephone_maman: 'Téléphone mère',
+    adresse: 'Adresse',
+    whatsapp_check: 'Numéro WhatsApp (père ou mère)',
+    nombre_freres_soeurs: 'Nombre de frères et sœurs',
+    formule_inscription: 'Formule d\'inscription',
+    accepte_reglement: 'Règlement intérieur',
+    assurance_url: 'Attestation d\'assurance',
+  };
+
+  const validateCurrentStep = (): boolean => {
+    const requiredFields = requiredFieldsByStep[currentStep] || [];
+    const values = getValues();
+    const missingFields: string[] = [];
+
+    requiredFields.forEach((field) => {
+      // Cas spécial : vérifier qu'au moins un WhatsApp est coché
+      if (field === 'whatsapp_check') {
+        if (!values.whatsapp_pere && !values.whatsapp_maman) {
+          missingFields.push(fieldLabels[field] || field);
+        }
+        return;
+      }
+
+      // Cas spécial : assurance_url est dans un state séparé
+      if (field === 'assurance_url') {
+        if (!assuranceUrl) {
+          missingFields.push(fieldLabels[field] || field);
+        }
+        return;
+      }
+
+      const value = values[field as keyof typeof values];
+      // Vérifier si le champ est vide
+      if (value === undefined || value === null || value === '' || value === false) {
+        missingFields.push(fieldLabels[field] || field);
+      }
+    });
+
+    if (missingFields.length > 0) {
+      setValidationErrors(missingFields);
+      setShowErrorDialog(true);
+      return false;
+    }
+
+    return true;
+  };
+
   const nextStep = () => {
     if (currentStep < STEPS.length) {
-      setCurrentStep(currentStep + 1);
+      // Valider l'étape courante avant de passer à la suivante
+      if (validateCurrentStep()) {
+        setCurrentStep(currentStep + 1);
+      }
     }
   };
 
