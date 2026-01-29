@@ -894,15 +894,7 @@ export async function supprimerInscription(
       };
     }
 
-    // Vérifier que l'inscription est terminée (validée ou refusée)
-    if (inscription.statut !== 'valide' && inscription.statut !== 'refuse') {
-      return {
-        success: false,
-        error: 'Seules les inscriptions validées ou refusées peuvent être supprimées',
-      };
-    }
-
-    // Supprimer l'inscription
+    // Supprimer l'inscription (toutes les inscriptions peuvent être supprimées)
     await execute(`DELETE FROM inscriptions WHERE id = $1`, [inscriptionId]);
 
     revalidatePath('/admin/inscriptions');
