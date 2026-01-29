@@ -262,7 +262,7 @@ export function InscriptionWizardAdulte() {
     1: ['nom', 'prenom', 'date_naissance', 'sexe'],
     2: ['telephone_principal', 'email', 'adresse', 'code_postal', 'ville'],
     3: [], // Étape 3 : champs optionnels
-    4: ['formule_inscription', 'classe_id'],
+    4: ['formule_inscription'], // classe_id est optionnel (nouvel élève)
     5: ['accepte_reglement', 'assurance_url'],
   };
 
