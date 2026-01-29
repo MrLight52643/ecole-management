@@ -137,7 +137,7 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
             ref={fileInputRef}
             id="photo-upload"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/jpg,image/png,image/webp"
             capture="environment"
             onChange={handleFileSelect}
             className="sr-only"
