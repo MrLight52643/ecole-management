@@ -24,12 +24,10 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validation du type de fichier (inclut HEIC/HEIF pour iOS)
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-    // Sur iOS, le type MIME peut être vide ou différent, on accepte si c'est une image
-    const isImage = file.type.startsWith('image/') || validTypes.includes(file.type) || file.type === '';
-    if (!isImage) {
-      toast.error('Format de fichier non supporté. Utilisez JPG, PNG, WebP ou HEIC.');
+    // Validation du type de fichier
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      toast.error('Format de fichier non supporté. Utilisez JPG, PNG ou WebP.');
       return;
     }
 
@@ -138,7 +136,6 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
             id="photo-upload"
             type="file"
             accept="image/jpeg,image/jpg,image/png,image/webp"
-            capture="environment"
             onChange={handleFileSelect}
             className="sr-only"
             disabled={uploading}
