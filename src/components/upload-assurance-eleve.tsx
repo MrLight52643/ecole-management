@@ -33,12 +33,10 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validation du type de fichier (inclut HEIC/HEIF pour iOS)
-    const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/heic', 'image/heif'];
-    // Sur iOS, le type MIME peut être vide pour les images
-    const isValid = validTypes.includes(file.type) || (file.type && file.type.startsWith('image/')) || file.type === '';
-    if (!isValid) {
-      toast.error('Format de fichier non supporté. Utilisez PDF ou une image.');
+    // Validation du type de fichier
+    const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+    if (!validTypes.includes(file.type)) {
+      toast.error('Format de fichier non supporté. Utilisez PDF, JPG ou PNG.');
       return;
     }
 
@@ -158,7 +156,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
             ref={fileInputRef}
             id="assurance-upload"
             type="file"
-            accept="application/pdf,image/*"
+            accept="application/pdf,image/jpeg,image/jpg,image/png"
             onChange={handleFileSelect}
             className="sr-only"
             disabled={uploading}
