@@ -375,6 +375,9 @@ export function InscriptionWizardShared({
     if (currentStep < STEPS.length) {
       // Valider l'étape courante avant de passer à la suivante
       if (validateCurrentStep()) {
+        // Nettoyer les erreurs avant de passer à l'étape suivante
+        setValidationErrors([]);
+        setShowErrorDialog(false);
         setCurrentStep(currentStep + 1);
       }
     }

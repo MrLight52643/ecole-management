@@ -13,8 +13,31 @@ type Props = {
   prenom: string;
 };
 
+// Vérifie si l'URL est un PDF
+const isPdf = (url: string) => {
+  return url.toLowerCase().endsWith('.pdf');
+};
+
 export function DocumentsSection({ photoUrl, assuranceUrl, nom, prenom }: Props) {
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string; filename: string } | null>(null);
+
+  // Ouvre le document : lightbox pour images, nouvel onglet pour PDFs
+  const openAssurance = () => {
+    if (!assuranceUrl) return;
+    const url = getProxiedImageUrl(assuranceUrl);
+
+    if (isPdf(assuranceUrl)) {
+      // PDF : ouvrir dans un nouvel onglet
+      window.open(url, '_blank');
+    } else {
+      // Image : utiliser la lightbox
+      setLightboxImage({
+        src: url,
+        alt: `Assurance de ${prenom} ${nom}`,
+        filename: `assurance-${prenom}-${nom}`
+      });
+    }
+  };
 
   return (
     <>
@@ -78,11 +101,7 @@ export function DocumentsSection({ photoUrl, assuranceUrl, nom, prenom }: Props)
               <dt className="text-sm font-medium text-gray-500 mb-2">Attestation d&apos;assurance</dt>
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setLightboxImage({
-                    src: getProxiedImageUrl(assuranceUrl),
-                    alt: `Assurance de ${prenom} ${nom}`,
-                    filename: `assurance-${prenom}-${nom}.pdf`
-                  })}
+                  onClick={openAssurance}
                   className="p-3 bg-gray-100 rounded-lg cursor-pointer hover:bg-gray-200 transition-colors"
                 >
                   <svg className="h-8 w-8 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -91,16 +110,14 @@ export function DocumentsSection({ photoUrl, assuranceUrl, nom, prenom }: Props)
                 </button>
                 <div className="flex flex-col gap-1">
                   <button
-                    onClick={() => setLightboxImage({
-                      src: getProxiedImageUrl(assuranceUrl),
-                      alt: `Assurance de ${prenom} ${nom}`,
-                      filename: `assurance-${prenom}-${nom}.pdf`
-                    })}
+                    onClick={openAssurance}
                     className="text-sm text-blue-600 hover:text-blue-800 underline font-medium text-left"
                   >
-                    Voir l&apos;assurance
+                    {isPdf(assuranceUrl) ? 'Ouvrir le PDF' : 'Voir l\'assurance'}
                   </button>
-                  <span className="text-xs text-gray-500">PDF ou image</span>
+                  <span className="text-xs text-gray-500">
+                    {isPdf(assuranceUrl) ? 'Document PDF' : 'Image'}
+                  </span>
                 </div>
               </div>
             </div>
