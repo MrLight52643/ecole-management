@@ -897,7 +897,7 @@ export function InscriptionWizardShared({
           {/* Upload Assurance */}
           <Card>
             <CardHeader>
-              <CardTitle>Attestation d'assurance</CardTitle>
+              <CardTitle>Attestation d'assurance scolaire</CardTitle>
               <CardDescription>
                 Document obligatoire pour finaliser l'inscription
               </CardDescription>

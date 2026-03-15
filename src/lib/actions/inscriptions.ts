@@ -848,6 +848,32 @@ export async function createInscriptionAdulte(
       }
     }
 
+    // Envoyer notification push aux admins si organisation définie
+    if (organisationId) {
+      try {
+        const adminSubscriptions = await getAdminSubscriptionsForOrganisation(organisationId);
+
+        if (adminSubscriptions.length > 0) {
+          const studentName = `${formData.prenom} ${formData.nom}`;
+          const formule = formData.formule_inscription || 'Non spécifiée';
+
+          await sendPushToSubscriptions(adminSubscriptions, {
+            title: 'Nouvelle inscription (adulte)',
+            body: `${studentName} - ${formule}`,
+            icon: '/icon-192x192.png',
+            data: {
+              type: 'inscription',
+              url: '/admin/inscriptions',
+            },
+          });
+
+          logger.log('✅ [ADULTE] Notification push admin envoyée');
+        }
+      } catch (notifError) {
+        logger.error('❌ [ADULTE] Erreur envoi notification admin:', notifError);
+      }
+    }
+
     revalidatePath('/admin/inscriptions');
     logger.log('🟦 [ADULTE] ========== FIN createInscriptionAdulte (SUCCÈS) ==========');
 

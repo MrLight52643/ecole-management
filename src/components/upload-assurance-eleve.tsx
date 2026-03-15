@@ -105,7 +105,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
   return (
     <div className="space-y-3">
       <Label htmlFor="assurance-upload" className="text-sm font-medium">
-        Attestation d'assurance (Obligatoire)
+        Attestation d'assurance scolaire (Obligatoire)
       </Label>
 
       {assuranceUrl ? (
@@ -172,7 +172,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
       )}
 
       <p className="text-xs text-gray-500">
-        L'attestation d'assurance est obligatoire pour valider l'inscription.
+        L'attestation d'assurance scolaire est obligatoire pour valider l'inscription.
       </p>
     </div>
   );
