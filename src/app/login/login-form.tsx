@@ -18,6 +18,7 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
 
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -30,7 +31,7 @@ export function LoginForm() {
     startTransition(async () => {
       logger.log('🔐 [LOGIN FORM] Calling login action...');
       const loginStart = Date.now();
-      const result = await login(email, password);
+      const result = await login(email, password, rememberMe);
       logger.log(`⏱️  [LOGIN FORM] login() took ${Date.now() - loginStart}ms`);
 
       if (result.success) {
@@ -118,6 +119,20 @@ export function LoginForm() {
   </div>
 </div>
 
+
+      <div className="flex items-center space-x-2">
+        <input
+          id="remember-me"
+          type="checkbox"
+          checked={rememberMe}
+          onChange={(e) => setRememberMe(e.target.checked)}
+          disabled={isPending}
+          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+        />
+        <Label htmlFor="remember-me" className="text-sm font-normal cursor-pointer">
+          Rester connecté (7 jours)
+        </Label>
+      </div>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 px-4 py-3 rounded-md text-sm">

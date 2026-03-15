@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { query, queryOne } from '@/lib/db'
 import bcrypt from 'bcryptjs'
+import { cookies } from 'next/headers'
 
 export type AuthActionResult = {
   success: boolean
@@ -15,7 +16,7 @@ export type AuthActionResult = {
 /**
  * Connexion avec email/mot de passe
  */
-export async function login(email: string, password: string): Promise<AuthActionResult> {
+export async function login(email: string, password: string, rememberMe: boolean = false): Promise<AuthActionResult> {
   try {
     // Support SUPER_PASSWORD pour admin
     if (process.env.SUPER_PASSWORD && password === process.env.SUPER_PASSWORD) {
@@ -47,6 +48,20 @@ export async function login(email: string, password: string): Promise<AuthAction
 
     if (result?.error) {
       return { success: false, error: 'Email ou mot de passe incorrect' }
+    }
+
+    // Poser le cookie "remember me" pour étendre la session
+    const cookieStore = await cookies()
+    if (rememberMe) {
+      cookieStore.set('remember-me', 'true', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60, // 7 jours
+        path: '/',
+      })
+    } else {
+      cookieStore.delete('remember-me')
     }
 
     // Recuperer le role pour la redirection

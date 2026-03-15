@@ -2,6 +2,7 @@ import type { NextAuthConfig } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import { Pool } from "pg"
+import { cookies } from "next/headers"
 
 // Pool de connexion PostgreSQL
 const pool = new Pool({
@@ -82,11 +83,27 @@ export const authConfig: NextAuthConfig = {
         token.roles = user.roles
         token.accountId = user.accountId
         token.professeurId = user.professeurId
+
+        // Vérifier le cookie "remember me" pour étendre la session
+        try {
+          const cookieStore = await cookies()
+          const rememberMe = cookieStore.get('remember-me')?.value === 'true'
+          token.rememberMe = rememberMe
+        } catch {
+          token.rememberMe = false
+        }
       }
 
       // Mise à jour du rôle via update() côté client
       if (trigger === 'update' && session?.role) {
         token.role = session.role
+      }
+
+      // Ajuster l'expiration selon "remember me"
+      if (token.rememberMe) {
+        token.exp = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60 // 7 jours
+      } else if (token.iat) {
+        token.exp = (token.iat as number) + 60 * 60 // 1 heure
       }
 
       return token
@@ -108,7 +125,7 @@ export const authConfig: NextAuthConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 60 * 60, // 1 heure d'inactivité
+    maxAge: 7 * 24 * 60 * 60, // 7 jours max (limité à 1h si "rester connecté" non coché)
   },
   secret: process.env.NEXTAUTH_SECRET,
 }
