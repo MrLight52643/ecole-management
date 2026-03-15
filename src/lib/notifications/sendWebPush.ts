@@ -61,15 +61,15 @@ export async function sendPushToSubscription(
     logger.log(`✅ [sendPush] Notification envoyée: ${subscription.endpoint.substring(0, 50)}...`);
     return true;
   } catch (error: any) {
-    // Gérer les erreurs spécifiques
-    if (error.statusCode === 410 || error.statusCode === 404) {
-      // Subscription expirée ou invalide
-      logger.warn(`⚠️ [sendPush] Subscription expirée (${error.statusCode}), désactivation...`);
+    // Gérer les erreurs spécifiques - désactiver les subscriptions irrécupérables
+    const code = error.statusCode;
+    if (code === 410 || code === 404 || code === 403 || code === 400) {
+      logger.warn(`⚠️ [sendPush] Subscription invalide (${code}), désactivation: ${subscription.endpoint.substring(0, 50)}...`);
       await markSubscriptionInactive(subscription.id);
       return false;
     }
 
-    logger.error('❌ [sendPush] Erreur envoi:', error);
+    logger.error(`❌ [sendPush] Erreur envoi (${code}):`, error.message || error);
     return false;
   }
 }
