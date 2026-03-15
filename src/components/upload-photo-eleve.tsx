@@ -24,8 +24,11 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validation du type de fichier
-    if (!file.type.startsWith('image/')) {
+    // Validation du type de fichier (iOS Safari peut renvoyer file.type vide)
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.gif'];
+    const ext = file.name.toLowerCase().slice(file.name.lastIndexOf('.'));
+    const isImage = file.type.startsWith('image/') || imageExtensions.includes(ext);
+    if (!isImage) {
       toast.error('Veuillez sélectionner une image (JPG, PNG, etc.).');
       return;
     }

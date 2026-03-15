@@ -32,7 +32,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Validation du type de fichier
-    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+    // Validation type (iOS Safari peut envoyer file.type vide)
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.gif']
+    const ext = file.name.toLowerCase().slice(file.name.lastIndexOf('.'))
+    const isImage = file.type.startsWith('image/') || imageExtensions.includes(ext)
+    const isPdf = file.type === 'application/pdf' || ext === '.pdf'
+    if (!isImage && !isPdf) {
       return NextResponse.json(
         { error: 'Format de fichier non supporté' },
         { status: 400 }

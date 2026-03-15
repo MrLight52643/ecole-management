@@ -34,7 +34,12 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     if (!file) return;
 
     // Validation du type de fichier
-    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+    // Validation du type (iOS Safari peut renvoyer file.type vide)
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.gif'];
+    const ext = file.name.toLowerCase().slice(file.name.lastIndexOf('.'));
+    const isImage = file.type.startsWith('image/') || imageExtensions.includes(ext);
+    const isPdf = file.type === 'application/pdf' || ext === '.pdf';
+    if (!isImage && !isPdf) {
       toast.error('Format non supporté. Utilisez une image (JPG, PNG) ou un PDF.');
       return;
     }
