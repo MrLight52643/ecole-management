@@ -46,6 +46,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, action: 'updated' });
     }
 
+    // Désactiver les anciennes subscriptions du même service push pour cet utilisateur
+    // (ex: si l'endpoint FCM/APNs a changé suite à un renouvellement)
+    const endpointDomain = new URL(endpoint).hostname;
+    await execute(
+      `UPDATE notification_subscriptions
+       SET actif = false, updated_at = NOW()
+       WHERE user_id = $1 AND endpoint LIKE $2 AND endpoint != $3 AND actif = true`,
+      [userId, `%${endpointDomain}%`, endpoint]
+    );
+
     // Créer nouvelle subscription
     await execute(
       `INSERT INTO notification_subscriptions (user_id, endpoint, p256dh, auth, device_info, actif)

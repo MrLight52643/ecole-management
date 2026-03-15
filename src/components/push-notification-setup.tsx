@@ -46,15 +46,75 @@ export function PushNotificationSetup() {
   const [testLoading, setTestLoading] = useState(false);
 
   useEffect(() => {
-    // Vérifier le statut au chargement
-    checkSubscriptionStatus().then((subscribed) => {
+    // Vérifier le statut au chargement et resynchroniser la subscription
+    const initNotifications = async () => {
+      const subscribed = await checkSubscriptionStatus();
       setIsSubscribed(subscribed);
 
-      // Afficher le prompt si pas abonné et pas déjà dismissed
-      if (!subscribed && !sessionStorage.getItem('push-prompt-dismissed')) {
-        setTimeout(() => setShowPrompt(true), 3000); // 3s après le chargement
+      if (subscribed) {
+        // Resynchroniser la subscription côté serveur à chaque chargement
+        // Cela corrige les cas où les clés VAPID ont changé
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const existingSub = await registration.pushManager.getSubscription();
+
+          if (existingSub) {
+            // Vérifier que la clé VAPID correspond
+            const currentKey = (await import('@/lib/notifications/vapid')).getPublicVapidKey();
+            const subKey = existingSub.options?.applicationServerKey;
+
+            if (currentKey && subKey) {
+              // Comparer les clés - si différentes, recréer la subscription
+              const keyArray = new Uint8Array(subKey);
+              const padding = '='.repeat((4 - (currentKey.length % 4)) % 4);
+              const base64 = (currentKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+              const rawData = window.atob(base64);
+              const expectedArray = new Uint8Array(rawData.length);
+              for (let i = 0; i < rawData.length; ++i) {
+                expectedArray[i] = rawData.charCodeAt(i);
+              }
+
+              const keysMatch = keyArray.length === expectedArray.length &&
+                keyArray.every((v, i) => v === expectedArray[i]);
+
+              if (!keysMatch) {
+                // Clé VAPID différente → désabonner et réabonner
+                console.log('[PushNotification] Clé VAPID changée, renouvellement...');
+                await existingSub.unsubscribe();
+                const result = await subscribeToPushNotifications();
+                if (result.success) {
+                  console.log('[PushNotification] Subscription renouvelée');
+                } else {
+                  console.error('[PushNotification] Échec renouvellement:', result.error);
+                  setIsSubscribed(false);
+                }
+                return;
+              }
+            }
+
+            // Même clé VAPID → juste resynchroniser l'endpoint côté serveur
+            await fetch('/api/notifications/subscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                subscription: existingSub.toJSON(),
+                deviceInfo: {
+                  userAgent: navigator.userAgent,
+                  platform: navigator.platform,
+                  language: navigator.language,
+                },
+              }),
+            });
+          }
+        } catch (err) {
+          console.error('[PushNotification] Erreur resync:', err);
+        }
+      } else if (!sessionStorage.getItem('push-prompt-dismissed')) {
+        setTimeout(() => setShowPrompt(true), 3000);
       }
-    });
+    };
+
+    initNotifications();
   }, []);
 
   const fetchStatus = async () => {
