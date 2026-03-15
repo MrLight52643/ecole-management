@@ -32,16 +32,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Validation du type de fichier
-    const validTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'image/heic',
-      'image/heif',
-      'application/pdf',
-    ]
-
-    if (!validTypes.includes(file.type)) {
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
       return NextResponse.json(
         { error: 'Format de fichier non supporté' },
         { status: 400 }

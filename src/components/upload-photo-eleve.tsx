@@ -25,9 +25,8 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     if (!file) return;
 
     // Validation du type de fichier
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-    if (!validTypes.includes(file.type)) {
-      toast.error('Format de fichier non supporté. Utilisez JPG, PNG ou WebP.');
+    if (!file.type.startsWith('image/')) {
+      toast.error('Veuillez sélectionner une image (JPG, PNG, etc.).');
       return;
     }
 

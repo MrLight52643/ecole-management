@@ -34,9 +34,8 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     if (!file) return;
 
     // Validation du type de fichier
-    const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif'];
-    if (!validTypes.includes(file.type)) {
-      toast.error('Format de fichier non supporté. Utilisez PDF, JPG ou PNG.');
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+      toast.error('Format non supporté. Utilisez une image (JPG, PNG) ou un PDF.');
       return;
     }
 
