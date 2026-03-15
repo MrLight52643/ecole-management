@@ -34,9 +34,10 @@ export async function POST(request: NextRequest) {
     // Validation du type de fichier
     const validTypes = [
       'image/jpeg',
-      'image/jpg',
       'image/png',
       'image/webp',
+      'image/heic',
+      'image/heif',
       'application/pdf',
     ]
 

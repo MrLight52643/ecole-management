@@ -34,7 +34,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
     if (!file) return;
 
     // Validation du type de fichier
-    const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+    const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif'];
     if (!validTypes.includes(file.type)) {
       toast.error('Format de fichier non supporté. Utilisez PDF, JPG ou PNG.');
       return;
@@ -156,7 +156,7 @@ export function UploadAssuranceEleve({ onAssuranceUploaded, initialAssuranceUrl,
             ref={fileInputRef}
             id="assurance-upload"
             type="file"
-            accept="application/pdf,image/jpeg,image/jpg,image/png"
+            accept="image/*,.pdf"
             onChange={handleFileSelect}
             className="sr-only"
             disabled={uploading}
