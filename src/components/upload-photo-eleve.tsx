@@ -41,6 +41,8 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
     }
 
     setUploading(true);
+    // DEBUG iOS - à retirer après résolution
+    alert(`DEBUG: fichier sélectionné - nom: ${file.name}, type: "${file.type}", taille: ${(file.size / 1024).toFixed(0)} KB`);
 
     try {
       // Créer le FormData pour l'upload
@@ -57,10 +59,14 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
         body: formData,
       });
 
+      // DEBUG iOS
+      alert(`DEBUG: réponse reçue - status: ${response.status}`);
+
       const result = await response.json();
 
       if (!response.ok) {
         logger.error('Erreur upload:', result.error);
+        alert(`DEBUG: erreur API - ${result.error}`);
         toast.error(`Erreur lors de l'upload: ${result.error}`);
         return;
       }
@@ -71,7 +77,9 @@ export function UploadPhotoEleve({ onPhotoUploaded, initialPhotoUrl, eleveId }: 
       onPhotoUploaded(publicUrl);
       toast.success('Photo uploadée avec succès !');
 
-    } catch (error) {
+    } catch (error: unknown) {
+      const errMsg = error instanceof Error ? error.message : String(error);
+      alert(`DEBUG: exception catch - ${errMsg}`);
       logger.error('Erreur:', error);
       toast.error('Erreur lors de l\'upload de la photo');
     } finally {
