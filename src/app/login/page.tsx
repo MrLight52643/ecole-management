@@ -1,11 +1,23 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { LoginForm } from './login-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import { auth } from '@/lib/auth/auth';
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Si déjà connecté, rediriger directement vers le dashboard
+  const session = await auth();
+  if (session?.user) {
+    const role = session.user.role;
+    if (role === 'admin_system') redirect('/admin-system');
+    if (role === 'admin') redirect('/admin/dashboard');
+    if (role === 'professeur') redirect('/prof/dashboard');
+    if (role === 'parent') redirect('/parent/dashboard');
+    redirect('/admin/dashboard');
+  }
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 p-4">
       <div className="w-full max-w-md space-y-4">
