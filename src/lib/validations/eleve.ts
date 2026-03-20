@@ -85,9 +85,8 @@ export const eleveSchema = z.object({
   photo_url: z.string()
     .min(1, 'La photo de l\'élève est obligatoire'),
 
-  // Assurance élève (obligatoire)
-  assurance_url: z.string()
-    .min(1, 'L\'assurance est obligatoire'),
+  // Assurance élève (optionnelle)
+  assurance_url: z.string().nullable().or(z.literal('')),
 
   // Formule inscription
   formule_inscription: z.enum([
@@ -148,5 +147,5 @@ export const eleveDefaultValues: Partial<EleveFormData> = {
   handicap: null,
   allergies: null,
   photo_url: '', // Obligatoire - doit être rempli
-  assurance_url: '', // Obligatoire - doit être rempli
+  assurance_url: '', // Optionnel
 };

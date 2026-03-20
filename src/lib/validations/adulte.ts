@@ -61,9 +61,8 @@ export const adulteSchema = z.object({
   // Photo (optionnelle pour adultes)
   photo_url: z.string().nullable().or(z.literal('')),
 
-  // Assurance (obligatoire)
-  assurance_url: z.string()
-    .min(1, 'L\'attestation d\'assurance est obligatoire'),
+  // Assurance (optionnelle)
+  assurance_url: z.string().nullable().or(z.literal('')),
 
   // Formule inscription
   formule_inscription: z.enum([
@@ -103,5 +102,5 @@ export const adulteDefaultValues: Partial<AdulteFormData> = {
   handicap: null,
   allergies: null,
   photo_url: null,
-  assurance_url: '', // Obligatoire - doit être rempli
+  assurance_url: '', // Optionnel
 };
