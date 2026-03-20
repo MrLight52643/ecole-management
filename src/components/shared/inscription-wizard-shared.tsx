@@ -312,7 +312,7 @@ export function InscriptionWizardShared({
     2: ['nom_tuteur', 'prenom_tuteur', 'telephone_tuteur', 'telephone_maman', 'adresse', 'whatsapp_check'],
     3: ['nombre_freres_soeurs'],
     4: ['formule_inscription'],
-    5: ['accepte_reglement', 'assurance_url'],
+    5: ['accepte_reglement'],
   };
 
   // Labels pour les messages d'erreur
