@@ -125,14 +125,6 @@ export function InscriptionWizardShared({
     // Effacer les erreurs de validation précédentes
     setValidationErrors([]);
 
-    // Vérifier que l'assurance est bien uploadée (obligatoire)
-    if (!assuranceUrl || assuranceUrl.trim() === '') {
-      logger.error('❌ [SUBMIT] ERREUR: Assurance manquante');
-      setValidationErrors(['Attestation d\'assurance']);
-      toast.error('Veuillez uploader l\'attestation d\'assurance');
-      return;
-    }
-
     logger.log('🚀 [SUBMIT] Lancement de la soumission API...');
     startTransition(async () => {
       const result = await handleFormSubmit(data, photoUrl, assuranceUrl);
