@@ -134,7 +134,7 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
               filteredInscriptions.map((inscription) => (
                 <TableRow key={inscription.id}>
                   <TableCell className="font-medium">
-                    {inscription.prenom} {inscription.nom}
+                    {inscription.nom} {inscription.prenom}
                   </TableCell>
                   <TableCell>
                     {inscription.prenom_tuteur} {inscription.nom_tuteur}

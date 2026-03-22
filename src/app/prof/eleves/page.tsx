@@ -112,7 +112,7 @@ export default async function ProfElevesPage() {
                           <tr key={eleve.id} className="border-b hover:bg-gray-50">
                             <td className="py-3 px-4">
                               <div className="font-medium">
-                                {eleve.prenom} {eleve.nom}
+                                {eleve.nom} {eleve.prenom}
                               </div>
                             </td>
                             <td className="py-3 px-4">

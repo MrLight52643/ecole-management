@@ -307,7 +307,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                     aria-label="Select all"
                   />
                 </TableHead>
-                <TableHead>Nom & Prénom</TableHead>
+                <TableHead>Nom de famille & Prénom</TableHead>
                 <TableHead>Âge</TableHead>
                 <TableHead>Formule</TableHead>
                 <TableHead>Classe</TableHead>
@@ -341,7 +341,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                     </TableCell>
                     <TableCell className="font-medium">
                       <div>
-                        <div className="font-semibold">{eleve.prenom} {eleve.nom}</div>
+                        <div className="font-semibold">{eleve.nom} {eleve.prenom}</div>
                         {eleve.sexe && (<div className="text-xs text-muted-foreground">{eleve.sexe === 'M' ? '♂ Garçon' : '♀ Fille'}</div>)}
                       </div>
                     </TableCell>
@@ -494,7 +494,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                   <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-2">
                     <User className="w-8 h-8 text-gray-400" />
                   </div>
-                  <h3 className="font-semibold text-lg">{eleve.prenom} {eleve.nom}</h3>
+                  <h3 className="font-semibold text-lg">{eleve.nom} {eleve.prenom}</h3>
                   <p className="text-sm text-muted-foreground">
                     {eleve.sexe === 'M' ? '♂' : '♀'} {getAgeFromBirthDate(eleve.date_naissance)} ans
                   </p>
