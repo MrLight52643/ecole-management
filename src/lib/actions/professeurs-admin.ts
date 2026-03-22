@@ -30,7 +30,7 @@ export async function getProfesseurs(): Promise<ActionResult<Professeur[]>> {
     const data = await query<Professeur>(
       `SELECT * FROM professeurs
        WHERE actif = true AND organisation_id = $1
-       ORDER BY nom ASC, prenom ASC`,
+       ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC`,
       [organisationId]
     );
 
@@ -586,7 +586,7 @@ export async function getProfsDesactives(): Promise<ActionResult<Professeur[]>> 
       params.push(orgId);
     }
 
-    sql += ' ORDER BY nom ASC, prenom ASC';
+    sql += ' ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC';
 
     const data = await query<Professeur>(sql, params);
 
@@ -751,7 +751,7 @@ export async function getProfesseursActifs(): Promise<ActionResult<Professeur[]>
       params.push(orgId);
     }
 
-    sql += ' ORDER BY nom ASC, prenom ASC';
+    sql += ' ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC';
 
     const data = await query<Professeur>(sql, params);
 
@@ -996,7 +996,7 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
 
     // Récupérer les professeurs
     const professeurs = await query<Professeur>(
-      `SELECT * FROM professeurs WHERE organisation_id = $1 ORDER BY nom ASC`,
+      `SELECT * FROM professeurs WHERE organisation_id = $1 ORDER BY LOWER(nom) ASC`,
       [organisationId]
     );
 

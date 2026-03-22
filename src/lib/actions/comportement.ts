@@ -344,7 +344,7 @@ export async function getSoldesClasse(classeId: string): Promise<ActionResult<So
   try {
     // Récupérer les élèves de la classe avec leurs soldes
     const elevesData = await query<{ id: string; nom: string; prenom: string }>(
-      `SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY nom ASC`,
+      `SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY LOWER(nom) ASC`,
       [classeId]
     );
 

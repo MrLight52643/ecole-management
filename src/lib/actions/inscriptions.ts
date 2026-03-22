@@ -41,7 +41,7 @@ export async function getInscriptions(): Promise<ActionResult<Inscription[]>> {
       params.push(orgId);
     }
 
-    sql += ` ORDER BY nom ASC, prenom ASC`;
+    sql += ` ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC`;
 
     const data = await query<Inscription>(sql, params);
 

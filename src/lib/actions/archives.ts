@@ -39,7 +39,7 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
        WHERE e.actif = false
-       ORDER BY e.nom ASC, e.prenom ASC`
+       ORDER BY LOWER(e.nom) ASC, LOWER(e.prenom) ASC`
     );
 
     return { success: true, data: data || [] };

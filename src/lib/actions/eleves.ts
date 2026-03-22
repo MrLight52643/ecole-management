@@ -51,7 +51,7 @@ export async function getEleves(): Promise<ActionResult<EleveWithClasse[]>> {
       sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY e.nom ASC, e.prenom ASC`;
+    sql += ` ORDER BY LOWER(e.nom) ASC, LOWER(e.prenom) ASC`;
 
     const data = await query<EleveWithClasse>(sql, params);
 
@@ -79,7 +79,7 @@ export async function getElevesActifs(): Promise<ActionResult<EleveSimple[]>> {
       sql += ` AND organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY nom ASC, prenom ASC`;
+    sql += ` ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC`;
 
     const data = await query<EleveSimple>(sql, params);
 
@@ -424,7 +424,7 @@ export async function searchEleves(searchQuery: string): Promise<ActionResult<El
       sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY e.nom ASC`;
+    sql += ` ORDER BY LOWER(e.nom) ASC`;
 
     const data = await query<EleveWithClasse>(sql, params);
 
@@ -452,7 +452,7 @@ export async function getClasses() {
       sql += ` AND organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY nom ASC`;
+    sql += ` ORDER BY LOWER(nom) ASC`;
 
     const data = await query<{ id: string; nom: string; niveau: string | null }>(sql, params);
 
@@ -506,7 +506,7 @@ export async function getClassesByFormule(formule: string) {
       `SELECT id, nom, niveau, description
        FROM classes
        WHERE organisation_id = $1 AND actif = true
-       ORDER BY nom ASC`,
+       ORDER BY LOWER(nom) ASC`,
       [organisationId]
     );
 
@@ -583,7 +583,7 @@ export async function getElevesDesactives(): Promise<ActionResult<EleveWithClass
       sql += ` AND e.organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY e.nom ASC, e.prenom ASC`;
+    sql += ` ORDER BY LOWER(e.nom) ASC, LOWER(e.prenom) ASC`;
 
     const data = await query<EleveWithClasse>(sql, params);
 
@@ -1083,7 +1083,7 @@ export async function getElevesForDevoirs(): Promise<ActionResult<{ id: string; 
       sql += ` AND organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY nom ASC`;
+    sql += ` ORDER BY LOWER(nom) ASC`;
 
     const data = await query<{ id: string; nom: string; prenom: string; classe_id: string | null }>(sql, params);
 

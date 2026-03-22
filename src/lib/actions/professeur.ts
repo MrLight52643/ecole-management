@@ -98,7 +98,7 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
     const eleves = await query<Eleve>(
       `SELECT * FROM eleves
        WHERE classe_id = $1 AND actif = true
-       ORDER BY nom ASC, prenom ASC`,
+       ORDER BY LOWER(nom) ASC, LOWER(prenom) ASC`,
       [classeId]
     );
 
@@ -605,7 +605,7 @@ export async function getToutesClassesOrganisation(): Promise<ActionResult<Class
     const classes = await query<Classe>(
       `SELECT * FROM classes
        WHERE organisation_id = $1 AND actif = true
-       ORDER BY nom ASC`,
+       ORDER BY LOWER(nom) ASC`,
       [account.organisation_id]
     );
 

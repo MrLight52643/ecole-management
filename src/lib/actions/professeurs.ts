@@ -70,7 +70,7 @@ export async function getClassesProfesseurAvecEleves(): Promise<
           elevesQuery += ` AND organisation_id = $${elevesParams.length}`;
         }
 
-        elevesQuery += ` ORDER BY nom ASC`;
+        elevesQuery += ` ORDER BY LOWER(nom) ASC`;
 
         const eleves = await query<{ id: string; nom: string; prenom: string }>(elevesQuery, elevesParams);
 

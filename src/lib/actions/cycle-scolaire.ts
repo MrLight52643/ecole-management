@@ -243,7 +243,7 @@ export async function getElevesAReincrire(): Promise<ActionResult<EleveAvecClass
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
        WHERE e.statut_eleve = 'actif' AND e.actif = true
-       ORDER BY e.reinscrit_annee_suivante ASC, e.nom ASC`
+       ORDER BY e.reinscrit_annee_suivante ASC, LOWER(e.nom) ASC`
     );
 
     return {
@@ -278,7 +278,7 @@ export async function getAnciensEleves(): Promise<ActionResult<EleveAvecClasse[]
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
        WHERE e.statut_eleve = 'ancien_eleve'
-       ORDER BY e.date_changement_statut DESC NULLS LAST, e.nom ASC`
+       ORDER BY e.date_changement_statut DESC NULLS LAST, LOWER(e.nom) ASC`
     );
 
     return {

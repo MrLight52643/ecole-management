@@ -46,7 +46,7 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
        WHERE e.organisation_id = $1 AND e.archived = true
-       ORDER BY e.annee_scolaire DESC, e.nom ASC`,
+       ORDER BY e.annee_scolaire DESC, LOWER(e.nom) ASC`,
       [orgId]
     );
 

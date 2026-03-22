@@ -186,7 +186,7 @@ export async function getGroupeAvecEleves(
       `SELECT id, nom, prenom, date_naissance, sexe, formule_inscription, actif
        FROM eleves
        WHERE classe_id = $1
-       ORDER BY nom ASC`,
+       ORDER BY LOWER(nom) ASC`,
       [groupeId]
     );
 
@@ -568,7 +568,7 @@ export async function getClassesActives(): Promise<ActionResult<{ id: string; no
       sql += ` AND organisation_id = $${params.length}`;
     }
 
-    sql += ` ORDER BY nom ASC`;
+    sql += ` ORDER BY LOWER(nom) ASC`;
 
     const data = await query<{ id: string; nom: string }>(sql, params);
 
