@@ -31,7 +31,7 @@ export const authConfig: NextAuthConfig = {
         try {
           // Recuperer l'utilisateur depuis la table users
           const userResult = await pool.query(
-            'SELECT id, email, password_hash FROM users WHERE email = $1',
+            'SELECT id, email, password_hash FROM users WHERE LOWER(email) = $1',
             [email]
           )
 

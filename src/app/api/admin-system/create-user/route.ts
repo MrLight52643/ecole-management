@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
             `INSERT INTO professeurs (nom, prenom, email, telephone, actif, organisation_id)
              VALUES ($1, $2, $3, $4, true, $5)
              RETURNING id`,
-            [nom, prenom, email, telephone || null, organisationId]
+            [nom, prenom, email.toLowerCase(), telephone || null, organisationId]
           )
 
           if (!professeur) {
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
           `INSERT INTO professeurs (nom, prenom, email, telephone, actif, organisation_id)
            VALUES ($1, $2, $3, $4, true, $5)
            RETURNING id`,
-          [nom, prenom, email, telephone || null, organisationId || existingAccount.organisation_id]
+          [nom, prenom, email.toLowerCase(), telephone || null, organisationId || existingAccount.organisation_id]
         )
 
         if (!professeur) {
@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
           `INSERT INTO professeurs (nom, prenom, email, telephone, actif, organisation_id)
            VALUES ($1, $2, $3, $4, true, $5)
            RETURNING id`,
-          [nom, prenom, email, telephone || null, organisationId]
+          [nom, prenom, email.toLowerCase(), telephone || null, organisationId]
         )
         professeurId = profResult.rows[0]?.id || null
       }
