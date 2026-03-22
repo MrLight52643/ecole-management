@@ -215,7 +215,7 @@ export async function createInscription(
  */
 export async function updateInscriptionStatut(
   id: string,
-  statut: 'en_attente' | 'contacte' | 'rdv_fixe' | 'valide' | 'refuse',
+  statut: 'en_attente' | 'contacte' | 'rdv_fixe' | 'refuse',
   notes?: string,
   dateRdv?: string,
   raisonRefus?: string
