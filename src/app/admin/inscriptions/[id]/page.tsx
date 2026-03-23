@@ -386,6 +386,7 @@ export default async function InscriptionDetailPage({
           nomClasseActuel={nomClasseActuel}
           classes={classes}
           inscriptionStatut={inscription.statut || 'en_attente'}
+          formuleActuelle={inscription.formule_inscription}
         />
 
         {/* Suivi de l'inscription */}

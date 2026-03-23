@@ -688,6 +688,49 @@ export async function updateInscriptionClasse(
   }
 }
 
+export async function updateInscriptionFormule(
+  inscriptionId: string,
+  formuleInscription: string
+): Promise<ActionResult> {
+  try {
+    const orgId = await getCurrentUserOrganisationId();
+
+    if (orgId) {
+      const inscription = await queryOne<{ organisation_id: string | null; statut: string }>(
+        `SELECT organisation_id, statut FROM inscriptions WHERE id = $1`,
+        [inscriptionId]
+      );
+
+      if (inscription?.organisation_id !== orgId) {
+        return { success: false, error: 'Inscription d\'une autre organisation' };
+      }
+
+      if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
+        return {
+          success: false,
+          error: 'Impossible de modifier la formule d\'une inscription validée ou refusée'
+        };
+      }
+    }
+
+    await execute(
+      `UPDATE inscriptions SET formule_inscription = $1, updated_at = $2 WHERE id = $3`,
+      [formuleInscription, new Date().toISOString(), inscriptionId]
+    );
+
+    revalidatePath('/admin/inscriptions');
+    revalidatePath(`/admin/inscriptions/${inscriptionId}`);
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur updateInscriptionFormule:', error);
+    return {
+      success: false,
+      error: "Erreur lors de la mise à jour de la formule",
+    };
+  }
+}
+
 /**
  * Crée une nouvelle inscription adulte (formulaire public)
  * Adapté pour les adultes sans les champs tuteur/famille
