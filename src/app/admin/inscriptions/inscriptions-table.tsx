@@ -51,6 +51,7 @@ interface InscriptionsTableProps {
 export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statutFilter, setStatutFilter] = useState<string>('all');
+  const [tri, setTri] = useState<'alphabetique' | 'date_inscription'>('alphabetique');
 
   // Filtrer les inscriptions
   const filteredInscriptions = inscriptions.filter((inscription) => {
@@ -64,6 +65,18 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
       statutFilter === 'all' || inscription.statut === statutFilter;
 
     return matchesSearch && matchesStatut;
+  });
+
+  // Trier les inscriptions
+  const sortedInscriptions = [...filteredInscriptions].sort((a, b) => {
+    if (tri === 'date_inscription') {
+      return new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
+    }
+    // alphabétique par défaut
+    const nomA = (a.nom ?? '').toLowerCase();
+    const nomB = (b.nom ?? '').toLowerCase();
+    if (nomA !== nomB) return nomA.localeCompare(nomB, 'fr');
+    return (a.prenom ?? '').toLowerCase().localeCompare((b.prenom ?? '').toLowerCase(), 'fr');
   });
 
   const formatDate = (dateStr: string | null) => {
@@ -102,11 +115,21 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
             <SelectItem value="refuse">Refusée</SelectItem>
           </SelectContent>
         </Select>
+
+        <Select value={tri} onValueChange={(v) => setTri(v as 'alphabetique' | 'date_inscription')}>
+          <SelectTrigger className="w-full sm:w-[220px]">
+            <SelectValue placeholder="Trier par" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="alphabetique">Tri alphabétique</SelectItem>
+            <SelectItem value="date_inscription">Ordre d&apos;inscription</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Compteur */}
       <div className="text-sm text-gray-600">
-        {filteredInscriptions.length} inscription(s) sur {inscriptions.length}
+        {sortedInscriptions.length} inscription(s) sur {inscriptions.length}
       </div>
 
       {/* Table */}
@@ -124,14 +147,14 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredInscriptions.length === 0 ? (
+            {sortedInscriptions.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-gray-500">
                   Aucune inscription trouvée
                 </TableCell>
               </TableRow>
             ) : (
-              filteredInscriptions.map((inscription) => (
+              sortedInscriptions.map((inscription) => (
                 <TableRow key={inscription.id}>
                   <TableCell className="font-medium">
                     {inscription.nom} {inscription.prenom}
