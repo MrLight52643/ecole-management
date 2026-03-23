@@ -74,14 +74,21 @@ export function InscriptionClasseSelector({
   };
 
   const handleFormuleUpdate = () => {
+    console.log('[FormuleUpdate] Début - inscriptionId:', inscriptionId, 'formule:', selectedFormule);
     startTransition(async () => {
-      const result = await updateInscriptionFormule(inscriptionId, selectedFormule);
+      try {
+        const result = await updateInscriptionFormule(inscriptionId, selectedFormule);
+        console.log('[FormuleUpdate] Résultat:', result);
 
-      if (result.success) {
-        toast.success('Formule mise à jour avec succès');
-        router.refresh();
-      } else {
-        toast.error(result.error || 'Erreur lors de la mise à jour de la formule');
+        if (result.success) {
+          toast.success('Formule mise à jour avec succès');
+          router.refresh();
+        } else {
+          toast.error(result.error || 'Erreur lors de la mise à jour de la formule');
+        }
+      } catch (err) {
+        console.error('[FormuleUpdate] Exception:', err);
+        toast.error('Erreur inattendue lors de la mise à jour');
       }
     });
   };
