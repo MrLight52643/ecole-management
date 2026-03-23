@@ -693,7 +693,10 @@ export async function updateInscriptionFormule(
   formuleInscription: string
 ): Promise<ActionResult> {
   try {
+    logger.log('[updateInscriptionFormule] DÉBUT - inscriptionId:', inscriptionId, 'formule:', formuleInscription);
+
     const orgId = await getCurrentUserOrganisationId();
+    logger.log('[updateInscriptionFormule] orgId:', orgId);
 
     if (orgId) {
       const inscription = await queryOne<{ organisation_id: string | null; statut: string }>(
@@ -701,7 +704,13 @@ export async function updateInscriptionFormule(
         [inscriptionId]
       );
 
-      if (inscription?.organisation_id !== orgId) {
+      logger.log('[updateInscriptionFormule] inscription org:', inscription?.organisation_id, 'statut:', inscription?.statut);
+
+      if (!inscription) {
+        return { success: false, error: 'Inscription introuvable' };
+      }
+
+      if (inscription.organisation_id && inscription.organisation_id !== orgId) {
         return { success: false, error: 'Inscription d\'une autre organisation' };
       }
 
@@ -713,11 +722,12 @@ export async function updateInscriptionFormule(
       }
     }
 
-    await execute(
+    const result = await execute(
       `UPDATE inscriptions SET formule_inscription = $1, updated_at = $2 WHERE id = $3`,
       [formuleInscription, new Date().toISOString(), inscriptionId]
     );
 
+    logger.log('[updateInscriptionFormule] ✅ Mise à jour réussie - rowCount:', result.rowCount);
     revalidatePath('/admin/inscriptions');
     revalidatePath(`/admin/inscriptions/${inscriptionId}`);
 
