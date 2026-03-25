@@ -52,6 +52,11 @@ services:
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       NEXTAUTH_URL: ${NEXTAUTH_URL}
 
+      # Operateur (super-admin technique)
+      OPERATOR_ROUTE_SECRET: ${OPERATOR_ROUTE_SECRET}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL}
+      OPERATOR_PASSWORD_HASH: ${OPERATOR_PASSWORD_HASH}
+
       # Storage local
       UPLOAD_DIR: /app/uploads
     volumes:
