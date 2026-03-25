@@ -645,26 +645,20 @@ export async function updateInscriptionClasse(
   try {
     logger.log('[updateInscriptionClasse] DÉBUT - inscriptionId:', inscriptionId, 'classeId:', classeId);
 
-    const orgId = await getCurrentUserOrganisationId();
+    const inscription = await queryOne<{ statut: string }>(
+      `SELECT statut FROM inscriptions WHERE id = $1`,
+      [inscriptionId]
+    );
 
-    // Vérifier que l'inscription appartient à la même organisation
-    if (orgId) {
-      const inscription = await queryOne<{ organisation_id: string | null; statut: string }>(
-        `SELECT organisation_id, statut FROM inscriptions WHERE id = $1`,
-        [inscriptionId]
-      );
+    if (!inscription) {
+      return { success: false, error: 'Inscription introuvable' };
+    }
 
-      if (inscription?.organisation_id !== orgId) {
-        return { success: false, error: 'Inscription d\'une autre organisation' };
-      }
-
-      // Empêcher la modification si l'inscription est déjà validée ou refusée
-      if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
-        return {
-          success: false,
-          error: 'Impossible de modifier la classe d\'une inscription validée ou refusée'
-        };
-      }
+    if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
+      return {
+        success: false,
+        error: 'Impossible de modifier la classe d\'une inscription validée ou refusée'
+      };
     }
 
     logger.log('[updateInscriptionClasse] Mise à jour classe_id:', classeId, 'pour inscription:', inscriptionId);
@@ -695,31 +689,20 @@ export async function updateInscriptionFormule(
   try {
     logger.log('[updateInscriptionFormule] DÉBUT - inscriptionId:', inscriptionId, 'formule:', formuleInscription);
 
-    const orgId = await getCurrentUserOrganisationId();
-    logger.log('[updateInscriptionFormule] orgId:', orgId);
+    const inscription = await queryOne<{ statut: string }>(
+      `SELECT statut FROM inscriptions WHERE id = $1`,
+      [inscriptionId]
+    );
 
-    if (orgId) {
-      const inscription = await queryOne<{ organisation_id: string | null; statut: string }>(
-        `SELECT organisation_id, statut FROM inscriptions WHERE id = $1`,
-        [inscriptionId]
-      );
+    if (!inscription) {
+      return { success: false, error: 'Inscription introuvable' };
+    }
 
-      logger.log('[updateInscriptionFormule] inscription org:', inscription?.organisation_id, 'statut:', inscription?.statut);
-
-      if (!inscription) {
-        return { success: false, error: 'Inscription introuvable' };
-      }
-
-      if (inscription.organisation_id && inscription.organisation_id !== orgId) {
-        return { success: false, error: 'Inscription d\'une autre organisation' };
-      }
-
-      if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
-        return {
-          success: false,
-          error: 'Impossible de modifier la formule d\'une inscription validée ou refusée'
-        };
-      }
+    if (inscription.statut === 'valide' || inscription.statut === 'refuse') {
+      return {
+        success: false,
+        error: 'Impossible de modifier la formule d\'une inscription validée ou refusée'
+      };
     }
 
     const result = await execute(
