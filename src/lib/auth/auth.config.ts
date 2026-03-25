@@ -29,6 +29,27 @@ export const authConfig: NextAuthConfig = {
         const password = credentials.password as string
 
         try {
+          // Verifier si c'est l'operateur (super-admin technique)
+          const operatorEmail = process.env.OPERATOR_EMAIL?.toLowerCase()
+          const operatorPasswordHash = process.env.OPERATOR_PASSWORD_HASH
+
+          if (operatorEmail && operatorPasswordHash && email === operatorEmail) {
+            const isOperatorValid = await bcrypt.compare(password, operatorPasswordHash)
+            if (isOperatorValid) {
+              console.log('[AUTH] Operator login successful')
+              return {
+                id: 'operateur',
+                email: operatorEmail,
+                role: 'operateur',
+                roles: ['operateur'],
+                isOperateur: true,
+              }
+            }
+            // Mot de passe operateur incorrect, ne pas fallback sur la DB
+            console.log('[AUTH] Operator password invalid')
+            return null
+          }
+
           // Recuperer l'utilisateur depuis la table users
           const userResult = await pool.query(
             'SELECT id, email, password_hash FROM users WHERE LOWER(email) = $1',
@@ -83,6 +104,7 @@ export const authConfig: NextAuthConfig = {
         token.roles = user.roles
         token.accountId = user.accountId
         token.professeurId = user.professeurId
+        token.isOperateur = user.isOperateur || false
 
         // Vérifier le cookie "remember me" pour étendre la session
         try {
@@ -115,6 +137,7 @@ export const authConfig: NextAuthConfig = {
         session.user.roles = token.roles as string[]
         session.user.accountId = token.accountId as string
         session.user.professeurId = token.professeurId as string
+        session.user.isOperateur = token.isOperateur as boolean
       }
       return session
     },

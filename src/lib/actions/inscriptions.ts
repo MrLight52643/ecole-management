@@ -689,8 +689,8 @@ export async function updateInscriptionFormule(
   try {
     logger.log('[updateInscriptionFormule] DÉBUT - inscriptionId:', inscriptionId, 'formule:', formuleInscription);
 
-    const inscription = await queryOne<{ statut: string }>(
-      `SELECT statut FROM inscriptions WHERE id = $1`,
+    const inscription = await queryOne<{ statut: string; organisation_id: string | null }>(
+      `SELECT statut, organisation_id FROM inscriptions WHERE id = $1`,
       [inscriptionId]
     );
 
@@ -729,11 +729,12 @@ export async function updateInscriptionFormule(
       [formuleInscription, organisationId, new Date().toISOString(), inscriptionId]
     );
 
-    logger.log('[updateInscriptionFormule] ✅ Mise à jour réussie - rowCount:', result.rowCount, 'organisation_id:', organisationId);
+    const organisationChanged = organisationId !== inscription.organisation_id;
+    logger.log('[updateInscriptionFormule] ✅ Mise à jour réussie - rowCount:', result.rowCount, 'organisation_id:', organisationId, 'orgChanged:', organisationChanged);
     revalidatePath('/admin/inscriptions');
     revalidatePath(`/admin/inscriptions/${inscriptionId}`);
 
-    return { success: true };
+    return { success: true, data: { organisationChanged } };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     logger.error('Erreur updateInscriptionFormule:', errMsg, error);

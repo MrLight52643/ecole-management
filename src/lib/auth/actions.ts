@@ -180,9 +180,27 @@ export async function requireRole(allowedRoles: string[]) {
     redirect('/login')
   }
 
+  // L'operateur a acces a tout
+  if (session.user.isOperateur) {
+    return session.user
+  }
+
   const userRole = session.user.role
   if (!allowedRoles.includes(userRole)) {
     redirect('/login')
+  }
+
+  return session.user
+}
+
+/**
+ * Exiger le role operateur
+ */
+export async function requireOperateur() {
+  const session = await auth()
+
+  if (!session?.user || !session.user.isOperateur) {
+    return null
   }
 
   return session.user

@@ -10,6 +10,7 @@ declare module "next-auth" {
       roles: string[]
       accountId?: string
       professeurId?: string
+      isOperateur?: boolean
     } & DefaultSession["user"]
   }
 
@@ -19,6 +20,7 @@ declare module "next-auth" {
     roles: string[]
     accountId?: string
     professeurId?: string
+    isOperateur?: boolean
   }
 }
 
@@ -29,5 +31,6 @@ declare module "next-auth/jwt" {
     roles: string[]
     accountId?: string
     professeurId?: string
+    isOperateur?: boolean
   }
 }

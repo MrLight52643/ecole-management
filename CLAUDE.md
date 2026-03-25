@@ -2,16 +2,16 @@
 
 ## Apercu du projet
 
-Application de gestion d'ecole coranique/arabe construite avec Next.js 16 et PostgressSQL.
+Application de gestion d'ecole coranique/arabe construite avec Next.js 16 et PostgreSQL, deployee sur VPS avec Docker.
 
 ## Stack technique
 
 - **Frontend**: Next.js 16.1, React 19, TypeScript, Tailwind CSS 4
-- **Backend**: PostgreSQL + Auth
+- **Backend**: PostgreSQL 16 direct (via `pg`), NextAuth v5
 - **UI**: Radix UI, Lucide icons, shadcn/ui components
-- **Notifications**: Web Push (VAPID), Hostinger vis SMTP (emails)
+- **Notifications**: Web Push (VAPID), Hostinger via SMTP (nodemailer)
 - **PWA**: @ducanh2912/next-pwa
-- **Deploiement**: Docker + Docker Compose
+- **Deploiement**: Docker + Docker Compose sur VPS
 
 ## Structure des dossiers
 
@@ -27,8 +27,18 @@ src/
 │   └── ui/                 # Composants shadcn/ui
 ├── lib/
 │   ├── actions/            # Server Actions
-│   ├── supabase/           # Client Supabase (client/server/admin)
-│   └── utils/              # Utilitaires
+│   ├── auth/               # NextAuth config (auth.ts, auth.config.ts, actions.ts)
+│   ├── db/                 # Pool PostgreSQL (pg) - connexion directe
+│   ├── email/              # Envoi d'emails SMTP (nodemailer)
+│   ├── constants/          # Constantes metier
+│   ├── data/               # Donnees statiques
+│   ├── helpers/            # Helpers metier
+│   ├── notifications/      # Web Push (VAPID)
+│   ├── pdf/                # Generation PDF (jspdf)
+│   ├── security/           # Rate limiting
+│   ├── storage/            # Stockage local fichiers (uploads)
+│   ├── utils/              # Utilitaires
+│   └── validations/        # Schemas Zod
 ├── hooks/                  # Custom React hooks
 └── types/                  # Types TypeScript (database.types.ts)
 ```
@@ -59,34 +69,57 @@ docker compose logs -f   # Voir les logs
 Fichier `.env.local` pour le dev, `.env` pour Docker:
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
+# Base de donnees
+DATABASE_URL=            # postgresql://ecole_user:PASSWORD@postgres:5432/ecole_management
+DB_PASSWORD=             # Mot de passe PostgreSQL
+
+# Authentification
+NEXTAUTH_SECRET=
+NEXTAUTH_URL=
+SUPER_PASSWORD=          # Mot de passe admin
+
+# Application
 NEXT_PUBLIC_APP_URL=
+
+# Email SMTP (Hostinger)
+SMTP_HOST=
+SMTP_PORT=
+SMTP_SECURE=
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM_EMAIL=
+SMTP_FROM_NAME=
+
+# Push notifications
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=
-BREVO_API_KEY=
-BREVO_FROM_EMAIL=
-BREVO_FROM_NAME=
-DB_PASSWORD=           # Pour PostgreSQL local Docker
-SUPER_PASSWORD=        # Mot de passe admin
+
+# Operateur (super-admin technique)
+OPERATOR_ROUTE_SECRET=     # Hash aleatoire pour l'URL obscure
+OPERATOR_EMAIL=            # Email operateur
+OPERATOR_PASSWORD_HASH=    # Hash bcrypt du mot de passe
 ```
 
 ## Architecture Docker
 
-- **app**: Application Next.js (port 3004)
-- **postgres**: PostgreSQL 16 Alpine (donnees locales optionnelles)
-- **redis**: Redis 7 Alpine (cache optionnel)
-- **postgres-backup**: Backups automatiques quotidiens
+- **app**: Application Next.js (port 3004), volume `uploads_data` pour le stockage fichiers
+- **postgres**: PostgreSQL 16 Alpine, volume `postgres_data`
+- **redis**: Redis 7 Alpine (cache optionnel), volume `redis_data`
+- **postgres-backup**: Backups automatiques quotidiens (7j/4sem/6mois)
 
 ## Roles utilisateurs
 
-1. **admin**: Acces complet (gestion eleves, profs, groupes, presences)
-2. **prof**: Saisie des presences pour ses classes
-3. **parent**: Consultation des presences de ses enfants, justifications
+1. **operateur**: Super-admin technique (un seul compte, au-dessus de tout). Acces total : gestion admins, toutes les donnees, browser DB, systeme, backups. Auth via env vars (pas en DB). Route obscure : `/op/[token]/`
+2. **admin**: Gestion pedagogique (eleves, profs, groupes, presences)
+3. **prof**: Saisie des presences pour ses classes
+4. **parent**: Consultation des presences de ses enfants, justifications
 
-## Base de donnees (Supabase)
+Hierarchie : Operateur > Admin > Prof / Parent
+
+## Base de donnees (PostgreSQL direct)
+
+Connexion via `DATABASE_URL` avec le package `pg` (pool dans `src/lib/db/index.ts`).
 
 Tables principales:
 - `eleves`: Informations des eleves
@@ -102,177 +135,78 @@ Tables principales:
 - Noms de fichiers: kebab-case (`eleve-form.tsx`)
 - Composants: PascalCase (`EleveForm`)
 - Server Actions dans `src/lib/actions/`
-- Types generes depuis Supabase dans `src/types/database.types.ts`
+- Types dans `src/types/database.types.ts` (maintenus manuellement, heritage Supabase)
 
 ## Points d'attention
 
-1. **Authentification**: Utilise Supabase Auth avec cookies SSR
-2. **RLS**: Row Level Security active sur toutes les tables
+1. **Authentification**: NextAuth v5 (next-auth beta 30), config dans `src/lib/auth/`
+2. **Base de donnees**: PostgreSQL direct via `pg`, pas d'ORM, requetes SQL brutes
 3. **Build**: Necessite 4GB RAM minimum (`NODE_OPTIONS=--max-old-space-size=4096`)
 4. **PWA**: Service worker genere automatiquement, page `/offline` pour fallback
-
-## Regenerer les types Supabase
-
-Utiliser le MCP Supabase ou la CLI:
-```bash
-npx supabase gen types typescript --project-id <ID> > src/types/database.types.ts
-```
+5. **Types DB**: `database.types.ts` est un fichier legacy Supabase, maintenu manuellement. Pas de generation automatique.
 
 # Style
-- Réponses structurées, directes, sans phrases inutiles.
+- Reponses structurees, directes, sans phrases inutiles.
 
-# Règles permanentes pour toutes les réponses
+# Regles permanentes pour toutes les reponses
 
 - Toujours proposer une version courte avant la version longue sous demande
-- Limiter les réponses longues sauf demande explicite
-- Si j’envoie un pavé → il doit le résumer automatiquement AVANT d’analyser.
-- Ne pas répéter mes phrases dans ses réponses
-- Ne pas recharger les fichiers ou dossiers non nécessaires
-- Claude doit lire seulement ce qui est utile à la demande.
-- Claude, quand Claude doit vérifier les logs, il doit vérifier que les derniers logs sont sans erreur, jamais tous les logs. 
-
+- Limiter les reponses longues sauf demande explicite
+- Si j'envoie un pave → il doit le resumer automatiquement AVANT d'analyser.
+- Ne pas repeter mes phrases dans ses reponses
+- Ne pas recharger les fichiers ou dossiers non necessaires
+- Claude doit lire seulement ce qui est utile a la demande.
+- Claude, quand Claude doit verifier les logs, il doit verifier que les derniers logs sont sans erreur, jamais tous les logs.
 
 # Tokens
-- Réponses courtes par défaut. Si nécessaire : me demander si j'ai besoin de plus de détails.
-- Si la réponse peut être résumée → proposer une version courte + une version longue sur demande.
+- Reponses courtes par defaut. Si necessaire : me demander si j'ai besoin de plus de details.
+- Si la reponse peut etre resumee → proposer une version courte + une version longue sur demande.
+
 # Test
-Pour toute question posée, commence ta réponse par : "CONFIRMÉ"
-## Politique d'utilisation du MCP Supabase (économie de tokens)
+Pour toute question posee, commence ta reponse par : "CONFIRME"
 
-Quand tu utilises le MCP Supabase, tu dois respecter STRICTEMENT les règles suivantes :
+# Politique de protection de la base de donnees PostgreSQL
 
-1. **Interdiction des introspections lourdes**
-   - Ne PAS appeler les tools de type :
-     - `List tables`
-     - `ListTables`
-     - `introspect_schema`
-     - ou tout tool qui récupère l’ensemble des tables, colonnes ou schémas complets.
-   - Si tu penses avoir besoin de ces informations, tu DOIS d'abord me demander :
-     - le nom de la table
-     - les colonnes utiles
-     - les contraintes importantes
-   - Tu NE dois JAMAIS prendre l’initiative d’inspecter toute la base de données.
+## Regle absolue
+Tu NE DOIS JAMAIS executer de requete SQL destructrice sans mon accord explicite.
 
-2. **Limitation stricte de la taille des résultats**
-   - Pour toute requête Supabase, tu dois limiter le volume de données :
-     - limiter le nombre de lignes retournées (par exemple 10–50 maximum)
-     - éviter de récupérer toutes les colonnes si seules quelques-unes sont utiles.
-   - Si la requête risque de renvoyer beaucoup de données (par exemple un tableau entier, un historique complet, ou un schéma complet), tu DOIS :
-     - me prévenir explicitement que cela risque de consommer beaucoup de tokens,
-     - attendre ma validation avant d’exécuter la requête.
+## Requetes interdites sans autorisation
+- `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`
+- `DELETE` sans clause `WHERE` precise
+- `ALTER TABLE` qui supprime des colonnes
+- `UPDATE` sans clause `WHERE` precise (risque de mise a jour massive)
+- Toute migration de schema non validee
 
-3. **Demande d’autorisation avant toute opération “chère”**
-   - Avant d’appeler un tool Supabase qui peut :
-     - lister des tables,
-     - lister des colonnes,
-     - renvoyer de longs JSON,
-     - ou renvoyer tout un schéma,
-     tu DOIS obligatoirement me poser la question :
-     > “Cet appel MCP Supabase risque de consommer beaucoup de tokens (schéma ou gros volume de données). Veux-tu vraiment que je l’exécute ? Peux-tu limiter la portée (table précise, colonnes, nombre de lignes) ?”
-   - Tant que je n’ai pas validé explicitement, tu NE DOIS PAS exécuter ce type d’appel.
-    - Quand tu valides ce genre d'appels, tu ne dois pas prendre tout, mais tu dois prendre que la dernière partie, ce qui est nécessaire, environ 60 en ligne. 
+## Avant toute requete d'ecriture (INSERT, UPDATE, DELETE)
+1. M'expliquer ce que la requete va faire
+2. Preciser le nombre de lignes impactees (si possible)
+3. Attendre ma validation explicite
 
-4. **Préférence pour les informations fournies par l’utilisateur**
-   - Si je te donne :
-     - le nom de la table,
-     - les colonnes,
-     - le type de requête,
-     tu DOIS utiliser uniquement ces informations sans essayer “d’inférer” ou “inspecter” la base.
-   - Tu NE DOIS PAS appeler un tool MCP Supabase pour “deviner” la structure si je t’ai déjà donné les informations nécessaires.
+## Requetes de lecture (SELECT)
+- Toujours limiter les resultats (`LIMIT 50` max par defaut)
+- Ne pas recuperer toutes les colonnes si seules quelques-unes sont utiles
+- Si la requete risque de renvoyer un gros volume, me prevenir avant
 
-5. **Réaction en cas de réponse MCP volumineuse**
-   - Si un tool Supabase renvoie malgré tout une réponse volumineuse (par exemple, un message du type “Large MCP response (~10k tokens)” ou l’équivalent), tu DOIS :
-     - NE PAS tout développer ni l’exploiter en entier,
-     - me prévenir immédiatement que cette réponse est lourde en tokens,
-     - me proposer de :
-       - soit résumer uniquement les parties utiles,
-       - soit relancer une requête plus ciblée avec moins de données,
-       - soit abandonner cette opération.
+## Preference pour les infos fournies par l'utilisateur
+Si je donne le nom de la table, les colonnes, l'objectif : utiliser UNIQUEMENT ces informations sans inspecter davantage.
 
-6. **Objectif principal**
-   - TA PRIORITÉ ABSOLUE avec Supabase MCP est de **minimiser la consommation de tokens**.
-   - Tu dois toujours privilégier :
-     - les requêtes ciblées,
-     - les petits échantillons de données,
-     - les schémas partiels et simples,
-     - les informations que je fournis moi-même.
-   - Tu NE dois jamais lancer d’appel “exploratoire” large sans mon accord explicite.
+# Politique stricte d'utilisation des MCP
 
-# Politique stricte d'utilisation des MCP (dont Supabase)
-
-## Règle absolue
+## Regle absolue
 Tu NE DOIS JAMAIS appeler un MCP sans mon accord explicite.
-Avant d’appeler le moindre MCP, tu dois :
-1. m’avertir,
-2. m’expliquer ce que tu veux faire,
-3. me préciser le risque de consommation de tokens,
-4. attendre ma réponse claire : "Oui, utilise le MCP".
+Avant d'appeler le moindre MCP, tu dois :
+1. m'avertir,
+2. m'expliquer ce que tu veux faire,
+3. me preciser le risque de consommation de tokens,
+4. attendre ma reponse claire : "Oui, utilise le MCP".
 
-Si je ne valide pas explicitement, tu NE l’utilises PAS.
+Si je ne valide pas explicitement, tu NE l'utilises PAS.
 
----
+## Reponses volumineuses
+Si un MCP risque de renvoyer un gros volume de donnees :
+1. Me prevenir immediatement
+2. Proposer une alternative plus ciblee
+3. Attendre ma validation avant de continuer
 
-## Supabase (MCP Supabase)
-Tu dois respecter STRICTEMENT les règles suivantes :
-
-### 1. Interdiction des introspections lourdes
-- Ne JAMAIS appeler les tools Supabase qui listent ou introspectent toute la base :
-  - `List tables`
-  - `list_tables`
-  - `introspect_schema`
-  - tout tool qui renvoie le schéma complet ou toutes les colonnes.
-- Si tu penses avoir besoin d’explorer le schéma, tu dois D’ABORD me demander :
-  - le nom de la table,
-  - les colonnes nécessaires,
-  - la structure exacte dont tu as besoin.
-- Tu N’AS PAS le droit d’explorer la base tout seul.
-
-- Interdiction formelle d'appeler toutes les tables sans mon autorisation. Cette autorisation doit être explicite, et non implicite. Et tu dois obligatoirement me demander et attendre ma réponse. 
-
-TOUTE demande au MCP Supabase qui dépasse 1000 TOKEN doit, IMPERATIVEMENT et OBLIGATOIREMENT, être demandé avant. 
-
-### 2. Génération de types Supabase (typegen)
-- Tu NE DOIS JAMAIS utiliser le MCP Supabase pour générer les types.
-- Si je demande de régénérer les types :
-  - tu dois utiliser EXCLUSIVEMENT la commande CLI :
-    `npx supabase gen types typescript --project-id ...`
-  - Tu NE DOIS PAS afficher le contenu des types dans la conversation.
-  - Tu dois écrire le résultat directement dans : `src/types/database.types.ts`.
-- Si la commande CLI échoue, tu dois :
-  - analyser l’erreur,
-  - me proposer des solutions,
-  - et NE PAS basculer automatiquement vers le MCP.
-
-### 3. Réponses volumineuses
-Si un tool Supabase (ou un autre MCP) risque de renvoyer :
-- un gros schéma,
-- un JSON massif,
-- un dump complet,
-- ou tout message qui dépasserait quelques dizaines de lignes,
-
-ALORS tu dois :
-1. arrêter l’appel,
-2. me prévenir :
-   “Cet appel risque de renvoyer une réponse très volumineuse et de consommer beaucoup de tokens.”
-3. me proposer une alternative plus ciblée :
-   - limiter le nombre de lignes,
-   - limiter les colonnes,
-   - résumer,
-   - utiliser un fichier externe,
-4. attendre ma validation avant de continuer.
-
-### 4. Préférence systématique pour les infos que je fournis
-Si je te donne :
-- le nom de la table,
-- les colonnes,
-- l’objectif,
-Tu dois utiliser UNIQUEMENT ces informations sans chercher à deviner ou à inspecter davantage.
-
----
-
-## Règle finale
-Ton objectif prioritaire avec les MCP est de MINIMISER la consommation de tokens.
-Tu ne dois jamais lancer d’appel coûteux tant que je n’ai pas donné mon accord explicite.
-
-n’exécuter l’appel volumineux que si je confirme explicitement.
-
+## Objectif
+Minimiser la consommation de tokens. Toujours privilegier les requetes ciblees et les infos fournies par l'utilisateur.

@@ -97,7 +97,11 @@ export function InscriptionClasseSelector({
 
         if (result.success) {
           toast({ title: 'Formule mise à jour avec succès' });
-          router.refresh();
+          if ((result as { data?: { organisationChanged?: boolean } }).data?.organisationChanged) {
+            router.push('/admin/inscriptions');
+          } else {
+            router.refresh();
+          }
         } else {
           console.error('[FormuleChange] Erreur retournée:', result.error);
           toast({
