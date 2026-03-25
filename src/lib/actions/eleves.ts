@@ -465,6 +465,27 @@ export async function getClasses() {
   }
 }
 
+/**
+ * Récupérer toutes les classes actives de toutes les organisations
+ */
+export async function getAllClasses() {
+  try {
+    const data = await query<{ id: string; nom: string; niveau: string | null; organisation_nom: string | null }>(
+      `SELECT c.id, c.nom, c.niveau, o.nom as organisation_nom
+       FROM classes c
+       LEFT JOIN organisations o ON o.id = c.organisation_id
+       WHERE c.actif = true
+       ORDER BY o.nom ASC, LOWER(c.nom) ASC`
+    );
+
+    return { success: true, data };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des classes',
+    };
+  }
+}
 
 /**
  * Récupérer les classes en fonction de la formule d'inscription

@@ -11,8 +11,7 @@ import { InscriptionActions } from '../inscription-actions';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { InscriptionClasseSelector } from './inscription-classe-selector';
 import { DocumentsSection } from './documents-section';
-import { getClasses } from '@/lib/actions/eleves';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getAllClasses } from '@/lib/actions/eleves';
 
 const STATUT_COLORS = {
   en_attente: 'bg-orange-100 text-orange-800 border-orange-300',
@@ -51,9 +50,8 @@ export default async function InscriptionDetailPage({
 
   const inscription = result.data;
 
-  // Récupérer les classes disponibles pour l'assignation
-  const orgId = await getCurrentUserOrganisationId();
-  const classesResult = await getClasses();
+  // Récupérer toutes les classes disponibles (toutes organisations)
+  const classesResult = await getAllClasses();
   const classes = classesResult.success ? classesResult.data || [] : [];
 
   // Récupérer le nom de la classe actuelle si assignée

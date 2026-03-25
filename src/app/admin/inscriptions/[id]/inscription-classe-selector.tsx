@@ -20,6 +20,7 @@ type ClassePartielle = {
   id: string;
   nom: string;
   niveau: string | null;
+  organisation_nom?: string | null;
 };
 
 const FORMULES = [
@@ -162,7 +163,7 @@ export function InscriptionClasseSelector({
                   </SelectItem>
                   {classes.map((classe) => (
                     <SelectItem key={classe.id} value={classe.id}>
-                      {classe.nom} {classe.niveau && `(${classe.niveau})`}
+                      {classe.nom} {classe.niveau && `(${classe.niveau})`} {classe.organisation_nom && `— ${classe.organisation_nom}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
