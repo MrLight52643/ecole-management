@@ -77,5 +77,3 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-
-console.log('[SW Custom Worker] Chargé');

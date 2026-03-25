@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Loader2, Check } from 'lucide-react';
-import { toast } from 'sonner';
+import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { updateInscriptionClasse, updateInscriptionFormule } from '@/lib/actions/inscriptions';
 
@@ -47,6 +47,7 @@ export function InscriptionClasseSelector({
   formuleActuelle,
 }: InscriptionClasseSelectorProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [selectedClasseId, setSelectedClasseId] = useState<string>(classeIdActuel || 'none');
   const [selectedFormule, setSelectedFormule] = useState<string>(formuleActuelle || '');
@@ -61,41 +62,47 @@ export function InscriptionClasseSelector({
       const result = await updateInscriptionClasse(inscriptionId, newClasseId);
 
       if (result.success) {
-        toast.success(
-          newClasseId
+        toast({
+          title: newClasseId
             ? 'Classe assignée avec succès'
-            : 'Classe retirée avec succès'
-        );
+            : 'Classe retirée avec succès',
+        });
         router.refresh();
       } else {
-        toast.error(result.error || 'Erreur lors de l\'assignation de la classe');
+        toast({
+          title: result.error || 'Erreur lors de l\'assignation de la classe',
+          variant: 'destructive',
+        });
       }
     });
   };
 
-  const handleFormuleUpdate = () => {
-    console.log('[FormuleUpdate] Click détecté - inscriptionId:', inscriptionId, 'formule:', selectedFormule);
-    startTransition(async () => {
-      try {
-        console.log('[FormuleUpdate] Appel server action...');
-        const result = await updateInscriptionFormule(inscriptionId, selectedFormule);
-        console.log('[FormuleUpdate] Résultat:', result);
+  const handleFormuleChange = async (newFormule: string) => {
+    setSelectedFormule(newFormule);
+    if (newFormule === (formuleActuelle || '')) return;
 
-        if (result.success) {
-          toast.success('Formule mise à jour avec succès');
-          router.refresh();
-        } else {
-          toast.error(result.error || 'Erreur lors de la mise à jour de la formule');
-        }
-      } catch (err) {
-        console.error('[FormuleUpdate] Exception:', err);
-        toast.error('Erreur inattendue lors de la mise à jour');
+    try {
+      const result = await updateInscriptionFormule(inscriptionId, newFormule);
+
+      if (result.success) {
+        toast({ title: 'Formule mise à jour avec succès' });
+        router.refresh();
+      } else {
+        toast({
+          title: result.error || 'Erreur lors de la mise à jour de la formule',
+          variant: 'destructive',
+        });
       }
-    });
+    } catch (err) {
+      console.error('[FormuleUpdate] Exception:', err);
+      toast({
+        title: 'Erreur inattendue : ' + String(err),
+        variant: 'destructive',
+      });
+    }
   };
 
   const hasChanged = selectedClasseId !== (classeIdActuel || 'none');
-  const formuleHasChanged = selectedFormule !== (formuleActuelle || '');
 
   return (
     <Card>
@@ -120,7 +127,7 @@ export function InscriptionClasseSelector({
               <label className="text-sm font-medium text-gray-700">Formule</label>
               <Select
                 value={selectedFormule}
-                onValueChange={setSelectedFormule}
+                onValueChange={handleFormuleChange}
                 disabled={isPending}
               >
                 <SelectTrigger>
@@ -134,27 +141,6 @@ export function InscriptionClasseSelector({
                   ))}
                 </SelectContent>
               </Select>
-
-              {formuleHasChanged && (
-                <Button
-                  onClick={handleFormuleUpdate}
-                  disabled={isPending}
-                  size="sm"
-                  className="w-full"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Enregistrement...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="mr-2 h-4 w-4" />
-                      Enregistrer la formule
-                    </>
-                  )}
-                </Button>
-              )}
             </div>
 
             <hr className="border-gray-200" />
