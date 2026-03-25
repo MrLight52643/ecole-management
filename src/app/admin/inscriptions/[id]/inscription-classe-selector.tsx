@@ -79,24 +79,32 @@ export function InscriptionClasseSelector({
   };
 
   const handleFormuleChange = (newFormule: string) => {
+    console.log('[FormuleChange] Début - newFormule:', newFormule, '| formuleActuelle:', formuleActuelle);
     setSelectedFormule(newFormule);
-    if (newFormule === (formuleActuelle || '')) return;
+    if (newFormule === (formuleActuelle || '')) {
+      console.log('[FormuleChange] Même formule, skip');
+      return;
+    }
 
+    console.log('[FormuleChange] Lancement startTransition...');
     startTransition(async () => {
       try {
+        console.log('[FormuleChange] Appel updateInscriptionFormule - id:', inscriptionId, 'formule:', newFormule);
         const result = await updateInscriptionFormule(inscriptionId, newFormule);
+        console.log('[FormuleChange] Résultat:', JSON.stringify(result));
 
         if (result.success) {
           toast({ title: 'Formule mise à jour avec succès' });
           router.refresh();
         } else {
+          console.error('[FormuleChange] Erreur retournée:', result.error);
           toast({
             title: result.error || 'Erreur lors de la mise à jour de la formule',
             variant: 'destructive',
           });
         }
       } catch (err) {
-        console.error('[FormuleUpdate] Exception:', err);
+        console.error('[FormuleChange] Exception:', err);
         toast({
           title: 'Erreur inattendue : ' + String(err),
           variant: 'destructive',
