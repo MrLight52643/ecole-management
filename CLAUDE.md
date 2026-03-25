@@ -2,14 +2,14 @@
 
 ## Apercu du projet
 
-Application de gestion d'ecole coranique/arabe construite avec Next.js 16 et Supabase.
+Application de gestion d'ecole coranique/arabe construite avec Next.js 16 et PostgressSQL.
 
 ## Stack technique
 
 - **Frontend**: Next.js 16.1, React 19, TypeScript, Tailwind CSS 4
-- **Backend**: Supabase (PostgreSQL + Auth)
+- **Backend**: PostgreSQL + Auth
 - **UI**: Radix UI, Lucide icons, shadcn/ui components
-- **Notifications**: Web Push (VAPID), Brevo (emails)
+- **Notifications**: Web Push (VAPID), Hostinger vis SMTP (emails)
 - **PWA**: @ducanh2912/next-pwa
 - **Deploiement**: Docker + Docker Compose
 
@@ -131,8 +131,6 @@ npx supabase gen types typescript --project-id <ID> > src/types/database.types.t
 - Claude doit lire seulement ce qui est utile à la demande.
 - Claude, quand Claude doit vérifier les logs, il doit vérifier que les derniers logs sont sans erreur, jamais tous les logs. 
 
-# SUPER IMPORTANT !!!!!!!!!
-- Tu as l'interdiction formelle de faire `npm run build` ou tout ce qui est semblable. Tu dois jamais le faire. Quand tu es amené à une étape où il faut le faire, tu me le dis et moi, je l'exécute moi-même. 
 
 # Tokens
 - Réponses courtes par défaut. Si nécessaire : me demander si j'ai besoin de plus de détails.

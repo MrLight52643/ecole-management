@@ -39,9 +39,11 @@ const STATUT_LABELS = {
 
 const FORMULE_COLORS = {
   'Coran Homme': 'bg-blue-100 text-blue-800',
-  'Coran Femme': 'bg-pink-100 text-pink-800',
   'Coran Enfant': 'bg-green-100 text-green-800',
-  'Arabe': 'bg-orange-100 text-orange-800',
+  'Coran Femme Semaine': 'bg-pink-100 text-pink-800',
+  'Coran Femme Weekend': 'bg-pink-100 text-pink-800',
+  'Arabe Enfant': 'bg-orange-100 text-orange-800',
+  'Arabe Adulte': 'bg-orange-100 text-orange-800',
 };
 
 interface InscriptionsTableProps {

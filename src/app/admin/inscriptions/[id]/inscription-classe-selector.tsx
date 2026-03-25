@@ -25,9 +25,11 @@ type ClassePartielle = {
 
 const FORMULES = [
   'Coran Homme',
-  'Coran Femme',
   'Coran Enfant',
-  'Arabe',
+  'Coran Femme Semaine',
+  'Coran Femme Weekend',
+  'Arabe Enfant',
+  'Arabe Adulte',
 ];
 
 interface InscriptionClasseSelectorProps {

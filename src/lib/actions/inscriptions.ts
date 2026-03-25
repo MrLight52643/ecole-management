@@ -705,12 +705,31 @@ export async function updateInscriptionFormule(
       };
     }
 
-    const result = await execute(
-      `UPDATE inscriptions SET formule_inscription = $1, updated_at = $2 WHERE id = $3`,
-      [formuleInscription, new Date().toISOString(), inscriptionId]
+    // Déterminer la nouvelle organisation en fonction de la formule
+    let organisationId: string | null = null;
+    const organisations = await query<{ id: string; nom: string }>(
+      `SELECT id, nom FROM organisations`
     );
 
-    logger.log('[updateInscriptionFormule] ✅ Mise à jour réussie - rowCount:', result.rowCount);
+    if (organisations && organisations.length > 0) {
+      const formuleLower = formuleInscription.toLowerCase();
+      if (formuleLower.includes('arabe')) {
+        const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
+        organisationId = orgArabe?.id || null;
+      } else {
+        const orgQoran = organisations.find(o =>
+          o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
+        );
+        organisationId = orgQoran?.id || null;
+      }
+    }
+
+    const result = await execute(
+      `UPDATE inscriptions SET formule_inscription = $1, organisation_id = $2, updated_at = $3 WHERE id = $4`,
+      [formuleInscription, organisationId, new Date().toISOString(), inscriptionId]
+    );
+
+    logger.log('[updateInscriptionFormule] ✅ Mise à jour réussie - rowCount:', result.rowCount, 'organisation_id:', organisationId);
     revalidatePath('/admin/inscriptions');
     revalidatePath(`/admin/inscriptions/${inscriptionId}`);
 
