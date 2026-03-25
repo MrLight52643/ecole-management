@@ -716,10 +716,11 @@ export async function updateInscriptionFormule(
 
     return { success: true };
   } catch (error) {
-    logger.error('Erreur updateInscriptionFormule:', error);
+    const errMsg = error instanceof Error ? error.message : String(error);
+    logger.error('Erreur updateInscriptionFormule:', errMsg, error);
     return {
       success: false,
-      error: "Erreur lors de la mise à jour de la formule",
+      error: `Erreur formule: ${errMsg}`,
     };
   }
 }
