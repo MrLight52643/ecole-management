@@ -1,7 +1,8 @@
 import { getAllPrisesEnCharge, getParentsDisponibles, getElevesNecessitantPriseEnCharge } from '@/lib/actions/prises-en-charge';
 import { PrisesEnChargeTable } from './prises-en-charge-table';
 import { ElevesNecessitantPriseEnChargeTable } from './eleves-necessitant-prise-en-charge-table';
-import { Users, UserCheck, Clock, AlertCircle } from 'lucide-react';
+import { ParentsVolontairesTable } from './parents-volontaires-table';
+import { Users, UserCheck, Clock, AlertCircle, Heart } from 'lucide-react';
 
 export default async function PrisesEnChargePage() {
   const [prisesEnChargeResult, parentsResult, elevesResult] = await Promise.all([
@@ -75,6 +76,27 @@ export default async function PrisesEnChargePage() {
           </div>
         </div>
       </div>
+
+      {/* Table des parents volontaires */}
+      {parentsDisponibles.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Heart className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+              Parents volontaires ({parentsDisponibles.length})
+            </h2>
+          </div>
+          <ParentsVolontairesTable
+            parentsDisponibles={parentsDisponibles}
+            prisesEnChargeActives={prisesEnCharge.map((pc) => ({
+              parent_eleve_id: pc.parent_eleve_id,
+              eleve_nom: pc.eleve.nom,
+              eleve_prenom: pc.eleve.prenom,
+              statut: pc.statut,
+            }))}
+          />
+        </div>
+      )}
 
       {/* Table des élèves nécessitant une prise en charge */}
       {elevesNecessitantPriseEnCharge.length > 0 && (
