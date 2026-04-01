@@ -506,11 +506,11 @@ export async function getClassesByFormule(formule: string) {
     // Déterminer l'organisation en fonction de la formule
     let organisationId: string | null = null;
 
-    if (formule.toLowerCase().includes('arabe')) {
+    if (formule.toLowerCase().includes('arabe') && !formule.toLowerCase().includes('adulte')) {
       const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
       organisationId = orgArabe?.id || null;
     } else {
-      // Formules Coran
+      // Formules Coran (+ Arabe Adulte)
       const orgCoran = organisations.find(o =>
         o.nom.toLowerCase().includes('coran') ||
         o.nom.toLowerCase().includes('qoran')

@@ -23,8 +23,8 @@ export default async function OperateurDashboardPage({
     { label: 'Eleves actifs', value: stats.eleves, icon: GraduationCap, color: 'text-blue-400' },
     { label: 'Professeurs actifs', value: stats.profs, icon: Users, color: 'text-green-400' },
     { label: 'Admins', value: stats.admins, icon: ShieldAlert, color: 'text-red-400' },
-    { label: 'Groupes', value: stats.groupes, icon: FolderOpen, color: 'text-yellow-400' },
-    { label: 'Parents', value: stats.parents, icon: UserCheck, color: 'text-purple-400' },
+    { label: 'Classes', value: stats.groupes, icon: FolderOpen, color: 'text-yellow-400' },
+    { label: 'Liens Parents-Eleves', value: stats.parents, icon: UserCheck, color: 'text-purple-400' },
     { label: 'Inscriptions en attente', value: stats.inscriptionsEnAttente, icon: Clock, color: 'text-orange-400' },
   ];
 

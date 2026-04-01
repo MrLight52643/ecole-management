@@ -157,7 +157,7 @@ Tables principales:
 - Ne pas recharger les fichiers ou dossiers non necessaires
 - Claude doit lire seulement ce qui est utile a la demande.
 - Claude, quand Claude doit verifier les logs, il doit verifier que les derniers logs sont sans erreur, jamais tous les logs.
-
+- Quand tu as un doute sur le nom d'une table ou que tu dois rajouter des tables ou modifier des tables, n'hésite pas à vérifier avec Postgres. Ça, c'est quand tu as vraiment un doute. Quand tu es certain, tu ne vérifies pas. 
 # Tokens
 - Reponses courtes par defaut. Si necessaire : me demander si j'ai besoin de plus de details.
 - Si la reponse peut etre resumee → proposer une version courte + une version longue sur demande.

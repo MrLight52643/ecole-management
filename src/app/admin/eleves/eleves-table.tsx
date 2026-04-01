@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Search, Trash2, Loader2, Download, MoreHorizontal, Eye, Pencil, Archive, RotateCcw, LayoutGrid, LayoutList, User } from 'lucide-react';
+import { Search, Trash2, Loader2, Download, MoreHorizontal, Eye, Archive, RotateCcw, LayoutGrid, LayoutList, User } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -401,12 +401,6 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                               Voir détails
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/admin/eleves/${eleve.id}/edit`}>
-                              <Pencil className="mr-2 h-4 w-4" />
-                              Modifier
-                            </Link>
-                          </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           {eleve.actif ? (
                             <DropdownMenuItem
@@ -460,12 +454,6 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                         <Link href={`/admin/eleves/${eleve.id}`}>
                           <Eye className="mr-2 h-4 w-4" />
                           Voir détails
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link href={`/admin/eleves/${eleve.id}/edit`}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          Modifier
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />

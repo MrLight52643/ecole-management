@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
 import { getTousLesGroupes } from '@/lib/actions/groupes';
 import { query } from '@/lib/db';
-import { EditEleveButton } from './edit-eleve-button';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
@@ -177,7 +176,6 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
                 tauxPresence,
               }}
             />
-            <EditEleveButton eleve={eleve} />
             <DeleteEleveButton eleveId={eleve.id} eleveNom={`${eleve.prenom} ${eleve.nom}`} />
           </div>
         </div>

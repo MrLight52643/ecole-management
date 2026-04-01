@@ -106,13 +106,11 @@ export async function createInscription(
     if (organisations && organisations.length > 0) {
       const formule = formData.formule_inscription?.toLowerCase() || '';
 
-      // Si formule contient "arabe" → Filière Arabe
-      if (formule.includes('arabe')) {
+      // "Arabe Enfant" → Filière Arabe, tout le reste (dont "Arabe Adulte") → Filière Coran
+      if (formule.includes('arabe') && !formule.includes('adulte')) {
         const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
         organisationId = orgArabe?.id || null;
-      }
-      // Sinon (Qoran, homme, femme, enfant) → Filière Qoran
-      else {
+      } else {
         const orgQoran = organisations.find(o =>
           o.nom.toLowerCase().includes('qoran') || o.nom.toLowerCase().includes('coran')
         );
@@ -713,7 +711,7 @@ export async function updateInscriptionFormule(
 
     if (organisations && organisations.length > 0) {
       const formuleLower = formuleInscription.toLowerCase();
-      if (formuleLower.includes('arabe')) {
+      if (formuleLower.includes('arabe') && !formuleLower.includes('adulte')) {
         const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
         organisationId = orgArabe?.id || null;
       } else {
@@ -790,7 +788,7 @@ export async function createInscriptionAdulte(
       const formule = formData.formule_inscription?.toLowerCase() || '';
       logger.log('🟦 [ADULTE] Formule (lowercase):', formule);
 
-      if (formule.includes('arabe')) {
+      if (formule.includes('arabe') && !formule.includes('adulte')) {
         const orgArabe = organisations.find(o => o.nom.toLowerCase().includes('arabe'));
         organisationId = orgArabe?.id || null;
         logger.log('🟦 [ADULTE] Organisation Arabe trouvée:', orgArabe?.nom, orgArabe?.id);

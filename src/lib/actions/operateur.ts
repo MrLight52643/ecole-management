@@ -15,8 +15,8 @@ export async function getOperateurDashboardStats() {
     queryOne<{ count: string }>('SELECT COUNT(*) as count FROM eleves WHERE actif = true'),
     queryOne<{ count: string }>('SELECT COUNT(*) as count FROM professeurs WHERE actif = true'),
     queryOne<{ count: string }>("SELECT COUNT(*) as count FROM professeur_accounts WHERE role = 'admin'"),
-    queryOne<{ count: string }>('SELECT COUNT(*) as count FROM groupes'),
-    queryOne<{ count: string }>('SELECT COUNT(*) as count FROM parents'),
+    queryOne<{ count: string }>('SELECT COUNT(*) as count FROM classes'),
+    queryOne<{ count: string }>('SELECT COUNT(*) as count FROM parent_eleves'),
     queryOne<{ count: string }>("SELECT COUNT(*) as count FROM inscriptions WHERE statut = 'en_attente'"),
   ])
 
