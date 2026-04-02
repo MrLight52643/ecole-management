@@ -2,7 +2,7 @@
 
 ## Apercu du projet
 
-Application de gestion d'ecole coranique/arabe construite avec Next.js 16 et PostgreSQL, deployee sur VPS avec Docker.
+Gerer une application d'ecole coranique/arabe construite avec Next.js 16 et PostgreSQL, deployee sur VPS avec Docker.
 
 ## Stack technique
 
@@ -47,12 +47,12 @@ src/
 
 ```bash
 # Developpement
-npm run dev              # Port 3004 avec Turbopack
-npm run dev:fast         # Avec plus de memoire
+npm run dev              # Lancer le dev sur le port 3004 avec Turbopack
+npm run dev:fast         # Lancer avec plus de memoire
 
 # Build
-npm run build            # Build webpack standard
-npm run build:light      # Build leger (moins de RAM)
+npm run build            # Executer le build webpack standard
+npm run build:light      # Executer le build leger (moins de RAM)
 npm run build:analyze    # Analyser le bundle
 
 # Production
@@ -61,12 +61,12 @@ npm start                # Lancer en production (port 3004)
 # Docker
 docker compose build     # Construire l'image
 docker compose up -d     # Lancer les conteneurs
-docker compose logs -f   # Voir les logs
+docker compose logs -f   # Consulter les logs
 ```
 
 ## Variables d'environnement requises
 
-Fichier `.env.local` pour le dev, `.env` pour Docker:
+Utiliser `.env.local` pour le dev, `.env` pour Docker:
 
 ```
 # Base de donnees
@@ -103,72 +103,73 @@ OPERATOR_PASSWORD_HASH=    # Hash bcrypt du mot de passe
 
 ## Architecture Docker
 
-- **app**: Application Next.js (port 3004), volume `uploads_data` pour le stockage fichiers
-- **postgres**: PostgreSQL 16 Alpine, volume `postgres_data`
-- **redis**: Redis 7 Alpine (cache optionnel), volume `redis_data`
-- **postgres-backup**: Backups automatiques quotidiens (7j/4sem/6mois)
+- **app**: Executer l'application Next.js (port 3004), monter le volume `uploads_data` pour le stockage fichiers
+- **postgres**: Utiliser PostgreSQL 16 Alpine, monter le volume `postgres_data`
+- **redis**: Utiliser Redis 7 Alpine (cache optionnel), monter le volume `redis_data`
+- **postgres-backup**: Effectuer des backups automatiques quotidiens (7j/4sem/6mois)
 
 ## Roles utilisateurs
 
-1. **operateur**: Super-admin technique (un seul compte, au-dessus de tout). Acces total : gestion admins, toutes les donnees, browser DB, systeme, backups. Auth via env vars (pas en DB). Route obscure : `/op/[token]/`
-2. **admin**: Gestion pedagogique (eleves, profs, groupes, presences)
-3. **prof**: Saisie des presences pour ses classes
-4. **parent**: Consultation des presences de ses enfants, justifications
+1. **operateur**: Considerer comme super-admin technique (un seul compte, au-dessus de tout). Donner acces total : gestion admins, toutes les donnees, browser DB, systeme, backups. Authentifier via env vars (pas en DB). Acceder via route obscure : `/op/[token]/`
+2. **admin**: Gerer la pedagogie (eleves, profs, groupes, presences)
+3. **prof**: Saisir les presences pour ses classes
+4. **parent**: Consulter les presences de ses enfants, soumettre des justifications
 
-Hierarchie : Operateur > Admin > Prof / Parent
+Respecter la hierarchie : Operateur > Admin > Prof / Parent
 
 ## Base de donnees (PostgreSQL direct)
 
-Connexion via `DATABASE_URL` avec le package `pg` (pool dans `src/lib/db/index.ts`).
+Se connecter via `DATABASE_URL` avec le package `pg` (pool dans `src/lib/db/index.ts`).
 
 Tables principales:
-- `eleves`: Informations des eleves
-- `parents`: Informations des parents
-- `professeurs`: Informations des professeurs
-- `groupes`: Classes/groupes d'eleves
-- `presences`: Enregistrements de presence
-- `inscriptions`: Demandes d'inscription
-- `sessions_actives`: Sessions de cours en cours
+- `eleves`: Stocker les informations des eleves
+- `parents`: Stocker les informations des parents
+- `professeurs`: Stocker les informations des professeurs
+- `groupes`: Gerer les classes/groupes d'eleves
+- `presences`: Enregistrer les presences
+- `inscriptions`: Gerer les demandes d'inscription
+- `sessions_actives`: Suivre les sessions de cours en cours
 
 ## Conventions de code
 
-- Noms de fichiers: kebab-case (`eleve-form.tsx`)
-- Composants: PascalCase (`EleveForm`)
-- Server Actions dans `src/lib/actions/`
-- Types dans `src/types/database.types.ts` (maintenus manuellement, heritage Supabase)
+- Nommer les fichiers en kebab-case (`eleve-form.tsx`)
+- Nommer les composants en PascalCase (`EleveForm`)
+- Placer les Server Actions dans `src/lib/actions/`
+- Placer les types dans `src/types/database.types.ts` (maintenir manuellement, heritage Supabase)
 
 ## Points d'attention
 
-1. **Authentification**: NextAuth v5 (next-auth beta 30), config dans `src/lib/auth/`
-2. **Base de donnees**: PostgreSQL direct via `pg`, pas d'ORM, requetes SQL brutes
-3. **Build**: Necessite 4GB RAM minimum (`NODE_OPTIONS=--max-old-space-size=4096`)
-4. **PWA**: Service worker genere automatiquement, page `/offline` pour fallback
-5. **Types DB**: `database.types.ts` est un fichier legacy Supabase, maintenu manuellement. Pas de generation automatique.
+1. **Authentification**: Utiliser NextAuth v5 (next-auth beta 30), configurer dans `src/lib/auth/`
+2. **Base de donnees**: Utiliser PostgreSQL direct via `pg`, ne pas utiliser d'ORM, ecrire des requetes SQL brutes
+3. **Build**: Allouer 4GB RAM minimum (`NODE_OPTIONS=--max-old-space-size=4096`)
+4. **PWA**: Generer le service worker automatiquement, utiliser la page `/offline` pour le fallback
+5. **Types DB**: Maintenir `database.types.ts` manuellement (fichier legacy Supabase). Ne pas generer automatiquement.
 
 # Style
-- Reponses structurees, directes, sans phrases inutiles.
+- Structurer les reponses, aller droit au but, supprimer les phrases inutiles.
 
 # Regles permanentes pour toutes les reponses
 
 - Toujours proposer une version courte avant la version longue sous demande
 - Limiter les reponses longues sauf demande explicite
-- Si j'envoie un pave → il doit le resumer automatiquement AVANT d'analyser.
-- Ne pas repeter mes phrases dans ses reponses
+- Resumer automatiquement tout pave envoye AVANT de l'analyser
+- Ne jamais repeter les phrases de l'utilisateur dans les reponses
 - Ne pas recharger les fichiers ou dossiers non necessaires
-- Claude doit lire seulement ce qui est utile a la demande.
-- Claude, quand Claude doit verifier les logs, il doit verifier que les derniers logs sont sans erreur, jamais tous les logs.
-- Quand tu as un doute sur le nom d'une table ou que tu dois rajouter des tables ou modifier des tables, n'hésite pas à vérifier avec Postgres. Ça, c'est quand tu as vraiment un doute. Quand tu es certain, tu ne vérifies pas. 
+- Lire seulement ce qui est utile a la demande
+- Verifier uniquement les derniers logs pour confirmer l'absence d'erreur, ne jamais parcourir tous les logs
+- Verifier avec Postgres en cas de doute sur le nom d'une table ou lors d'ajout/modification de tables. Ne pas verifier quand la certitude est acquise.
+
 # Tokens
-- Reponses courtes par defaut. Si necessaire : me demander si j'ai besoin de plus de details.
-- Si la reponse peut etre resumee → proposer une version courte + une version longue sur demande.
+- Repondre court par defaut. Demander si plus de details sont necessaires.
+- Proposer une version courte + une version longue sur demande si la reponse peut etre resumee.
 
 # Test
-Pour toute question posee, commence ta reponse par : "CONFIRME"
+Commencer toute reponse par : "CONFIRME"
 
 # Politique de protection de la base de donnees PostgreSQL
 
 ## Regle absolue
-Tu NE DOIS JAMAIS executer de requete SQL destructrice sans mon accord explicite.
+Ne JAMAIS executer de requete SQL destructrice sans accord explicite de l'utilisateur.
 
 ## Requetes interdites sans autorisation
 - `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`
@@ -178,35 +179,35 @@ Tu NE DOIS JAMAIS executer de requete SQL destructrice sans mon accord explicite
 - Toute migration de schema non validee
 
 ## Avant toute requete d'ecriture (INSERT, UPDATE, DELETE)
-1. M'expliquer ce que la requete va faire
+1. Expliquer ce que la requete va faire
 2. Preciser le nombre de lignes impactees (si possible)
-3. Attendre ma validation explicite
+3. Attendre la validation explicite de l'utilisateur
 
 ## Requetes de lecture (SELECT)
 - Toujours limiter les resultats (`LIMIT 50` max par defaut)
 - Ne pas recuperer toutes les colonnes si seules quelques-unes sont utiles
-- Si la requete risque de renvoyer un gros volume, me prevenir avant
+- Prevenir l'utilisateur avant toute requete risquant de renvoyer un gros volume
 
 ## Preference pour les infos fournies par l'utilisateur
-Si je donne le nom de la table, les colonnes, l'objectif : utiliser UNIQUEMENT ces informations sans inspecter davantage.
+Utiliser UNIQUEMENT les informations fournies (nom de table, colonnes, objectif) sans inspecter davantage.
 
 # Politique stricte d'utilisation des MCP
 
 ## Regle absolue
-Tu NE DOIS JAMAIS appeler un MCP sans mon accord explicite.
-Avant d'appeler le moindre MCP, tu dois :
-1. m'avertir,
-2. m'expliquer ce que tu veux faire,
-3. me preciser le risque de consommation de tokens,
-4. attendre ma reponse claire : "Oui, utilise le MCP".
+Ne JAMAIS appeler un MCP sans accord explicite de l'utilisateur.
+Avant d'appeler le moindre MCP :
+1. Avertir l'utilisateur
+2. Expliquer l'action envisagee
+3. Preciser le risque de consommation de tokens
+4. Attendre une reponse claire : "Oui, utilise le MCP"
 
-Si je ne valide pas explicitement, tu NE l'utilises PAS.
+Ne pas utiliser le MCP sans validation explicite.
 
 ## Reponses volumineuses
 Si un MCP risque de renvoyer un gros volume de donnees :
-1. Me prevenir immediatement
+1. Prevenir immediatement l'utilisateur
 2. Proposer une alternative plus ciblee
-3. Attendre ma validation avant de continuer
+3. Attendre la validation avant de continuer
 
 ## Objectif
-Minimiser la consommation de tokens. Toujours privilegier les requetes ciblees et les infos fournies par l'utilisateur.
+Minimiser la consommation de tokens. Privilegier les requetes ciblees et les infos fournies par l'utilisateur.
