@@ -64,6 +64,9 @@ docker compose up -d     # Lancer les conteneurs
 docker compose logs -f   # Consulter les logs
 ```
 
+- Utilise les commandes docker pour que les modifications effectués soit appliquer. Utilise les commandes qui sont uniquement nécessaires
+- Utilise git add,git commit, et push pour pousser le code quand tu fini tes modifications
+
 ## Variables d'environnement requises
 
 Utiliser `.env.local` pour le dev, `.env` pour Docker:
