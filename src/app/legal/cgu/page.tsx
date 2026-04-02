@@ -1,213 +1,216 @@
 import { Metadata } from 'next'
+import { KeyRound, ShieldAlert, BookOpen, Scale, RefreshCw } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Conditions Générales d\'Utilisation',
-  description: 'Conditions générales d\'utilisation - École Arabe Mosquée Omar Creil',
+  title: 'Conditions Générales d\'Utilisation — Mosquée Omar',
+  description: 'Conditions générales d\'utilisation de l\'application de gestion de l\'école arabe',
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3 pb-2 border-b border-gray-100 dark:border-gray-800">
+        {title}
+      </h2>
+      <div className="text-gray-600 dark:text-gray-400 leading-relaxed space-y-2">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function BulletList({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-1.5 mt-2">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-2 text-sm">
+          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
+          {item}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export default function CGU() {
   return (
-    <div className="min-h-screen bg-white">
-      <div className="container mx-auto px-4 py-12 sm:py-16 lg:py-20">
-        <div className="max-w-3xl mx-auto">
-          <h1 className="text-4xl font-bold text-gray-900 mb-8">Conditions Générales d'Utilisation</h1>
+    <div>
+      {/* Intro banner */}
+      <div className="bg-amber-50 dark:bg-amber-950 border border-amber-100 dark:border-amber-900 rounded-2xl p-5 mb-8">
+        <div className="flex items-start gap-3">
+          <div className="p-2 bg-amber-100 dark:bg-amber-900 rounded-lg">
+            <Scale className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">Conditions d'utilisation</p>
+            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+              En utilisant ce site, vous acceptez sans réserve les présentes conditions.
+              Veuillez les lire attentivement avant toute utilisation.
+            </p>
+          </div>
+        </div>
+      </div>
 
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">1. Définitions</h2>
-            <p className="text-gray-700 mb-3">
-              Dans le présent document, les termes suivants ont les significations suivantes:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 space-y-2">
-              <li><strong>Site:</strong> Le site web et l'application de gestion de la Mosquée Omar</li>
-              <li><strong>Utilisateur:</strong> Toute personne accédant et utilisant le Site</li>
-              <li><strong>Mosquée Omar:</strong> L'institution à l'adresse 1 rue Lamartine, 60100 Creil</li>
-              <li><strong>Services:</strong> Les services d'enseignement et de gestion pédagogique proposés</li>
-            </ul>
-          </section>
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-8 shadow-sm">
 
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">2. Objet</h2>
-            <p className="text-gray-700">
-              Ces Conditions Générales d'Utilisation régissent l'accès et l'utilisation du Site et des Services proposés par la Mosquée Omar.
-              En utilisant le Site, vous acceptez sans réserve et dans leur intégralité les présentes conditions.
-            </p>
-          </section>
+        <Section title="1. Définitions">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+            {[
+              { term: 'Site', def: 'Application de gestion de la Mosquée Omar' },
+              { term: 'Utilisateur', def: 'Toute personne accédant au Site' },
+              { term: 'Mosquée Omar', def: 'Institution sise 1 rue Lamartine, 60100 Creil' },
+              { term: 'Services', def: 'Services d\'enseignement et de gestion pédagogique' },
+            ].map(({ term, def }) => (
+              <div key={term} className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">{term}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{def}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
 
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">3. Accès au Site</h2>
-            <p className="text-gray-700 mb-3">
-              L'accès au Site est gratuit pour certains contenus publics. L'accès à certaines sections du Site
-              (espace privé, suivi des élèves) nécessite une authentification avec identifiants.
-            </p>
-            <p className="text-gray-700">
-              L'utilisateur s'engage à:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 mt-2 space-y-1">
-              <li>Utiliser un identifiant et un mot de passe valides</li>
-              <li>Garder confidentiels ses identifiants de connexion</li>
-              <li>Notifier immédiatement la Mosquée de toute utilisation non autorisée de son compte</li>
-            </ul>
-          </section>
+        <Section title="2. Objet">
+          <p>
+            Ces conditions régissent l'accès et l'utilisation du Site et des Services proposés par la Mosquée Omar.
+            Leur acceptation est pleine et entière dès votre utilisation du Site.
+          </p>
+        </Section>
 
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">4. Utilisation du Site</h2>
-            <p className="text-gray-700">
-              L'utilisateur s'engage à utiliser le Site de manière légale, conforme aux lois et règlements en vigueur,
-              et dans le respect des droits d'autrui.
-            </p>
-            <p className="text-gray-700 mt-3">
-              L'utilisateur s'interdit expressément de:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 mt-2 space-y-1">
-              <li>Accéder ou tenter d'accéder à des zones restreintes du Site</li>
-              <li>Modifier ou altérer le contenu du Site</li>
-              <li>Télécharger des virus ou malwares</li>
-              <li>Utiliser le Site à des fins commerciales sans autorisation</li>
-              <li>Spam, harcèlement ou intimidation d'autres utilisateurs</li>
-              <li>Violer les droits de propriété intellectuelle</li>
-              <li>Usurper l'identité d'une autre personne</li>
-            </ul>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Contenu utilisateur</h2>
-            <p className="text-gray-700">
-              Tout contenu que vous soumettez (documents, messages, données) reste votre propriété.
-              En le soumettant, vous accordez à la Mosquée Omar le droit d'utiliser ce contenu pour les finalités décrites dans la politique de confidentialité.
-            </p>
-            <p className="text-gray-700 mt-3">
-              Vous garantissez que vous disposez de tous les droits nécessaires pour soumettre ce contenu
-              et que celui-ci ne viole aucun droit de tiers.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">6. Droits d'auteur et propriété intellectuelle</h2>
-            <p className="text-gray-700">
-              L'ensemble du contenu du Site (textes, images, vidéos, graphiques, logos) est la propriété exclusive
-              de la Mosquée Omar ou de ses partenaires, sauf indication contraire.
-            </p>
-            <p className="text-gray-700 mt-3">
-              Aucune partie du Site ne peut être reproduite, distribuée, modifiée ou publiée sans l'autorisation préalable écrite de la Mosquée Omar.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">7. Inscription et inscription aux cours</h2>
-            <p className="text-gray-700 mb-3">
-              Pour s'inscrire aux cours, l'utilisateur doit:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 space-y-2">
-              <li>Fournir des informations exactes et complètes</li>
-              <li>Accepter les présentes conditions et la politique de confidentialité</li>
-              <li>S'acquitter des frais d'inscription selon les tarifs en vigueur</li>
-              <li>Respecter le règlement intérieur de la Mosquée</li>
-            </ul>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">8. Paiements</h2>
-            <p className="text-gray-700">
-              Les frais d'inscription et les frais de cours sont à payer selon les modalités définies par la Mosquée Omar.
-              Les tarifs et conditions de paiement sont disponibles sur demande à la Mosquée.
-            </p>
-            <p className="text-gray-700 mt-3">
-              La Mosquée se réserve le droit de modifier les tarifs avec un préavis raisonnable.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">9. Annulation et remboursement</h2>
-            <p className="text-gray-700">
-              Les conditions d'annulation et de remboursement sont définies dans le règlement intérieur de la Mosquée Omar.
-              Pour plus d'informations, veuillez nous contacter directement.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Responsabilité</h2>
-            <p className="text-gray-700 mb-3">
-              La Mosquée Omar s'efforce de fournir un Site et des Services de haute qualité. Cependant, nous déclinons toute responsabilité pour:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 space-y-1">
-              <li>Les erreurs, omissions ou inexactitudes du contenu</li>
-              <li>Les interruptions ou dysfonctionnements du Site</li>
-              <li>Les pertes de données ou dommages résultant de l'utilisation du Site</li>
-              <li>Les actions d'autres utilisateurs</li>
-              <li>Les contenus de sites externes auxquels des liens pointent</li>
-            </ul>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">11. Limitation de responsabilité</h2>
-            <p className="text-gray-700">
-              En aucun cas la Mosquée Omar ne sera responsable des dommages indirects, accessoires, consécutifs ou exemplaires,
-              y compris les pertes de profits ou de données, même si nous avons été avertis de la possibilité de tels dommages.
-            </p>
-            <p className="text-gray-700 mt-3">
-              La responsabilité totale de la Mosquée Omar en vertu de ces conditions ne dépasse pas le montant des frais que vous avez payés au cours de l'année précédente.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">12. Interruption du Service</h2>
-            <p className="text-gray-700">
-              La Mosquée Omar se réserve le droit d'interrompre le Site ou le Service à tout moment, avec ou sans préavis,
-              pour maintenance, mise à jour ou pour d'autres raisons.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">13. Résiliation</h2>
-            <p className="text-gray-700">
-              La Mosquée Omar se réserve le droit de résilier votre accès au Site ou aux Services à tout moment,
-              notamment en cas de violation des présentes conditions ou de la loi.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">14. Liens externes</h2>
-            <p className="text-gray-700">
-              Le Site peut contenir des liens vers des sites externes. La Mosquée Omar ne peut être tenue responsable
-              du contenu, des services ou de la disponibilité de ces sites externes.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">15. Loi applicable et juridiction</h2>
-            <p className="text-gray-700">
-              Les présentes conditions sont régies par la loi française.
-              Tout différend sera soumis aux tribunaux compétents du ressort territorial de Creil.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">16. Modifications des conditions</h2>
-            <p className="text-gray-700">
-              La Mosquée Omar se réserve le droit de modifier ces conditions à tout moment.
-              Les modifications prennent effet immédiatement après leur publication sur le Site.
-              Votre utilisation continue du Site après les modifications signifie votre acceptation des nouvelles conditions.
-            </p>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">17. Contact</h2>
-            <p className="text-gray-700">
-              Pour toute question ou réclamation concernant ces conditions, vous pouvez nous contacter à:
-            </p>
-            <div className="mt-3 text-gray-700">
-              <p>Mosquée Omar</p>
-              <p>1 rue Lamartine, 60100 Creil</p>
-              <p>Téléphone: 09 52 15 93 92</p>
-              <p>Site: mosqueeomarcreil.fr</p>
+        <Section title="3. Accès au Site">
+          <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            <div className="p-2 bg-white dark:bg-gray-700 rounded-lg shadow-sm shrink-0">
+              <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
-          </section>
+            <div>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Accès authentifié</p>
+              <p className="text-sm text-gray-500 mb-2">
+                Les espaces privés (suivi des élèves, présences) nécessitent une authentification.
+              </p>
+              <BulletList items={[
+                'Utiliser des identifiants valides',
+                'Garder vos identifiants de connexion confidentiels',
+                'Notifier immédiatement tout accès non autorisé',
+              ]} />
+            </div>
+          </div>
+        </Section>
 
-          <section className="mb-8 pt-8 border-t border-gray-200">
-            <p className="text-sm text-gray-500">
-              Dernière mise à jour: {new Date().toLocaleDateString('fr-FR')}
+        <Section title="4. Utilisation du Site">
+          <div className="flex items-start gap-3 p-4 bg-red-50 dark:bg-red-950 rounded-xl border border-red-100 dark:border-red-900">
+            <div className="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm shrink-0">
+              <ShieldAlert className="w-4 h-4 text-red-500" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-red-800 dark:text-red-200 mb-2">Utilisations interdites</p>
+              <BulletList items={[
+                'Accéder à des zones restreintes du Site',
+                'Modifier ou altérer le contenu du Site',
+                'Télécharger des virus ou logiciels malveillants',
+                'Utiliser le Site à des fins commerciales sans autorisation',
+                'Harcèlement ou intimidation d\'autres utilisateurs',
+                'Violation des droits de propriété intellectuelle',
+                'Usurpation de l\'identité d\'une autre personne',
+              ]} />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="5. Contenu utilisateur">
+          <p>
+            Tout contenu soumis reste votre propriété. En le soumettant, vous accordez à la Mosquée
+            Omar le droit de l'utiliser pour les finalités décrites dans la politique de confidentialité.
+          </p>
+          <p>
+            Vous garantissez disposer de tous les droits nécessaires pour soumettre ce contenu.
+          </p>
+        </Section>
+
+        <Section title="6. Propriété intellectuelle">
+          <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            <div className="p-2 bg-white dark:bg-gray-700 rounded-lg shadow-sm shrink-0">
+              <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                L'ensemble du contenu du Site (textes, images, vidéos, graphiques, logos) est la propriété
+                exclusive de la Mosquée Omar ou de ses partenaires.
+              </p>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                Aucune reproduction, distribution ou modification n'est autorisée sans accord préalable écrit.
+              </p>
+            </div>
+          </div>
+        </Section>
+
+        <Section title="7. Inscription aux cours">
+          <p>Pour s'inscrire aux cours, l'utilisateur doit :</p>
+          <BulletList items={[
+            'Fournir des informations exactes et complètes',
+            'Accepter les présentes conditions et la politique de confidentialité',
+            'Respecter le règlement intérieur de la Mosquée',
+          ]} />
+        </Section>
+
+        <Section title="8. Responsabilité">
+          <p>La Mosquée Omar décline toute responsabilité pour :</p>
+          <BulletList items={[
+            'Les erreurs, omissions ou inexactitudes du contenu',
+            'Les interruptions ou dysfonctionnements du Site',
+            'Les pertes de données résultant de l\'utilisation du Site',
+            'Les actions d\'autres utilisateurs',
+            'Les contenus de sites externes',
+          ]} />
+          <p className="text-sm mt-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            La responsabilité totale de la Mosquée Omar ne dépasse pas le montant des frais éventuellement payés au cours de l'année précédente.
+          </p>
+        </Section>
+
+        <Section title="9. Résiliation">
+          <p>
+            La Mosquée Omar se réserve le droit de résilier votre accès au Site ou aux Services à tout
+            moment, notamment en cas de violation des présentes conditions ou de la loi.
+          </p>
+        </Section>
+
+        <Section title="10. Loi applicable">
+          <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            <div className="p-2 bg-white dark:bg-gray-700 rounded-lg shadow-sm shrink-0">
+              <Scale className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+              <p>Régies par la <strong className="text-gray-900 dark:text-white">loi française</strong>.</p>
+              <p className="mt-1">
+                Tout différend sera soumis aux tribunaux compétents du ressort de <strong className="text-gray-900 dark:text-white">Creil</strong>.
+              </p>
+            </div>
+          </div>
+        </Section>
+
+        <Section title="11. Modifications">
+          <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            <div className="p-2 bg-white dark:bg-gray-700 rounded-lg shadow-sm shrink-0">
+              <RefreshCw className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Nous pouvons modifier ces conditions à tout moment. L'utilisation continue du Site après
+              les modifications vaut acceptation des nouvelles conditions.
             </p>
-          </section>
+          </div>
+        </Section>
+
+        <Section title="12. Contact">
+          <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 text-sm text-gray-600 dark:text-gray-400 space-y-1">
+            <p><strong className="text-gray-900 dark:text-white">Mosquée Omar</strong></p>
+            <p>1 rue Lamartine, 60100 Creil</p>
+            <p>Téléphone: 09 52 15 93 92</p>
+            <p>Site: mosqueeomarcreil.fr</p>
+          </div>
+        </Section>
+
+        <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-800">
+          <p className="text-xs text-gray-400">
+            Dernière mise à jour: {new Date().toLocaleDateString('fr-FR')}
+          </p>
         </div>
       </div>
     </div>
