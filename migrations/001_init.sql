@@ -20,10 +20,11 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- Name: statut_eleve; Type: TYPE; Schema: public; Owner: -
 
-CREATE TYPE IF NOT EXISTS public.statut_eleve AS ENUM (
-    'actif',
-    'ancien_eleve'
-);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'statut_eleve') THEN
+    CREATE TYPE public.statut_eleve AS ENUM ('actif', 'ancien_eleve');
+  END IF;
+END $$;
 
 
 -- Name: archiver_eleves_non_reinscrits(); Type: FUNCTION; Schema: public; Owner: -
