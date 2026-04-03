@@ -1,0 +1,70 @@
+# ==============================================
+# ECOLE MANAGEMENT - Template de configuration
+# ==============================================
+# Copiez ce fichier vers .env a la racine du projet
+# et remplissez les valeurs specifiques a votre etablissement.
+#
+# Les valeurs marquees __A_GENERER__ seront generees
+# automatiquement par deploy/setup.sh si vous l'utilisez.
+# ==============================================
+
+# ==============================================
+# BASE DE DONNEES POSTGRESQL
+# ==============================================
+# Mot de passe PostgreSQL (generer avec : openssl rand -base64 32)
+DB_PASSWORD=__A_GENERER__
+
+# ==============================================
+# APPLICATION
+# ==============================================
+# URL publique de l'application (ex: https://madrassa.votre-domaine.com)
+NEXT_PUBLIC_APP_URL=https://madrassa.votre-domaine.com
+
+# Mot de passe administrateur principal (utilise pour la premiere connexion admin)
+SUPER_PASSWORD=__MOT_DE_PASSE_ADMIN__
+
+# Activer la confiance du host pour NextAuth derriere un reverse proxy
+AUTH_TRUST_HOST=true
+
+# ==============================================
+# AUTHENTIFICATION (NextAuth)
+# ==============================================
+# Secret NextAuth (generer avec : openssl rand -base64 32)
+NEXTAUTH_SECRET=__A_GENERER__
+
+# URL NextAuth (doit correspondre a NEXT_PUBLIC_APP_URL)
+NEXTAUTH_URL=https://madrassa.votre-domaine.com
+
+# ==============================================
+# EMAIL SMTP
+# ==============================================
+# Configuration SMTP pour l'envoi d'emails (notifications, inscriptions, etc.)
+SMTP_HOST=smtp.votre-fournisseur.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=contact@votre-domaine.com
+SMTP_PASSWORD=__MOT_DE_PASSE_SMTP__
+SMTP_FROM_EMAIL=contact@votre-domaine.com
+SMTP_FROM_NAME=NOM_ETABLISSEMENT
+
+# ==============================================
+# NOTIFICATIONS PUSH (Web Push / VAPID)
+# ==============================================
+# Generer avec : npx web-push generate-vapid-keys
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=__A_GENERER__
+VAPID_PRIVATE_KEY=__A_GENERER__
+VAPID_SUBJECT=mailto:admin@votre-domaine.com
+
+# ==============================================
+# OPERATEUR (super-admin technique)
+# ==============================================
+# Token secret pour acceder a la route operateur /op/[token]/
+# Generer avec : openssl rand -hex 32
+OPERATOR_ROUTE_SECRET=__A_GENERER__
+
+# Email de l'operateur
+OPERATOR_EMAIL=operateur@votre-domaine.com
+
+# Hash bcrypt du mot de passe operateur
+# Generer avec : htpasswd -nbBC 10 "" 'votre_mot_de_passe' | cut -d: -f2
+OPERATOR_PASSWORD_HASH=__A_GENERER__

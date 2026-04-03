@@ -115,6 +115,23 @@ services:
       timeout: 5s
       retries: 5
 
+  # Migration automatique au demarrage
+  migrate:
+    image: postgres:16-alpine
+    container_name: ecole-migrate
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://ecole_user:${DB_PASSWORD}@postgres:5432/ecole_management
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ecole-network
+    entrypoint: ["/bin/sh", "-c", "cd /migrations && sh migrate.sh"]
+
   # Backup automatique PostgreSQL
   postgres-backup:
     image: prodrigestivill/postgres-backup-local
