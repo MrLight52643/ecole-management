@@ -4,7 +4,7 @@ import { useState, useTransition, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { getEntityList, deleteEntity, getEntityDetail } from '@/lib/actions/operateur-donnees';
+import { getEntityList, deleteEntity } from '@/lib/actions/operateur-donnees';
 import {
   GraduationCap,
   UserCheck,
@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -44,8 +43,6 @@ export function DonneesManager({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [detailRow, setDetailRow] = useState<Record<string, unknown> | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const loadData = (entity: EntityType, p: number, s?: string) => {
     startTransition(async () => {
@@ -74,15 +71,6 @@ export function DonneesManager({
       await deleteEntity(selectedEntity, id);
       loadData(selectedEntity, page, search);
       router.refresh();
-    });
-  };
-
-  const handleDetail = (id: string) => {
-    if (!selectedEntity) return;
-    setLoadingDetail(true);
-    getEntityDetail(selectedEntity, id).then((data) => {
-      setDetailRow(data as Record<string, unknown> | null);
-      setLoadingDetail(false);
     });
   };
 
@@ -166,10 +154,9 @@ export function DonneesManager({
                     <td className="px-3 py-2 flex items-center gap-1">
                       {selectedEntity === 'eleves' && (
                         <button
-                          onClick={() => handleDetail(String(row.id))}
-                          disabled={loadingDetail}
+                          onClick={() => router.push(`/op/${token}/donnees/eleves/${String(row.id)}`)}
                           className="p-1 rounded hover:bg-gray-800 text-gray-500 hover:text-blue-400"
-                          title="Voir tout"
+                          title="Voir detail"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -223,36 +210,6 @@ export function DonneesManager({
               </div>
             </div>
           )}
-        </div>
-      )}
-      {/* Detail modal */}
-      {detailRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setDetailRow(null)}>
-          <div
-            className="bg-gray-900 border border-gray-700 rounded-lg max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 border-b border-gray-800 sticky top-0 bg-gray-900">
-              <h3 className="text-lg font-semibold text-gray-100">Details complets</h3>
-              <button onClick={() => setDetailRow(null)} className="p-1 rounded hover:bg-gray-800 text-gray-400">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="p-4 space-y-2">
-              {Object.entries(detailRow).map(([key, value]) => (
-                <div key={key} className="flex gap-3 py-2 border-b border-gray-800 last:border-0">
-                  <span className="text-xs font-medium text-gray-500 uppercase min-w-[140px] shrink-0">{key}</span>
-                  <span className="text-sm text-gray-200 break-all">
-                    {value === null
-                      ? <span className="text-gray-600">null</span>
-                      : typeof value === 'boolean'
-                      ? value ? 'true' : 'false'
-                      : String(value)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       )}
     </div>
