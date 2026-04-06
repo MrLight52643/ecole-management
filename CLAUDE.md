@@ -64,7 +64,7 @@ docker compose up -d     # Lancer les conteneurs
 docker compose logs -f   # Consulter les logs
 ```
 
-- Utilise les commandes docker pour que les modifications effectués soit appliquer. Utilise les commandes qui sont uniquement nécessaires
+- Utilise les commandes docker ( build, compose up -d, etc.. ) pour relancer l'app afin que les modifications effectués soit appliquer. 
 - Utilise git add,git commit, et push pour pousser le code quand tu fini tes modifications
 
 ## Variables d'environnement requises

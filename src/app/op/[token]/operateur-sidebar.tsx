@@ -28,9 +28,9 @@ export function OperateurSidebar({ token }: { token: string }) {
   const navItems = getNavItems(token);
 
   return (
-    <aside className="hidden md:flex flex-col w-64 bg-gray-900 border-r border-gray-800">
-      <div className="p-4 border-b border-gray-800">
-        <h1 className="text-lg font-bold text-red-500">OPERATEUR</h1>
+    <aside className="hidden md:flex flex-col w-64 bg-white border-r border-gray-200">
+      <div className="p-4 border-b border-gray-200">
+        <h1 className="text-lg font-bold text-emerald-700">OPERATEUR</h1>
         <p className="text-xs text-gray-500 mt-1">Super-admin technique</p>
       </div>
 
@@ -47,8 +47,8 @@ export function OperateurSidebar({ token }: { token: string }) {
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors',
                 isActive
-                  ? 'bg-red-500/10 text-red-400 font-medium'
-                  : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
+                  ? 'bg-emerald-50 text-emerald-700 font-medium'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
               )}
             >
               <item.icon className="h-4 w-4 shrink-0" />
@@ -58,10 +58,10 @@ export function OperateurSidebar({ token }: { token: string }) {
         })}
       </nav>
 
-      <div className="p-3 border-t border-gray-800">
+      <div className="p-3 border-t border-gray-200">
         <button
           onClick={() => logout()}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-200 transition-colors w-full"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors w-full"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           Deconnexion

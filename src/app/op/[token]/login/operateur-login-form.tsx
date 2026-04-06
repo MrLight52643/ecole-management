@@ -32,7 +32,7 @@ export function OperateurLoginForm({ token }: { token: string }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="email" className="text-gray-300">Email</Label>
+        <Label htmlFor="email" className="text-gray-700">Email</Label>
         <Input
           id="email"
           type="email"
@@ -41,12 +41,12 @@ export function OperateurLoginForm({ token }: { token: string }) {
           required
           disabled={isPending}
           autoComplete="email"
-          className="bg-gray-900 border-gray-700 text-gray-100"
+          className="bg-white border-gray-300 text-gray-900"
         />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password" className="text-gray-300">Mot de passe</Label>
+        <Label htmlFor="password" className="text-gray-700">Mot de passe</Label>
         <div className="relative">
           <Input
             id="password"
@@ -56,12 +56,12 @@ export function OperateurLoginForm({ token }: { token: string }) {
             required
             disabled={isPending}
             autoComplete="current-password"
-            className="bg-gray-900 border-gray-700 text-gray-100 pr-10"
+            className="bg-white border-gray-300 text-gray-900 pr-10"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
             tabIndex={-1}
           >
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -70,14 +70,14 @@ export function OperateurLoginForm({ token }: { token: string }) {
       </div>
 
       {error && (
-        <div className="bg-red-900/20 border border-red-800 text-red-200 px-4 py-3 rounded-md text-sm">
+        <div className="bg-red-50 border border-red-300 text-red-600 px-4 py-3 rounded-md text-sm">
           {error}
         </div>
       )}
 
       <Button
         type="submit"
-        className="w-full bg-red-600 hover:bg-red-700 text-white"
+        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
         disabled={isPending}
       >
         {isPending ? 'Connexion...' : 'Se connecter'}

@@ -18,7 +18,7 @@ export default async function OperateurDonneesPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-100">Gestion des Donnees</h1>
+      <h1 className="text-2xl font-bold text-gray-900">Gestion des Donnees</h1>
       <DonneesManager counts={counts} token={token} />
     </div>
   );

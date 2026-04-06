@@ -121,8 +121,8 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
   return (
     <div className="flex gap-4 h-[calc(100vh-12rem)]">
       {/* Tables list */}
-      <div className="w-56 shrink-0 bg-gray-900 border border-gray-800 rounded-lg overflow-y-auto">
-        <div className="p-3 border-b border-gray-800">
+      <div className="w-56 shrink-0 bg-white border border-gray-200 rounded-lg overflow-y-auto">
+        <div className="p-3 border-b border-gray-200">
           <p className="text-xs font-medium text-gray-500 uppercase">Tables ({tables.length})</p>
         </div>
         <div className="p-1">
@@ -137,15 +137,15 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2 rounded text-sm transition-colors',
                 selectedTable === t.table_name
-                  ? 'bg-red-500/10 text-red-400'
-                  : 'text-gray-400 hover:bg-gray-800'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'text-gray-600 hover:bg-gray-100'
               )}
             >
               <span className="flex items-center gap-2 truncate">
                 <Database className="h-3 w-3 shrink-0" />
                 <span className="truncate">{t.table_name}</span>
               </span>
-              <span className="text-xs text-gray-600 shrink-0 ml-2">{t.row_count}</span>
+              <span className="text-xs text-gray-400 shrink-0 ml-2">{t.row_count}</span>
             </button>
           ))}
         </div>
@@ -157,14 +157,14 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
           <>
             {/* Toolbar */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-gray-400 font-medium">{selectedTable}</span>
-              <span className="text-xs text-gray-600">({total} lignes)</span>
+              <span className="text-sm text-gray-600 font-medium">{selectedTable}</span>
+              <span className="text-xs text-gray-400">({total} lignes)</span>
               <div className="flex-1" />
               <div className="flex items-center gap-1">
                 <select
                   value={filterCol}
                   onChange={(e) => setFilterCol(e.target.value)}
-                  className="h-8 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 px-2"
+                  className="h-8 text-xs bg-gray-100 border border-gray-300 rounded text-gray-700 px-2"
                 >
                   <option value="">Filtrer par...</option>
                   {colNames.map((c) => (
@@ -178,9 +178,9 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                       onChange={(e) => setFilterVal(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleFilter()}
                       placeholder="Valeur..."
-                      className="h-8 text-xs bg-gray-800 border-gray-700 text-gray-100 w-32"
+                      className="h-8 text-xs bg-gray-100 border-gray-300 text-gray-900 w-32"
                     />
-                    <Button onClick={handleFilter} variant="outline" size="sm" className="h-8 border-gray-700">
+                    <Button onClick={handleFilter} variant="outline" size="sm" className="h-8 border-gray-300">
                       <Filter className="h-3 w-3" />
                     </Button>
                   </>
@@ -190,7 +190,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                 onClick={() => setShowAddRow(!showAddRow)}
                 variant="outline"
                 size="sm"
-                className="h-8 border-gray-700 text-gray-300"
+                className="h-8 border-gray-300 text-gray-700"
               >
                 <Plus className="h-3 w-3 mr-1" />
                 Ajouter
@@ -199,7 +199,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                 onClick={() => handleExport('csv')}
                 variant="outline"
                 size="sm"
-                className="h-8 border-gray-700 text-gray-300"
+                className="h-8 border-gray-300 text-gray-700"
               >
                 <Download className="h-3 w-3 mr-1" />
                 CSV
@@ -208,7 +208,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                 onClick={() => handleExport('json')}
                 variant="outline"
                 size="sm"
-                className="h-8 border-gray-700 text-gray-300"
+                className="h-8 border-gray-300 text-gray-700"
               >
                 <Download className="h-3 w-3 mr-1" />
                 JSON
@@ -217,20 +217,20 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
 
             {/* Add row form */}
             {showAddRow && (
-              <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 space-y-2">
+              <div className="bg-white border border-gray-200 rounded-lg p-3 space-y-2">
                 <p className="text-xs text-gray-500 font-medium">Nouvelle ligne</p>
                 <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
                   {columns
                     .filter((c) => !c.column_default?.includes('gen_random_uuid') && c.column_name !== 'id' && !c.column_default?.includes('now()'))
                     .map((col) => (
                       <div key={col.column_name}>
-                        <label className="text-[10px] text-gray-600">{col.column_name} ({col.data_type})</label>
+                        <label className="text-[10px] text-gray-400">{col.column_name} ({col.data_type})</label>
                         <Input
                           value={newRowData[col.column_name] || ''}
                           onChange={(e) =>
                             setNewRowData({ ...newRowData, [col.column_name]: e.target.value })
                           }
-                          className="h-7 text-xs bg-gray-800 border-gray-700 text-gray-100"
+                          className="h-7 text-xs bg-gray-100 border-gray-300 text-gray-900"
                         />
                       </div>
                     ))}
@@ -239,7 +239,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                   <Button onClick={handleAddRow} disabled={isPending} size="sm" className="bg-green-600 hover:bg-green-700 h-7 text-xs">
                     Inserer
                   </Button>
-                  <Button onClick={() => { setShowAddRow(false); setNewRowData({}); }} variant="outline" size="sm" className="h-7 text-xs border-gray-700">
+                  <Button onClick={() => { setShowAddRow(false); setNewRowData({}); }} variant="outline" size="sm" className="h-7 text-xs border-gray-300">
                     Annuler
                   </Button>
                 </div>
@@ -247,10 +247,10 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
             )}
 
             {/* Data table */}
-            <div className="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-auto">
+            <div className="flex-1 bg-white border border-gray-200 rounded-lg overflow-auto">
               <table className="w-full">
-                <thead className="sticky top-0 bg-gray-900 z-10">
-                  <tr className="border-b border-gray-800">
+                <thead className="sticky top-0 bg-white z-10">
+                  <tr className="border-b border-gray-200">
                     {colNames.map((col) => (
                       <th
                         key={col}
@@ -264,7 +264,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                 </thead>
                 <tbody>
                   {rows.map((row, rowIdx) => (
-                    <tr key={rowIdx} className="border-b border-gray-800/50 last:border-0 hover:bg-gray-800/30">
+                    <tr key={rowIdx} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                       {colNames.map((col) => {
                         const isEditing = editingCell?.row === rowIdx && editingCell?.col === col;
                         return (
@@ -283,9 +283,9 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                                     if (e.key === 'Escape') setEditingCell(null);
                                   }}
                                   autoFocus
-                                  className="h-6 text-xs bg-gray-800 border-gray-600 text-gray-100 w-full"
+                                  className="h-6 text-xs bg-gray-100 border-gray-300 text-gray-900 w-full"
                                 />
-                                <button onClick={handleCellSave} className="text-green-400 shrink-0">
+                                <button onClick={handleCellSave} className="text-green-600 shrink-0">
                                   <Check className="h-3 w-3" />
                                 </button>
                                 <button onClick={() => setEditingCell(null)} className="text-gray-500 shrink-0">
@@ -296,8 +296,8 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                               <span
                                 className={cn(
                                   'truncate block',
-                                  row[col] === null ? 'text-gray-600 italic' : 'text-gray-300',
-                                  col !== 'id' && 'cursor-pointer hover:text-gray-100'
+                                  row[col] === null ? 'text-gray-400 italic' : 'text-gray-700',
+                                  col !== 'id' && 'cursor-pointer hover:text-gray-900'
                                 )}
                               >
                                 {row[col] === null ? 'NULL' : String(row[col])}
@@ -310,7 +310,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                         <button
                           onClick={() => handleDeleteRow(String(row.id))}
                           disabled={isPending}
-                          className="p-0.5 rounded hover:bg-gray-800 text-gray-600 hover:text-red-400"
+                          className="p-0.5 rounded hover:bg-gray-100 text-gray-400 hover:text-red-600"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -333,7 +333,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                     size="sm"
                     disabled={page <= 1}
                     onClick={() => loadTable(selectedTable, page - 1)}
-                    className="h-7 border-gray-700"
+                    className="h-7 border-gray-300"
                   >
                     <ChevronLeft className="h-3 w-3" />
                   </Button>
@@ -342,7 +342,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
                     size="sm"
                     disabled={page >= totalPages}
                     onClick={() => loadTable(selectedTable, page + 1)}
-                    className="h-7 border-gray-700"
+                    className="h-7 border-gray-300"
                   >
                     <ChevronRight className="h-3 w-3" />
                   </Button>
@@ -351,7 +351,7 @@ export function DbBrowser({ tables }: { tables: TableInfo[] }) {
             )}
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-gray-600">
+          <div className="flex-1 flex items-center justify-center text-gray-400">
             <p>Selectionner une table</p>
           </div>
         )}

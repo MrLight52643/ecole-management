@@ -18,7 +18,7 @@ export default async function OperateurAdminsPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-100">Gestion des Admins</h1>
+      <h1 className="text-2xl font-bold text-gray-900">Gestion des Admins</h1>
       <AdminsManager admins={admins} token={token} />
     </div>
   );

@@ -4,9 +4,7 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { getEleveById } from '@/lib/actions/eleves';
-import { getTousLesGroupes } from '@/lib/actions/groupes';
-import { query } from '@/lib/db';
+import { query, queryOne } from '@/lib/db';
 import { requireOperateur } from '@/lib/auth/actions';
 import { EleveEditableFields } from '@/app/admin/eleves/[id]/eleve-editable-fields';
 import { EleveClasseSelector } from '@/app/admin/eleves/[id]/eleve-classe-selector';
@@ -35,13 +33,26 @@ export default async function OperateurEleveDetailPage({
   const user = await requireOperateur();
   if (!user) notFound();
 
-  const result = await getEleveById(id);
-  if (!result.success || !result.data) notFound();
+  // Requêtes directes sans filtre organisation (opérateur = accès total)
+  const eleve = await queryOne<any>(
+    `SELECT e.*,
+            CASE WHEN c.id IS NOT NULL
+                 THEN json_build_object('id', c.id, 'nom', c.nom, 'niveau', c.niveau)
+                 ELSE NULL
+            END as classe
+     FROM eleves e
+     LEFT JOIN classes c ON c.id = e.classe_id
+     WHERE e.id = $1`,
+    [id]
+  );
 
-  const eleve = result.data;
+  if (!eleve) notFound();
 
-  const classesResult = await getTousLesGroupes({ actif: true });
-  const classes = classesResult.success && classesResult.data ? classesResult.data : [];
+  const classes = await query<any>(
+    `SELECT id, nom, niveau, capacite_max,
+            (SELECT COUNT(*) FROM eleves WHERE classe_id = classes.id AND actif = true) as nb_eleves
+     FROM classes WHERE actif = true ORDER BY nom`
+  ) || [];
 
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -93,7 +104,7 @@ export default async function OperateurEleveDetailPage({
       {/* Header */}
       <div className="space-y-4">
         <Button variant="ghost" size="sm" asChild>
-          <Link href={backUrl} className="text-gray-400 hover:text-gray-100">← Retour</Link>
+          <Link href={backUrl}>← Retour</Link>
         </Button>
 
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -103,7 +114,7 @@ export default async function OperateurEleveDetailPage({
                 src={getProxiedImageUrl(eleve.photo_url)}
                 alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
               >
-                <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-700 hover:border-red-500 transition-colors flex-shrink-0">
+                <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-200 hover:border-blue-500 transition-colors flex-shrink-0">
                   <Image
                     src={getProxiedImageUrl(eleve.photo_url)}
                     alt={`Photo de ${eleve.prenom} ${eleve.nom}`}
@@ -113,25 +124,25 @@ export default async function OperateurEleveDetailPage({
                 </div>
               </ImageModal>
             ) : (
-              <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-700 flex-shrink-0">
-                <div className="flex h-full w-full items-center justify-center bg-gray-800">
-                  <User className="h-10 w-10 sm:h-12 sm:w-12 text-gray-500" />
+              <div className="relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-full border-2 border-gray-200 flex-shrink-0">
+                <div className="flex h-full w-full items-center justify-center bg-gray-100">
+                  <User className="h-10 w-10 sm:h-12 sm:w-12 text-gray-400" />
                 </div>
               </div>
             )}
 
             <div className="space-y-1 text-center sm:text-left">
               <div className="flex flex-col sm:flex-row items-center gap-2">
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-100 break-words">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">
                   {eleve.prenom} {eleve.nom}
                 </h2>
                 {eleve.besoin_prise_en_charge && (
-                  <Badge variant="outline" className="border-red-500/50 bg-red-500/10 text-red-400">
+                  <Badge variant="outline" className="border-red-300 bg-red-50 text-red-700">
                     Non pris en charge
                   </Badge>
                 )}
               </div>
-              <p className="text-gray-400">
+              <p className="text-muted-foreground">
                 {getAgeFromBirthDate(eleve.date_naissance)} ans • {eleve.sexe === 'M' ? 'Garçon' : 'Fille'}
               </p>
             </div>
@@ -143,14 +154,14 @@ export default async function OperateurEleveDetailPage({
                 href={eleve.assurance_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-green-500/30 bg-green-500/10 hover:border-green-500/50 transition-colors"
+                className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-green-200 bg-green-50 hover:border-green-400 transition-colors"
               >
-                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-green-400" />
-                <span className="text-xs font-medium text-green-300">Assurance</span>
+                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-green-600" />
+                <span className="text-xs font-medium text-green-900">Assurance</span>
               </a>
             ) : (
-              <div className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-gray-700 bg-gray-800">
-                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-gray-500" />
+              <div className="flex flex-col items-center gap-1 p-2 sm:p-3 rounded-lg border-2 border-gray-200 bg-gray-50">
+                <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
                 <span className="text-xs text-gray-500">Pas d&apos;assurance</span>
               </div>
             )}

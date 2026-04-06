@@ -33,15 +33,15 @@ export function OperateurMobileHeader({ token }: { token: string }) {
 
   return (
     <div className="md:hidden">
-      <div className="flex items-center justify-between p-4 bg-gray-900 border-b border-gray-800">
-        <h1 className="text-lg font-bold text-red-500">OPERATEUR</h1>
-        <button onClick={() => setOpen(!open)} className="text-gray-400">
+      <div className="flex items-center justify-between p-4 bg-white border-b border-gray-200">
+        <h1 className="text-lg font-bold text-emerald-700">OPERATEUR</h1>
+        <button onClick={() => setOpen(!open)} className="text-gray-600">
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>
 
       {open && (
-        <nav className="bg-gray-900 border-b border-gray-800 p-3 space-y-1">
+        <nav className="bg-white border-b border-gray-200 p-3 space-y-1">
           {navItems.map((item) => {
             const isActive = item.exact
               ? pathname === item.href
@@ -55,8 +55,8 @@ export function OperateurMobileHeader({ token }: { token: string }) {
                 className={cn(
                   'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors',
                   isActive
-                    ? 'bg-red-500/10 text-red-400 font-medium'
-                    : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
+                    ? 'bg-emerald-50 text-emerald-700 font-medium'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 )}
               >
                 <item.icon className="h-4 w-4 shrink-0" />
@@ -66,7 +66,7 @@ export function OperateurMobileHeader({ token }: { token: string }) {
           })}
           <button
             onClick={() => logout()}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-200 transition-colors w-full"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors w-full"
           >
             <LogOut className="h-4 w-4 shrink-0" />
             Deconnexion

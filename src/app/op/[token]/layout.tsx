@@ -29,11 +29,11 @@ export default async function OperateurLayout({
   }
 
   return (
-    <div className="flex h-screen bg-gray-950">
+    <div className="flex h-screen bg-gray-50">
       <OperateurSidebar token={token} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <OperateurMobileHeader token={token} />
-        <main className="flex-1 overflow-y-auto bg-gray-950">
+        <main className="flex-1 overflow-y-auto bg-gray-50">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
           </div>

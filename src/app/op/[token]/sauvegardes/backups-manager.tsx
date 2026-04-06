@@ -48,16 +48,16 @@ export function BackupsManager({ backups }: { backups: BackupFile[] }) {
         <div
           className={`px-4 py-3 rounded-md text-sm border ${
             message.type === 'success'
-              ? 'bg-green-900/20 border-green-800 text-green-200'
-              : 'bg-red-900/20 border-red-800 text-red-200'
+              ? 'bg-green-50 border-green-300 text-green-600'
+              : 'bg-red-50 border-red-300 text-red-600'
           }`}
         >
           {message.text}
         </div>
       )}
 
-      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-        <div className="p-3 border-b border-gray-800">
+      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+        <div className="p-3 border-b border-gray-200">
           <p className="text-xs font-medium text-gray-500 uppercase">
             {backups.length} sauvegarde(s) trouvee(s)
           </p>
@@ -68,16 +68,16 @@ export function BackupsManager({ backups }: { backups: BackupFile[] }) {
             Aucune sauvegarde trouvee dans /backups
           </div>
         ) : (
-          <div className="divide-y divide-gray-800">
+          <div className="divide-y divide-gray-200">
             {backups.map((backup) => (
               <div
                 key={backup.name}
-                className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/30"
+                className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
               >
                 <div className="flex items-center gap-3">
                   <HardDrive className="h-4 w-4 text-gray-500 shrink-0" />
                   <div>
-                    <p className="text-sm text-gray-200">{backup.name}</p>
+                    <p className="text-sm text-gray-800">{backup.name}</p>
                     <p className="text-xs text-gray-500">
                       {backup.size} — {new Date(backup.date).toLocaleString('fr-FR')}
                     </p>
@@ -88,7 +88,7 @@ export function BackupsManager({ backups }: { backups: BackupFile[] }) {
                   disabled={isPending}
                   variant="outline"
                   size="sm"
-                  className="border-yellow-700 text-yellow-400 hover:bg-yellow-900/20"
+                  className="border-yellow-300 text-yellow-600 hover:bg-yellow-50"
                 >
                   <RotateCcw className="h-3 w-3 mr-1" />
                   Restaurer
@@ -99,11 +99,11 @@ export function BackupsManager({ backups }: { backups: BackupFile[] }) {
         )}
       </div>
 
-      <div className="bg-yellow-900/10 border border-yellow-800/50 rounded-lg p-4 flex items-start gap-3">
-        <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />
-        <div className="text-sm text-yellow-200/80">
+      <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-4 flex items-start gap-3">
+        <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
+        <div className="text-sm text-yellow-800">
           <p className="font-medium">Attention</p>
-          <p className="text-xs mt-1 text-yellow-200/60">
+          <p className="text-xs mt-1 text-yellow-700">
             La restauration ecrase les donnees actuelles. Assurez-vous d'avoir un backup recent avant de restaurer.
             Les backups automatiques sont effectues quotidiennement par le conteneur postgres-backup.
           </p>
