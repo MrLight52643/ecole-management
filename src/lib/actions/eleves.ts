@@ -258,8 +258,8 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
     const orgId = await getCurrentUserOrganisationId();
 
     // Récupérer l'élève actuel avec son ancien email
-    const currentEleve = await queryOne<{ email_tuteur: string | null; organisation_id: string | null; nom_tuteur: string; prenom_tuteur: string }>(
-      'SELECT email_tuteur, organisation_id, nom_tuteur, prenom_tuteur FROM eleves WHERE id = $1',
+    const currentEleve = await queryOne<{ email_tuteur: string | null; organisation_id: string | null; nom_tuteur: string; prenom_tuteur: string; formule_inscription: string | null }>(
+      'SELECT email_tuteur, organisation_id, nom_tuteur, prenom_tuteur, formule_inscription FROM eleves WHERE id = $1',
       [id]
     );
 
@@ -303,6 +303,11 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
       classe_id: formData.classe_id,
       actif: formData.actif,
     };
+
+    // Si la formule change, réinitialiser la classe (éviter incohérence formule/classe)
+    if (formData.formule_inscription && currentEleve?.formule_inscription && formData.formule_inscription !== currentEleve.formule_inscription) {
+      fieldMappings.classe_id = null;
+    }
 
     for (const [field, value] of Object.entries(fieldMappings)) {
       if (value !== undefined) {
