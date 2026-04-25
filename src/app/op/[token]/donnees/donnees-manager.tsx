@@ -213,7 +213,7 @@ export function DonneesManager({
             </div>
           )}
 
-          <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto shadow-sm">
+          <div className="bg-white border border-gray-200 rounded-lg overflow-auto shadow-sm max-h-[60vh]">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
