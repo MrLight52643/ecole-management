@@ -23,7 +23,7 @@ Migration complète de l'authentification Supabase vers NextAuth.js pour une ind
 
 ---
 
-## Répartition pour parallélisation
+##  Répartition pour parallélisation
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
