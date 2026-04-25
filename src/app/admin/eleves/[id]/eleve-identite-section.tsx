@@ -18,11 +18,13 @@ interface EleveIdentiteSectionProps {
 export function EleveIdentiteSection({ eleve }: EleveIdentiteSectionProps) {
   const { toast } = useToast();
   const [isEditingSexe, setIsEditingSexe] = useState(false);
+  const [currentSexe, setCurrentSexe] = useState(eleve.sexe);
 
   const handleUpdate = async (field: string, value: string) => {
     const result = await updateEleve(eleve.id, { [field]: value || null } as any);
 
     if (result.success) {
+      if (field === 'sexe') setCurrentSexe(value);
       toast({
         title: 'Mise à jour réussie',
         description: 'Les informations ont été mises à jour.',
@@ -109,13 +111,13 @@ export function EleveIdentiteSection({ eleve }: EleveIdentiteSectionProps) {
               onClick={() => setIsEditingSexe(true)}
             >
               <span className="flex-1">
-                {eleve.sexe === 'M' ? 'Masculin' : 'Féminin'}
+                {currentSexe === 'M' ? 'Masculin' : 'Féminin'}
               </span>
               <Edit2 className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           ) : (
             <Select
-              value={eleve.sexe || undefined}
+              value={currentSexe || undefined}
               onValueChange={async (value) => {
                 await handleUpdate('sexe', value);
                 setIsEditingSexe(false);

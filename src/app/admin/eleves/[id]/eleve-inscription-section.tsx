@@ -31,11 +31,13 @@ const FORMULES = [
 export function EleveInscriptionSection({ eleve }: EleveInscriptionSectionProps) {
   const { toast } = useToast();
   const [isEditingFormule, setIsEditingFormule] = useState(false);
+  const [currentFormule, setCurrentFormule] = useState(eleve.formule_inscription);
 
   const handleUpdate = async (field: string, value: string) => {
     const result = await updateEleve(eleve.id, { [field]: value || null } as any);
 
     if (result.success) {
+      if (field === 'formule_inscription') setCurrentFormule(value);
       toast({
         title: 'Mise à jour réussie',
         description: 'Les informations ont été mises à jour.',
@@ -79,12 +81,12 @@ export function EleveInscriptionSection({ eleve }: EleveInscriptionSectionProps)
               className="group flex items-center gap-2 py-1 px-2 rounded cursor-pointer hover:bg-muted/50 transition-colors"
               onClick={() => setIsEditingFormule(true)}
             >
-              <Badge className="flex-1">{eleve.formule_inscription}</Badge>
+              <Badge className="flex-1">{currentFormule}</Badge>
               <Edit2 className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           ) : (
             <Select
-              value={eleve.formule_inscription}
+              value={currentFormule ?? undefined}
               onValueChange={async (value) => {
                 await handleUpdate('formule_inscription', value);
                 setIsEditingFormule(false);

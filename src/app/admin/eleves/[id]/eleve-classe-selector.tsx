@@ -38,13 +38,13 @@ export function EleveClasseSelector({ eleveId, classeIdActuel, nomClasseActuel, 
       const result = await updateEleve(eleveId, { classe_id: newClasseId });
 
       if (result.success) {
+        setSelectedClasseId(value);
         toast({
           title: 'Classe mise à jour',
           description: value === 'non-affecte'
             ? 'L\'élève n\'est plus affecté à une classe'
             : 'La classe de l\'élève a été modifiée avec succès',
         });
-        // Le useEffect synchronisera automatiquement l'état après revalidatePath
       } else {
         toast({
           title: 'Erreur',
@@ -76,7 +76,9 @@ export function EleveClasseSelector({ eleveId, classeIdActuel, nomClasseActuel, 
                     Mise à jour...
                   </span>
                 ) : (
-                  selectedClasseId === 'non-affecte' ? 'Non affecté' : nomClasseActuel || 'Sélectionner une classe'
+                  selectedClasseId === 'non-affecte'
+                    ? 'Non affecté'
+                    : classes.find(c => c.id === selectedClasseId)?.nom || nomClasseActuel || 'Sélectionner une classe'
                 )}
               </SelectValue>
             </SelectTrigger>

@@ -27,12 +27,14 @@ export function InlineEdit({
 }: InlineEditProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
+  const [displayValue, setDisplayValue] = useState(value);
   const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
-  // Synchroniser editValue avec la prop value quand elle change (après revalidation)
+  // Synchroniser avec la prop value quand elle change (après revalidation serveur)
   useEffect(() => {
     setEditValue(value);
+    setDisplayValue(value);
   }, [value]);
 
   useEffect(() => {
@@ -45,7 +47,7 @@ export function InlineEdit({
   }, [isEditing, type]);
 
   const handleSave = async () => {
-    if (editValue === value) {
+    if (editValue === displayValue) {
       setIsEditing(false);
       return;
     }
@@ -53,17 +55,18 @@ export function InlineEdit({
     setIsLoading(true);
     try {
       await onSave(editValue);
+      setDisplayValue(editValue);
       setIsEditing(false);
     } catch (error) {
       logger.error('Erreur lors de la sauvegarde:', error);
-      setEditValue(value);
+      setEditValue(displayValue);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleCancel = () => {
-    setEditValue(value);
+    setEditValue(displayValue);
     setIsEditing(false);
   };
 
@@ -94,7 +97,7 @@ export function InlineEdit({
         onClick={() => setIsEditing(true)}
       >
         <span className="flex-1">
-          {value || <span className="text-muted-foreground italic">{placeholder}</span>}
+          {displayValue || <span className="text-muted-foreground italic">{placeholder}</span>}
         </span>
         <Edit2 className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
