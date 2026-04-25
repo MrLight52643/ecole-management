@@ -25,10 +25,11 @@ type EntityConfig = {
 const ENTITY_CONFIGS: Record<EntityType, EntityConfig> = {
   eleves: {
     table: 'eleves',
-    columns: 'id, nom, prenom, date_naissance, sexe, formule_inscription, classe_id, actif, created_at',
+    columns: 'id, nom, prenom, date_naissance, sexe, formule_inscription, classe_id, organisation_id, actif, created_at',
     orderBy: 'created_at DESC',
     searchable: true,
     filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
       { key: 'classe_id', label: 'Classe', type: 'select', column: 'classe_id', optionsQuery: "SELECT id as value, nom as label FROM classes WHERE actif = true ORDER BY nom" },
       { key: 'formule_inscription', label: 'Formule', type: 'select', column: 'formule_inscription', optionsQuery: "SELECT DISTINCT formule_inscription as value, formule_inscription as label FROM eleves WHERE formule_inscription IS NOT NULL ORDER BY formule_inscription" },
       { key: 'sexe', label: 'Sexe', type: 'select', column: 'sexe', optionsQuery: "SELECT 'M' as value, 'Garcon' as label UNION SELECT 'F', 'Fille'" },
@@ -37,29 +38,32 @@ const ENTITY_CONFIGS: Record<EntityType, EntityConfig> = {
   },
   professeurs: {
     table: 'professeurs',
-    columns: 'id, nom, prenom, email, telephone, actif, created_at',
+    columns: 'id, nom, prenom, email, telephone, organisation_id, actif, created_at',
     orderBy: 'created_at DESC',
     searchable: true,
     filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
       { key: 'actif', label: 'Actif', type: 'boolean', column: 'actif' },
     ],
   },
   classes: {
     table: 'classes',
-    columns: 'id, nom, niveau, capacite_max, actif, created_at',
+    columns: 'id, nom, niveau, capacite_max, organisation_id, actif, created_at',
     orderBy: 'nom ASC',
     searchable: false,
     filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
       { key: 'niveau', label: 'Niveau', type: 'select', column: 'niveau', optionsQuery: "SELECT DISTINCT niveau as value, niveau as label FROM classes WHERE niveau IS NOT NULL AND niveau != '' ORDER BY niveau" },
       { key: 'actif', label: 'Actif', type: 'boolean', column: 'actif' },
     ],
   },
   inscriptions: {
     table: 'inscriptions',
-    columns: 'id, nom, prenom, sexe, formule_inscription, classe_id, statut, created_at',
+    columns: 'id, nom, prenom, sexe, formule_inscription, classe_id, organisation_id, statut, created_at',
     orderBy: 'created_at DESC',
     searchable: true,
     filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
       { key: 'statut', label: 'Statut', type: 'select', column: 'statut', optionsQuery: "SELECT DISTINCT statut as value, statut as label FROM inscriptions WHERE statut IS NOT NULL ORDER BY statut" },
       { key: 'classe_id', label: 'Classe', type: 'select', column: 'classe_id', optionsQuery: "SELECT id as value, nom as label FROM classes WHERE actif = true ORDER BY nom" },
       { key: 'formule_inscription', label: 'Formule', type: 'select', column: 'formule_inscription', optionsQuery: "SELECT DISTINCT formule_inscription as value, formule_inscription as label FROM inscriptions WHERE formule_inscription IS NOT NULL ORDER BY formule_inscription" },
@@ -68,17 +72,20 @@ const ENTITY_CONFIGS: Record<EntityType, EntityConfig> = {
   },
   presences: {
     table: 'presences',
-    columns: 'id, eleve_id, classe_id, date, statut, justifie, created_at',
+    columns: 'id, eleve_id, classe_id, organisation_id, date, statut, justifie, created_at',
     orderBy: 'date DESC',
     searchable: false,
-    filters: [],
+    filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
+    ],
   },
   parent_eleves: {
     table: 'parent_eleves',
-    columns: 'id, parent_account_id, eleve_id, relation, actif, created_at',
+    columns: 'id, parent_account_id, eleve_id, relation, organisation_id, actif, created_at',
     orderBy: 'created_at DESC',
     searchable: false,
     filters: [
+      { key: 'organisation_id', label: 'Organisation', type: 'select', column: 'organisation_id', optionsQuery: "SELECT id as value, nom as label FROM organisations ORDER BY nom" },
       { key: 'actif', label: 'Actif', type: 'boolean', column: 'actif' },
     ],
   },
