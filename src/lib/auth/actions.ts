@@ -142,9 +142,11 @@ export async function requireAuth() {
 
 /**
  * Recuperer le role de l'utilisateur connecte
+ * L'operateur retourne 'admin' pour passer toutes les verifications de role admin
  */
 export async function getCurrentUserRole(): Promise<string | null> {
   const session = await auth()
+  if (session?.user?.isOperateur) return 'admin'
   return session?.user?.role || null
 }
 
