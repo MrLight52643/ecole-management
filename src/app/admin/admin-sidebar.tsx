@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { logout } from '@/lib/auth/actions';
+import { logout, stopImpersonation } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import type { User } from 'next-auth';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -71,7 +71,7 @@ const operateurNavItems: NavItem[] = [
   { href: '/admin/op-sauvegardes', label: 'Sauvegardes', icon: HardDrive },
 ];
 
-export function AdminSidebar({ user, organisationType, isOperateur = false }: { user: User; organisationType: 'coran' | 'arabe' | null; isOperateur?: boolean }) {
+export function AdminSidebar({ user, organisationType, isOperateur = false, impersonatedEmail = null }: { user: User; organisationType: 'coran' | 'arabe' | null; isOperateur?: boolean; impersonatedEmail?: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -123,6 +123,26 @@ export function AdminSidebar({ user, organisationType, isOperateur = false }: { 
           )}
         </Button>
       </div>
+
+      {/* Bannière impersonation */}
+      {isOperateur && impersonatedEmail && (
+        <div className="px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700">
+          {!isCollapsed && (
+            <p className="text-xs text-amber-800 dark:text-amber-300 font-medium truncate" title={impersonatedEmail}>
+              Mode : {impersonatedEmail}
+            </p>
+          )}
+          <form action={stopImpersonation} className={cn('mt-1', isCollapsed && 'flex justify-center')}>
+            <button
+              type="submit"
+              className="text-xs text-amber-700 dark:text-amber-400 underline hover:text-amber-900"
+              title="Quitter le mode admin"
+            >
+              {isCollapsed ? '✕' : 'Quitter'}
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 min-h-0">

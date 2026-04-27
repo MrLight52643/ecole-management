@@ -172,6 +172,53 @@ export async function requireRole(allowedRoles: string[]) {
 }
 
 /**
+ * Démarrer l'impersonation d'un admin (opérateur seulement)
+ */
+export async function startImpersonation(accountId: string): Promise<void> {
+  const user = await requireOperateur()
+  if (!user) redirect('/login')
+
+  const account = await queryOne<{ organisation_id: string | null; email: string }>(
+    `SELECT pa.organisation_id, u.email
+     FROM professeur_accounts pa
+     JOIN users u ON u.id = pa.user_id
+     WHERE pa.id = $1`,
+    [accountId]
+  )
+
+  if (!account?.organisation_id) {
+    redirect('/admin/op-admins')
+  }
+
+  const cookieStore = await cookies()
+  cookieStore.set('op_impersonate', JSON.stringify({
+    accountId,
+    orgId: account.organisation_id,
+    email: account.email,
+  }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  })
+
+  redirect('/admin/dashboard')
+}
+
+/**
+ * Arrêter l'impersonation (opérateur seulement)
+ */
+export async function stopImpersonation(): Promise<void> {
+  const user = await requireOperateur()
+  if (!user) redirect('/login')
+
+  const cookieStore = await cookies()
+  cookieStore.delete('op_impersonate')
+
+  redirect('/admin/op-admins')
+}
+
+/**
  * Exiger le role operateur
  */
 export async function requireOperateur() {

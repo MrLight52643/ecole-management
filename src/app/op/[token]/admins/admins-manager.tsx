@@ -11,7 +11,8 @@ import {
   deleteAdmin,
   resetAdminPassword,
 } from '@/lib/actions/operateur';
-import { Plus, Trash2, KeyRound, Power, X } from 'lucide-react';
+import { Plus, Trash2, KeyRound, Power, X, LogIn } from 'lucide-react';
+import { startImpersonation } from '@/lib/auth/actions';
 
 type Admin = {
   account_id: string;
@@ -178,6 +179,14 @@ export function AdminsManager({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => startTransition(async () => { await startImpersonation(admin.account_id) })}
+                      disabled={isPending}
+                      className="p-1.5 rounded hover:bg-gray-100 text-gray-400 hover:text-emerald-600"
+                      title="Accéder au compte admin"
+                    >
+                      <LogIn className="h-4 w-4" />
+                    </button>
                     <button
                       onClick={() => handleToggleActif(admin.account_id, admin.actif)}
                       disabled={isPending}

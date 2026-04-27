@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { AdminSidebar } from './admin-sidebar';
@@ -36,11 +37,21 @@ export default async function AdminLayout({
   // Récupérer le type d'organisation
   const organisationType = await getCurrentUserOrganisationType();
 
+  // Détecter l'impersonation active
+  let impersonatedEmail: string | null = null;
+  if (user.isOperateur) {
+    try {
+      const cookieStore = await cookies();
+      const raw = cookieStore.get('op_impersonate')?.value;
+      if (raw) impersonatedEmail = JSON.parse(raw).email || null;
+    } catch {}
+  }
+
   logger.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
-      <AdminSidebar user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} />
+      <AdminSidebar user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} impersonatedEmail={impersonatedEmail} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <AdminMobileHeader user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} />
         <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
