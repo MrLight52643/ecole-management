@@ -35,10 +35,10 @@ const ENTITIES: { key: EntityType; label: string; icon: typeof Users }[] = [
 
 export function DonneesManager({
   counts,
-  token,
+  basePath,
 }: {
   counts: Record<string, number>;
-  token: string;
+  basePath: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -246,7 +246,7 @@ export function DonneesManager({
                     <td className="px-3 py-2 flex items-center gap-1">
                       {selectedEntity === 'eleves' && (
                         <button
-                          onClick={() => router.push(`/op/${token}/donnees/eleves/${String(row.id)}`)}
+                          onClick={() => router.push(`${basePath}/eleves/${String(row.id)}`)}
                           className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-blue-600"
                           title="Voir detail"
                         >

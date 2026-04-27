@@ -27,6 +27,10 @@ import {
   SignOut,
   CaretLeft,
   CaretRight,
+  Shield,
+  Database,
+  HardDrive,
+  Desktop,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -59,7 +63,15 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
   ];
 }
 
-export function AdminSidebar({ user, organisationType }: { user: User; organisationType: 'coran' | 'arabe' | null }) {
+const operateurNavItems: NavItem[] = [
+  { href: '/admin/op-admins', label: 'Admins', icon: Shield },
+  { href: '/admin/op-donnees', label: 'Données', icon: Users },
+  { href: '/admin/op-base', label: 'Base de données', icon: Database },
+  { href: '/admin/op-systeme', label: 'Système', icon: Desktop },
+  { href: '/admin/op-sauvegardes', label: 'Sauvegardes', icon: HardDrive },
+];
+
+export function AdminSidebar({ user, organisationType, isOperateur = false }: { user: User; organisationType: 'coran' | 'arabe' | null; isOperateur?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -137,6 +149,38 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
               </Link>
             );
           })}
+
+          {isOperateur && (
+            <>
+              <div className={cn('my-2 border-t border-gray-200 dark:border-gray-700', isCollapsed && 'mx-1')} />
+              {!isCollapsed && (
+                <p className="px-3 py-1 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                  Opérateur
+                </p>
+              )}
+              {operateurNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                      active
+                        ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400'
+                        : 'text-gray-700 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white',
+                      isCollapsed && 'justify-center'
+                    )}
+                    title={isCollapsed ? item.label : undefined}
+                  >
+                    <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-emerald-700 dark:text-emerald-400')} />
+                    {!isCollapsed && <span>{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </>
+          )}
         </div>
       </nav>
 
@@ -147,7 +191,7 @@ export function AdminSidebar({ user, organisationType }: { user: User; organisat
           {!isCollapsed ? (
             <>
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.email}</p>
-              <p className="text-xs text-gray-500 dark:text-white">Administrateur</p>
+              <p className="text-xs text-gray-500 dark:text-white">{isOperateur ? 'Opérateur' : 'Administrateur'}</p>
             </>
           ) : (
             <div className="flex justify-center">
