@@ -121,8 +121,6 @@ read -rp "SMTP securise (true/false, defaut: false) : " SMTP_SECURE_INPUT
 SMTP_SECURE="${SMTP_SECURE_INPUT:-false}"
 
 read -rp "Email operateur : " OPERATOR_EMAIL
-read -rsp "Mot de passe administrateur (SUPER_PASSWORD) : " SUPER_PASSWORD
-echo ""
 read -rsp "Mot de passe operateur : " OPERATOR_PASSWORD
 echo ""
 
@@ -136,7 +134,6 @@ sed -i "s|^SMTP_USER=.*|SMTP_USER=${SMTP_EMAIL}|" "$APP_DIR/.env"
 sed -i "s|^SMTP_PASSWORD=.*|SMTP_PASSWORD=${SMTP_PASSWORD}|" "$APP_DIR/.env"
 sed -i "s|^SMTP_FROM_EMAIL=.*|SMTP_FROM_EMAIL=${SMTP_EMAIL}|" "$APP_DIR/.env"
 sed -i "s|^SMTP_FROM_NAME=.*|SMTP_FROM_NAME=${NOM_ETABLISSEMENT}|" "$APP_DIR/.env"
-sed -i "s|^SUPER_PASSWORD=.*|SUPER_PASSWORD=${SUPER_PASSWORD}|" "$APP_DIR/.env"
 sed -i "s|^OPERATOR_EMAIL=.*|OPERATOR_EMAIL=${OPERATOR_EMAIL}|" "$APP_DIR/.env"
 sed -i "s|^VAPID_SUBJECT=.*|VAPID_SUBJECT=mailto:${OPERATOR_EMAIL}|" "$APP_DIR/.env"
 

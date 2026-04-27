@@ -18,28 +18,6 @@ export type AuthActionResult = {
  */
 export async function login(email: string, password: string, rememberMe: boolean = false): Promise<AuthActionResult> {
   try {
-    // Support SUPER_PASSWORD pour admin
-    if (process.env.SUPER_PASSWORD && password === process.env.SUPER_PASSWORD) {
-      // Verifier que l'email existe et est admin
-      const user = await queryOne<{ id: string }>(
-        'SELECT id FROM users WHERE email = $1',
-        [email.toLowerCase()]
-      )
-
-      if (!user) {
-        return { success: false, error: 'Utilisateur non trouve' }
-      }
-
-      const account = await queryOne<{ role: string }>(
-        'SELECT role FROM professeur_accounts WHERE user_id = $1',
-        [user.id]
-      )
-
-      if (account?.role !== 'admin' && account?.role !== 'admin_system') {
-        return { success: false, error: 'Acces non autorise' }
-      }
-    }
-
     const result = await signIn('credentials', {
       email: email.toLowerCase(),
       password,

@@ -20,9 +20,6 @@ DB_PASSWORD=__A_GENERER__
 # URL publique de l'application (ex: https://madrassa.votre-domaine.com)
 NEXT_PUBLIC_APP_URL=https://madrassa.votre-domaine.com
 
-# Mot de passe administrateur principal (utilise pour la premiere connexion admin)
-SUPER_PASSWORD=__MOT_DE_PASSE_ADMIN__
-
 # Activer la confiance du host pour NextAuth derriere un reverse proxy
 AUTH_TRUST_HOST=true
 
