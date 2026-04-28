@@ -1,27 +1,39 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
-import { logger } from '@/lib/utils/logger';
+
+const manifest = {
+  name: 'Mosquée Omar',
+  short_name: 'Mosquée Omar',
+  description: 'Application de la Mosquée Omar',
+  start_url: '/',
+  display: 'standalone',
+  background_color: '#ffffff',
+  theme_color: '#3b82f6',
+  orientation: 'portrait',
+  icons: [
+    { src: '/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+    { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+  screenshots: [],
+  categories: ['education', 'productivity'],
+  shortcuts: [
+    {
+      name: 'Inscription',
+      short_name: 'Inscrire',
+      description: "Formulaire d'inscription",
+      url: '/inscription',
+      icons: [{ src: '/icon-192x192.png', sizes: '192x192' }],
+    },
+  ],
+};
 
 export async function GET() {
-  try {
-    // Lire le fichier manifest.json depuis /public
-    const manifestPath = path.join(process.cwd(), 'public', 'manifest.json');
-    const manifestContent = fs.readFileSync(manifestPath, 'utf8');
-
-    // Parser pour valider le JSON
-    const manifest = JSON.parse(manifestContent);
-
-    // Retourner avec les bons headers
-    return new NextResponse(JSON.stringify(manifest), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/manifest+json',
-        'Cache-Control': 'public, max-age=0, must-revalidate',
-      },
-    });
-  } catch (error) {
-    logger.error('Erreur lecture manifest:', error);
-    return new NextResponse('Manifest non trouvé', { status: 404 });
-  }
+  return new NextResponse(JSON.stringify(manifest), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/manifest+json',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+    },
+  });
 }
