@@ -1,44 +1,56 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import Image from 'next/image';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
-import { Button } from '@/components/ui/button';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { ChoixFormule } from './choix-formule';
 
-// ISR: Revalidate toutes les 60 secondes (page publique)
-export const revalidate = 60;
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+});
 
-// Force dynamic rendering (utilise cookies pour vérifier inscriptions ouvertes)
 export const dynamic = 'force-dynamic';
+
+const TEAL = '#2bbfa4';
 
 export default async function InscriptionPage() {
   const inscriptionsActives = await isInscriptionsActives();
 
   if (!inscriptionsActives) {
     return (
-      <main className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl">
-          <div className="rounded-lg border border-orange-200 bg-card p-8 shadow-lg">
-            <div className="flex flex-col items-center text-center space-y-4">
-              <div className="rounded-full bg-orange-100 dark:bg-orange-900/30 p-4">
-                <AlertCircle className="h-12 w-12 text-orange-600 dark:text-orange-500" />
+      <main
+        className={`${jakarta.className} min-h-screen flex flex-col items-center justify-center p-5`}
+        style={{ background: '#f0f4f8' }}
+      >
+        <div className="w-full" style={{ maxWidth: 780 }}>
+          <div className="mb-6 pl-1">
+            <div className="w-9 h-9 flex items-center justify-center" style={{ background: TEAL, borderRadius: 8 }}>
+              <span className="text-white font-extrabold text-lg leading-none">M</span>
+            </div>
+          </div>
+          <div style={{ background: 'white', borderRadius: 20, boxShadow: '0 8px 40px rgba(0,0,0,0.08)', padding: '52px 48px 40px' }}>
+            <Link
+              href="/"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13.5, color: '#8a94a6', textDecoration: 'none', fontWeight: 500, marginBottom: 32 }}
+              className="hover:text-[#2bbfa4] transition-colors"
+            >
+              ‹ Retour
+            </Link>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+              <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#fff3e0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f97316" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
               </div>
-              <h1 className="text-3xl font-bold text-foreground">
-                Inscriptions fermées
-              </h1>
-              <p className="text-lg text-muted-foreground">
+              <h1 style={{ fontSize: 24, fontWeight: 800, color: '#1a1f36', marginBottom: 10 }}>Inscriptions fermées</h1>
+              <p style={{ fontSize: 14, color: '#8a94a6', marginBottom: 8, maxWidth: 360, lineHeight: 1.6 }}>
                 Les inscriptions ne sont pas ouvertes pour le moment.
               </p>
-              <p className="text-sm text-muted-foreground">
-                Veuillez revenir ultérieurement ou contacter l'administration pour plus d'informations.
+              <p style={{ fontSize: 13, color: '#8a94a6', maxWidth: 360, lineHeight: 1.6 }}>
+                Veuillez revenir ultérieurement ou contacter l'administration.
               </p>
-              <div className="mt-6">
-                <Link href="/">
-                  <Button size="lg">
-                    Retour à l'accueil
-                  </Button>
-                </Link>
-              </div>
             </div>
           </div>
         </div>
@@ -47,46 +59,47 @@ export default async function InscriptionPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        {/* Bouton Retour */}
-        <div className="mb-8">
-          <Link href="/">
-            <Button variant="ghost" size="sm" className="gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              Retour
-            </Button>
-          </Link>
-        </div>
-
-        {/* Header */}
-        <div className="text-center mb-12">
-          <div className="flex justify-center mb-6">
-            <Image
-              src="/logo.png"
-              alt="Logo"
-              width={150}
-              height={150}
-              priority
-              sizes="150px"
-              className="object-contain"
-            />
+    <main
+      className={`${jakarta.className} min-h-screen flex flex-col items-center justify-center p-5`}
+      style={{ background: '#f0f4f8' }}
+    >
+      <div className="w-full" style={{ maxWidth: 780 }}>
+        {/* Logo */}
+        <div className="mb-6 pl-1">
+          <div className="w-9 h-9 flex items-center justify-center" style={{ background: TEAL, borderRadius: 8 }}>
+            <span className="text-white font-extrabold text-lg leading-none">M</span>
           </div>
-          <h1 className="text-4xl font-bold text-foreground mb-4">
-            Inscription
-          </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Choisissez le type d'inscription qui vous correspond
-          </p>
         </div>
 
-        {/* Choix du type d'inscription */}
-        <ChoixFormule />
+        {/* Card */}
+        <div style={{ background: 'white', borderRadius: 20, boxShadow: '0 8px 40px rgba(0,0,0,0.08)', padding: '52px 48px 40px' }}>
+          {/* Back link */}
+          <Link
+            href="/"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13.5, color: '#8a94a6', textDecoration: 'none', fontWeight: 500, marginBottom: 32 }}
+            className="hover:text-[#2bbfa4] transition-colors"
+          >
+            ‹ Retour
+          </Link>
 
-        {/* Note importante */}
-        <div className="mt-12 text-center">
-          <p className="text-sm text-muted-foreground">
-            Tous les champs marqués d'un astérisque (*) sont obligatoires
+          {/* Header */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 40 }}>
+            <Image src="/logo.png" alt="Logo" width={100} height={100} priority className="object-contain" />
+            <h1 style={{ fontSize: 28, fontWeight: 800, color: '#1a1f36', marginTop: 24, marginBottom: 8 }}>
+              Inscription
+            </h1>
+            <p style={{ fontSize: 14.5, color: '#8a94a6', fontWeight: 500 }}>
+              Choisissez le type d'inscription qui vous correspond
+            </p>
+          </div>
+
+          {/* Type cards */}
+          <ChoixFormule />
+
+          {/* Footer note */}
+          <p style={{ fontSize: 12.5, color: '#8a94a6', textAlign: 'center', marginTop: 28 }}>
+            Tous les champs marqués d'un astérisque (<span style={{ color: '#e05252', fontWeight: 700 }}>*</span>) sont{' '}
+            <span style={{ color: TEAL, fontWeight: 600 }}>obligatoires</span>
           </p>
         </div>
       </div>
