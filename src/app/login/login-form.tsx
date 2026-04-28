@@ -1,75 +1,118 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { login, getCurrentUserRole } from '@/lib/auth/actions';
-import { Eye, EyeOff } from 'lucide-react';
 import { ForgotPasswordDialog } from '@/components/forgot-password-dialog';
 import { logger } from '@/lib/utils/logger';
 
+const TEAL = '#2bbfa4';
+
+function FloatingInput({
+  label,
+  type = 'text',
+  value,
+  onChange,
+  autoComplete,
+  disabled,
+  rightSlot,
+}: {
+  label: string;
+  type?: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete?: string;
+  disabled?: boolean;
+  rightSlot?: React.ReactNode;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <div
+      className="flex items-center transition-all"
+      style={{
+        borderRadius: 10,
+        background: focused ? '#fff' : '#f5f7fa',
+        border: `1.5px solid ${focused ? TEAL : '#e8ecf0'}`,
+      }}
+    >
+      <div className="flex-1">
+        <label
+          style={{
+            display: 'block',
+            fontSize: 12,
+            fontWeight: 600,
+            color: '#8a94a6',
+            paddingTop: 10,
+            paddingLeft: 14,
+            marginBottom: 2,
+          }}
+        >
+          {label}
+        </label>
+        <input
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoComplete={autoComplete}
+          disabled={disabled}
+          style={{
+            width: '100%',
+            border: 'none',
+            outline: 'none',
+            background: 'transparent',
+            fontSize: 15,
+            color: '#1a1f36',
+            padding: '4px 14px 12px',
+            fontWeight: 500,
+            fontFamily: 'inherit',
+          }}
+        />
+      </div>
+      {rightSlot}
+    </div>
+  );
+}
+
+function EyeIcon({ open }: { open: boolean }) {
+  return open ? (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  ) : (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+      <line x1="1" y1="1" x2="23" y2="23"/>
+    </svg>
+  );
+}
+
 export function LoginForm() {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-
+  const [error, setError] = useState<string | null>(null);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-
-    logger.log('🔐 [LOGIN FORM] Starting login...');
-    const formStart = Date.now();
-
     startTransition(async () => {
-      logger.log('🔐 [LOGIN FORM] Calling login action...');
-      const loginStart = Date.now();
       const result = await login(email, password, rememberMe);
-      logger.log(`⏱️  [LOGIN FORM] login() took ${Date.now() - loginStart}ms`);
-
       if (result.success) {
-        logger.log('✅ [LOGIN FORM] Login successful, getting role...');
-
-        // Récupérer le rôle et rediriger intelligemment
-        const roleStart = Date.now();
         const role = await getCurrentUserRole();
-        logger.log(`⏱️  [LOGIN FORM] getCurrentUserRole() took ${Date.now() - roleStart}ms - Role: ${role}`);
-
-        // Déterminer l'URL de redirection selon le rôle
         let redirectUrl = '/admin/dashboard';
-
-        if (role === 'admin_system') {
-          logger.log('🔀 [LOGIN FORM] Redirecting to /admin-system');
-          redirectUrl = '/admin-system';
-        } else if (role === 'admin') {
-          logger.log('🔀 [LOGIN FORM] Redirecting to /admin/dashboard');
-          redirectUrl = '/admin/dashboard';
-        } else if (role === 'professeur') {
-          logger.log('🔀 [LOGIN FORM] Redirecting to /prof/dashboard');
-          redirectUrl = '/prof/dashboard';
-        } else if (role === 'parent') {
-          logger.log('🔀 [LOGIN FORM] Redirecting to /parent/dashboard');
-          redirectUrl = '/parent/dashboard';
-        } else {
-          logger.log('⚠️  [LOGIN FORM] No role, redirecting to /admin/dashboard by default');
-          redirectUrl = '/admin/dashboard';
-        }
-
-        // Utiliser window.location.href pour forcer un rechargement complet
-        // Cela garantit que les cookies Supabase sont synchronisés
-        logger.log(`🔄 [LOGIN FORM] Hard redirect to ${redirectUrl}`);
+        if (role === 'admin_system') redirectUrl = '/admin-system';
+        else if (role === 'admin') redirectUrl = '/admin/dashboard';
+        else if (role === 'professeur') redirectUrl = '/prof/dashboard';
+        else if (role === 'parent') redirectUrl = '/parent/dashboard';
+        logger.log('[LOGIN FORM] Redirecting to', redirectUrl);
         window.location.href = redirectUrl;
-
-        logger.log(`✅ [LOGIN FORM] Total form submit took ${Date.now() - formStart}ms`);
       } else {
-        logger.error('❌ [LOGIN FORM] Login failed:', result.error);
         setError(result.error || 'Erreur de connexion');
       }
     });
@@ -77,96 +120,130 @@ export function LoginForm() {
 
   return (
     <>
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
-          placeholder="admin@ecole.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          disabled={isPending}
-          autoComplete="email"
-        />
-      </div>
+      <form onSubmit={handleSubmit}>
+        <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1a1f36', marginBottom: 6 }}>
+          Connectez-vous à votre compte
+        </h2>
+        <p style={{ fontSize: 13.5, color: '#8a94a6', marginBottom: 28, fontWeight: 400 }}>
+          Accédez à votre espace de gestion
+        </p>
 
-<div className="space-y-2">
-  <Label htmlFor="password">Mot de passe</Label>
-
-  <div className="relative">
-    <Input
-      id="password"
-      type={showPassword ? 'text' : 'password'}
-      placeholder="••••••••"
-      value={password}
-      onChange={(e) => setPassword(e.target.value)}
-      required
-      disabled={isPending}
-      autoComplete="current-password"
-      className="pr-10"
-    />
-
-    <button
-      type="button"
-      onClick={() => setShowPassword((v) => !v)}
-      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-      tabIndex={-1}
-    >
-      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-    </button>
-  </div>
-</div>
-
-
-      <div className="flex items-center space-x-2">
-        <input
-          id="remember-me"
-          type="checkbox"
-          checked={rememberMe}
-          onChange={(e) => setRememberMe(e.target.checked)}
-          disabled={isPending}
-          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-        />
-        <Label htmlFor="remember-me" className="text-sm font-normal cursor-pointer">
-          Rester connecté (7 jours)
-        </Label>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 px-4 py-3 rounded-md text-sm">
-          {error}
+        {/* Email */}
+        <div style={{ marginBottom: 16 }}>
+          <FloatingInput
+            label="Adresse e-mail"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            autoComplete="email"
+            disabled={isPending}
+          />
         </div>
-      )}
 
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={isPending}
-      >
-        {isPending ? 'Connexion...' : 'Se connecter'}
-      </Button>
+        {/* Mot de passe oublié */}
+        <div style={{ textAlign: 'right', marginBottom: 6 }}>
+          <button
+            type="button"
+            onClick={() => setShowForgotPassword(true)}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: 12.5,
+              color: '#8a94a6',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              fontWeight: 500,
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.color = TEAL)}
+            onMouseOut={(e) => (e.currentTarget.style.color = '#8a94a6')}
+          >
+            Mot de passe oublié ?
+          </button>
+        </div>
 
-      <div className="text-center">
+        {/* Password */}
+        <div style={{ marginBottom: 20 }}>
+          <FloatingInput
+            label="Mot de passe"
+            type={showPassword ? 'text' : 'password'}
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            disabled={isPending}
+            rightSlot={
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '0 14px',
+                  color: '#b0b8c8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <EyeIcon open={showPassword} />
+              </button>
+            }
+          />
+        </div>
+
+        {/* Remember me */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+          <input
+            id="remember-me"
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            disabled={isPending}
+            style={{ width: 15, height: 15, accentColor: TEAL, cursor: 'pointer' }}
+          />
+          <label
+            htmlFor="remember-me"
+            style={{ fontSize: 13, color: '#8a94a6', cursor: 'pointer', fontWeight: 400 }}
+          >
+            Rester connecté (7 jours)
+          </label>
+        </div>
+
+        {error && (
+          <p style={{ color: '#e05252', fontSize: 13, marginBottom: 14, fontWeight: 500 }}>
+            {error}
+          </p>
+        )}
+
+        {/* Submit */}
         <button
-          type="button"
-          onClick={() => setShowForgotPassword(true)}
-          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+          type="submit"
+          disabled={isPending}
+          style={{
+            width: '100%',
+            padding: '15px',
+            background: isPending ? '#555' : '#1a1f36',
+            color: 'white',
+            border: 'none',
+            borderRadius: 10,
+            fontSize: 15,
+            fontWeight: 700,
+            fontFamily: 'inherit',
+            cursor: isPending ? 'not-allowed' : 'pointer',
+            transition: 'background 0.2s',
+            letterSpacing: '0.01em',
+          }}
+          onMouseOver={(e) => { if (!isPending) e.currentTarget.style.background = '#2d3456'; }}
+          onMouseOut={(e) => { if (!isPending) e.currentTarget.style.background = '#1a1f36'; }}
         >
-          Mot de passe oublié ?
+          {isPending ? 'Connexion…' : 'Se connecter'}
         </button>
-      </div>
+      </form>
 
-      <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground">
-        <p>Pour créer un compte admin, contactez l'administrateur système.</p>
-      </div>
-    </form>
-
-    <ForgotPasswordDialog
-      open={showForgotPassword}
-      onOpenChange={setShowForgotPassword}
-    />
+      <ForgotPasswordDialog
+        open={showForgotPassword}
+        onOpenChange={setShowForgotPassword}
+      />
     </>
   );
 }

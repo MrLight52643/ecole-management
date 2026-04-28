@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { User } from '@phosphor-icons/react';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import { AccountSheet } from '@/components/account-sheet';
+import RoleSwitcher from '@/components/role-switcher';
 
 interface AppTopbarProps {
   navItems: { href: string; label: string }[];
@@ -44,6 +45,7 @@ export function AppTopbar({
     <div className="hidden md:flex items-center justify-between h-[58px] px-7 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
       <h1 className="text-[22px] font-bold text-gray-900 dark:text-white">{title}</h1>
       <div className="flex items-center gap-3">
+        <RoleSwitcher compact />
         <PushNotificationSetup />
         {dashboardHref && settingsHref ? (
           <AccountSheet
