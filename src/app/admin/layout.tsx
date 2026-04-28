@@ -55,7 +55,7 @@ export default async function AdminLayout({
       <AdminSidebar user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} impersonatedEmail={impersonatedEmail} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <AdminMobileHeader user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} />
-        <AppTopbar navItems={getAdminNavItems(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} />
+        <AppTopbar navItems={getAdminNavItems(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
