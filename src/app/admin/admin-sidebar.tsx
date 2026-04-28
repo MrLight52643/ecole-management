@@ -54,7 +54,6 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
     { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
     { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
-    { href: '/admin/parametres', label: 'Paramètres', icon: GearSix },
   ];
 }
 
@@ -179,28 +178,6 @@ export function AdminSidebar({
           )}
         </div>
 
-        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-gray-800 flex gap-2', isCollapsed && 'justify-center')}>
-          <RoleSwitcher compact />
-          <PushNotificationSetup />
-          <ThemeToggle />
-        </div>
-
-        <div className="px-3 py-3 border-t border-gray-200 dark:border-gray-800">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            disabled={isPending}
-            className={cn(
-              'w-full justify-start text-gray-500 hover:bg-gray-100 hover:text-gray-900',
-              isCollapsed && 'justify-center px-2'
-            )}
-            title={isCollapsed ? 'Se déconnecter' : undefined}
-          >
-            <SignOut className="h-5 w-5 flex-shrink-0" weight="bold" />
-            {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
-          </Button>
-        </div>
       </div>
     </div>
   );

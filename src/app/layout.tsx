@@ -6,7 +6,6 @@ import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { PWAUpdateNotification } from "@/components/pwa-update-notification";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
-import { LegalFooter } from "@/components/legal-footer";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -49,7 +48,6 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
-            <LegalFooter />
             <ToastProvider />
             <PWAInstallPrompt />
             <PWAUpdateNotification />
