@@ -1,6 +1,7 @@
-import { requireRole } from '@/lib/auth/actions';
-import ParentSidebar from './parent-sidebar';
+import { requireRole, getCurrentUser } from '@/lib/auth/actions';
+import ParentSidebar, { parentNavItems } from './parent-sidebar';
 import { ParentMobileHeader } from './parent-mobile-header';
+import { AppTopbar } from '@/components/app-topbar';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -10,15 +11,17 @@ export default async function ParentLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Vérifier que l'utilisateur est un parent
   await requireRole(['parent']);
+  const user = await getCurrentUser();
+  const userInitial = user?.email?.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
       <ParentSidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <ParentMobileHeader />
-        <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
+        <AppTopbar navItems={parentNavItems} userInitial={userInitial} />
+        <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
           </div>

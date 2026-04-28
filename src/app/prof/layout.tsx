@@ -1,6 +1,7 @@
-import { requireRole } from '@/lib/auth/actions';
-import ProfSidebar from './prof-sidebar';
+import { requireRole, getCurrentUser } from '@/lib/auth/actions';
+import ProfSidebar, { profNavItems } from './prof-sidebar';
 import { ProfMobileHeader } from './prof-mobile-header';
+import { AppTopbar } from '@/components/app-topbar';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -10,15 +11,17 @@ export default async function ProfLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Vérifier que l'utilisateur est un professeur
   await requireRole(['professeur']);
+  const user = await getCurrentUser();
+  const userInitial = user?.email?.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
       <ProfSidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <ProfMobileHeader />
-        <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
+        <AppTopbar navItems={profNavItems} userInitial={userInitial} />
+        <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
           </div>

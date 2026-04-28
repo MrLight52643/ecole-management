@@ -2,8 +2,9 @@ import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { getCurrentUser, requireRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
-import { AdminSidebar } from './admin-sidebar';
+import { AdminSidebar, getAdminNavItems } from './admin-sidebar';
 import { AdminMobileHeader } from './admin-mobile-header';
+import { AppTopbar } from '@/components/app-topbar';
 import { logger } from '@/lib/utils/logger';
 
 // Force dynamic rendering (utilise cookies pour auth)
@@ -50,11 +51,12 @@ export default async function AdminLayout({
   logger.log(`✅ [ADMIN LAYOUT] DONE in ${Date.now() - layoutStart}ms`);
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
       <AdminSidebar user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} impersonatedEmail={impersonatedEmail} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <AdminMobileHeader user={user} organisationType={organisationType} isOperateur={user.isOperateur ?? false} />
-        <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950">
+        <AppTopbar navItems={getAdminNavItems(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} />
+        <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
           </div>

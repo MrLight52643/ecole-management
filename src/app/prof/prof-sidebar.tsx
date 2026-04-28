@@ -28,10 +28,9 @@ export interface NavItem {
   icon: React.ElementType;
 }
 
-// Exporter les items de navigation pour le menu mobile
 export const profNavItems: NavItem[] = [
   { href: '/prof/dashboard', label: 'Dashboard', icon: ChartBar },
-  { href: '/prof/appel', label: 'Faire l\'appel', icon: CheckSquare },
+  { href: '/prof/appel', label: "Faire l'appel", icon: CheckSquare },
   { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
   { href: '/prof/recitations', label: 'Récitations', icon: BookOpenText },
   { href: '/prof/comportement', label: 'Comportement', icon: Medal },
@@ -55,68 +54,85 @@ export default function ProfSidebar() {
   };
 
   const isActive = (href: string) => {
-    if (href === '/prof/dashboard') {
-      return pathname === href;
-    }
+    if (href === '/prof/dashboard') return pathname === href;
     return pathname.startsWith(href);
   };
 
   return (
     <div
       className={cn(
-        'hidden md:flex flex-col h-screen bg-white dark:bg-black border-r border-gray-200 dark:border-white transition-all duration-300',
-        isCollapsed ? 'w-20' : 'w-64'
+        'hidden md:flex flex-col h-screen bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 transition-all duration-200 flex-shrink-0 relative',
+        isCollapsed ? 'w-[58px]' : 'w-[210px]'
       )}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-white">
+      {/* Logo */}
+      <Link
+        href="/prof/dashboard"
+        className={cn(
+          'flex items-center gap-2.5 px-5 py-5 flex-shrink-0',
+          isCollapsed && 'justify-center px-3'
+        )}
+      >
+        <div className="w-8 h-8 rounded-lg bg-[#2dc5b2] flex items-center justify-center flex-shrink-0">
+          <span
+            className="text-white font-extrabold text-base leading-none"
+            style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.5px' }}
+          >
+            M.
+          </span>
+        </div>
         {!isCollapsed && (
-          <Link href="/prof/dashboard" className="flex items-center space-x-2">
-            <span className="text-2xl">🏫</span>
-            <h1 className="text-lg font-bold text-gray-900 dark:text-white">Mosquée Omar </h1>
-          </Link>
+          <span className="text-sm font-bold text-gray-900 dark:text-white whitespace-nowrap">
+            Mosquée Omar
+          </span>
         )}
-        {isCollapsed && (
-          <Link href="/prof/dashboard" className="flex items-center justify-center w-full">
-            <span className="text-2xl">🏫</span>
-          </Link>
+      </Link>
+
+      {/* Toggle */}
+      <button
+        onClick={() => setIsCollapsed(!isCollapsed)}
+        className="absolute top-6 -right-3 w-6 h-6 rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex items-center justify-center shadow-sm text-gray-400 hover:bg-gray-50 z-10 cursor-pointer"
+      >
+        {isCollapsed ? (
+          <CaretRight className="h-3 w-3" weight="bold" />
+        ) : (
+          <CaretLeft className="h-3 w-3" weight="bold" />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className={cn('p-1', isCollapsed && 'absolute right-2')}
-        >
-          {isCollapsed ? (
-            <CaretRight className="h-4 w-4" weight="bold" />
-          ) : (
-            <CaretLeft className="h-4 w-4" weight="bold" />
-          )}
-        </Button>
-      </div>
+      </button>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 min-h-0">
-        <div className="space-y-1 px-3">
+      <nav className="flex-1 overflow-y-auto py-1 min-h-0">
+        <div className="space-y-0.5 px-2">
+          {!isCollapsed && (
+            <p className="px-1.5 pt-2 pb-1 text-[11px] font-semibold text-[#b0b7c3] uppercase tracking-[0.08em]">
+              Mon espace
+            </p>
+          )}
           {profNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
-
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                  'flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
                   active
-                    ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400'
-                    : 'text-gray-700 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white',
-                  isCollapsed && 'justify-center'
+                    ? 'bg-[#e8f8f7] text-[#2dc5b2] font-semibold'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
+                  isCollapsed && 'justify-center px-2'
                 )}
                 title={isCollapsed ? item.label : undefined}
               >
-                <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-blue-700 dark:text-blue-400')} />
-                {!isCollapsed && <span>{item.label}</span>}
+                <Icon
+                  className={cn(
+                    'h-[17px] w-[17px] flex-shrink-0',
+                    active ? 'text-[#2dc5b2]' : 'text-[#9ca3af]'
+                  )}
+                />
+                {!isCollapsed && (
+                  <span className="whitespace-nowrap overflow-hidden text-ellipsis">{item.label}</span>
+                )}
               </Link>
             );
           })}
@@ -124,44 +140,43 @@ export default function ProfSidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-gray-200 dark:border-white">
-        {/* User Info */}
-        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-white', isCollapsed && 'text-center')}>
+      <div className="border-t border-gray-200 dark:border-gray-800">
+        <div className={cn('px-3 py-3', isCollapsed && 'text-center')}>
           {!isCollapsed ? (
             <>
               <p className="text-sm font-medium text-gray-900 dark:text-white">Professeur</p>
-              <p className="text-xs text-gray-500 dark:text-white">Mode Enseignant</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Mode Enseignant</p>
             </>
           ) : (
             <div className="flex justify-center">
-              <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center">
-                <span className="text-sm font-medium text-blue-700 dark:text-blue-400">P</span>
+              <div className="h-8 w-8 rounded-full bg-[#e8f8f7] flex items-center justify-center">
+                <span className="text-sm font-semibold text-[#2dc5b2]">P</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Actions (Role Switcher + Theme) */}
-        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-white flex gap-2', isCollapsed && 'justify-center')}>
+        <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-gray-800 flex gap-2', isCollapsed && 'justify-center')}>
           <RoleSwitcher compact />
           <ThemeToggle />
         </div>
 
-        {/* Logout Button */}
-        <div className="px-3 py-3 border-t border-gray-200 dark:border-white">
+        <div className="px-3 py-3 border-t border-gray-200 dark:border-gray-800">
           <Button
             variant="ghost"
             size="sm"
             onClick={handleLogout}
             disabled={isPending}
             className={cn(
-              'w-full justify-start text-gray-700 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white',
+              'w-full justify-start text-gray-500 hover:bg-gray-100 hover:text-gray-900',
               isCollapsed && 'justify-center px-2'
             )}
             title={isCollapsed ? 'Se déconnecter' : undefined}
           >
             <SignOut className="h-5 w-5 flex-shrink-0" weight="bold" />
-            {!isCollapsed && <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>}
+            {!isCollapsed && (
+              <span className="ml-3">{isPending ? 'Déconnexion...' : 'Se déconnecter'}</span>
+            )}
           </Button>
         </div>
       </div>
