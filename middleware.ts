@@ -45,9 +45,10 @@ export async function middleware(request: NextRequest) {
 
   // Verifier les permissions par role
   const userRole = token.role as string
+  const isOperateur = !!(token.isOperateur as boolean | undefined)
 
-  // Route admin : verifier role admin
-  if (pathname.startsWith('/admin') && userRole !== 'admin' && userRole !== 'admin_system') {
+  // Route admin : verifier role admin (l'operateur a acces a tout)
+  if (pathname.startsWith('/admin') && userRole !== 'admin' && userRole !== 'admin_system' && !isOperateur) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -63,7 +64,7 @@ export async function middleware(request: NextRequest) {
 
   // Redirection racine selon role
   if (pathname === '/') {
-    if (userRole === 'admin' || userRole === 'admin_system') {
+    if (userRole === 'admin' || userRole === 'admin_system' || isOperateur) {
       return NextResponse.redirect(new URL('/admin', request.url))
     } else if (userRole === 'prof' || userRole === 'professeur') {
       return NextResponse.redirect(new URL('/prof', request.url))

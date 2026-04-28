@@ -11,6 +11,7 @@ export default async function LoginPage() {
   // Si déjà connecté, rediriger directement vers le dashboard
   const session = await auth();
   if (session?.user) {
+    if (session.user.isOperateur) redirect('/admin/dashboard');
     const role = session.user.role;
     if (role === 'admin_system') redirect('/admin-system');
     if (role === 'admin') redirect('/admin/dashboard');
