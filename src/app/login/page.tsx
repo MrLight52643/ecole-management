@@ -99,7 +99,7 @@ export default async function LoginPage() {
               className="text-center font-medium mb-8"
               style={{ fontSize: 14, color: '#2bbfa4' }}
             >
-              Bienvenue dans l&apos;institut Al Bounyane
+              Bienvenue dans la mosquée Omar
             </p>
             <Illustration />
           </div>
