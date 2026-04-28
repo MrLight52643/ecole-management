@@ -1,0 +1,15 @@
+export interface ProfNavLink {
+  href: string;
+  label: string;
+}
+
+export const profNavLinks: ProfNavLink[] = [
+  { href: '/prof/dashboard', label: 'Dashboard' },
+  { href: '/prof/appel', label: "Faire l'appel" },
+  { href: '/prof/eleves', label: 'Mes élèves' },
+  { href: '/prof/recitations', label: 'Récitations' },
+  { href: '/prof/comportement', label: 'Comportement' },
+  { href: '/prof/devoirs', label: 'Devoirs' },
+  { href: '/prof/presences', label: 'Présences' },
+  { href: '/prof/parametres', label: 'Paramètres' },
+];

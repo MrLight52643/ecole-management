@@ -1,5 +1,6 @@
 import { requireRole, getCurrentUser } from '@/lib/auth/actions';
-import ProfSidebar, { profNavItems } from './prof-sidebar';
+import ProfSidebar from './prof-sidebar';
+import { profNavLinks } from './prof-nav-items';
 import { ProfMobileHeader } from './prof-mobile-header';
 import { AppTopbar } from '@/components/app-topbar';
 
@@ -20,7 +21,7 @@ export default async function ProfLayout({
       <ProfSidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <ProfMobileHeader />
-        <AppTopbar navItems={profNavItems.map(({ href, label }) => ({ href, label }))} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/prof/parametres" dashboardHref="/prof/dashboard" />
+        <AppTopbar navItems={profNavLinks} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/prof/parametres" dashboardHref="/prof/dashboard" />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
