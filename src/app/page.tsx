@@ -11,8 +11,6 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const dynamic = 'force-dynamic';
 
-const TEAL = '#2bbfa4';
-
 export default async function Home() {
   const inscriptionsActives = await isInscriptionsActives();
 
@@ -27,7 +25,7 @@ export default async function Home() {
         <div className="mb-6 pl-1">
           <div
             className="w-9 h-9 flex items-center justify-center"
-            style={{ background: TEAL, borderRadius: 8 }}
+            style={{ background: '#2bbfa4', borderRadius: 8 }}
           >
             <span className="text-white font-extrabold text-lg leading-none">M</span>
           </div>
@@ -43,7 +41,6 @@ export default async function Home() {
             padding: '60px 48px 52px',
           }}
         >
-          {/* Image */}
           <div className="mb-8">
             <Image
               src="/logo.png"
@@ -55,58 +52,53 @@ export default async function Home() {
             />
           </div>
 
-          {/* Title */}
           <h1 style={{ fontSize: 30, fontWeight: 800, color: '#1a1f36', marginBottom: 8, textAlign: 'center' }}>
             Mosquée Omar
           </h1>
 
-          {/* Subtitle */}
           <p style={{ fontSize: 15, color: '#8a94a6', fontWeight: 500, marginBottom: 36, textAlign: 'center' }}>
             Accueil
           </p>
 
-          {/* Buttons */}
           <div className="flex gap-3 flex-wrap justify-center">
-            <Link href="/login">
-              <button
+            <Link
+              href="/login"
+              style={{
+                padding: '12px 32px',
+                borderRadius: 10,
+                fontSize: 14,
+                fontWeight: 600,
+                fontFamily: 'inherit',
+                background: 'white',
+                color: '#1a1f36',
+                border: '1.5px solid #d0d7e2',
+                textDecoration: 'none',
+                display: 'inline-block',
+                transition: 'background 0.18s',
+              }}
+              className="hover:bg-gray-50"
+            >
+              Se connecter
+            </Link>
+            {inscriptionsActives && (
+              <Link
+                href="/inscription"
                 style={{
                   padding: '12px 32px',
                   borderRadius: 10,
                   fontSize: 14,
                   fontWeight: 600,
                   fontFamily: 'inherit',
-                  cursor: 'pointer',
-                  background: 'white',
-                  color: '#1a1f36',
-                  border: '1.5px solid #d0d7e2',
+                  background: '#1a1f36',
+                  color: 'white',
+                  border: 'none',
+                  textDecoration: 'none',
+                  display: 'inline-block',
                   transition: 'background 0.18s',
                 }}
-                onMouseOver={(e) => (e.currentTarget.style.background = '#f5f7fa')}
-                onMouseOut={(e) => (e.currentTarget.style.background = 'white')}
+                className="hover:opacity-90"
               >
-                Se connecter
-              </button>
-            </Link>
-            {inscriptionsActives && (
-              <Link href="/inscription">
-                <button
-                  style={{
-                    padding: '12px 32px',
-                    borderRadius: 10,
-                    fontSize: 14,
-                    fontWeight: 600,
-                    fontFamily: 'inherit',
-                    cursor: 'pointer',
-                    background: '#1a1f36',
-                    color: 'white',
-                    border: 'none',
-                    transition: 'background 0.18s',
-                  }}
-                  onMouseOver={(e) => (e.currentTarget.style.background = '#2d3456')}
-                  onMouseOut={(e) => (e.currentTarget.style.background = '#1a1f36')}
-                >
-                  Nouvelle inscription
-                </button>
+                Nouvelle inscription
               </Link>
             )}
           </div>
