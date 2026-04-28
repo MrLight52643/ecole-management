@@ -16,10 +16,9 @@ import type { User } from 'next-auth';
 interface AdminMobileHeaderProps {
   user: User;
   organisationType: 'coran' | 'arabe' | null;
-  isOperateur?: boolean;
 }
 
-export function AdminMobileHeader({ user, organisationType, isOperateur = false }: AdminMobileHeaderProps) {
+export function AdminMobileHeader({ user, organisationType }: AdminMobileHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -37,7 +36,7 @@ export function AdminMobileHeader({ user, organisationType, isOperateur = false 
         {/* Footer du drawer */}
         <div className="space-y-3">
           <p className="text-sm font-medium truncate text-gray-900 dark:text-white">{user.email}</p>
-          <p className="text-xs text-gray-600 dark:text-gray-400">{isOperateur ? 'Opérateur' : 'Administrateur'}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Administrateur</p>
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />

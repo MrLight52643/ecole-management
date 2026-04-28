@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { logout, stopImpersonation } from '@/lib/auth/actions';
+import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import type { User } from 'next-auth';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -27,10 +27,6 @@ import {
   SignOut,
   CaretLeft,
   CaretRight,
-  Shield,
-  Database,
-  HardDrive,
-  Desktop,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -62,26 +58,13 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
   ];
 }
 
-const operateurNavItems: NavItem[] = [
-  { href: '/admin/op-admins', label: 'Admins', icon: Shield },
-  { href: '/admin/op-donnees', label: 'Données', icon: Users },
-  { href: '/admin/op-base', label: 'Base de données', icon: Database },
-  { href: '/admin/op-systeme', label: 'Système', icon: Desktop },
-  { href: '/admin/op-sauvegardes', label: 'Sauvegardes', icon: HardDrive },
-];
-
 export function AdminSidebar({
   user,
   organisationType,
-  isOperateur = false,
-  impersonatedEmail = null,
 }: {
   user: User;
   organisationType: 'coran' | 'arabe' | null;
-  isOperateur?: boolean;
-  impersonatedEmail?: string | null;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -138,26 +121,6 @@ export function AdminSidebar({
         )}
       </button>
 
-      {/* Bannière impersonation */}
-      {isOperateur && impersonatedEmail && (
-        <div className="px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700">
-          {!isCollapsed && (
-            <p className="text-xs text-amber-800 dark:text-amber-300 font-medium truncate" title={impersonatedEmail}>
-              Mode : {impersonatedEmail}
-            </p>
-          )}
-          <form action={stopImpersonation} className={cn('mt-1', isCollapsed && 'flex justify-center')}>
-            <button
-              type="submit"
-              className="text-xs text-amber-700 dark:text-amber-400 underline hover:text-amber-900"
-              title="Quitter le mode admin"
-            >
-              {isCollapsed ? '✕' : 'Quitter'}
-            </button>
-          </form>
-        </div>
-      )}
-
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-1 min-h-0">
         <div className="space-y-0.5 px-2">
@@ -193,42 +156,6 @@ export function AdminSidebar({
             );
           })}
 
-          {isOperateur && (
-            <>
-              <div className={cn('my-2 border-t border-gray-200 dark:border-gray-700', isCollapsed && 'mx-1')} />
-              {!isCollapsed && (
-                <p className="px-1.5 pt-1 pb-1 text-[11px] font-semibold text-[#b0b7c3] uppercase tracking-[0.08em]">
-                  Opérateur
-                </p>
-              )}
-              {operateurNavItems.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      'flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
-                      active
-                        ? 'bg-[#e8f8f7] text-[#2dc5b2] font-semibold'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
-                      isCollapsed && 'justify-center px-2'
-                    )}
-                    title={isCollapsed ? item.label : undefined}
-                  >
-                    <Icon
-                      className={cn(
-                        'h-[17px] w-[17px] flex-shrink-0',
-                        active ? 'text-[#2dc5b2]' : 'text-[#9ca3af]'
-                      )}
-                    />
-                    {!isCollapsed && <span>{item.label}</span>}
-                  </Link>
-                );
-              })}
-            </>
-          )}
         </div>
       </nav>
 
@@ -238,7 +165,7 @@ export function AdminSidebar({
           {!isCollapsed ? (
             <>
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.email}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{isOperateur ? 'Opérateur' : 'Administrateur'}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Administrateur</p>
             </>
           ) : (
             <div className="flex justify-center">

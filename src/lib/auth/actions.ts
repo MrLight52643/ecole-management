@@ -142,11 +142,9 @@ export async function requireAuth() {
 
 /**
  * Recuperer le role de l'utilisateur connecte
- * L'operateur retourne 'admin' pour passer toutes les verifications de role admin
  */
 export async function getCurrentUserRole(): Promise<string | null> {
   const session = await auth()
-  if (session?.user?.isOperateur) return 'admin'
   return session?.user?.role || null
 }
 
@@ -160,74 +158,9 @@ export async function requireRole(allowedRoles: string[]) {
     redirect('/login')
   }
 
-  // L'operateur a acces a tout
-  if (session.user.isOperateur) {
-    return session.user
-  }
-
   const userRole = session.user.role
   if (!allowedRoles.includes(userRole)) {
     redirect('/login')
-  }
-
-  return session.user
-}
-
-/**
- * Démarrer l'impersonation d'un admin (opérateur seulement)
- */
-export async function startImpersonation(accountId: string): Promise<void> {
-  const user = await requireOperateur()
-  if (!user) redirect('/login')
-
-  const account = await queryOne<{ organisation_id: string | null; email: string }>(
-    `SELECT pa.organisation_id, u.email
-     FROM professeur_accounts pa
-     JOIN users u ON u.id = pa.user_id
-     WHERE pa.id = $1`,
-    [accountId]
-  )
-
-  if (!account?.organisation_id) {
-    redirect('/admin/op-admins')
-  }
-
-  const cookieStore = await cookies()
-  cookieStore.set('op_impersonate', JSON.stringify({
-    accountId,
-    orgId: account.organisation_id,
-    email: account.email,
-  }), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-  })
-
-  redirect('/admin/dashboard')
-}
-
-/**
- * Arrêter l'impersonation (opérateur seulement)
- */
-export async function stopImpersonation(): Promise<void> {
-  const user = await requireOperateur()
-  if (!user) redirect('/login')
-
-  const cookieStore = await cookies()
-  cookieStore.delete('op_impersonate')
-
-  redirect('/admin/op-admins')
-}
-
-/**
- * Exiger le role operateur
- */
-export async function requireOperateur() {
-  const session = await auth()
-
-  if (!session?.user || !session.user.isOperateur) {
-    return null
   }
 
   return session.user

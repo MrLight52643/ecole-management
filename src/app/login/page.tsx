@@ -9,9 +9,8 @@ import { auth } from '@/lib/auth/auth';
 
 export default async function LoginPage() {
   // Si déjà connecté, rediriger directement vers le dashboard
-  // Exception : l'opérateur voit le formulaire (permet de se connecter en tant qu'autre utilisateur)
   const session = await auth();
-  if (session?.user && !session.user.isOperateur) {
+  if (session?.user) {
     const role = session.user.role;
     if (role === 'admin_system') redirect('/admin-system');
     if (role === 'admin') redirect('/admin/dashboard');

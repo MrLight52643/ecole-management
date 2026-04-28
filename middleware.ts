@@ -15,15 +15,17 @@ const publicRoutes = [
   '/sw.js',
 ]
 
-// Routes par role
-const roleRoutes: Record<string, string[]> = {
-  admin: ['/admin'],
-  prof: ['/prof'],
-  parent: ['/parent'],
-}
-
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  // Route /dev : localhost uniquement
+  if (pathname.startsWith('/dev')) {
+    const host = request.headers.get('host') || ''
+    if (!host.includes('localhost') && !host.includes('127.0.0.1')) {
+      return new NextResponse(null, { status: 404 })
+    }
+    return NextResponse.next()
+  }
 
   // Routes publiques : laisser passer
   if (publicRoutes.some(route => pathname.startsWith(route))) {
@@ -45,10 +47,9 @@ export async function middleware(request: NextRequest) {
 
   // Verifier les permissions par role
   const userRole = token.role as string
-  const isOperateur = !!(token.isOperateur as boolean | undefined)
 
-  // Route admin : verifier role admin (l'operateur a acces a tout)
-  if (pathname.startsWith('/admin') && userRole !== 'admin' && userRole !== 'admin_system' && !isOperateur) {
+  // Route admin : verifier role admin
+  if (pathname.startsWith('/admin') && userRole !== 'admin' && userRole !== 'admin_system') {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -64,7 +65,7 @@ export async function middleware(request: NextRequest) {
 
   // Redirection racine selon role
   if (pathname === '/') {
-    if (userRole === 'admin' || userRole === 'admin_system' || isOperateur) {
+    if (userRole === 'admin' || userRole === 'admin_system') {
       return NextResponse.redirect(new URL('/admin', request.url))
     } else if (userRole === 'prof' || userRole === 'professeur') {
       return NextResponse.redirect(new URL('/prof', request.url))

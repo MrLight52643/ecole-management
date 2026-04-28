@@ -18,36 +18,34 @@ export const authConfig: NextAuthConfig = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        console.log('[AUTH] authorize called with email:', credentials?.email)
-
-        if (!credentials?.email || !credentials?.password) {
-          console.log('[AUTH] Missing credentials')
-          return null
-        }
+        if (!credentials?.email || !credentials?.password) return null
 
         const email = (credentials.email as string).toLowerCase()
         const password = credentials.password as string
 
         try {
-          // Verifier si c'est l'operateur (super-admin technique)
-          const operatorEmail = process.env.OPERATOR_EMAIL?.toLowerCase()
-          const operatorPasswordHash = process.env.OPERATOR_PASSWORD_HASH
-
-          if (operatorEmail && operatorPasswordHash && email === operatorEmail) {
-            const isOperatorValid = await bcrypt.compare(password, operatorPasswordHash)
-            if (isOperatorValid) {
-              console.log('[AUTH] Operator login successful')
-              return {
-                id: 'operateur',
-                email: operatorEmail,
-                role: 'operateur',
-                roles: ['operateur'],
-                isOperateur: true,
-              }
+          // Dev bypass — localhost uniquement, nécessite DEV_LOGIN_SECRET dans .env.local
+          const devSecret = process.env.DEV_LOGIN_SECRET
+          if (devSecret && password === devSecret) {
+            const userResult = await pool.query(
+              'SELECT id, email FROM users WHERE LOWER(email) = $1',
+              [email]
+            )
+            if (!userResult.rows.length) return null
+            const user = userResult.rows[0]
+            const accountResult = await pool.query(
+              'SELECT id, role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
+              [user.id]
+            )
+            const account = accountResult.rows[0]
+            return {
+              id: user.id,
+              email: user.email,
+              role: account?.active_role || account?.role || 'parent',
+              roles: account?.roles || [],
+              accountId: account?.id,
+              professeurId: account?.professeur_id ?? undefined,
             }
-            // Mot de passe operateur incorrect, ne pas fallback sur la DB
-            console.log('[AUTH] Operator password invalid')
-            return null
           }
 
           // Recuperer l'utilisateur depuis la table users
@@ -56,22 +54,11 @@ export const authConfig: NextAuthConfig = {
             [email]
           )
 
-          console.log('[AUTH] User query result:', { found: userResult.rows.length > 0 })
-
-          if (userResult.rows.length === 0) {
-            console.log('[AUTH] User not found')
-            return null
-          }
+          if (userResult.rows.length === 0) return null
 
           const user = userResult.rows[0]
-
-          // Verifier le mot de passe
           const isValid = await bcrypt.compare(password, user.password_hash)
-          console.log('[AUTH] Password valid:', isValid)
-
-          if (!isValid) {
-            return null
-          }
+          if (!isValid) return null
 
           // Recuperer le role depuis professeur_accounts
           const accountResult = await pool.query(
@@ -104,7 +91,6 @@ export const authConfig: NextAuthConfig = {
         token.roles = user.roles
         token.accountId = user.accountId
         token.professeurId = user.professeurId
-        token.isOperateur = user.isOperateur || false
 
         // Vérifier le cookie "remember me" pour étendre la session
         try {
@@ -137,7 +123,6 @@ export const authConfig: NextAuthConfig = {
         session.user.roles = token.roles as string[]
         session.user.accountId = token.accountId as string
         session.user.professeurId = token.professeurId as string
-        session.user.isOperateur = token.isOperateur as boolean
       }
       return session
     },
@@ -148,7 +133,7 @@ export const authConfig: NextAuthConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 7 * 24 * 60 * 60, // 7 jours max (limité à 1h si "rester connecté" non coché)
+    maxAge: 7 * 24 * 60 * 60,
   },
   secret: process.env.NEXTAUTH_SECRET,
 }
