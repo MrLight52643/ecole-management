@@ -2,10 +2,12 @@
 
 import { useState, useTransition } from 'react';
 import { login, getCurrentUserRole } from '@/lib/auth/actions';
-import { ForgotPasswordDialog } from '@/components/forgot-password-dialog';
+import { requestPasswordReset } from '@/lib/actions/auth-password';
 import { logger } from '@/lib/utils/logger';
 
 const TEAL = '#2bbfa4';
+
+type View = 'login' | 'forgot' | 'forgot-sent';
 
 function FloatingInput({
   label,
@@ -89,14 +91,30 @@ function EyeIcon({ open }: { open: boolean }) {
   );
 }
 
+function LockIcon() {
+  return (
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="12" y="34" width="48" height="34" rx="8" fill="#2bbfa4"/>
+      <path d="M22 34V24a14 14 0 0 1 28 0v10" stroke="#f5c842" strokeWidth="5" strokeLinecap="round"/>
+      <circle cx="36" cy="51" r="5" fill="white"/>
+      <rect x="34" y="51" width="4" height="7" rx="2" fill="white"/>
+    </svg>
+  );
+}
+
 export function LoginForm() {
+  const [view, setView] = useState<View>('login');
   const [isPending, startTransition] = useTransition();
+  const [isResetting, startResetTransition] = useTransition();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
+
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,132 +136,256 @@ export function LoginForm() {
     });
   };
 
-  return (
-    <>
-      <form onSubmit={handleSubmit}>
-        <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1a1f36', marginBottom: 6 }}>
-          Connectez-vous à votre compte
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetError(null);
+    if (!resetEmail) { setResetError('Veuillez saisir votre adresse e-mail.'); return; }
+    startResetTransition(async () => {
+      const result = await requestPasswordReset(resetEmail);
+      if (result.success) {
+        setView('forgot-sent');
+      } else {
+        setResetError(result.error || 'Erreur inattendue');
+      }
+    });
+  };
+
+  if (view === 'forgot') {
+    return (
+      <form onSubmit={handleReset} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <LockIcon />
+        <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1a1f36', margin: '20px 0 10px', textAlign: 'center' }}>
+          Mot de passe oublié ?
         </h2>
-        <p style={{ fontSize: 13.5, color: '#8a94a6', marginBottom: 28, fontWeight: 400 }}>
-          Accédez à votre espace de gestion
+        <p style={{ fontSize: 13.5, color: '#8a94a6', textAlign: 'center', marginBottom: 28, maxWidth: 320, lineHeight: 1.6 }}>
+          Saisissez l'adresse email associée à votre compte et nous vous enverrons un lien de réinitialisation.
         </p>
 
-        {/* Email */}
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ width: '100%', marginBottom: 24 }}>
           <FloatingInput
-            label="Adresse e-mail"
+            label="Adresse email"
             type="email"
-            value={email}
-            onChange={setEmail}
+            value={resetEmail}
+            onChange={setResetEmail}
             autoComplete="email"
-            disabled={isPending}
+            disabled={isResetting}
           />
         </div>
 
-        {/* Mot de passe oublié */}
-        <div style={{ textAlign: 'right', marginBottom: 6 }}>
-          <button
-            type="button"
-            onClick={() => setShowForgotPassword(true)}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: 12.5,
-              color: '#8a94a6',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontWeight: 500,
-            }}
-            onMouseOver={(e) => (e.currentTarget.style.color = TEAL)}
-            onMouseOut={(e) => (e.currentTarget.style.color = '#8a94a6')}
-          >
-            Mot de passe oublié ?
-          </button>
-        </div>
-
-        {/* Password */}
-        <div style={{ marginBottom: 20 }}>
-          <FloatingInput
-            label="Mot de passe"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={setPassword}
-            autoComplete="current-password"
-            disabled={isPending}
-            rightSlot={
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0 14px',
-                  color: '#b0b8c8',
-                  display: 'flex',
-                  alignItems: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <EyeIcon open={showPassword} />
-              </button>
-            }
-          />
-        </div>
-
-        {/* Remember me */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-          <input
-            id="remember-me"
-            type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            disabled={isPending}
-            style={{ width: 15, height: 15, accentColor: TEAL, cursor: 'pointer' }}
-          />
-          <label
-            htmlFor="remember-me"
-            style={{ fontSize: 13, color: '#8a94a6', cursor: 'pointer', fontWeight: 400 }}
-          >
-            Rester connecté (7 jours)
-          </label>
-        </div>
-
-        {error && (
-          <p style={{ color: '#e05252', fontSize: 13, marginBottom: 14, fontWeight: 500 }}>
-            {error}
+        {resetError && (
+          <p style={{ color: '#e05252', fontSize: 13, marginBottom: 14, fontWeight: 500, alignSelf: 'flex-start' }}>
+            {resetError}
           </p>
         )}
 
-        {/* Submit */}
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isResetting}
           style={{
             width: '100%',
             padding: '15px',
-            background: isPending ? '#555' : '#1a1f36',
+            background: isResetting ? '#555' : '#1a1f36',
             color: 'white',
             border: 'none',
             borderRadius: 10,
             fontSize: 15,
             fontWeight: 700,
             fontFamily: 'inherit',
-            cursor: isPending ? 'not-allowed' : 'pointer',
+            cursor: isResetting ? 'not-allowed' : 'pointer',
             transition: 'background 0.2s',
             letterSpacing: '0.01em',
           }}
-          onMouseOver={(e) => { if (!isPending) e.currentTarget.style.background = '#2d3456'; }}
-          onMouseOut={(e) => { if (!isPending) e.currentTarget.style.background = '#1a1f36'; }}
+          onMouseOver={(e) => { if (!isResetting) e.currentTarget.style.background = '#2d3456'; }}
+          onMouseOut={(e) => { if (!isResetting) e.currentTarget.style.background = '#1a1f36'; }}
         >
-          {isPending ? 'Connexion…' : 'Se connecter'}
+          {isResetting ? 'Envoi…' : 'Envoyer le lien de réinitialisation'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setView('login'); setResetError(null); }}
+          style={{
+            marginTop: 20,
+            fontSize: 13.5,
+            color: '#8a94a6',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            fontWeight: 500,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.color = TEAL)}
+          onMouseOut={(e) => (e.currentTarget.style.color = '#8a94a6')}
+        >
+          ‹ Retour à la connexion
         </button>
       </form>
+    );
+  }
 
-      <ForgotPasswordDialog
-        open={showForgotPassword}
-        onOpenChange={setShowForgotPassword}
-      />
-    </>
+  if (view === 'forgot-sent') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{
+          width: 64,
+          height: 64,
+          borderRadius: '50%',
+          background: '#eaf7f4',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 20,
+        }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={TEAL} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+        <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1a1f36', marginBottom: 10 }}>E-mail envoyé !</h2>
+        <p style={{ fontSize: 13.5, color: '#8a94a6', marginBottom: 28, maxWidth: 320, lineHeight: 1.6 }}>
+          Vérifiez votre boîte mail. Un lien de réinitialisation a été envoyé à{' '}
+          <strong style={{ color: '#1a1f36' }}>{resetEmail}</strong>.
+        </p>
+        <button
+          type="button"
+          onClick={() => { setView('login'); setResetEmail(''); }}
+          style={{
+            fontSize: 13.5,
+            color: TEAL,
+            fontWeight: 600,
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+          onMouseOut={(e) => (e.currentTarget.style.textDecoration = 'none')}
+        >
+          ‹ Retour à la connexion
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1a1f36', marginBottom: 6 }}>
+        Connectez-vous à votre compte
+      </h2>
+      <p style={{ fontSize: 13.5, color: '#8a94a6', marginBottom: 28, fontWeight: 400 }}>
+        Accédez à votre espace de gestion
+      </p>
+
+      <div style={{ marginBottom: 16 }}>
+        <FloatingInput
+          label="Adresse e-mail"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          autoComplete="email"
+          disabled={isPending}
+        />
+      </div>
+
+      <div style={{ textAlign: 'right', marginBottom: 6 }}>
+        <button
+          type="button"
+          onClick={() => setView('forgot')}
+          style={{
+            background: 'none',
+            border: 'none',
+            fontSize: 12.5,
+            color: '#8a94a6',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            fontWeight: 500,
+          }}
+          onMouseOver={(e) => (e.currentTarget.style.color = TEAL)}
+          onMouseOut={(e) => (e.currentTarget.style.color = '#8a94a6')}
+        >
+          Mot de passe oublié ?
+        </button>
+      </div>
+
+      <div style={{ marginBottom: 20 }}>
+        <FloatingInput
+          label="Mot de passe"
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          disabled={isPending}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '0 14px',
+                color: '#b0b8c8',
+                display: 'flex',
+                alignItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <EyeIcon open={showPassword} />
+            </button>
+          }
+        />
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+        <input
+          id="remember-me"
+          type="checkbox"
+          checked={rememberMe}
+          onChange={(e) => setRememberMe(e.target.checked)}
+          disabled={isPending}
+          style={{ width: 15, height: 15, accentColor: TEAL, cursor: 'pointer' }}
+        />
+        <label
+          htmlFor="remember-me"
+          style={{ fontSize: 13, color: '#8a94a6', cursor: 'pointer', fontWeight: 400 }}
+        >
+          Rester connecté (7 jours)
+        </label>
+      </div>
+
+      {error && (
+        <p style={{ color: '#e05252', fontSize: 13, marginBottom: 14, fontWeight: 500 }}>
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={isPending}
+        style={{
+          width: '100%',
+          padding: '15px',
+          background: isPending ? '#555' : '#1a1f36',
+          color: 'white',
+          border: 'none',
+          borderRadius: 10,
+          fontSize: 15,
+          fontWeight: 700,
+          fontFamily: 'inherit',
+          cursor: isPending ? 'not-allowed' : 'pointer',
+          transition: 'background 0.2s',
+          letterSpacing: '0.01em',
+        }}
+        onMouseOver={(e) => { if (!isPending) e.currentTarget.style.background = '#2d3456'; }}
+        onMouseOut={(e) => { if (!isPending) e.currentTarget.style.background = '#1a1f36'; }}
+      >
+        {isPending ? 'Connexion…' : 'Se connecter'}
+      </button>
+    </form>
   );
 }
