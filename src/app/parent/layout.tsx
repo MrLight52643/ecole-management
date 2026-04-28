@@ -20,7 +20,7 @@ export default async function ParentLayout({
       <ParentSidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <ParentMobileHeader />
-        <AppTopbar navItems={parentNavItems} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/parent/parametres" dashboardHref="/parent/dashboard" />
+        <AppTopbar navItems={parentNavItems.map(({ href, label }) => ({ href, label }))} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/parent/parametres" dashboardHref="/parent/dashboard" />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}
