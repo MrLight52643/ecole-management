@@ -18,15 +18,6 @@ export default async function ElevesPage() {
   if (!result.success || !result.data) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight">Élèves</h2>
-            <p className="text-muted-foreground">
-              Gestion des élèves inscrits
-            </p>
-          </div>
-        </div>
-
         <Card>
           <CardContent className="pt-6">
             <p className="text-red-600">Erreur: {result.error}</p>
@@ -50,17 +41,9 @@ export default async function ElevesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Élèves</h2>
-          <p className="text-muted-foreground">
-            {eleves.length} élève{eleves.length > 1 ? 's' : ''} inscrit{eleves.length > 1 ? 's' : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <DesactiverTousElevesButton totalElevesActifs={totalElevesActifs} />
-          <CreateEleveButton />
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <DesactiverTousElevesButton totalElevesActifs={totalElevesActifs} />
+        <CreateEleveButton />
       </div>
 
       {/* KPIs Statistiques */}

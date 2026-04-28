@@ -65,18 +65,19 @@ export default function ParentSidebar() {
           isCollapsed && 'justify-center px-3'
         )}
       >
-        <div className="w-8 h-8 rounded-lg bg-[#2dc5b2] flex items-center justify-center flex-shrink-0">
+        <div className="w-[34px] h-[34px] rounded-[9px] bg-[#22c55e] flex items-center justify-center flex-shrink-0">
           <span
             className="text-white font-extrabold text-base leading-none"
-            style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.5px' }}
+            style={{ fontFamily: 'serif' }}
           >
-            M.
+            م
           </span>
         </div>
         {!isCollapsed && (
-          <span className="text-sm font-bold text-gray-900 dark:text-white whitespace-nowrap">
-            Mosquée Omar
-          </span>
+          <div className="overflow-hidden">
+            <div className="text-sm font-bold text-gray-900 dark:text-white whitespace-nowrap leading-tight">Mosquée Omar</div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400">Espace Famille</div>
+          </div>
         )}
       </Link>
 
@@ -96,8 +97,8 @@ export default function ParentSidebar() {
       <nav className="flex-1 overflow-y-auto py-1 min-h-0">
         <div className="space-y-0.5 px-2">
           {!isCollapsed && (
-            <p className="px-1.5 pt-2 pb-1 text-[11px] font-semibold text-[#b0b7c3] uppercase tracking-[0.08em]">
-              Mon espace
+            <p className="px-1.5 pt-2 pb-1 text-[10.5px] font-semibold text-[#b0b7c3] uppercase tracking-[0.07em]">
+              Gestion
             </p>
           )}
           {parentNavItems.map((item) => {
@@ -110,7 +111,7 @@ export default function ParentSidebar() {
                 className={cn(
                   'flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
                   active
-                    ? 'bg-[#e8f8f7] text-[#2dc5b2] font-semibold'
+                    ? 'bg-[#f0fdf4] text-[#22c55e] font-semibold'
                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
                   isCollapsed && 'justify-center px-2'
                 )}
@@ -119,7 +120,7 @@ export default function ParentSidebar() {
                 <Icon
                   className={cn(
                     'h-[17px] w-[17px] flex-shrink-0',
-                    active ? 'text-[#2dc5b2]' : 'text-[#9ca3af]'
+                    active ? 'text-[#22c55e]' : 'text-[#9ca3af]'
                   )}
                 />
                 {!isCollapsed && (
@@ -141,8 +142,8 @@ export default function ParentSidebar() {
             </>
           ) : (
             <div className="flex justify-center">
-              <div className="h-8 w-8 rounded-full bg-[#e8f8f7] flex items-center justify-center">
-                <span className="text-sm font-semibold text-[#2dc5b2]">P</span>
+              <div className="h-8 w-8 rounded-full bg-[#f0fdf4] flex items-center justify-center">
+                <span className="text-sm font-semibold text-[#22c55e]">P</span>
               </div>
             </div>
           )}

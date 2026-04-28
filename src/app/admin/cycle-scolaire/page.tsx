@@ -35,13 +35,6 @@ export default async function CycleScolairePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Gestion du cycle scolaire</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Gérez les réinscriptions et le passage des élèves en anciens élèves
-        </p>
-      </div>
 
       {/* Panneau de contrôle manuel */}
       <ControleManuelPanel periodeInscriptionActive={periodeInscriptionActive} />

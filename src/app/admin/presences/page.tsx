@@ -30,12 +30,7 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Gestion des Présences</h2>
-          <div className="mt-2">
-            <DateNavigation currentDate={selectedDate} />
-          </div>
-        </div>
+        <DateNavigation currentDate={selectedDate} />
         <ExportPresencesButton
           presences={presences}
           fileName={`presences_${selectedDate}.xlsx`}

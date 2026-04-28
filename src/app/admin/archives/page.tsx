@@ -33,18 +33,6 @@ export default async function ArchivesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-            <Archive className="h-8 w-8 text-orange-600 dark:text-orange-400" />
-            Archives des élèves
-          </h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Consultez les données archivées des années précédentes
-          </p>
-        </div>
-      </div>
 
       {/* Stats globales */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

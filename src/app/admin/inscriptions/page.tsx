@@ -36,17 +36,9 @@ export default async function InscriptionsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Gestion des Inscriptions</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Gérez les demandes d&apos;inscription et validez les nouveaux élèves
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <SupprimerToutButton totalInscriptions={inscriptionsTerminees} />
-          <CreerInscriptionModal classes={classes} organisationType={organisationType} />
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <SupprimerToutButton totalInscriptions={inscriptionsTerminees} />
+        <CreerInscriptionModal classes={classes} organisationType={organisationType} />
       </div>
 
       {/* Statistiques */}

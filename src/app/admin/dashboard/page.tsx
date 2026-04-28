@@ -55,14 +55,6 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Tableau de Bord</h2>
-        <p className="text-gray-600 dark:text-gray-400">
-          Vue d'ensemble de l'école en temps réel
-        </p>
-      </div>
-
       {/* Alertes Urgentes */}
       {alertes.length > 0 && (
         <AlertesSection alertes={alertes} />
@@ -71,73 +63,57 @@ export default async function DashboardPage() {
       {/* Statistiques Principales */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {/* Élèves */}
-        <Card className="relative overflow-hidden rounded-xl border-0 bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/20">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-blue-100">Élèves Inscrits</p>
-                <p className="text-3xl font-bold mt-1">{stats?.totalEleves || 0}</p>
-                <p className="text-xs text-blue-100 mt-1">Total des élèves actifs</p>
-              </div>
-              <div className="rounded-full bg-white/20 p-3">
-                <Users className="h-7 w-7" weight="duotone" />
-              </div>
+        <Card className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+          <CardContent className="p-5 flex items-start gap-4">
+            <div className="w-11 h-11 rounded-xl bg-green-50 dark:bg-green-900/20 flex items-center justify-center flex-shrink-0">
+              <Users className="h-5 w-5 text-green-500" weight="duotone" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white leading-none">{stats?.totalEleves || 0}</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Élèves inscrits</div>
+              <div className="text-xs text-green-500 font-medium mt-1">Total actifs</div>
             </div>
           </CardContent>
         </Card>
 
         {/* Classes */}
-        <Card className="relative overflow-hidden rounded-xl border-0 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/20">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-emerald-100">Classes</p>
-                <p className="text-3xl font-bold mt-1">{stats?.totalClasses || 0}</p>
-                <p className="text-xs text-emerald-100 mt-1">Groupes d'enseignement</p>
-              </div>
-              <div className="rounded-full bg-white/20 p-3">
-                <Books className="h-7 w-7" weight="duotone" />
-              </div>
+        <Card className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+          <CardContent className="p-5 flex items-start gap-4">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center flex-shrink-0">
+              <Books className="h-5 w-5 text-blue-500" weight="duotone" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white leading-none">{stats?.totalClasses || 0}</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Classes</div>
+              <div className="text-xs text-blue-500 font-medium mt-1">Groupes actifs</div>
             </div>
           </CardContent>
         </Card>
 
         {/* Professeurs */}
-        <Card className="relative overflow-hidden rounded-xl border-0 bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-lg shadow-purple-500/20">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-purple-100">Professeurs</p>
-                <p className="text-3xl font-bold mt-1">{stats?.totalProfesseurs || 0}</p>
-                <p className="text-xs text-purple-100 mt-1">Enseignants actifs</p>
-              </div>
-              <div className="rounded-full bg-white/20 p-3">
-                <Student className="h-7 w-7" weight="duotone" />
-              </div>
+        <Card className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+          <CardContent className="p-5 flex items-start gap-4">
+            <div className="w-11 h-11 rounded-xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center flex-shrink-0">
+              <Student className="h-5 w-5 text-purple-500" weight="duotone" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white leading-none">{stats?.totalProfesseurs || 0}</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Professeurs</div>
+              <div className="text-xs text-purple-500 font-medium mt-1">Enseignants actifs</div>
             </div>
           </CardContent>
         </Card>
 
         {/* Inscriptions en Attente */}
-        <Card className={`relative overflow-hidden rounded-xl border-0 text-white shadow-lg ${
-          stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0
-            ? 'bg-gradient-to-br from-orange-500 to-orange-600 shadow-orange-500/20'
-            : 'bg-gradient-to-br from-gray-500 to-gray-600 shadow-gray-500/20'
-        }`}>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className={`text-sm font-medium ${stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0 ? 'text-orange-100' : 'text-gray-100'}`}>
-                  Inscriptions en Attente
-                </p>
-                <p className="text-3xl font-bold mt-1">{stats?.inscriptionsEnAttente || 0}</p>
-                <p className={`text-xs mt-1 ${stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0 ? 'text-orange-100' : 'text-gray-100'}`}>
-                  Demandes à traiter
-                </p>
-              </div>
-              <div className="rounded-full bg-white/20 p-3">
-                <FileText className="h-7 w-7" weight="duotone" />
-              </div>
+        <Card className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
+          <CardContent className="p-5 flex items-start gap-4">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0 ? 'bg-orange-50 dark:bg-orange-900/20' : 'bg-gray-50 dark:bg-gray-800'}`}>
+              <FileText className={`h-5 w-5 ${stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0 ? 'text-orange-500' : 'text-gray-400'}`} weight="duotone" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white leading-none">{stats?.inscriptionsEnAttente || 0}</div>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Inscriptions en attente</div>
+              <div className={`text-xs font-medium mt-1 ${stats?.inscriptionsEnAttente && stats.inscriptionsEnAttente > 0 ? 'text-orange-500' : 'text-gray-400'}`}>Demandes à traiter</div>
             </div>
           </CardContent>
         </Card>

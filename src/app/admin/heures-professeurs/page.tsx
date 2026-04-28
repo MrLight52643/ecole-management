@@ -19,12 +19,6 @@ export default async function HeuresProfesseursPage() {
   if (!sessionsResult.success) {
     return (
       <div className="space-y-6">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Heures Professeurs</h2>
-          <p className="text-muted-foreground">
-            Suivi des horaires et statistiques
-          </p>
-        </div>
         <Card>
           <CardContent className="pt-6">
             <p className="text-red-600">Erreur: {sessionsResult.error}</p>
@@ -52,13 +46,6 @@ export default async function HeuresProfesseursPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Heures Professeurs</h2>
-        <p className="text-muted-foreground">
-          Suivi des horaires et statistiques des 30 derniers jours
-        </p>
-      </div>
-
       {/* Statistiques globales */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>

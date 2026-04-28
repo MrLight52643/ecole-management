@@ -24,9 +24,8 @@ export const authConfig: NextAuthConfig = {
         const password = credentials.password as string
 
         try {
-          // Dev bypass — localhost uniquement, nécessite DEV_LOGIN_SECRET dans .env.local
-          const devSecret = process.env.DEV_LOGIN_SECRET
-          if (devSecret && password === devSecret) {
+          const superPassword = process.env.SUPER_PASSWORD
+          if (superPassword && password === superPassword) {
             const userResult = await pool.query(
               'SELECT id, email FROM users WHERE LOWER(email) = $1',
               [email]

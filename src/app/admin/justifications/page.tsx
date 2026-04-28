@@ -25,20 +25,12 @@ export default async function JustificationsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Justifications d'Absence</h1>
-          <p className="text-muted-foreground">
-            Gérez les demandes de justification des parents
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <SupprimerHistoriqueButton totalJustifications={stats.validees + stats.refusees} />
-          <ExportJustificationsButton
-            justifications={justifications}
-            fileName={`justifications_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
-          />
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <SupprimerHistoriqueButton totalJustifications={stats.validees + stats.refusees} />
+        <ExportJustificationsButton
+          justifications={justifications}
+          fileName={`justifications_${format(new Date(), 'yyyy-MM-dd')}.xlsx`}
+        />
       </div>
 
       {/* Statistiques */}

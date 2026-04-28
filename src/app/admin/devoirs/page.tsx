@@ -74,16 +74,7 @@ export default function AdminDevoirsPage() {
   return (
     <div className="container mx-auto py-8 px-4">
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <BookOpen className="h-8 w-8" />
-            Devoirs
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Gérer les devoirs et suivre leur lecture
-          </p>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2 mb-6">
         <div className="flex gap-2">
           <SupprimerTousDevoirsButton totalDevoirs={devoirs.length} onSuccess={fetchData} />
           <Button onClick={() => setShowCreateDialog(true)}>

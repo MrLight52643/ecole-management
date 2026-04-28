@@ -14,13 +14,6 @@ export const metadata = {
 export default function ComportementsAdminPage() {
   return (
     <div className="flex-1 space-y-8 p-8 pt-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Gestion du Comportement</h2>
-        <p className="text-muted-foreground">
-          Historique complet des déductions et gestion des motifs prédéfinis
-        </p>
-      </div>
-
       <Tabs defaultValue="historique" className="space-y-4">
         <TabsList>
           <TabsTrigger value="historique" className="flex items-center gap-2">

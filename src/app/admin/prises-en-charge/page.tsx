@@ -23,15 +23,6 @@ export default async function PrisesEnChargePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Prises en charge d&apos;élèves</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Assignez des élèves nécessitant une prise en charge à des parents volontaires
-          </p>
-        </div>
-      </div>
 
       {/* Info importante */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -11,6 +11,7 @@ interface AppTopbarProps {
   userEmail?: string;
   settingsHref?: string;
   dashboardHref?: string;
+  avatarGradientClass?: string;
 }
 
 export function AppTopbar({
@@ -19,6 +20,7 @@ export function AppTopbar({
   userEmail,
   settingsHref,
   dashboardHref,
+  avatarGradientClass = 'from-amber-400 to-red-500',
 }: AppTopbarProps) {
   const pathname = usePathname();
 
@@ -29,7 +31,7 @@ export function AppTopbar({
   const title = match?.label ?? 'Tableau de Bord';
 
   const avatarElement = (
-    <div className="w-[34px] h-[34px] rounded-full bg-gradient-to-br from-amber-400 to-red-500 flex items-center justify-center border-2 border-gray-100 overflow-hidden hover:opacity-85 transition-opacity cursor-pointer">
+    <div className={`w-[34px] h-[34px] rounded-full bg-gradient-to-br ${avatarGradientClass} flex items-center justify-center border-2 border-gray-100 overflow-hidden hover:opacity-85 transition-opacity cursor-pointer`}>
       {userInitial ? (
         <span className="text-white font-semibold text-sm leading-none">{userInitial}</span>
       ) : (
