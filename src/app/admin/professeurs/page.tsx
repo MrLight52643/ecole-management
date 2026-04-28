@@ -16,8 +16,6 @@ export default async function ProfesseursPage() {
   if (!result.success || !result.data) {
     return (
       <div className="space-y-6">
-        <div>
-
         <Card>
           <CardContent className="pt-6">
             <p className="text-red-600">Erreur: {result.error}</p>
