@@ -1,5 +1,6 @@
 import { requireRole, getCurrentUser } from '@/lib/auth/actions';
-import ParentSidebar, { parentNavItems } from './parent-sidebar';
+import ParentSidebar from './parent-sidebar';
+import { parentNavItems } from './parent-nav-items';
 import { ParentMobileHeader } from './parent-mobile-header';
 import { AppTopbar } from '@/components/app-topbar';
 

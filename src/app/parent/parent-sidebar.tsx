@@ -20,21 +20,16 @@ import {
   CaretRight,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
+import { parentNavItems } from './parent-nav-items';
 
-export interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ElementType;
-}
-
-export const parentNavItems: NavItem[] = [
-  { href: '/parent/dashboard', label: 'Dashboard', icon: ChartBar },
-  { href: '/parent/enfants', label: 'Mes enfants', icon: Users },
-  { href: '/parent/recitations', label: 'Récitations', icon: BookOpenText },
-  { href: '/parent/devoirs', label: 'Devoirs', icon: BookOpen },
-  { href: '/parent/justifications', label: 'Justifications', icon: FileText },
-  { href: '/parent/parametres', label: 'Paramètres', icon: GearSix },
-];
+const iconByHref: Record<string, React.ElementType> = {
+  '/parent/dashboard': ChartBar,
+  '/parent/enfants': Users,
+  '/parent/recitations': BookOpenText,
+  '/parent/devoirs': BookOpen,
+  '/parent/justifications': FileText,
+  '/parent/parametres': GearSix,
+};
 
 export default function ParentSidebar() {
   const router = useRouter();
@@ -106,7 +101,7 @@ export default function ParentSidebar() {
             </p>
           )}
           {parentNavItems.map((item) => {
-            const Icon = item.icon;
+            const Icon = iconByHref[item.href];
             const active = isActive(item.href);
             return (
               <Link

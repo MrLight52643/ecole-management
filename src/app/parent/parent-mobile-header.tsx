@@ -3,14 +3,36 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { SignOut } from '@phosphor-icons/react';
+import {
+  SignOut,
+  ChartBar,
+  Users,
+  BookOpen,
+  BookOpenText,
+  FileText,
+  GearSix,
+} from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
 import RoleSwitcher from '@/components/role-switcher';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import { logout } from '@/lib/auth/actions';
-import { parentNavItems } from './parent-sidebar';
+import { parentNavItems } from './parent-nav-items';
+
+const iconByHref: Record<string, React.ElementType> = {
+  '/parent/dashboard': ChartBar,
+  '/parent/enfants': Users,
+  '/parent/recitations': BookOpenText,
+  '/parent/devoirs': BookOpen,
+  '/parent/justifications': FileText,
+  '/parent/parametres': GearSix,
+};
+
+const parentNavItemsWithIcons = parentNavItems.map((item) => ({
+  ...item,
+  icon: iconByHref[item.href],
+}));
 
 export function ParentMobileHeader() {
   const router = useRouter();
@@ -26,7 +48,7 @@ export function ParentMobileHeader() {
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">
-      <MobileNav navItems={parentNavItems} title="Espace Parent" emoji="👨‍👩‍👧‍👦">
+      <MobileNav navItems={parentNavItemsWithIcons} title="Espace Parent" emoji="👨‍👩‍👧‍👦">
         {/* Footer du drawer */}
         <div className="space-y-3">
           <p className="text-sm font-medium text-gray-900 dark:text-white">Parent</p>
