@@ -27,7 +27,7 @@ export default async function AdminLayout({
         <AdminMobileHeader user={user} organisationType={organisationType} />
         <AppTopbar navItems={getAdminNavLinks(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" avatarGradientClass="from-green-500 to-green-700" />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
-          <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
+          <div className="mx-auto py-6 px-6 md:py-7 md:px-8 max-w-[1400px]">
             {children}
           </div>
         </main>

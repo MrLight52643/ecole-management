@@ -37,24 +37,41 @@ export interface NavItem {
   icon: React.ElementType;
 }
 
+const NAV_SECTIONS = (groupesLabel: string) => [
+  {
+    label: 'Général',
+    items: [
+      { href: '/admin/dashboard', label: 'Tableau de bord', icon: ChartBar },
+    ],
+  },
+  {
+    label: 'Gestion',
+    items: [
+      { href: '/admin/eleves', label: 'Élèves', icon: Users },
+      { href: '/admin/professeurs', label: 'Professeurs', icon: Student },
+      { href: '/admin/groupes', label: groupesLabel, icon: UsersThree },
+      { href: '/admin/presences', label: 'Présences', icon: ClipboardText },
+      { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
+      { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
+      { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: Handshake },
+    ],
+  },
+  {
+    label: 'Pédagogie',
+    items: [
+      { href: '/admin/justifications', label: 'Justifications', icon: ChatCircleText },
+      { href: '/admin/comportements', label: 'Comportement', icon: Medal },
+      { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
+      { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
+      { href: '/admin/archives', label: 'Archives', icon: Archive },
+      { href: '/admin/parametres', label: 'Paramètres', icon: GearSix },
+    ],
+  },
+];
+
 export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): NavItem[] {
   const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
-
-  return [
-    { href: '/admin/dashboard', label: 'Dashboard', icon: ChartBar },
-    { href: '/admin/eleves', label: 'Élèves', icon: Users },
-    { href: '/admin/professeurs', label: 'Professeurs', icon: Student },
-    { href: '/admin/groupes', label: groupesLabel, icon: UsersThree },
-    { href: '/admin/presences', label: 'Présences', icon: ClipboardText },
-    { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
-    { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
-    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: Handshake },
-    { href: '/admin/justifications', label: 'Justifications', icon: ChatCircleText },
-    { href: '/admin/comportements', label: 'Comportement', icon: Medal },
-    { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
-    { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
-    { href: '/admin/archives', label: 'Archives', icon: Archive },
-  ];
+  return NAV_SECTIONS(groupesLabel).flatMap(s => s.items);
 }
 
 export function AdminSidebar({
@@ -73,8 +90,6 @@ export function AdminSidebar({
       await logout();
     });
   };
-
-  const navItems = getAdminNavItems(organisationType);
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`);
 
@@ -123,39 +138,47 @@ export function AdminSidebar({
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-1 min-h-0">
-        <div className="space-y-0.5 px-2">
-          {!isCollapsed && (
-            <p className="px-1.5 pt-2 pb-1 text-[10.5px] font-semibold text-[#b0b7c3] uppercase tracking-[0.07em]">
-              Gestion
-            </p>
-          )}
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
-                  active
-                    ? 'bg-[#f0fdf4] text-[#22c55e] font-semibold'
-                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
-                  isCollapsed && 'justify-center px-2'
-                )}
-                title={isCollapsed ? item.label : undefined}
-              >
-                <Icon
-                  className={cn(
-                    'h-[17px] w-[17px] flex-shrink-0',
-                    active ? 'text-[#22c55e]' : 'text-[#9ca3af]'
-                  )}
-                />
-                {!isCollapsed && <span>{item.label}</span>}
-              </Link>
-            );
-          })}
-
+        <div className="px-2">
+          {NAV_SECTIONS(organisationType === 'arabe' ? 'Classes' : 'Groupes').map((section, si) => (
+            <div key={section.label}>
+              {!isCollapsed && (
+                <p className={cn(
+                  'px-1.5 pb-1 text-[10px] font-semibold text-[#b0b7c3] uppercase tracking-[0.07em]',
+                  si === 0 ? 'pt-2' : 'pt-3'
+                )}>
+                  {section.label}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3.5 py-[8px] rounded-lg text-[13.5px] transition-all duration-150',
+                        active
+                          ? 'bg-[#f0fdf4] text-[#22c55e] font-semibold'
+                          : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
+                        isCollapsed && 'justify-center px-2'
+                      )}
+                      title={isCollapsed ? item.label : undefined}
+                    >
+                      <Icon
+                        className={cn(
+                          'h-[15px] w-[15px] flex-shrink-0',
+                          active ? 'text-[#22c55e]' : 'text-[#9ca3af]'
+                        )}
+                      />
+                      {!isCollapsed && <span className="truncate">{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </nav>
 

@@ -7,7 +7,7 @@ export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): Ad
   const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
 
   return [
-    { href: '/admin/dashboard', label: 'Dashboard' },
+    { href: '/admin/dashboard', label: 'Tableau de bord' },
     { href: '/admin/eleves', label: 'Élèves' },
     { href: '/admin/professeurs', label: 'Professeurs' },
     { href: '/admin/groupes', label: groupesLabel },
