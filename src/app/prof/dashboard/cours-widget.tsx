@@ -170,16 +170,16 @@ export function CoursWidget({ coursAujourdhui }: CoursWidgetProps) {
                   </div>
 
                   <div className="grid grid-cols-3 gap-3 mb-4">
-                    <div className="text-center p-2 bg-white rounded border">
+                    <div className="text-center p-2 bg-white rounded border border-[#e5e7eb]">
                       <div className="text-xs text-gray-600 mb-1">Arrivée</div>
                       <div className="font-bold">{sessionEnCours.heure_arrivee}</div>
                       <div className="mt-1">{getBadgeRetard(sessionEnCours.retard_minutes)}</div>
                     </div>
-                    <div className="text-center p-2 bg-white rounded border">
+                    <div className="text-center p-2 bg-white rounded border border-[#e5e7eb]">
                       <div className="text-xs text-gray-600 mb-1">Temps écoulé</div>
                       <div className="font-bold">{getTempsEcoule(sessionEnCours.heure_arrivee)}</div>
                     </div>
-                    <div className="text-center p-2 bg-white rounded border">
+                    <div className="text-center p-2 bg-white rounded border border-[#e5e7eb]">
                       <div className="text-xs text-gray-600 mb-1">Fin prévue</div>
                       <div className="font-bold">{sessionEnCours.heure_prevue_fin}</div>
                     </div>

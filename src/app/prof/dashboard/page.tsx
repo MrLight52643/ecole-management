@@ -129,7 +129,7 @@ export default async function ProfDashboardPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {classes.map((classe) => (
-                <Card key={classe.id} className="border-2">
+                <Card key={classe.id}>
                   <CardHeader>
                     <CardTitle className="text-lg">{classe.nom}</CardTitle>
                     {classe.description && (
@@ -204,7 +204,7 @@ export default async function ProfDashboardPage() {
               {historique.map((item, index) => (
                 <div
                   key={index}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors"
+                  className="flex items-center justify-between p-4 border border-[#e5e7eb] rounded-lg hover:bg-[#f9fafb] transition-colors"
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">

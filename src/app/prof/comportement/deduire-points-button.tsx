@@ -288,7 +288,7 @@ export default function DeduirePointsButton() {
 
           {/* Affichage solde actuel */}
           {soldeActuel !== null && (
-            <div className="bg-gray-50 border rounded-lg p-4">
+            <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">Solde actuel :</span>
                 <Badge className={getSoldeBadgeColor(soldeActuel)}>

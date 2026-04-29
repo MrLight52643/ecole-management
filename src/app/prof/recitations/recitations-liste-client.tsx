@@ -243,7 +243,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
       </div>
 
       {/* Tableau */}
-      <div className="rounded-md border overflow-x-auto">
+      <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
         <Table>
           <TableHeader>
             <TableRow>

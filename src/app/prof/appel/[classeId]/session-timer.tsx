@@ -166,7 +166,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
         {session && session.statut === 'en_cours' && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white rounded-lg p-3 border">
+              <div className="bg-white rounded-lg p-3 border border-[#e5e7eb]">
                 <div className="text-xs text-slate-600 mb-1">Arrivée</div>
                 <div className="text-xl font-mono font-bold text-slate-900">
                   {session.heure_arrivee}
@@ -188,7 +188,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
                 )}
               </div>
 
-              <div className="bg-white rounded-lg p-3 border">
+              <div className="bg-white rounded-lg p-3 border border-[#e5e7eb]">
                 <div className="text-xs text-slate-600 mb-1">Durée prévue</div>
                 <div className="text-xl font-mono font-bold text-slate-900">
                   {formatDuree(session.duree_prevue_minutes)}
@@ -214,7 +214,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
             </Badge>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white rounded-lg p-3 border">
+              <div className="bg-white rounded-lg p-3 border border-[#e5e7eb]">
                 <div className="text-xs text-slate-600 mb-1">Arrivée</div>
                 <div className="text-lg font-mono font-bold text-slate-900">
                   {session.heure_arrivee}
@@ -231,7 +231,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
                 )}
               </div>
 
-              <div className="bg-white rounded-lg p-3 border">
+              <div className="bg-white rounded-lg p-3 border border-[#e5e7eb]">
                 <div className="text-xs text-slate-600 mb-1">Départ</div>
                 <div className="text-lg font-mono font-bold text-slate-900">
                   {session.heure_depart}
@@ -249,7 +249,7 @@ export function SessionTimer({ classeId, classeNom, horairePrevuDebut, horairePr
               </div>
             </div>
 
-            <div className="bg-white rounded-lg p-3 border">
+            <div className="bg-white rounded-lg p-3 border border-[#e5e7eb]">
               <div className="text-xs text-slate-600 mb-1">Durée effective</div>
               <div className="text-2xl font-mono font-bold text-slate-900">
                 {formatDuree(session.duree_effective_minutes)}

@@ -103,7 +103,7 @@ export default function AppelInterface({
   return (
     <div className="space-y-4 pb-32">
       {/* Header sticky */}
-      <div className="sticky top-16 z-40 bg-white border-b shadow-sm -mx-4 px-4 py-4">
+      <div className="sticky top-16 z-40 bg-white border-b border-[#e5e7eb] shadow-sm -mx-4 px-4 py-4">
         <div className="container mx-auto">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">

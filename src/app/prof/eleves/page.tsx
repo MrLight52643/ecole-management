@@ -89,27 +89,27 @@ export default async function ProfElevesPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b">
-                          <th className="text-left py-3 px-4 font-medium text-gray-600">
+                        <tr className="border-b border-[#e5e7eb] bg-[#fafafa]">
+                          <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Élève
                           </th>
-                          <th className="text-left py-3 px-4 font-medium text-gray-600">
+                          <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Âge
                           </th>
-                          <th className="text-left py-3 px-4 font-medium text-gray-600">
+                          <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Formule
                           </th>
-                          <th className="text-left py-3 px-4 font-medium text-gray-600">
+                          <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Téléphone
                           </th>
-                          <th className="text-right py-3 px-4 font-medium text-gray-600">
+                          <th className="text-right py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Actions
                           </th>
                         </tr>
                       </thead>
                       <tbody>
                         {eleves.map((eleve) => (
-                          <tr key={eleve.id} className="border-b hover:bg-gray-50">
+                          <tr key={eleve.id} className="border-b border-[#e5e7eb] hover:bg-[#f9fafb] transition-colors">
                             <td className="py-3 px-4">
                               <div className="font-medium">
                                 {eleve.nom} {eleve.prenom}

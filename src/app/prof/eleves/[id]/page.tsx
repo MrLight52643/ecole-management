@@ -247,7 +247,7 @@ export default async function ProfEleveDetailPage({
                 {presences.map((presence) => (
                   <div
                     key={presence.id}
-                    className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
+                    className="flex items-center justify-between p-3 border border-[#e5e7eb] rounded-lg hover:bg-[#f9fafb] transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       {presence.statut === 'present' && (
