@@ -456,7 +456,7 @@ export function InscriptionWizardAdulte() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="telephone_principal">Téléphone Père *</Label>
+                  <Label htmlFor="telephone_principal">Téléphone *</Label>
                   <Input id="telephone_principal" type="tel" placeholder="0612345678" {...register('telephone_principal')} />
                   {errors.telephone_principal && <p className="text-sm text-red-600">{errors.telephone_principal.message}</p>}
                 </div>

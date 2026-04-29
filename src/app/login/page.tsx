@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { LoginForm } from './login-form';
 import { auth } from '@/lib/auth/auth';
 import { Plus_Jakarta_Sans } from 'next/font/google';
@@ -109,6 +110,12 @@ export default async function LoginPage() {
             className="flex-1 flex flex-col justify-center"
             style={{ padding: '52px 48px' }}
           >
+            <Link
+              href="/"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, color: '#8a94a6', textDecoration: 'none', fontWeight: 500, marginBottom: 28 }}
+            >
+              ‹ Retour
+            </Link>
             <LoginForm />
           </div>
         </div>

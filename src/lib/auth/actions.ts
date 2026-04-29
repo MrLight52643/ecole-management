@@ -2,7 +2,6 @@
 
 import { signIn, signOut, auth } from '@/lib/auth/auth'
 import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
 import { query, queryOne } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
@@ -66,9 +65,7 @@ export async function login(email: string, password: string, rememberMe: boolean
  * Deconnexion
  */
 export async function logout(): Promise<void> {
-  await signOut({ redirect: false })
-  revalidatePath('/', 'layout')
-  redirect('/login')
+  await signOut({ redirectTo: '/login' })
 }
 
 /**
