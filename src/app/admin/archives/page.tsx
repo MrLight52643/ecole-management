@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { ElevesDesactivesSection } from './eleves-desactives-section';
 import { ProfsDesactivesSection } from './profs-desactives-section';
+import { AdminStatCard } from '../admin-ui';
 
 export default async function ArchivesPage() {
   const result = await getElevesArchives();
@@ -35,46 +36,10 @@ export default async function ArchivesPage() {
     <div className="space-y-6">
 
       {/* Stats globales */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-orange-100 dark:bg-orange-950 p-3">
-              <Users className="h-6 w-6 text-orange-600 dark:text-orange-400" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Total élèves archivés</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {elevesArchives.length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-blue-100 dark:bg-blue-950 p-3">
-              <Calendar className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Années scolaires</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {anneesTriees.length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-purple-100 dark:bg-purple-950 p-3">
-              <Archive className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Dernière archive</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {anneesTriees[0] || '-'}
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <AdminStatCard label="Total élèves archivés" value={elevesArchives.length} icon={Users}    iconColor="text-orange-500" iconBg="bg-orange-50" />
+        <AdminStatCard label="Années scolaires"      value={anneesTriees.length}   icon={Calendar} iconColor="text-blue-500"   iconBg="bg-blue-50"  />
+        <AdminStatCard label="Dernière archive"      value={anneesTriees[0] || '—'} icon={Archive} iconColor="text-purple-500" iconBg="bg-purple-50" />
       </div>
 
       {/* Section Élèves désactivés */}

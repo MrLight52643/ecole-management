@@ -4,7 +4,8 @@ import { getEleves, getStatistiquesEleves } from '@/lib/actions/eleves';
 import { ElevesTable } from './eleves-table';
 import { CreateEleveButton } from './create-eleve-button';
 import { DesactiverTousElevesButton } from './desactiver-tous-eleves-button';
-import { Users, UserCheck, UserX, GraduationCap, AlertCircle } from 'lucide-react';
+import { Users, UserCheck, UserX, GraduationCap, AlertCircle, PieChart } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 // ISR: Revalidate toutes les 30 secondes
 export const revalidate = 30;
@@ -48,67 +49,12 @@ export default async function ElevesPage() {
 
       {/* KPIs Statistiques */}
       {stats && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.actifs}</div>
-              <p className="text-xs text-muted-foreground">Élèves actifs</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Genre</CardTitle>
-              <UserCheck className="h-4 w-4 text-blue-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                <span className="text-blue-600">{stats.garcons}</span>
-                <span className="text-muted-foreground mx-1">/</span>
-                <span className="text-purple-600">{stats.filles}</span>
-              </div>
-              <p className="text-xs text-muted-foreground">Garçons / Filles</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Âge moyen</CardTitle>
-              <GraduationCap className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.avgAge} ans</div>
-              <p className="text-xs text-muted-foreground">Moyenne des élèves</p>
-            </CardContent>
-          </Card>
-
-          <Card className={stats.nonAffectes > 0 ? 'border-orange-200 bg-orange-50' : ''}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Non affectés</CardTitle>
-              <AlertCircle className={`h-4 w-4 ${stats.nonAffectes > 0 ? 'text-orange-600' : 'text-muted-foreground'}`} />
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${stats.nonAffectes > 0 ? 'text-orange-600' : ''}`}>
-                {stats.nonAffectes}
-              </div>
-              <p className="text-xs text-muted-foreground">Sans classe</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Archivés</CardTitle>
-              <UserX className="h-4 w-4 text-gray-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-500">{stats.inactifs}</div>
-              <p className="text-xs text-muted-foreground">Élèves inactifs</p>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+          <AdminStatCard label="Élèves actifs"    value={stats.actifs}   icon={Users}       iconColor="text-green-500"  iconBg="bg-green-50"  />
+          <AdminStatCard label="Garçons / Filles" value={`${stats.garcons}/${stats.filles}`} icon={PieChart} iconColor="text-blue-500" iconBg="bg-blue-50" />
+          <AdminStatCard label="Âge moyen"        value={`${stats.avgAge} ans`} icon={GraduationCap} iconColor="text-purple-500" iconBg="bg-purple-50" />
+          <AdminStatCard label="Non affectés"     value={stats.nonAffectes} icon={AlertCircle} iconColor="text-orange-500" iconBg="bg-orange-50" sub="Sans classe" subColor="text-orange-500" />
+          <AdminStatCard label="Élèves inactifs"  value={stats.inactifs} icon={UserX}        iconColor="text-gray-500"   iconBg="bg-gray-100" sub="Archivés" subColor="text-gray-500" />
         </div>
       )}
 

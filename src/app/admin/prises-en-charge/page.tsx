@@ -2,7 +2,8 @@ import { getAllPrisesEnCharge, getParentsDisponibles, getElevesNecessitantPriseE
 import { PrisesEnChargeTable } from './prises-en-charge-table';
 import { ElevesNecessitantPriseEnChargeTable } from './eleves-necessitant-prise-en-charge-table';
 import { ParentsVolontairesTable } from './parents-volontaires-table';
-import { Users, UserCheck, Clock, AlertCircle, Heart } from 'lucide-react';
+import { Users, UserCheck, AlertCircle, Heart } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 export default async function PrisesEnChargePage() {
   const [prisesEnChargeResult, parentsResult, elevesResult] = await Promise.all([
@@ -24,48 +25,11 @@ export default async function PrisesEnChargePage() {
   return (
     <div className="space-y-6">
 
-      {/* Info importante */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-4">
-          <div className="flex items-center gap-3">
-            <Users className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            <div>
-              <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                {parentsDisponibles.length} parent{parentsDisponibles.length > 1 ? 's' : ''} volontaire{parentsDisponibles.length > 1 ? 's' : ''}
-              </p>
-              <p className="text-xs text-blue-700 dark:text-blue-300">
-                Acceptant de prendre en charge des élèves
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 p-4">
-          <div className="flex items-center gap-3">
-            <AlertCircle className="h-6 w-6 text-red-600 dark:text-red-400" />
-            <div>
-              <p className="text-sm font-medium text-red-900 dark:text-red-100">
-                {stats.elevesNecessitant} élève{stats.elevesNecessitant > 1 ? 's' : ''} à assigner
-              </p>
-              <p className="text-xs text-red-700 dark:text-red-300">
-                Marqué{stats.elevesNecessitant > 1 ? 's' : ''} comme nécessitant une prise en charge
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Statistiques */}
-      <div className="grid grid-cols-1 gap-4">
-        <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 p-4">
-          <div className="flex items-center justify-between">
-            <UserCheck className="h-8 w-8 text-green-600 dark:text-green-400" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-green-900 dark:text-green-100">{stats.accepte}</p>
-              <p className="text-xs text-green-700 dark:text-green-300">Prises en charge actives</p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <AdminStatCard label="Parents volontaires"     value={parentsDisponibles.length} icon={Users}       iconColor="text-blue-500"  iconBg="bg-blue-50"  sub="Acceptant de prendre en charge des élèves" subColor="text-blue-500" />
+        <AdminStatCard label="Élèves à assigner"       value={stats.elevesNecessitant}  icon={AlertCircle} iconColor="text-red-500"   iconBg="bg-red-50"   sub="Nécessitant une prise en charge" subColor="text-red-500" />
+        <AdminStatCard label="Prises en charge actives" value={stats.accepte}           icon={UserCheck}   iconColor="text-green-500" iconBg="bg-green-50" />
       </div>
 
       {/* Table des parents volontaires */}

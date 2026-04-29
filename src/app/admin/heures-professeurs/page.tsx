@@ -4,6 +4,7 @@ import { getProfesseurs } from '@/lib/actions/professeurs-admin';
 import { SessionsTable } from './sessions-table';
 import { StatsProfesseurs } from './stats-professeurs';
 import { Clock, TrendingUp, AlertTriangle, CheckCircle } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 export default async function HeuresProfesseursPage() {
   // Récupérer les 30 derniers jours
@@ -47,58 +48,11 @@ export default async function HeuresProfesseursPage() {
   return (
     <div className="space-y-6">
       {/* Statistiques globales */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Sessions</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalSessions}</div>
-            <p className="text-xs text-muted-foreground">
-              {sessionsTerminees} terminées
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Taux Ponctualité</CardTitle>
-            <CheckCircle className={`h-4 w-4 ${tauxPonctualite >= 90 ? 'text-green-600' : 'text-orange-600'}`} />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{tauxPonctualite}%</div>
-            <p className="text-xs text-muted-foreground">
-              {totalSessions - sessionsEnRetard} cours à l'heure
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Sessions en Retard</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-orange-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{sessionsEnRetard}</div>
-            <p className="text-xs text-muted-foreground">
-              {totalSessions > 0 ? Math.round(sessionsEnRetard / totalSessions * 100) : 0}% du total
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Retard Moyen</CardTitle>
-            <TrendingUp className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{moyenneRetard} min</div>
-            <p className="text-xs text-muted-foreground">
-              Quand il y a retard
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <AdminStatCard label="Total sessions"     value={totalSessions}        icon={Clock}          iconColor="text-green-500"  iconBg="bg-green-50"  sub={`${sessionsTerminees} terminées`} subColor="text-gray-500" />
+        <AdminStatCard label="Taux ponctualité"   value={`${tauxPonctualite}%`} icon={CheckCircle}   iconColor="text-blue-500"   iconBg="bg-blue-50"   sub={`${totalSessions - sessionsEnRetard} cours à l'heure`} subColor="text-blue-500" />
+        <AdminStatCard label="Sessions en retard" value={sessionsEnRetard}      icon={AlertTriangle}  iconColor="text-orange-500" iconBg="bg-orange-50" sub={`${totalSessions > 0 ? Math.round(sessionsEnRetard / totalSessions * 100) : 0}% du total`} subColor="text-orange-500" />
+        <AdminStatCard label="Retard moyen"       value={`${moyenneRetard} min`} icon={TrendingUp}   iconColor="text-red-500"    iconBg="bg-red-50"    sub="Quand il y a retard" subColor="text-red-500" />
       </div>
 
       {/* Statistiques par professeur */}

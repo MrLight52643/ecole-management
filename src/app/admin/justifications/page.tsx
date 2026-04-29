@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { AlertCircle, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, XCircle, Info } from 'lucide-react';
 import { getToutesJustifications, getStatsJustifications } from '@/lib/actions/justifications';
 import { JustificationsTable } from './justifications-table';
 import { ExportJustificationsButton } from './export-justifications-button';
 import { SupprimerHistoriqueButton } from './supprimer-historique-button';
 import { format } from 'date-fns';
+import { AdminStatCard } from '../admin-ui';
 
 export default async function JustificationsPage() {
   // Récupérer les statistiques
@@ -34,58 +34,11 @@ export default async function JustificationsPage() {
       </div>
 
       {/* Statistiques */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">En Attente</CardTitle>
-            <Clock className="h-4 w-4 text-orange-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.en_attente}</div>
-            <Badge variant="outline" className="mt-1 bg-orange-50 text-orange-700">
-              À traiter
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Validées</CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.validees}</div>
-            <Badge variant="outline" className="mt-1 bg-green-50 text-green-700">
-              Acceptées
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Refusées</CardTitle>
-            <XCircle className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.refusees}</div>
-            <Badge variant="outline" className="mt-1 bg-red-50 text-red-700">
-              Rejetées
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total</CardTitle>
-            <AlertCircle className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Toutes demandes
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <AdminStatCard label="À traiter"      value={stats.en_attente} icon={Clock}       iconColor="text-orange-500" iconBg="bg-orange-50" sub="En attente"    subColor="text-orange-500" />
+        <AdminStatCard label="Validées"       value={stats.validees}   icon={CheckCircle} iconColor="text-green-500"  iconBg="bg-green-50"  sub="Acceptées"    subColor="text-green-500"  />
+        <AdminStatCard label="Refusées"       value={stats.refusees}   icon={XCircle}     iconColor="text-red-500"    iconBg="bg-red-50"    sub="Rejetées"     subColor="text-red-500"    />
+        <AdminStatCard label="Toutes demandes" value={stats.total}     icon={Info}        iconColor="text-blue-500"   iconBg="bg-blue-50"   />
       </div>
 
       {/* Alerte si justifications en attente */}

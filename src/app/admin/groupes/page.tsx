@@ -5,6 +5,7 @@ import { getTousLesGroupes, getStatsGroupes } from '@/lib/actions/groupes';
 import { GroupesGrid } from './groupes-grid';
 import { CreerGroupeModal } from './creer-groupe-modal';
 import { Users, BookOpen, TrendingUp, Target, Archive } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 export const metadata = {
   title: 'Groupes | Mosquée Omar',
@@ -19,58 +20,11 @@ async function StatsGroupes() {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Groupes Actifs</CardTitle>
-          <BookOpen className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.groupes_actifs}</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.total_groupes - stats.groupes_actifs} archivés
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Total Élèves</CardTitle>
-          <Users className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.total_eleves}</div>
-          <p className="text-xs text-muted-foreground">
-            Répartis dans les groupes
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Capacité Totale</CardTitle>
-          <Target className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.capacite_totale}</div>
-          <p className="text-xs text-muted-foreground">
-            Places disponibles
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Taux Remplissage</CardTitle>
-          <TrendingUp className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{stats.taux_remplissage}%</div>
-          <p className="text-xs text-muted-foreground">
-            {stats.total_eleves} / {stats.capacite_totale}
-          </p>
-        </CardContent>
-      </Card>
+    <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+      <AdminStatCard label="Groupes actifs"   value={stats.groupes_actifs}   icon={BookOpen}    iconColor="text-green-500"  iconBg="bg-green-50"  sub={`${stats.total_groupes - stats.groupes_actifs} archivés`} subColor="text-gray-500" />
+      <AdminStatCard label="Total élèves"     value={stats.total_eleves}     icon={Users}       iconColor="text-blue-500"   iconBg="bg-blue-50"   sub="Répartis dans les groupes" subColor="text-blue-500" />
+      <AdminStatCard label="Capacité totale"  value={stats.capacite_totale}  icon={Target}      iconColor="text-purple-500" iconBg="bg-purple-50" sub="Places disponibles" subColor="text-purple-500" />
+      <AdminStatCard label="Taux remplissage" value={`${stats.taux_remplissage}%`} icon={TrendingUp} iconColor="text-orange-500" iconBg="bg-orange-50" sub={`${stats.total_eleves} / ${stats.capacite_totale}`} subColor="text-orange-500" />
     </div>
   );
 }
@@ -129,7 +83,7 @@ async function ListeGroupesArchives() {
 
 export default function GroupesPage() {
   return (
-    <div className="flex-1 space-y-8 p-8 pt-6">
+    <div className="space-y-6">
       <div className="flex justify-end">
         <CreerGroupeModal />
       </div>

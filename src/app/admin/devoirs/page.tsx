@@ -72,7 +72,7 @@ export default function AdminDevoirsPage() {
   };
 
   return (
-    <div className="container mx-auto py-8 px-4">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap justify-end gap-2 mb-6">
         <div className="flex gap-2">

@@ -3,6 +3,7 @@ import { getProfesseursAvecStats, getStatistiquesProfesseurs } from '@/lib/actio
 import { ProfesseursTable } from './professeurs-table';
 import { CreateProfesseurButton } from './create-professeur-button';
 import { Users, UserCheck, UserX, GraduationCap } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 // ISR: Revalidate toutes les 60 secondes
 export const revalidate = 60;
@@ -36,50 +37,11 @@ export default async function ProfesseursPage() {
 
       {/* Statistiques */}
       {stats && (
-        <div className="grid gap-4 md:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total}</div>
-              <p className="text-xs text-muted-foreground">Professeurs enregistrés</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Actifs</CardTitle>
-              <UserCheck className="h-4 w-4 text-green-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.actifs}</div>
-              <p className="text-xs text-muted-foreground">En activité</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Inactifs</CardTitle>
-              <UserX className="h-4 w-4 text-red-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.inactifs}</div>
-              <p className="text-xs text-muted-foreground">Désactivés</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Avec Classes</CardTitle>
-              <GraduationCap className="h-4 w-4 text-blue-600" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.avecClasses}</div>
-              <p className="text-xs text-muted-foreground">Affectations actives</p>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+          <AdminStatCard label="Professeurs enregistrés" value={stats.total}       icon={Users}       iconColor="text-green-500"  iconBg="bg-green-50"  />
+          <AdminStatCard label="En activité"             value={stats.actifs}      icon={UserCheck}   iconColor="text-blue-500"   iconBg="bg-blue-50"   />
+          <AdminStatCard label="Désactivés"              value={stats.inactifs}    icon={UserX}       iconColor="text-red-500"    iconBg="bg-red-50"    />
+          <AdminStatCard label="Avec classes"            value={stats.avecClasses} icon={GraduationCap} iconColor="text-purple-500" iconBg="bg-purple-50" sub="Affectations actives" subColor="text-purple-500" />
         </div>
       )}
 

@@ -4,6 +4,8 @@ import { PresencesTable } from './presences-table';
 import { ExportPresencesButton } from './export-presences-button';
 import { DateNavigation } from './date-navigation';
 import { format } from 'date-fns';
+import { Users, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 interface PresencesPageProps {
   searchParams: Promise<{ date?: string }>;
@@ -38,52 +40,11 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
       </div>
 
       {/* Statistiques du jour */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Total</CardDescription>
-            <CardTitle className="text-3xl">{total}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Élèves enregistrés</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-green-200 bg-green-50/50">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-green-700">Présents</CardDescription>
-            <CardTitle className="text-3xl text-green-700">{presents}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-green-600">{tauxPresence}% de présence</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-red-200 bg-red-50/50">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-red-700">Absents</CardDescription>
-            <CardTitle className="text-3xl text-red-700">{absents}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-red-600">
-              {absents > 0 && `${Math.round((absents / total) * 100)}% d'absence`}
-              {absents === 0 && 'Aucune absence'}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-orange-200 bg-orange-50/50">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-orange-700">Retards</CardDescription>
-            <CardTitle className="text-3xl text-orange-700">{retards}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-orange-600">
-              {retards > 0 && `${Math.round((retards / total) * 100)}% de retard`}
-              {retards === 0 && 'Aucun retard'}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        <AdminStatCard label="Élèves enregistrés" value={total}    icon={Users}       iconColor="text-gray-500"   iconBg="bg-gray-100"  />
+        <AdminStatCard label="Présents"           value={presents} icon={CheckCircle} iconColor="text-green-500"  iconBg="bg-green-50"  sub={`${tauxPresence}% de présence`} subColor="text-green-500" />
+        <AdminStatCard label="Absents"            value={absents}  icon={XCircle}     iconColor="text-red-500"    iconBg="bg-red-50"    sub={absents === 0 ? 'Aucune absence' : `${Math.round((absents / total) * 100)}% d'absence`} subColor="text-red-500" />
+        <AdminStatCard label="Retards"            value={retards}  icon={Clock}       iconColor="text-orange-500" iconBg="bg-orange-50" sub={retards === 0 ? 'Aucun retard' : `${Math.round((retards / total) * 100)}% de retard`} subColor="text-orange-500" />
       </div>
 
       {/* Table des présences */}

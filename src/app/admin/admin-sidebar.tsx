@@ -149,26 +149,6 @@ export function AdminSidebar({
         </div>
       </nav>
 
-      {/* Footer */}
-      <div className="border-t border-gray-200 dark:border-gray-800">
-        <div className={cn('px-3 py-3', isCollapsed && 'text-center')}>
-          {!isCollapsed ? (
-            <>
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.email}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Administrateur</p>
-            </>
-          ) : (
-            <div className="flex justify-center">
-              <div className="h-8 w-8 rounded-full bg-[#f0fdf4] flex items-center justify-center">
-                <span className="text-sm font-semibold text-[#22c55e]">
-                  {user.email?.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-      </div>
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { InscriptionsTable } from './inscriptions-table';
 import { CreerInscriptionModal } from './creer-inscription-modal';
 import { SupprimerToutButton } from './supprimer-tout-button';
-import { FileText } from 'lucide-react';
+import { Clock, Phone, Calendar, CheckCircle, XCircle } from 'lucide-react';
+import { AdminStatCard } from '../admin-ui';
 
 // ISR: Revalidate toutes les 30 secondes
 export const revalidate = 30;
@@ -42,56 +43,12 @@ export default async function InscriptionsPage() {
       </div>
 
       {/* Statistiques */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
-          <div className="flex items-center justify-between">
-            <FileText className="h-8 w-8 text-orange-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-orange-900">{stats.enAttente}</p>
-              <p className="text-xs text-orange-700">En attente</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-          <div className="flex items-center justify-between">
-            <FileText className="h-8 w-8 text-blue-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-blue-900">{stats.contacte}</p>
-              <p className="text-xs text-blue-700">Contactée</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-purple-200 bg-purple-50 p-4">
-          <div className="flex items-center justify-between">
-            <FileText className="h-8 w-8 text-purple-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-purple-900">{stats.rdvFixe}</p>
-              <p className="text-xs text-purple-700">RDV fixé</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4">
-          <div className="flex items-center justify-between">
-            <FileText className="h-8 w-8 text-green-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-green-900">{stats.valide}</p>
-              <p className="text-xs text-green-700">Validée</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-          <div className="flex items-center justify-between">
-            <FileText className="h-8 w-8 text-red-600" />
-            <div className="text-right">
-              <p className="text-2xl font-bold text-red-900">{stats.refuse}</p>
-              <p className="text-xs text-red-700">Refusée</p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <AdminStatCard label="En attente" value={stats.enAttente} icon={Clock}        iconColor="text-orange-500" iconBg="bg-orange-50"  />
+        <AdminStatCard label="Contactée"  value={stats.contacte}  icon={Phone}        iconColor="text-blue-500"   iconBg="bg-blue-50"   />
+        <AdminStatCard label="RDV fixé"   value={stats.rdvFixe}   icon={Calendar}     iconColor="text-purple-500" iconBg="bg-purple-50" />
+        <AdminStatCard label="Validée"    value={stats.valide}    icon={CheckCircle}  iconColor="text-green-500"  iconBg="bg-green-50"  />
+        <AdminStatCard label="Refusée"    value={stats.refuse}    icon={XCircle}      iconColor="text-red-500"    iconBg="bg-red-50"    />
       </div>
 
       {/* Table */}
