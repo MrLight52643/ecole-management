@@ -41,6 +41,13 @@ export default async function Home() {
             padding: '60px 48px 52px',
           }}
         >
+          <Link
+              href="/"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13.5, color: '#8a94a6', textDecoration: 'none', fontWeight: 500, marginBottom: 32 }}
+              className="hover:text-[#2bbfa4] transition-colors"
+            >
+              ‹ Retour
+            </Link>
           <div className="mb-8">
             <Image
               src="/logo.png"

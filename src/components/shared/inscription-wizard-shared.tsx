@@ -828,9 +828,9 @@ export function InscriptionWizardShared({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="formule_inscription">Formule d&apos;inscription *</Label>
-                       <div style={{ color: "red", textTransform: "uppercase" }}>
-      "Choisissez un groupe avant de passer à l'étape suivante pour les anciens élèves "
-    </div>
+                <p style={{ fontSize: 12.5, color: '#e05252', fontWeight: 700, marginBottom: 8, lineHeight: 1.4 }}>
+                  CHOISISSEZ UN GROUPE AVANT DE PASSER À L&apos;ÉTAPE SUIVANTE POUR LES ANCIENS ÉLÈVES
+                </p>
               <Select
                 value={watch('formule_inscription') || undefined}
                 onValueChange={(value) => setValue('formule_inscription', value as any)}
