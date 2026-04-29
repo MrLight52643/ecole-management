@@ -28,6 +28,59 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { getClassesByFormule } from '@/lib/actions/eleves';
 import { toast } from 'sonner';
 
+const BLUE = '#3b82f6';
+const STEP_LABEL_ACTIVE = { fontSize: 11.5, fontWeight: 700, color: BLUE, lineHeight: 1.3 };
+const STEP_LABEL_DONE   = { fontSize: 11.5, fontWeight: 700, color: BLUE, lineHeight: 1.3 };
+const STEP_LABEL_IDLE   = { fontSize: 11.5, fontWeight: 700, color: '#9ca3af', lineHeight: 1.3 };
+
+function WizardStepper({ current, steps }: { current: number; steps: typeof STEPS }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 0, marginBottom: 32, position: 'relative' }}>
+      {steps.map((s, i) => {
+        const done   = s.id < current;
+        const active = s.id === current;
+        return (
+          <div key={s.id} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+            {i < steps.length - 1 && (
+              <div style={{ position: 'absolute', top: 16, left: '50%', width: '100%', height: 2, background: done ? BLUE : '#e5e7eb', zIndex: 0 }} />
+            )}
+            <div style={{
+              width: 32, height: 32, borderRadius: '50%',
+              background: active || done ? BLUE : 'white',
+              border: `2px solid ${active || done ? BLUE : '#d1d5db'}`,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 13, fontWeight: 700, color: active || done ? 'white' : '#9ca3af',
+              zIndex: 1, flexShrink: 0,
+            }}>
+              {done ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              ) : s.id}
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 6 }}>
+              <div style={active ? STEP_LABEL_ACTIVE : done ? STEP_LABEL_DONE : STEP_LABEL_IDLE}>{s.title}</div>
+              <div style={{ ...(active ? STEP_LABEL_ACTIVE : done ? STEP_LABEL_DONE : STEP_LABEL_IDLE), fontSize: 10.5 }}>{s.description}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return (
+    <div style={{ border: '1.5px solid #e5e7eb', borderRadius: 12, padding: '24px 24px 28px', background: '#fff', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: '#1a1f36' }}>{title}</h3>
+        {subtitle && <p style={{ fontSize: 13, color: BLUE, fontWeight: 500, marginTop: 2 }}>{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 const STEPS = [
   { id: 1, title: 'Identité de l\'élève', description: 'Informations personnelles' },
   { id: 2, title: 'Tuteur légal', description: 'Coordonnées du responsable' },
@@ -393,22 +446,23 @@ export function InscriptionWizardShared({
   if (isSuccess) {
     logger.log('✅ [RENDER] Affichage de l\'écran de succès');
     return (
-      <Card className="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
-            <CheckCircle className="h-10 w-10 text-green-600 dark:text-green-400" />
-          </div>
-          <CardTitle className="text-2xl text-green-900 dark:text-green-100">Inscription enregistrée !</CardTitle>
-          <CardDescription className="text-green-700 dark:text-green-300">
-            L&apos;inscription a été enregistrée avec succès.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-center space-y-4">
-          <p className="text-foreground">
-            L&apos;élève sera bientôt contacté pour confirmer l&apos;inscription.
-          </p>
-        </CardContent>
-      </Card>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '40px 0 20px' }}>
+        <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: '#1a1f36', marginBottom: 10 }}>Inscription envoyée !</h2>
+        <p style={{ fontSize: 14, color: '#6b7280', maxWidth: 380, lineHeight: 1.7, marginBottom: 28 }}>
+          Votre demande d&apos;inscription a bien été transmise. L&apos;équipe pédagogique l&apos;examinera et vous contactera prochainement.
+        </p>
+        <Link
+          href="/inscription"
+          style={{ padding: '12px 28px', borderRadius: 10, background: '#1a1f36', color: 'white', textDecoration: 'none', fontWeight: 600, fontSize: 14 }}
+        >
+          Retour à l&apos;accueil
+        </Link>
+      </div>
     );
   }
 
@@ -459,46 +513,13 @@ export function InscriptionWizardShared({
       </AlertDialog>
 
       <form onSubmit={handleFormValidation}>
-      {/* Progress Steps */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          {STEPS.map((step, index) => (
-            <div key={step.id} className="flex-1">
-              <div className="flex items-center">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-semibold ${
-                    currentStep >= step.id
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border bg-card text-muted-foreground'
-                  }`}
-                >
-                  {step.id}
-                </div>
-                {index < STEPS.length - 1 && (
-                  <div
-                    className={`h-1 flex-1 ${
-                      currentStep > step.id ? 'bg-blue-600' : 'bg-border'
-                    }`}
-                  />
-                )}
-              </div>
-              <div className="mt-2 text-xs sm:text-sm">
-                <div className="font-medium text-foreground">{step.title}</div>
-                <div className="text-muted-foreground hidden sm:block">{step.description}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Stepper */}
+      <WizardStepper current={currentStep} steps={STEPS} />
 
       {/* Step 1: Identité de l'élève */}
       {currentStep === 1 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Identité de l&apos;élève</CardTitle>
-            <CardDescription>Informations personnelles de l&apos;élève</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SectionCard title="Identité de l'élève" subtitle="Informations personnelles de l'élève">
+          <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="nom">Nom *</Label>
@@ -569,18 +590,14 @@ export function InscriptionWizardShared({
                 initialPhotoUrl={photoUrl}
               />
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
       )}
 
       {/* Step 2: Tuteur légal */}
       {currentStep === 2 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tuteur légal</CardTitle>
-            <CardDescription>Coordonnées du responsable de l&apos;élève</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SectionCard title="Tuteur légal" subtitle="Coordonnées du responsable de l'élève">
+          <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="nom_tuteur">Nom du tuteur *</Label>
@@ -706,18 +723,14 @@ export function InscriptionWizardShared({
                 <Input id="ville" placeholder="Paris" {...register('ville')} />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
       )}
 
       {/* Step 3: Situation familiale */}
       {currentStep === 3 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Situation familiale</CardTitle>
-            <CardDescription>Informations complémentaires sur l&apos;élève</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SectionCard title="Situation familiale" subtitle="Informations complémentaires sur l'élève">
+          <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="situation_parents">Situation des parents</Label>
               <Select
@@ -805,18 +818,14 @@ export function InscriptionWizardShared({
                 </Label>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
       )}
 
       {/* Step 4: Formule d'inscription */}
       {currentStep === 4 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Formule d&apos;inscription</CardTitle>
-            <CardDescription>Choix du cours pour l&apos;élève</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SectionCard title="Formule d'inscription" subtitle="Choix du cours pour l'élève">
+          <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="formule_inscription">Formule d&apos;inscription *</Label>
                        <div style={{ color: "red", textTransform: "uppercase" }}>
@@ -872,13 +881,11 @@ export function InscriptionWizardShared({
               </div>
             )}
 
-            <div className="rounded-lg bg-blue-50 dark:bg-blue-950 p-4 border border-blue-200 dark:border-blue-800">
-              <p className="text-sm text-blue-900 dark:text-blue-100">
-                <strong>Note :</strong> L&apos;inscription sera examinée par l&apos;équipe pédagogique.
-              </p>
+            <div style={{ background: '#eff6ff', borderRadius: 8, padding: '12px 16px', fontSize: 13, color: '#1d4ed8', lineHeight: 1.5 }}>
+              <strong>Note :</strong> L&apos;inscription sera examinée par l&apos;équipe pédagogique.
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
       )}
 
       {/* Step 5: Règlement intérieur */}
@@ -908,79 +915,75 @@ export function InscriptionWizardShared({
             </CardContent>
           </Card>
 
-          <Card className="border-orange-300">
-            <CardContent className="p-6">
-              <div className="flex items-start space-x-3">
-                <Checkbox
-                  id="accepte_reglement"
-                  checked={watch('accepte_reglement') || false}
-                  onCheckedChange={(checked) => setValue('accepte_reglement', checked as boolean)}
-                  className="mt-1"
-                />
-                <div className="flex-1">
-                  <Label
-                    htmlFor="accepte_reglement"
-                    className="text-base font-medium cursor-pointer"
-                  >
-                    J&apos;ai lu et j&apos;accepte le règlement intérieur de l&apos;établissement *
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    En cochant cette case, vous confirmez avoir pris connaissance du règlement intérieur.
-                  </p>
-                  {errors.accepte_reglement && (
-                    <p className="text-sm text-red-600 mt-2">
-                      <FileText className="inline h-4 w-4 mr-1" />
-                      {errors.accepte_reglement.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <div style={{
+            border: `1.5px solid ${watch('accepte_reglement') ? '#22c55e' : '#fde68a'}`,
+            borderRadius: 10, padding: '16px 18px',
+            background: watch('accepte_reglement') ? '#f0fdf4' : '#fffbeb',
+            transition: 'all 0.2s',
+          }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 13.5, color: '#374151', lineHeight: 1.5 }}>
+              <input
+                type="checkbox"
+                id="accepte_reglement"
+                checked={watch('accepte_reglement') || false}
+                onChange={(e) => setValue('accepte_reglement', e.target.checked)}
+                style={{ marginTop: 2, accentColor: BLUE, width: 15, height: 15, flexShrink: 0 }}
+              />
+              <span>
+                J&apos;ai lu et j&apos;accepte le règlement intérieur de l&apos;établissement <span style={{ color: '#e05252', fontWeight: 700 }}>*</span><br />
+                <span style={{ fontSize: 12, color: BLUE }}>En cochant cette case, vous confirmez avoir pris connaissance du règlement intérieur.</span>
+              </span>
+            </label>
+            {errors.accepte_reglement && (
+              <p className="text-sm text-red-600 mt-2">{errors.accepte_reglement.message}</p>
+            )}
+          </div>
         </div>
       )}
 
       {/* Navigation Buttons */}
-      <div className="mt-8 flex items-center justify-between">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 28 }}>
         {currentStep === 1 ? (
           showBackButton ? (
-            <Link href="/">
-              <Button type="button" variant="outline" disabled={isPending}>
-                <Home className="mr-2 h-4 w-4" />
-                Retour à l'accueil
-              </Button>
+            <Link href="/inscription" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 8, border: '1.5px solid #d1d5db', background: 'white', fontSize: 14, fontWeight: 600, color: '#374151', textDecoration: 'none' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+              Retour au choix
             </Link>
-          ) : (
-            <div />
-          )
+          ) : <div />
         ) : (
-          <Button
+          <button
             type="button"
-            variant="outline"
             onClick={prevStep}
             disabled={isPending}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 8, border: '1.5px solid #d1d5db', background: 'white', fontSize: 14, fontWeight: 600, color: '#374151', cursor: 'pointer' }}
           >
-            <ChevronLeft className="mr-2 h-4 w-4" />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
             Précédent
-          </Button>
+          </button>
         )}
 
         {currentStep < STEPS.length ? (
-          <Button type="button" onClick={nextStep}>
+          <button
+            type="button"
+            onClick={nextStep}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 8, border: 'none', background: BLUE, fontSize: 14, fontWeight: 600, color: 'white', cursor: 'pointer' }}
+          >
             Suivant
-            <ChevronRight className="ml-2 h-4 w-4" />
-          </Button>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         ) : (
-          <Button type="submit" disabled={isPending}>
+          <button
+            type="submit"
+            disabled={isPending}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 8, border: 'none', background: isPending ? '#93c5fd' : BLUE, fontSize: 14, fontWeight: 600, color: 'white', cursor: isPending ? 'not-allowed' : 'pointer' }}
+          >
             {isPending ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Envoi en cours...
               </>
-            ) : (
-              submitButtonText
-            )}
-          </Button>
+            ) : submitButtonText}
+          </button>
         )}
       </div>
     </form>
