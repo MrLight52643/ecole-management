@@ -206,7 +206,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex border rounded-md">
+            <div className="flex border border-[#e5e7eb] rounded-lg overflow-hidden">
               <Button
                 variant={viewMode === 'table' ? 'secondary' : 'ghost'}
                 size="sm"
