@@ -97,7 +97,7 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+    <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
       {/* Header */}
       <div className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-6 py-4">
         <div className="flex items-center justify-between">

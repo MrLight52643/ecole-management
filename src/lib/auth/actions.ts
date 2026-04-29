@@ -2,6 +2,7 @@
 
 import { signIn, signOut, auth } from '@/lib/auth/auth'
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { query, queryOne } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'

@@ -108,7 +108,7 @@ export function ArchivesTable({ eleves }: Props) {
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+      <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
         <Table>
           <TableHeader>
             <TableRow>

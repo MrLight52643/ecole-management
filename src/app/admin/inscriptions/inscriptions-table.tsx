@@ -135,7 +135,7 @@ export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
       </div>
 
       {/* Table */}
-      <div className="rounded-md border overflow-x-auto">
+      <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
         <Table>
           <TableHeader>
             <TableRow>
