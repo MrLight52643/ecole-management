@@ -1,14 +1,98 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import Link from 'next/link';
+import Image from 'next/image';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { Download, Smartphone, Monitor, Apple, CheckCircle2, Share, PlusSquare } from 'lucide-react';
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+});
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
+
+function StepNumber({ n }: { n: number }) {
+  return (
+    <div
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: '50%',
+        background: '#f0f4f8',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: 13,
+        fontWeight: 700,
+        color: '#1a1f36',
+        flexShrink: 0,
+      }}
+    >
+      {n}
+    </div>
+  );
+}
+
+function SectionCard({
+  title,
+  icon,
+  badge,
+  highlighted,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  badge?: boolean;
+  highlighted?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        background: 'white',
+        borderRadius: 16,
+        boxShadow: highlighted
+          ? '0 0 0 2px #2bbfa4, 0 4px 20px rgba(0,0,0,0.06)'
+          : '0 2px 12px rgba(0,0,0,0.06)',
+        padding: '20px 24px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+        <span style={{ color: '#2bbfa4' }}>{icon}</span>
+        <span style={{ fontWeight: 700, fontSize: 15, color: '#1a1f36' }}>{title}</span>
+        {badge && (
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              background: '#2bbfa4',
+              color: 'white',
+              padding: '2px 8px',
+              borderRadius: 20,
+            }}
+          >
+            Votre appareil
+          </span>
+        )}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{children}</div>
+    </div>
+  );
+}
+
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+      <StepNumber n={n} />
+      <p style={{ fontSize: 14, color: '#4a5568', lineHeight: 1.5, margin: 0 }}>{children}</p>
+    </div>
+  );
+}
 
 export default function InstallerPage() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -18,7 +102,6 @@ export default function InstallerPage() {
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
-    // Détecter la plateforme
     const userAgent = navigator.userAgent.toLowerCase();
     const isIOSDevice = /iphone|ipad|ipod/.test(userAgent);
     const isAndroidDevice = /android/.test(userAgent);
@@ -27,20 +110,16 @@ export default function InstallerPage() {
     setIsAndroid(isAndroidDevice);
     setIsDesktop(!isIOSDevice && !isAndroidDevice);
 
-    // Vérifier si déjà installé
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
     }
 
-    // Écouter l'événement beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    // Écouter l'installation
     window.addEventListener('appinstalled', () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
@@ -53,201 +132,221 @@ export default function InstallerPage() {
 
   const handleInstall = async () => {
     if (!deferredPrompt) return;
-
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-    }
+    if (outcome === 'accepted') setIsInstalled(true);
     setDeferredPrompt(null);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white dark:from-gray-900 dark:to-gray-950 py-12 px-4">
-      <div className="max-w-2xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <div className="flex justify-center">
-            <div className="h-24 w-24 bg-primary rounded-2xl flex items-center justify-center shadow-lg">
-              <Download className="h-12 w-12 text-white" />
+    <main
+      className={jakarta.className}
+      style={{ minHeight: '100vh', background: '#f0f4f8', padding: '40px 20px 60px' }}
+    >
+      <div style={{ maxWidth: 560, margin: '0 auto' }}>
+        {/* Logo */}
+        <div style={{ marginBottom: 24 }}>
+          <Link href="/" style={{ textDecoration: 'none' }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                background: '#2bbfa4',
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <span style={{ color: 'white', fontWeight: 800, fontSize: 18, lineHeight: 1 }}>M</span>
             </div>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Installer l'Application</h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            Installez notre application pour un accès rapide et une meilleure expérience
-          </p>
+          </Link>
         </div>
 
-        {/* Statut installé */}
-        {isInstalled && (
-          <Card className="border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3 text-green-700 dark:text-green-400">
-                <CheckCircle2 className="h-8 w-8" />
-                <div>
-                  <p className="font-semibold text-lg">Application installée</p>
-                  <p className="text-sm text-green-600 dark:text-green-500">Vous pouvez maintenant l'ouvrir depuis votre écran d'accueil</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        {/* Card principale */}
+        <div
+          style={{
+            background: 'white',
+            borderRadius: 20,
+            boxShadow: '0 8px 40px rgba(0,0,0,0.08)',
+            padding: '40px 36px 36px',
+            marginBottom: 20,
+          }}
+        >
+          {/* Header */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 32 }}>
+            <Image
+              src="/logo.png"
+              alt="Logo Mosquée Omar"
+              width={80}
+              height={80}
+              priority
+              className="object-contain"
+              style={{ marginBottom: 16 }}
+            />
+            <h1 style={{ fontSize: 24, fontWeight: 800, color: '#1a1f36', margin: 0, textAlign: 'center' }}>
+              Installer l'application
+            </h1>
+            <p style={{ fontSize: 14, color: '#8a94a6', fontWeight: 500, marginTop: 6, textAlign: 'center' }}>
+              Accédez rapidement depuis votre écran d'accueil
+            </p>
+          </div>
 
-        {/* Bouton d'installation (Chrome, Edge, etc.) */}
-        {deferredPrompt && !isInstalled && (
-          <Card className="border-primary/20 shadow-lg">
-            <CardHeader className="text-center">
-              <CardTitle>Installation rapide</CardTitle>
-              <CardDescription>Cliquez sur le bouton ci-dessous pour installer</CardDescription>
-            </CardHeader>
-            <CardContent className="flex justify-center pb-8">
-              <Button size="lg" onClick={handleInstall} className="gap-2 text-lg px-8 py-6">
-                <Download className="h-6 w-6" />
+          {/* Statut installé */}
+          {isInstalled && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                background: '#f0fdf4',
+                border: '1.5px solid #86efac',
+                borderRadius: 12,
+                padding: '14px 18px',
+                marginBottom: 24,
+              }}
+            >
+              <CheckCircle2 style={{ color: '#16a34a', width: 22, height: 22, flexShrink: 0 }} />
+              <div>
+                <p style={{ fontWeight: 700, fontSize: 14, color: '#15803d', margin: 0 }}>Application installée</p>
+                <p style={{ fontSize: 13, color: '#22c55e', margin: 0 }}>Ouvrez-la depuis votre écran d'accueil</p>
+              </div>
+            </div>
+          )}
+
+          {/* Bouton install direct (Chrome/Edge) */}
+          {deferredPrompt && !isInstalled && (
+            <div style={{ marginBottom: 28, textAlign: 'center' }}>
+              <button
+                onClick={handleInstall}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '13px 32px',
+                  borderRadius: 10,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  fontFamily: 'inherit',
+                  background: '#1a1f36',
+                  color: 'white',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                <Download style={{ width: 18, height: 18 }} />
                 Installer l'application
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+              </button>
+              <p style={{ fontSize: 12, color: '#8a94a6', marginTop: 8 }}>
+                Votre navigateur supporte l'installation directe
+              </p>
+            </div>
+          )}
 
-        {/* Instructions selon la plateforme */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-center text-gray-800 dark:text-gray-200">
-            Instructions d'installation
-          </h2>
+          {/* Instructions par plateforme */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p style={{ fontSize: 13, fontWeight: 600, color: '#8a94a6', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Instructions
+            </p>
 
-          {/* iOS */}
-          <Card className={isIOS ? 'ring-2 ring-primary' : ''}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Apple className="h-5 w-5" />
-                iPhone / iPad (Safari)
-                {isIOS && <span className="text-xs bg-primary text-white px-2 py-1 rounded-full ml-2">Votre appareil</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
-                <div className="flex-1">
-                  <p>Appuyez sur le bouton <strong>Partager</strong></p>
-                  <Share className="h-5 w-5 text-blue-500 mt-1" />
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
-                <div className="flex-1">
-                  <p>Faites défiler et appuyez sur <strong>"Sur l'écran d'accueil"</strong></p>
-                  <PlusSquare className="h-5 w-5 text-gray-600 dark:text-gray-400 mt-1" />
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
-                <p className="flex-1">Appuyez sur <strong>"Ajouter"</strong></p>
-              </div>
-            </CardContent>
-          </Card>
+            {/* iOS */}
+            <SectionCard
+              title="iPhone / iPad (Safari)"
+              icon={<Apple style={{ width: 18, height: 18 }} />}
+              badge={isIOS}
+              highlighted={isIOS}
+            >
+              <Step n={1}>
+                Appuyez sur le bouton <strong>Partager</strong>{' '}
+                <Share style={{ width: 14, height: 14, display: 'inline', verticalAlign: 'middle', color: '#2bbfa4' }} />
+              </Step>
+              <Step n={2}>
+                Faites défiler et appuyez sur <strong>"Sur l'écran d'accueil"</strong>{' '}
+                <PlusSquare style={{ width: 14, height: 14, display: 'inline', verticalAlign: 'middle', color: '#8a94a6' }} />
+              </Step>
+              <Step n={3}>Appuyez sur <strong>"Ajouter"</strong></Step>
+            </SectionCard>
 
-          {/* Android */}
-          <Card className={isAndroid && !deferredPrompt ? 'ring-2 ring-primary' : ''}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Smartphone className="h-5 w-5" />
-                Android (Chrome)
-                {isAndroid && <span className="text-xs bg-primary text-white px-2 py-1 rounded-full ml-2">Votre appareil</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            {/* Android */}
+            <SectionCard
+              title="Android (Chrome)"
+              icon={<Smartphone style={{ width: 18, height: 18 }} />}
+              badge={isAndroid}
+              highlighted={isAndroid && !deferredPrompt}
+            >
               {deferredPrompt ? (
-                <p className="text-green-600 dark:text-green-400 font-medium">
+                <p style={{ fontSize: 14, color: '#16a34a', fontWeight: 600, margin: 0 }}>
                   Utilisez le bouton "Installer l'application" ci-dessus
                 </p>
               ) : (
                 <>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
-                    <p className="flex-1">Appuyez sur le menu <strong>(3 points)</strong> en haut à droite</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
-                    <p className="flex-1">Appuyez sur <strong>"Installer l'application"</strong> ou <strong>"Ajouter à l'écran d'accueil"</strong></p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
-                    <p className="flex-1">Confirmez en appuyant sur <strong>"Installer"</strong></p>
-                  </div>
+                  <Step n={1}>Appuyez sur le menu <strong>(3 points)</strong> en haut à droite</Step>
+                  <Step n={2}>Appuyez sur <strong>"Installer l'application"</strong> ou <strong>"Ajouter à l'écran d'accueil"</strong></Step>
+                  <Step n={3}>Confirmez en appuyant sur <strong>"Installer"</strong></Step>
                 </>
               )}
-            </CardContent>
-          </Card>
+            </SectionCard>
 
-          {/* Desktop */}
-          <Card className={isDesktop && !deferredPrompt ? 'ring-2 ring-primary' : ''}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Monitor className="h-5 w-5" />
-                Ordinateur (Chrome / Edge)
-                {isDesktop && <span className="text-xs bg-primary text-white px-2 py-1 rounded-full ml-2">Votre appareil</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            {/* Desktop */}
+            <SectionCard
+              title="Ordinateur (Chrome / Edge)"
+              icon={<Monitor style={{ width: 18, height: 18 }} />}
+              badge={isDesktop}
+              highlighted={isDesktop && !deferredPrompt}
+            >
               {deferredPrompt ? (
-                <p className="text-green-600 dark:text-green-400 font-medium">
+                <p style={{ fontSize: 14, color: '#16a34a', fontWeight: 600, margin: 0 }}>
                   Utilisez le bouton "Installer l'application" ci-dessus
                 </p>
               ) : (
                 <>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">1</div>
-                    <p className="flex-1">Cherchez l'icône d'installation dans la barre d'adresse (à droite)</p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">2</div>
-                    <p className="flex-1">Ou cliquez sur le menu <strong>(3 points)</strong> puis <strong>"Installer..."</strong></p>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-sm font-semibold dark:text-gray-200">3</div>
-                    <p className="flex-1">Confirmez l'installation</p>
-                  </div>
+                  <Step n={1}>Cherchez l'icône d'installation dans la barre d'adresse (à droite)</Step>
+                  <Step n={2}>Ou cliquez sur le menu <strong>(3 points)</strong> puis <strong>"Installer..."</strong></Step>
+                  <Step n={3}>Confirmez l'installation</Step>
                 </>
               )}
-            </CardContent>
-          </Card>
+            </SectionCard>
+          </div>
         </div>
 
         {/* Avantages */}
-        <Card className="bg-gray-50 dark:bg-gray-900">
-          <CardHeader>
-            <CardTitle className="text-center">Pourquoi installer l'application ?</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2 text-gray-700 dark:text-gray-300">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
-                <span>Accès rapide depuis l'écran d'accueil</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
-                <span>Fonctionne hors connexion (mode limité)</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
-                <span>Notifications push</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
-                <span>Expérience plein écran</span>
-              </li>
-            </ul>
-          </CardContent>
-        </Card>
+        <div
+          style={{
+            background: 'white',
+            borderRadius: 16,
+            boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+            padding: '20px 24px',
+            marginBottom: 24,
+          }}
+        >
+          <p style={{ fontSize: 13, fontWeight: 700, color: '#1a1f36', marginBottom: 12 }}>
+            Pourquoi installer ?
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {[
+              'Accès rapide depuis l'écran d'accueil',
+              'Fonctionne hors connexion (mode limité)',
+              'Notifications push',
+              'Expérience plein écran',
+            ].map((item) => (
+              <div key={item} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircle2 style={{ width: 16, height: 16, color: '#2bbfa4', flexShrink: 0 }} />
+                <span style={{ fontSize: 14, color: '#4a5568' }}>{item}</span>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* Retour */}
-        <div className="text-center">
-          <a href="/" className="text-primary hover:underline">
-            Retour à l'accueil
-          </a>
+        <div style={{ textAlign: 'center' }}>
+          <Link
+            href="/"
+            style={{ fontSize: 13, color: '#8a94a6', textDecoration: 'none', fontWeight: 500 }}
+          >
+            ‹ Retour à l'accueil
+          </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
