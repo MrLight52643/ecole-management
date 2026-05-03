@@ -324,7 +324,7 @@ export default function InstallerPage() {
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {[
-              'Accès rapide depuis l'écran d'accueil',
+              "Accès rapide depuis l'écran d'accueil",
               'Fonctionne hors connexion (mode limité)',
               'Notifications push',
               'Expérience plein écran',
