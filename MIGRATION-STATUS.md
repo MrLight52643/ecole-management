@@ -7,7 +7,7 @@ Migration de l'application Next.js de Supabase vers PostgreSQL direct (VPS local
 - **Base de données** : PostgreSQL local synchronisé avec Supabase
 - **Objectif** : Remplacer tous les appels `createClient()` / `createAdminClient()` de Supabase par des requêtes SQL via le client `pg`
 
-**Dernière mise à jour** : 2026-01-26
+* *Dernière mise à jour** : 2026-01-26
 
 ---
 
