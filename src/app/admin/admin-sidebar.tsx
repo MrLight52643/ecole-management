@@ -23,6 +23,7 @@ import {
   BookOpenText,
   Books,
   Archive,
+  BellRinging,
   SignOut,
   CaretLeft,
   CaretRight,
@@ -52,6 +53,7 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
     { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
     { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
+    { href: '/admin/notifications', label: 'Notifications', icon: BellRinging },
   ];
 }
 
