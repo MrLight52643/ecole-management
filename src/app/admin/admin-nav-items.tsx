@@ -20,6 +20,7 @@ export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): Ad
     { href: '/admin/recitations', label: 'Récitations' },
     { href: '/admin/devoirs', label: 'Devoirs' },
     { href: '/admin/archives', label: 'Archives' },
+    { href: '/admin/notifications', label: 'Notifications' },
     { href: '/admin/parametres', label: 'Paramètres' },
   ];
 }
