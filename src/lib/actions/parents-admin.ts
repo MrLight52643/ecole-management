@@ -5,6 +5,21 @@ import { revalidatePath } from 'next/cache'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
 import { hashPassword } from '@/lib/utils/password'
+import { sendEmail } from '@/lib/email/send-email'
+import { sendParentCredentials } from '@/lib/email/send-credentials'
+
+async function getParentDisplayName(parentAccountId: string): Promise<string> {
+  const row = await queryOne<{ nom_tuteur: string | null; prenom_tuteur: string | null }>(
+    `SELECT e.nom_tuteur, e.prenom_tuteur
+     FROM parent_eleves pe
+     LEFT JOIN eleves e ON e.id = pe.eleve_id
+     WHERE pe.parent_account_id = $1
+     LIMIT 1`,
+    [parentAccountId]
+  )
+  if (!row) return 'Parent'
+  return [row.prenom_tuteur, row.nom_tuteur].filter(Boolean).join(' ') || 'Parent'
+}
 
 
 /**
