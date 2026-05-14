@@ -9,13 +9,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { logout } from '@/lib/auth/actions';
-import { House, User } from '@phosphor-icons/react';
+import { House, User, GearSix } from '@phosphor-icons/react';
 
 interface AccountSheetProps {
   userEmail?: string;
   userInitial?: string;
   dashboardHref: string;
   settingsHref: string;
+  profileHref?: string;
   children: React.ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function AccountSheet({
   userInitial,
   dashboardHref,
   settingsHref,
+  profileHref,
   children,
 }: AccountSheetProps) {
   const router = useRouter();
@@ -64,13 +66,32 @@ export function AccountSheet({
             <House size={18} className="text-gray-400 flex-shrink-0" />
             Accueil
           </Link>
-          <Link
-            href={settingsHref}
-            className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition-colors"
-          >
-            <User size={18} className="text-gray-400 flex-shrink-0" />
-            Mon Profil
-          </Link>
+          {profileHref ? (
+            <>
+              <Link
+                href={profileHref}
+                className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <User size={18} className="text-gray-400 flex-shrink-0" />
+                Mon Profil
+              </Link>
+              <Link
+                href={settingsHref}
+                className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <GearSix size={18} className="text-gray-400 flex-shrink-0" />
+                Paramètres
+              </Link>
+            </>
+          ) : (
+            <Link
+              href={settingsHref}
+              className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+            >
+              <User size={18} className="text-gray-400 flex-shrink-0" />
+              Mon Profil
+            </Link>
+          )}
         </nav>
 
         {/* Déconnexion */}

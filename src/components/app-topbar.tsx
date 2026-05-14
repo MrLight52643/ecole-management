@@ -13,6 +13,7 @@ interface AppTopbarProps {
   settingsHref?: string;
   dashboardHref?: string;
   avatarGradientClass?: string;
+  profileHref?: string;
 }
 
 export function AppTopbar({
@@ -22,6 +23,7 @@ export function AppTopbar({
   settingsHref,
   dashboardHref,
   avatarGradientClass = 'from-amber-400 to-red-500',
+  profileHref,
 }: AppTopbarProps) {
   const pathname = usePathname();
 
@@ -53,6 +55,7 @@ export function AppTopbar({
             userInitial={userInitial}
             dashboardHref={dashboardHref}
             settingsHref={settingsHref}
+            profileHref={profileHref}
           >
             {avatarElement}
           </AccountSheet>

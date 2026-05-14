@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getCurrentUser, requireRole } from '@/lib/auth/actions';
+import { getCurrentUser, requireRole, getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { AdminSidebar } from './admin-sidebar';
 import { getAdminNavLinks } from './admin-nav-items';
@@ -19,13 +19,14 @@ export default async function AdminLayout({
   await requireRole(['admin']);
 
   const organisationType = await getCurrentUserOrganisationType();
+  const account = await getCurrentAccount();
 
   return (
     <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
       <AdminSidebar user={user} organisationType={organisationType} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <AdminMobileHeader user={user} organisationType={organisationType} />
-        <AppTopbar navItems={getAdminNavLinks(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" avatarGradientClass="from-green-500 to-green-700" />
+        <AppTopbar navItems={getAdminNavLinks(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" avatarGradientClass="from-green-500 to-green-700" profileHref={account ? `/admin/parametres/comptes/${account.id}` : undefined} />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="mx-auto py-6 px-6 md:py-7 md:px-8 max-w-[1400px]">
             {children}

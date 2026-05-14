@@ -8,6 +8,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation'
 import { hashPassword } from '@/lib/utils/password'
 import { randomUUID } from 'crypto'
+import { sendEmail } from '@/lib/email/send-email'
 
 type ProfesseurAccount = Tables<'professeur_accounts'>
 type Professeur = Tables<'professeurs'>
@@ -73,7 +74,18 @@ export async function getAllAccounts(): Promise<{
                'prenom', p.prenom,
                'telephone', p.telephone,
                'actif', p.actif
-             ) as professeur
+             ) as professeur,
+             CASE
+               WHEN pa.role = 'parent' THEN (
+                 SELECT json_build_object('nom', e.nom_tuteur, 'prenom', e.prenom_tuteur)
+                 FROM parent_eleves pe2
+                 JOIN eleves e ON e.id = pe2.eleve_id
+                 WHERE pe2.parent_account_id = pa.id
+                   AND (e.nom_tuteur IS NOT NULL OR e.prenom_tuteur IS NOT NULL)
+                 LIMIT 1
+               )
+               ELSE NULL
+             END as parent_metadata
       FROM professeur_accounts pa
       LEFT JOIN users u ON u.id = pa.user_id
       LEFT JOIN professeurs p ON p.id = pa.professeur_id
@@ -94,7 +106,7 @@ export async function getAllAccounts(): Promise<{
       return {
         ...account,
         professeur: account.professeur?.id ? account.professeur : null,
-        parent_metadata: null,
+        parent_metadata: account.parent_metadata ?? null,
       }
     })
 
@@ -511,6 +523,31 @@ export async function updateUserEmail(
     )
 
     logger.log('[updateUserEmail] ✅ Email mis à jour avec succès')
+
+    // Envoyer un email de notification à la nouvelle adresse
+    const nameRow = await queryOne<{ prenom: string | null; nom: string | null }>(
+      `SELECT p.prenom, p.nom
+       FROM professeur_accounts pa
+       LEFT JOIN professeurs p ON p.id = pa.professeur_id
+       WHERE pa.user_id = $1
+       LIMIT 1`,
+      [userId]
+    )
+    const displayName = [nameRow?.prenom, nameRow?.nom].filter(Boolean).join(' ') || newEmail
+    const emailResult = await sendEmail({
+      to: newEmail,
+      subject: 'Votre adresse email de connexion a été modifiée',
+      html: `
+        <p>Assalamou alaykoum ${displayName},</p>
+        <p>Votre adresse email de connexion a été modifiée.</p>
+        <p>Votre nouvelle adresse de connexion est : <strong>${newEmail}</strong></p>
+        <p>Si vous n'êtes pas à l'origine de cette demande, contactez l'administration.</p>
+      `,
+    })
+    if (!emailResult.success) {
+      logger.error('[updateUserEmail] Email non envoyé:', emailResult.error)
+    }
+
     revalidatePath('/admin/parametres/comptes')
     return { success: true }
   } catch (error: any) {
