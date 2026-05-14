@@ -7,7 +7,7 @@ Migration de tous les appels Supabase Client vers des requêtes PostgreSQL direc
 **Date de début :** 2026-01-23
 **Dernière mise à jour :** 2026-01-24
 
----
+ ---
 
 # ⚠️ ÉTAT ACTUEL DE LA MIGRATION
 

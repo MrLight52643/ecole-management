@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "mcp__Omar__list_tables",
+      "mcp__Omar__execute_sql",
+      "Bash(docker compose:*)",
+      "WebFetch(domain:api.anthropic.com)",
+      "Bash(gunzip -c \"/home/oka26/.claude/projects/-mnt-c-Users-oka26-ecole-management/9f00442f-7219-4d4d-9e2c-46ac1824149a/tool-results/webfetch-1777374257873-17lcxz.bin\")",
+      "Bash(tar -x --wildcards \"*/app.html\" -O)",
+      "Bash(cp \"/tmp/Capture_d'écran_2026-04-28_164607.png\" /tmp/s1.png)",
+      "Bash(cp \"/tmp/Capture_d'écran_2026-04-28_164626.png\" /tmp/s2.png)",
+      "Bash(cp \"/tmp/Capture_d'écran_2026-04-28_164641.png\" /tmp/s3.png)",
+      "Bash(find *)",
+      "Bash(gunzip -c \"/home/oka26/.claude/projects/-mnt-c-Users-oka26-ecole-management/7f30c7fe-0b0f-4d6b-bac2-e130fc911a82/tool-results/webfetch-1777416517556-s6ul31.bin\")",
+      "Bash(tar -t)",
+      "Bash(tar -x -O \"r/project/Login.html\")",
+      "Bash(gunzip -c webfetch-1777445706897-hc8dr1.bin)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "Omar",
+    "Omra"
+  ]
+}
