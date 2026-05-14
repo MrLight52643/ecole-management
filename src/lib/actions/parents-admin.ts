@@ -5,28 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
 import { hashPassword } from '@/lib/utils/password'
-import { sendEmail } from '@/lib/email/send-email'
-import { sendParentCredentials } from '@/lib/email/send-credentials'
 
-
-async function getParentDisplayName(parentAccountId: string): Promise<string> {
-  const tuteur = await queryOne<{ nom_tuteur: string | null; prenom_tuteur: string | null }>(
-    `SELECT e.nom_tuteur, e.prenom_tuteur
-     FROM parent_eleves pe
-     LEFT JOIN eleves e ON e.id = pe.eleve_id
-     WHERE pe.parent_account_id = $1
-       AND (e.nom_tuteur IS NOT NULL OR e.prenom_tuteur IS NOT NULL)
-     ORDER BY pe.created_at DESC
-     LIMIT 1`,
-    [parentAccountId]
-  )
-
-  const nomComplet = tuteur
-    ? [tuteur.prenom_tuteur, tuteur.nom_tuteur].filter(Boolean).join(' ')
-    : ''
-
-  return nomComplet || 'Parent'
-}
 
 /**
  * Récupère tous les comptes parents avec leurs informations

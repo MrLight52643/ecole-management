@@ -53,10 +53,6 @@ export default async function ParentDetailPage({ params }: ParentDetailPageProps
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <div className="text-sm font-medium text-muted-foreground">Parent</div>
-              <div>{parent.nom_complet || 'Nom non renseigné'}</div>
-            </div>
-            <div>
               <div className="text-sm font-medium text-muted-foreground">ID Compte</div>
               <div className="font-mono text-sm">{parent.id}</div>
             </div>
