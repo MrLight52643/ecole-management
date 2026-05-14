@@ -1,7 +1,7 @@
 import { getAllAccounts } from '@/lib/actions/admin-system'
 import ComptesTable from './comptes-table'
 import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
+import { Plus, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
 export default async function ComptesPage() {
@@ -19,17 +19,25 @@ export default async function ComptesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Gestion des Comptes</h1>
-          <p className="text-gray-600 mt-2">Créer et gérer tous les comptes utilisateurs</p>
-        </div>
-        <Link href="/admin/parametres/comptes/nouveau">
-          <Button className="bg-red-600 hover:bg-red-700">
-            <Plus className="mr-2 h-4 w-4" />
-            Nouveau Compte
+      <div className="flex items-center gap-4">
+        <Link href="/admin/parametres">
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Retour
           </Button>
         </Link>
+        <div className="flex-1 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Gestion des Comptes</h1>
+            <p className="text-gray-600 mt-2">Créer et gérer tous les comptes utilisateurs</p>
+          </div>
+          <Link href="/admin/parametres/comptes/nouveau">
+            <Button className="bg-red-600 hover:bg-red-700">
+              <Plus className="mr-2 h-4 w-4" />
+              Nouveau Compte
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <ComptesTable accounts={accounts || []} />

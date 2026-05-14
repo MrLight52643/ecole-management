@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
-import { Shield, User, Loader2, Eye } from 'lucide-react'
+import { Shield, User, Loader2, Eye, Search } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import type { UserRole } from '@/lib/utils/role-utils'
 import AccountDetailsDialog from './account-details-dialog'
 import { logger } from '@/lib/utils/logger';
@@ -29,6 +30,24 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
   const [selectedRoles, setSelectedRoles] = useState<Record<string, UserRole[]>>({})
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false)
   const [selectedAccount, setSelectedAccount] = useState<AccountWithDetails | null>(null)
+  const [search, setSearch] = useState('')
+
+  const getDisplayName = (account: AccountWithDetails) => {
+    if (account.professeur?.prenom || account.professeur?.nom) {
+      return `${account.professeur.prenom ?? ''} ${account.professeur.nom ?? ''}`.trim()
+    }
+    if (account.parent_metadata?.prenom || account.parent_metadata?.nom) {
+      return `${account.parent_metadata.prenom ?? ''} ${account.parent_metadata.nom ?? ''}`.trim()
+    }
+    return account.auth_email ?? null
+  }
+
+  const filteredAccounts = search.trim()
+    ? accounts.filter((acc) => {
+        const name = getDisplayName(acc) ?? ''
+        return name.toLowerCase().includes(search.toLowerCase())
+      })
+    : accounts
 
   const toggleRole = (accountId: string, role: UserRole) => {
     setSelectedRoles((prev) => {
@@ -159,8 +178,19 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
   }
 
   return (
+    <div className="space-y-6">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <Input
+          placeholder="Rechercher par nom ou prénom..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
     <div className="grid grid-cols-1 gap-6">
-      {accounts.map((account) => {
+      {filteredAccounts.map((account) => {
         const accountRoles = getAccountRoles(account);
         const isEditing = selectedRoles[account.id] !== undefined;
         const currentRoles = isEditing ? selectedRoles[account.id] : accountRoles;
@@ -178,19 +208,12 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
                     )}
                   </div>
                   <div>
-                    {account.professeur ? (
-                      <>
-                        <CardTitle className="text-lg">
-                          {account.professeur.prenom} {account.professeur.nom}
-                        </CardTitle>
-                        <p className="text-sm text-gray-500">{account.professeur.email}</p>
-                      </>
-                    ) : (
-                      <>
-                        <CardTitle className="text-lg">Utilisateur</CardTitle>
-                        <p className="text-sm text-gray-500">ID: {account.id.slice(0, 8)}...</p>
-                      </>
-                    )}
+                    <CardTitle className="text-lg">
+                      {getDisplayName(account) ?? 'Utilisateur'}
+                    </CardTitle>
+                    <p className="text-sm text-gray-500">
+                      {account.auth_email ?? `ID: ${account.id.slice(0, 8)}...`}
+                    </p>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -317,6 +340,7 @@ export default function PermissionsManager({ accounts: initialAccounts }: Permis
         }}
         account={selectedAccount}
       />
+    </div>
     </div>
   )
 }

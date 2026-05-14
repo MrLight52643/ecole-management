@@ -13,7 +13,8 @@ import {
 import { logger } from '@/lib/utils/logger';
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Edit, Trash2, UserX, UserCheck } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Edit, Trash2, UserX, UserCheck, Search } from 'lucide-react'
 import Link from 'next/link'
 import { toggleAccountStatus, deleteAccount } from '@/lib/actions/admin-system'
 import { toast } from 'sonner'
@@ -37,6 +38,19 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [accountToDelete, setAccountToDelete] = useState<string | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+
+  const filteredAccounts = search.trim()
+    ? accounts.filter((acc) => {
+        const q = search.toLowerCase()
+        const fullName = acc.professeur
+          ? `${acc.professeur.prenom ?? ''} ${acc.professeur.nom ?? ''}`.toLowerCase()
+          : acc.parent_metadata
+          ? `${acc.parent_metadata.prenom ?? ''} ${acc.parent_metadata.nom ?? ''}`.toLowerCase()
+          : (acc.auth_email ?? '').toLowerCase()
+        return fullName.includes(q)
+      })
+    : accounts
 
   const handleToggleStatus = async (accountId: string, currentStatus: boolean) => {
     setLoading(accountId)
@@ -93,6 +107,16 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
 
   return (
     <>
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <Input
+          placeholder="Rechercher par nom ou prénom..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
       <div className="bg-white rounded-lg shadow">
         <Table>
           <TableHeader>
@@ -106,14 +130,14 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
             </TableRow>
           </TableHeader>
           <TableBody>
-            {accounts.length === 0 ? (
+            {filteredAccounts.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center text-gray-500 py-8">
                   Aucun compte trouvé
                 </TableCell>
               </TableRow>
             ) : (
-              accounts.map((account) => {
+              filteredAccounts.map((account) => {
                 if (!account.id) {
                   logger.error('[ComptesTable] Compte sans ID:', account)
                   return null

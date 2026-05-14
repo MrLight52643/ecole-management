@@ -1,6 +1,9 @@
 import { getAllAccounts } from '@/lib/actions/admin-system'
 import PermissionsManager from './permissions-manager'
 import CreateAccountDialog from './create-account-dialog'
+import { Button } from '@/components/ui/button'
+import { ArrowLeft } from 'lucide-react'
+import Link from 'next/link'
 
 export default async function PermissionsPage() {
   const { data: accounts, error } = await getAllAccounts()
@@ -17,12 +20,20 @@ export default async function PermissionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Gestion des Permissions</h1>
-          <p className="text-gray-600 mt-2">Modifier les rôles et permissions des utilisateurs</p>
+      <div className="flex items-center gap-4">
+        <Link href="/admin/parametres">
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Retour
+          </Button>
+        </Link>
+        <div className="flex-1 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Gestion des Permissions</h1>
+            <p className="text-gray-600 mt-2">Modifier les rôles et permissions des utilisateurs</p>
+          </div>
+          <CreateAccountDialog />
         </div>
-        <CreateAccountDialog />
       </div>
 
       <PermissionsManager accounts={accounts || []} />
