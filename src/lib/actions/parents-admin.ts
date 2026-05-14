@@ -5,6 +5,28 @@ import { revalidatePath } from 'next/cache'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
 import { hashPassword } from '@/lib/utils/password'
+import { sendEmail } from '@/lib/email/send-email'
+import { sendParentCredentials } from '@/lib/email/send-credentials'
+
+
+async function getParentDisplayName(parentAccountId: string): Promise<string> {
+  const tuteur = await queryOne<{ nom_tuteur: string | null; prenom_tuteur: string | null }>(
+    `SELECT e.nom_tuteur, e.prenom_tuteur
+     FROM parent_eleves pe
+     LEFT JOIN eleves e ON e.id = pe.eleve_id
+     WHERE pe.parent_account_id = $1
+       AND (e.nom_tuteur IS NOT NULL OR e.prenom_tuteur IS NOT NULL)
+     ORDER BY pe.created_at DESC
+     LIMIT 1`,
+    [parentAccountId]
+  )
+
+  const nomComplet = tuteur
+    ? [tuteur.prenom_tuteur, tuteur.nom_tuteur].filter(Boolean).join(' ')
+    : ''
+
+  return nomComplet || 'Parent'
+}
 
 /**
  * Récupère tous les comptes parents avec leurs informations
@@ -105,6 +127,8 @@ export async function getParentDetails(parentAccountId: string): Promise<{
       eleve_date_naissance: string
       eleve_classe_id: string
       eleve_actif: boolean
+      nom_tuteur: string | null
+      prenom_tuteur: string | null
       classe_id: string | null
       classe_nom: string | null
     }>(
@@ -119,6 +143,8 @@ export async function getParentDetails(parentAccountId: string): Promise<{
               e.date_naissance as eleve_date_naissance,
               e.classe_id as eleve_classe_id,
               e.actif as eleve_actif,
+              e.nom_tuteur,
+              e.prenom_tuteur,
               c.id as classe_id,
               c.nom as classe_nom
        FROM parent_eleves pe
@@ -144,17 +170,25 @@ export async function getParentDetails(parentAccountId: string): Promise<{
         date_naissance: e.eleve_date_naissance,
         classe_id: e.eleve_classe_id,
         actif: e.eleve_actif,
+        nom_tuteur: e.nom_tuteur,
+        prenom_tuteur: e.prenom_tuteur,
         classe: e.classe_id
           ? { id: e.classe_id, nom: e.classe_nom }
           : null,
       },
     }))
 
+    const parentTuteur = enfants.find((e) => e.nom_tuteur || e.prenom_tuteur)
+    const nomComplet = parentTuteur
+      ? [parentTuteur.prenom_tuteur, parentTuteur.nom_tuteur].filter(Boolean).join(' ')
+      : null
+
     return {
       success: true,
       parent: {
         ...account,
         email: account.email || 'Email non disponible',
+        nom_complet: nomComplet,
         enfants: enfantsFormates,
       },
     }
@@ -183,9 +217,12 @@ export async function updateParentEmail(
       return { success: false, error: 'Permission refusée' }
     }
 
-    // Récupérer le user_id du parent
-    const parentAccount = await queryOne<{ user_id: string }>(
-      `SELECT user_id FROM professeur_accounts WHERE id = $1`,
+    // Récupérer le compte parent
+    const parentAccount = await queryOne<{ user_id: string; email: string }>(
+      `SELECT pa.user_id, u.email
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.id = $1`,
       [parentAccountId]
     )
 
@@ -204,6 +241,22 @@ export async function updateParentEmail(
       `UPDATE professeur_accounts SET updated_at = NOW() WHERE id = $1`,
       [parentAccountId]
     )
+
+    const parentName = await getParentDisplayName(parentAccountId)
+    const emailResult = await sendEmail({
+      to: newEmail,
+      subject: 'Votre adresse email de connexion a été modifiée',
+      html: `
+        <p>Assalamou alaykoum ${parentName},</p>
+        <p>Votre adresse email de connexion a été modifiée.</p>
+        <p>Votre nouvelle adresse de connexion est : <strong>${newEmail}</strong></p>
+        <p>Si vous n'êtes pas à l'origine de cette demande, contactez l'administration.</p>
+      `,
+    })
+
+    if (!emailResult.success) {
+      logger.error('[updateParentEmail] Email non envoyé:', emailResult.error)
+    }
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)
@@ -234,9 +287,12 @@ export async function resetParentPassword(
       return { success: false, error: 'Permission refusée' }
     }
 
-    // Récupérer le user_id du parent
-    const parentAccount = await queryOne<{ user_id: string }>(
-      `SELECT user_id FROM professeur_accounts WHERE id = $1`,
+    // Récupérer le compte parent
+    const parentAccount = await queryOne<{ user_id: string; email: string }>(
+      `SELECT pa.user_id, u.email
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.id = $1`,
       [parentAccountId]
     )
 
@@ -252,6 +308,15 @@ export async function resetParentPassword(
       `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
       [hashedPassword, parentAccount.user_id]
     )
+
+    if (parentAccount.email) {
+      const parentName = await getParentDisplayName(parentAccountId)
+      const emailResult = await sendParentCredentials(parentAccount.email, newPassword, parentName)
+
+      if (!emailResult.success) {
+        logger.error('[resetParentPassword] Email non envoyé:', emailResult.error)
+      }
+    }
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)
