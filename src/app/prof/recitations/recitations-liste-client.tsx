@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -57,7 +58,7 @@ type RecitationsGroupees = {
 export default function RecitationsListeClient({ classes, initialRecitations, initialClasseId }: Props) {
   const [classeId, setClasseId] = useState(initialClasseId);
   const [recitations, setRecitations] = useState(initialRecitations);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
   const [expandedEleves, setExpandedEleves] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
   const router = useRouter();

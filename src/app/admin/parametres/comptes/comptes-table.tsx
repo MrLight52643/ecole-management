@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useUrlFilter } from '@/hooks/use-url-filter'
 import { AccountWithDetails } from '@/lib/actions/admin-system'
 import {
   Table,
@@ -38,7 +39,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [accountToDelete, setAccountToDelete] = useState<string | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useUrlFilter('q', '')
 
   const filteredAccounts = search.trim()
     ? accounts.filter((acc) => {

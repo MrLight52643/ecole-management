@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useUrlFilter, useFiltersReset } from '@/hooks/use-url-filter'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,8 +35,9 @@ interface ParentsTableProps {
 
 export function ParentsTable({ parents }: ParentsTableProps) {
   const router = useRouter()
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'actif' | 'inactif'>('all')
+  const [search, setSearch] = useUrlFilter('q', '')
+  const [statusFilter, setStatusFilter] = useUrlFilter<'all' | 'actif' | 'inactif'>('statut', 'all')
+  const resetFilters = useFiltersReset(['q', 'statut'])
 
   const filteredParents = parents.filter((parent) => {
     const matchSearch =
@@ -102,10 +104,7 @@ export function ParentsTable({ parents }: ParentsTableProps) {
         {search || statusFilter !== 'all' ? (
           <Button
             variant="ghost"
-            onClick={() => {
-              setSearch('')
-              setStatusFilter('all')
-            }}
+            onClick={resetFilters}
             size="sm"
           >
             Réinitialiser

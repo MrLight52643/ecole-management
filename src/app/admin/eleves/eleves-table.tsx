@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useUrlFilter, useFiltersReset } from '@/hooks/use-url-filter';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,13 +50,14 @@ interface ElevesTableProps {
 }
 
 export function ElevesTable({ eleves }: ElevesTableProps) {
-  // States pour les filtres
-  const [searchQuery, setSearchQuery] = useState('');
-  const [classeFilter, setClasseFilter] = useState<string>('all');
-  const [statutFilter, setStatutFilter] = useState<string>('all');
-  const [formuleFilter, setFormuleFilter] = useState<string>('all');
-  const [statutEleveFilter, setStatutEleveFilter] = useState<string>('actif');
-  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  // États filtres synchronisés avec l'URL
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  const [classeFilter, setClasseFilter] = useUrlFilter('classe', 'all');
+  const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'all');
+  const [formuleFilter, setFormuleFilter] = useUrlFilter('formule', 'all');
+  const statutEleveFilter: string = 'actif';
+  const [viewMode, setViewMode] = useUrlFilter<'table' | 'grid'>('view', 'table');
+  const resetFilters = useFiltersReset(['q', 'classe', 'statut', 'formule']);
 
   // State pour la sélection de lignes
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -275,12 +277,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setClasseFilter('all');
-                setFormuleFilter('all');
-                setStatutFilter('all');
-                setSearchQuery('');
-              }}
+              onClick={resetFilters}
             >
               Réinitialiser
             </Button>

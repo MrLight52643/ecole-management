@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useUrlFilter } from '@/hooks/use-url-filter';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
@@ -71,8 +72,8 @@ interface JustificationsTableProps {
 
 export function JustificationsTable({ justifications }: JustificationsTableProps) {
   const router = useRouter();
-  const [search, setSearch] = useState('');
-  const [statutFilter, setStatutFilter] = useState<string>('tous');
+  const [search, setSearch] = useUrlFilter('q', '');
+  const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'tous');
   const [selectedJustification, setSelectedJustification] = useState<JustificationAvecDetails | null>(null);
   const [actionModal, setActionModal] = useState<'voir' | 'valider' | 'refuser' | null>(null);
   const [justificationToDelete, setJustificationToDelete] = useState<JustificationAvecDetails | null>(null);

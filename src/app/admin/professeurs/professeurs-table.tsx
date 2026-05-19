@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useUrlFilter, useFiltersReset } from '@/hooks/use-url-filter';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,9 +38,10 @@ interface ProfesseursTableProps {
 }
 
 export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statutFilter, setStatutFilter] = useState<string>('all');
-  const [classeFilter, setClasseFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'all');
+  const [classeFilter, setClasseFilter] = useUrlFilter('classe', 'all');
+  const resetFilters = useFiltersReset(['q', 'statut', 'classe']);
   const [isPending, startTransition] = useTransition();
 
   // Extraire toutes les classes uniques
@@ -179,11 +181,7 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setStatutFilter('all');
-                setClasseFilter('all');
-              }}
+              onClick={resetFilters}
             >
               Réinitialiser
             </Button>

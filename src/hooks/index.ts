@@ -13,3 +13,4 @@ export {
   useOrganisationClient,
   useIsAdminClient,
 } from './use-organisation-client'
+export { useUrlFilter, useFiltersReset } from './use-url-filter'

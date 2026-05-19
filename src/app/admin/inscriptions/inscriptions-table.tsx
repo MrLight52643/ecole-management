@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,9 +52,9 @@ interface InscriptionsTableProps {
 }
 
 export function InscriptionsTable({ inscriptions }: InscriptionsTableProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statutFilter, setStatutFilter] = useState<string>('all');
-  const [tri, setTri] = useState<'alphabetique' | 'date_inscription'>('alphabetique');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'all');
+  const [tri, setTri] = useUrlFilter<'alphabetique' | 'date_inscription'>('tri', 'alphabetique');
 
   // Filtrer les inscriptions
   const filteredInscriptions = inscriptions.filter((inscription) => {

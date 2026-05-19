@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -19,7 +19,7 @@ interface SessionsTableProps {
 }
 
 export function SessionsTable({ sessions }: SessionsTableProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
 
   const filteredSessions = sessions.filter((session) => {
     const query = searchQuery.toLowerCase();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -41,7 +42,7 @@ type AbsenceAvecDetails = {
 export default function ProfPresencesPage() {
   const [absences, setAbsences] = useState<AbsenceAvecDetails[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
 
   // Dialog state
   const [justifierDialogOpen, setJustifierDialogOpen] = useState(false);
