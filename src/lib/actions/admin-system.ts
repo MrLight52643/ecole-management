@@ -93,7 +93,19 @@ export async function getAllAccounts(): Promise<{
     const params: any[] = []
 
     if (currentOrgId) {
-      sql += ` WHERE pa.organisation_id = $1`
+      sql += ` WHERE (
+        pa.organisation_id = $1
+        OR EXISTS (
+          SELECT 1 FROM parent_eleves pe
+          JOIN eleves e ON e.id = pe.eleve_id
+          WHERE pe.parent_account_id = pa.id AND e.organisation_id = $1
+        )
+        OR EXISTS (
+          SELECT 1 FROM eleves e2
+          JOIN users u2 ON u2.email = e2.email_tuteur
+          WHERE u2.id = pa.user_id AND e2.organisation_id = $1
+        )
+      )`
       params.push(currentOrgId)
     }
 
@@ -212,14 +224,23 @@ export async function changeUserRole(
       return { success: false, error: 'Impossible de modifier votre propre rôle' }
     }
 
-    // Vérifier que le compte à modifier appartient à la même organisation
-    const targetAccount = await queryOne<{ organisation_id: string | null }>(
-      `SELECT organisation_id FROM professeur_accounts WHERE id = $1`,
-      [accountId]
-    )
-
-    if (adminAccount?.organisation_id && targetAccount?.organisation_id !== adminAccount.organisation_id) {
-      return { success: false, error: "Impossible de modifier un compte d'une autre organisation" }
+    // Vérifier que le compte à modifier est accessible par cette organisation
+    if (adminAccount?.organisation_id) {
+      const accessible = await queryOne<{ ok: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM professeur_accounts pa
+          LEFT JOIN users u ON u.id = pa.user_id
+          WHERE pa.id = $1 AND (
+            pa.organisation_id = $2
+            OR EXISTS (SELECT 1 FROM parent_eleves pe JOIN eleves e ON e.id = pe.eleve_id WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2)
+            OR EXISTS (SELECT 1 FROM eleves e2 JOIN users u2 ON u2.email = e2.email_tuteur WHERE u2.id = pa.user_id AND e2.organisation_id = $2)
+          )
+        ) as ok`,
+        [accountId, adminAccount.organisation_id]
+      )
+      if (!accessible?.ok) {
+        return { success: false, error: "Impossible de modifier un compte d'une autre organisation" }
+      }
     }
 
     // Mettre à jour le rôle
@@ -301,14 +322,23 @@ export async function toggleAccountStatus(
       return { success: false, error: 'Impossible de désactiver votre propre compte' }
     }
 
-    // Vérifier que le compte appartient à la même organisation
-    const targetAccount = await queryOne<{ organisation_id: string | null }>(
-      `SELECT organisation_id FROM professeur_accounts WHERE id = $1`,
-      [accountId]
-    )
-
-    if (adminAccount?.organisation_id && targetAccount?.organisation_id !== adminAccount.organisation_id) {
-      return { success: false, error: "Impossible de modifier un compte d'une autre organisation" }
+    // Vérifier que le compte est accessible par cette organisation
+    if (adminAccount?.organisation_id) {
+      const accessible = await queryOne<{ ok: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM professeur_accounts pa
+          LEFT JOIN users u ON u.id = pa.user_id
+          WHERE pa.id = $1 AND (
+            pa.organisation_id = $2
+            OR EXISTS (SELECT 1 FROM parent_eleves pe JOIN eleves e ON e.id = pe.eleve_id WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2)
+            OR EXISTS (SELECT 1 FROM eleves e2 JOIN users u2 ON u2.email = e2.email_tuteur WHERE u2.id = pa.user_id AND e2.organisation_id = $2)
+          )
+        ) as ok`,
+        [accountId, adminAccount.organisation_id]
+      )
+      if (!accessible?.ok) {
+        return { success: false, error: "Impossible de modifier un compte d'une autre organisation" }
+      }
     }
 
     // Mettre à jour le statut
@@ -364,9 +394,23 @@ export async function deleteAccount(
       return { success: false, error: 'Compte introuvable' }
     }
 
-    // Vérifier que le compte appartient à la même organisation
-    if (adminAccount?.organisation_id && targetAccount.organisation_id !== adminAccount.organisation_id) {
-      return { success: false, error: "Impossible de supprimer un compte d'une autre organisation" }
+    // Vérifier que le compte est accessible par cette organisation
+    if (adminAccount?.organisation_id) {
+      const accessible = await queryOne<{ ok: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM professeur_accounts pa
+          LEFT JOIN users u ON u.id = pa.user_id
+          WHERE pa.id = $1 AND (
+            pa.organisation_id = $2
+            OR EXISTS (SELECT 1 FROM parent_eleves pe JOIN eleves e ON e.id = pe.eleve_id WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2)
+            OR EXISTS (SELECT 1 FROM eleves e2 JOIN users u2 ON u2.email = e2.email_tuteur WHERE u2.id = pa.user_id AND e2.organisation_id = $2)
+          )
+        ) as ok`,
+        [accountId, adminAccount.organisation_id]
+      )
+      if (!accessible?.ok) {
+        return { success: false, error: "Impossible de supprimer un compte d'une autre organisation" }
+      }
     }
 
     const userId = targetAccount.user_id
@@ -458,13 +502,22 @@ export async function getAccountById(accountId: string): Promise<{
       LEFT JOIN users u ON u.id = pa.user_id
       LEFT JOIN professeurs p ON p.id = pa.professeur_id
       WHERE pa.id = $1
+      AND (
+        $2::uuid IS NULL
+        OR pa.organisation_id = $2
+        OR EXISTS (
+          SELECT 1 FROM parent_eleves pe
+          JOIN eleves e ON e.id = pe.eleve_id
+          WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM eleves e2
+          JOIN users u2 ON u2.email = e2.email_tuteur
+          WHERE u2.id = pa.user_id AND e2.organisation_id = $2
+        )
+      )
     `
-    const params: any[] = [accountId]
-
-    if (currentOrgId) {
-      sql += ` AND pa.organisation_id = $2`
-      params.push(currentOrgId)
-    }
+    const params: any[] = [accountId, currentOrgId || null]
 
     const data = await queryOne<any>(sql, params)
 

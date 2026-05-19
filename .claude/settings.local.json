@@ -15,7 +15,8 @@
       "Bash(gunzip -c \"/home/oka26/.claude/projects/-mnt-c-Users-oka26-ecole-management/7f30c7fe-0b0f-4d6b-bac2-e130fc911a82/tool-results/webfetch-1777416517556-s6ul31.bin\")",
       "Bash(tar -t)",
       "Bash(tar -x -O \"r/project/Login.html\")",
-      "Bash(gunzip -c webfetch-1777445706897-hc8dr1.bin)"
+      "Bash(gunzip -c webfetch-1777445706897-hc8dr1.bin)",
+      "Bash(docker exec ecole-postgres *)"
     ]
   },
   "enableAllProjectMcpServers": true,
