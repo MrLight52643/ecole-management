@@ -38,20 +38,21 @@ export async function toggleInscriptionsOuvertes(
   transfererEleves: boolean = false
 ): Promise<ActionResult> {
   try {
-    const orgId = await getCurrentUserOrganisationId();
-
-    if (!orgId) {
-      return { success: false, error: 'Organisation non trouvée' };
-    }
-
-    // 1. Mettre à jour le statut inscriptions_ouvertes de l'organisation
+    // 1. Mettre à jour TOUTES les organisations (état global partagé)
     await execute(
-      'UPDATE organisations SET inscriptions_ouvertes = $1 WHERE id = $2',
-      [ouvert, orgId]
+      'UPDATE organisations SET inscriptions_ouvertes = $1',
+      [ouvert]
     );
 
-    // 2. Si on OUVRE les inscriptions ET qu'on veut transférer les élèves
+    // 2. Synchroniser avec parametres_systeme (source de vérité du UI admin)
+    await execute(
+      `UPDATE parametres_systeme SET valeur = $1, updated_at = $2 WHERE cle = 'periode_inscription_active'`,
+      [ouvert ? 'true' : 'false', new Date().toISOString()]
+    );
+
+    // 3. Si on OUVRE les inscriptions ET qu'on veut transférer les élèves
     if (ouvert && transfererEleves) {
+      const orgId = await getCurrentUserOrganisationId();
       const anneeScolaire = getCurrentAnneeScolaire();
 
       // Récupérer tous les élèves actifs de cette organisation avec infos parent

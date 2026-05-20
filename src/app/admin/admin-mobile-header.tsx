@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { SignOut } from '@phosphor-icons/react';
+import { SignOut, UserCircle, Gear } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -16,9 +16,10 @@ import type { User } from 'next-auth';
 interface AdminMobileHeaderProps {
   user: User;
   organisationType: 'coran' | 'arabe' | null;
+  profileHref?: string;
 }
 
-export function AdminMobileHeader({ user, organisationType }: AdminMobileHeaderProps) {
+export function AdminMobileHeader({ user, organisationType, profileHref }: AdminMobileHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -44,12 +45,31 @@ export function AdminMobileHeader({ user, organisationType }: AdminMobileHeaderP
             <ThemeToggle />
           </div>
 
+          <div className="flex flex-col gap-1 pt-1">
+            {profileHref && (
+              <Link
+                href={profileHref}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <UserCircle className="h-4 w-4" />
+                Profil
+              </Link>
+            )}
+            <Link
+              href="/admin/parametres"
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <Gear className="h-4 w-4" />
+              Paramètres
+            </Link>
+          </div>
+
           <Button
             variant="outline"
             size="sm"
             onClick={handleLogout}
             disabled={isPending}
-            className="w-full justify-start mt-2"
+            className="w-full justify-start"
           >
             <SignOut className="h-4 w-4 mr-2" weight="bold" />
             {isPending ? 'Déconnexion...' : 'Se déconnecter'}
