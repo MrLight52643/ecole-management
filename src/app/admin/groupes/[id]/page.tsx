@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
 import { getGroupeAvecEleves } from '@/lib/actions/groupes';
 import { Users, UserCheck, Calendar, Clock, ArrowLeft, User } from 'lucide-react';
-import Link from 'next/link';
 import { ModifierGroupeModal } from '../modifier-groupe-modal';
 import { SupprimerGroupeButton } from '../supprimer-groupe-button';
 import { ElevesTable } from './eleves-table';
@@ -47,12 +47,10 @@ async function GroupeDetails({ id }: { id: string }) {
           )}
         </div>
         <div className="flex gap-2">
-          <Link href="/admin/groupes">
-            <Button variant="outline">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Retour
-            </Button>
-          </Link>
+          <BackButton fallbackHref="/admin/groupes" variant="outline">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Retour
+          </BackButton>
           <ModifierGroupeModal groupe={groupe} />
           <SupprimerGroupeButton
             groupeId={groupe.id}

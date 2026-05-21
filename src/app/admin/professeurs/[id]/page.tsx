@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getProfesseurById, getClassesProfesseur } from '@/lib/actions/professeurs-admin';
@@ -39,9 +39,9 @@ export default async function ProfesseurDetailPage({ params }: { params: Promise
       <div className="flex items-center justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/professeurs">← Retour</Link>
-            </Button>
+            <BackButton fallbackHref="/admin/professeurs" variant="ghost" size="sm">
+              ← Retour
+            </BackButton>
             <h2 className="text-3xl font-bold tracking-tight">
               {professeur.prenom} {professeur.nom}
             </h2>

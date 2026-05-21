@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
@@ -98,9 +99,9 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       {/* Header */}
       <div className="space-y-4">
         {/* Bouton retour - toujours visible en haut */}
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/admin/eleves">← Retour</Link>
-        </Button>
+        <BackButton fallbackHref="/admin/eleves" variant="ghost" size="sm">
+          ← Retour
+        </BackButton>
 
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           {/* Photo + Infos élève */}

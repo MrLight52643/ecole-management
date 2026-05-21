@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { BackButton } from '@/components/ui/back-button'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { ResetPasswordSection } from './reset-password-section'
@@ -39,12 +40,10 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Link href="/admin/parametres/comptes">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Retour
-          </Button>
-        </Link>
+        <BackButton fallbackHref="/admin/parametres/comptes" variant="ghost" size="sm">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Retour
+        </BackButton>
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Détails du Compte</h1>
           <p className="text-gray-600 mt-2">

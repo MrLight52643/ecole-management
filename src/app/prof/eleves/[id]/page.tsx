@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { BackButton } from '@/components/ui/back-button';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
 import { query } from '@/lib/db';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
@@ -112,12 +112,10 @@ export default async function ProfEleveDetailPage({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/prof/eleves">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Retour
-            </Button>
-          </Link>
+          <BackButton fallbackHref="/prof/eleves" variant="outline" size="sm">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Retour
+          </BackButton>
           <div>
             <h1 className="text-3xl font-bold text-foreground">
               {eleve.prenom} {eleve.nom}

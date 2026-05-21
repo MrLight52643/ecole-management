@@ -2,10 +2,10 @@ import { notFound } from 'next/navigation';
 import { getInscriptionById } from '@/lib/actions/inscriptions';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { InscriptionActions } from '../inscription-actions';
 import { getProxiedImageUrl } from '@/lib/utils/image';
@@ -88,12 +88,10 @@ export default async function InscriptionDetailPage({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/admin/inscriptions">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Retour
-            </Button>
-          </Link>
+          <BackButton fallbackHref="/admin/inscriptions" variant="outline" size="sm">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Retour
+          </BackButton>
           {inscription.photo_url && (
             <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-gray-200">
               <Image

@@ -2,6 +2,7 @@ import { getEnfantAvecStats, getPresencesEnfant, getJustificationsEnfant } from 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
 import Link from 'next/link';
 import { ArrowLeft, Calendar, TrendingUp, AlertCircle, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
@@ -84,12 +85,10 @@ export default async function EnfantDetailPage({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
-          <Link href="/parent/dashboard">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Retour
-            </Button>
-          </Link>
+          <BackButton fallbackHref="/parent/dashboard" variant="ghost" size="sm">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Retour
+          </BackButton>
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
               {enfant.prenom} {enfant.nom}
