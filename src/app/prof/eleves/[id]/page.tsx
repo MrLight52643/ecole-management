@@ -6,6 +6,8 @@ import { BackButton } from '@/components/ui/back-button';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
 import { query } from '@/lib/db';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { getProxiedImageUrl } from '@/lib/utils/image';
+import { PhotoLightbox } from './photo-lightbox';
 
 export default async function ProfEleveDetailPage({
   params,
@@ -116,6 +118,11 @@ export default async function ProfEleveDetailPage({
             <ArrowLeft className="h-4 w-4 mr-2" />
             Retour
           </BackButton>
+          <PhotoLightbox
+            src={eleve.photo_url ? getProxiedImageUrl(eleve.photo_url) : ''}
+            alt={`${eleve.prenom} ${eleve.nom}`}
+            initiales={`${eleve.prenom?.[0] ?? ''}${eleve.nom?.[0] ?? ''}`}
+          />
           <div>
             <h1 className="text-3xl font-bold text-foreground">
               {eleve.prenom} {eleve.nom}

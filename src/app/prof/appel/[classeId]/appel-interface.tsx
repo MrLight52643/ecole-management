@@ -11,6 +11,8 @@ import { marquerPresences } from '@/lib/actions/professeur';
 import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
 import Link from 'next/link';
+import Image from 'next/image';
+import { getProxiedImageUrl } from '@/lib/utils/image';
 
 type Classe = Tables<'classes'>;
 type Eleve = Tables<'eleves'>;
@@ -195,11 +197,28 @@ export default function AppelInterface({
                 <CardContent className="p-4">
                   {/* Infos élève */}
                   <div className="mb-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-lg">
-                        {eleve.prenom} {eleve.nom}
-                      </h3>
-                      <Badge variant="outline">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-gray-100">
+                          {eleve.photo_url ? (
+                            <Image
+                              src={getProxiedImageUrl(eleve.photo_url)}
+                              alt={`${eleve.prenom} ${eleve.nom}`}
+                              fill
+                              sizes="48px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-sm font-medium text-gray-500">
+                              {eleve.prenom?.[0]}{eleve.nom?.[0]}
+                            </div>
+                          )}
+                        </div>
+                        <h3 className="font-semibold text-lg truncate">
+                          {eleve.prenom} {eleve.nom}
+                        </h3>
+                      </div>
+                      <Badge variant="outline" className="shrink-0">
                         {getAge(eleve.date_naissance)} ans
                       </Badge>
                     </div>

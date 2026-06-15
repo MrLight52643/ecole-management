@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
 import { Users, Eye, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import Image from 'next/image';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { getProxiedImageUrl } from '@/lib/utils/image';
+import { PhotoLightbox } from './[id]/photo-lightbox';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -90,6 +91,9 @@ export default async function ProfElevesPage() {
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-[#e5e7eb] bg-[#fafafa]">
+                          <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap w-16">
+                            Photo
+                          </th>
                           <th className="text-left py-3 px-[18px] font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap">
                             Élève
                           </th>
@@ -110,6 +114,13 @@ export default async function ProfElevesPage() {
                       <tbody>
                         {eleves.map((eleve) => (
                           <tr key={eleve.id} className="border-b border-[#e5e7eb] hover:bg-[#f9fafb] transition-colors">
+                            <td className="py-3 px-4">
+                              <PhotoLightbox
+                                src={getProxiedImageUrl(eleve.photo_url)}
+                                alt={`${eleve.prenom} ${eleve.nom}`}
+                                initiales={`${eleve.prenom?.[0] || ''}${eleve.nom?.[0] || ''}`}
+                              />
+                            </td>
                             <td className="py-3 px-4">
                               <div className="font-medium">
                                 {eleve.nom} {eleve.prenom}

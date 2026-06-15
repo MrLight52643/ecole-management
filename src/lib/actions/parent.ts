@@ -5,6 +5,7 @@ import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { auth } from '@/lib/auth/auth';
 import { hashPassword } from '@/lib/utils/password';
+import { deleteFileByUrl } from '@/lib/storage/local';
 import type { Tables } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
 
@@ -262,6 +263,8 @@ export async function getEnfantAvecStats(enfantId: string): Promise<ActionResult
       formule_inscription: string | null;
       classe_id: string | null;
       actif: boolean;
+      photo_url: string | null;
+      assurance_url: string | null;
       classe_nom: string | null;
       classe_niveau: string | null;
     }>(
@@ -1185,6 +1188,110 @@ export async function getNotificationsRecentes(): Promise<ActionResult<{
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des notifications',
+    };
+  }
+}
+
+// =====================================================
+// MISE A JOUR DOCUMENTS ENFANT (photo / assurance)
+// =====================================================
+
+async function ensureParentOwnsEnfant(enfantId: string): Promise<ActionResult<{ accountId: string }>> {
+  const account = await getCurrentAccount();
+  if (!account) {
+    return { success: false, error: 'Non authentifié' };
+  }
+  const role = await getCurrentUserRole();
+  if (role !== 'parent') {
+    return { success: false, error: 'Accès réservé aux parents' };
+  }
+  const liaison = await queryOne<{ id: string }>(
+    'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+    [account.id, enfantId]
+  );
+  if (!liaison) {
+    return { success: false, error: 'Enfant non trouvé ou accès refusé' };
+  }
+  return { success: true, data: { accountId: account.id } };
+}
+
+export async function updateEnfantPhoto(
+  enfantId: string,
+  newPhotoUrl: string
+): Promise<ActionResult<void>> {
+  try {
+    const check = await ensureParentOwnsEnfant(enfantId);
+    if (!check.success) return { success: false, error: check.error };
+
+    if (!newPhotoUrl || typeof newPhotoUrl !== 'string') {
+      return { success: false, error: 'URL de photo invalide' };
+    }
+
+    const current = await queryOne<{ photo_url: string | null }>(
+      'SELECT photo_url FROM eleves WHERE id = $1',
+      [enfantId]
+    );
+
+    await execute(
+      'UPDATE eleves SET photo_url = $1, updated_at = NOW() WHERE id = $2',
+      [newPhotoUrl, enfantId]
+    );
+
+    if (current?.photo_url && current.photo_url !== newPhotoUrl) {
+      try {
+        await deleteFileByUrl(current.photo_url);
+      } catch (err) {
+        logger.error('[updateEnfantPhoto] Suppression ancienne photo échouée:', err);
+      }
+    }
+
+    revalidatePath(`/parent/enfants/${enfantId}`);
+    revalidatePath('/parent/dashboard');
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la mise à jour de la photo',
+    };
+  }
+}
+
+export async function updateEnfantAssurance(
+  enfantId: string,
+  newAssuranceUrl: string
+): Promise<ActionResult<void>> {
+  try {
+    const check = await ensureParentOwnsEnfant(enfantId);
+    if (!check.success) return { success: false, error: check.error };
+
+    if (!newAssuranceUrl || typeof newAssuranceUrl !== 'string') {
+      return { success: false, error: "URL d'assurance invalide" };
+    }
+
+    const current = await queryOne<{ assurance_url: string | null }>(
+      'SELECT assurance_url FROM eleves WHERE id = $1',
+      [enfantId]
+    );
+
+    await execute(
+      'UPDATE eleves SET assurance_url = $1, updated_at = NOW() WHERE id = $2',
+      [newAssuranceUrl, enfantId]
+    );
+
+    if (current?.assurance_url && current.assurance_url !== newAssuranceUrl) {
+      try {
+        await deleteFileByUrl(current.assurance_url);
+      } catch (err) {
+        logger.error('[updateEnfantAssurance] Suppression ancienne assurance échouée:', err);
+      }
+    }
+
+    revalidatePath(`/parent/enfants/${enfantId}`);
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Erreur lors de la mise à jour de l'assurance",
     };
   }
 }

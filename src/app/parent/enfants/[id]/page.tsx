@@ -9,6 +9,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import ProgressionWrapper from './progression-wrapper';
 import ComportementSolde from './comportement-solde';
+import DocumentsEnfant from './documents-enfant';
 
 export default async function EnfantDetailPage({
   params,
@@ -209,6 +210,15 @@ export default async function EnfantDetailPage({
           )}
         </CardContent>
       </Card>
+
+      {/* Documents (photo & assurance) */}
+      <DocumentsEnfant
+        enfantId={enfant.id}
+        prenom={enfant.prenom}
+        nom={enfant.nom}
+        photoUrl={enfant.photo_url ?? null}
+        assuranceUrl={enfant.assurance_url ?? null}
+      />
 
       {/* Dernières présences */}
       <Card>
