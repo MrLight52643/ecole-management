@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useRef, useEffect, useCallback } from 'react';
 import { useUrlFilter, useFiltersReset } from '@/hooks/use-url-filter';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -117,6 +117,38 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
   };
 
   const selectedRowCount = Object.keys(rowSelection).length;
+
+  // Refs pour le double-scroll (scrollbar sticky en haut)
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const phantomRef = useRef<HTMLDivElement>(null);
+  const isSyncing = useRef(false);
+
+  useEffect(() => {
+    const el = tableContainerRef.current;
+    if (!el || viewMode !== 'table') return;
+    const update = () => {
+      if (phantomRef.current) phantomRef.current.style.width = el.scrollWidth + 'px';
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [viewMode, filteredEleves.length]);
+
+  const handleTopScroll = useCallback(() => {
+    if (isSyncing.current || !tableContainerRef.current || !topScrollRef.current) return;
+    isSyncing.current = true;
+    tableContainerRef.current.scrollLeft = topScrollRef.current.scrollLeft;
+    requestAnimationFrame(() => { isSyncing.current = false; });
+  }, []);
+
+  const handleTableScroll = useCallback(() => {
+    if (isSyncing.current || !topScrollRef.current || !tableContainerRef.current) return;
+    isSyncing.current = true;
+    topScrollRef.current.scrollLeft = tableContainerRef.current.scrollLeft;
+    requestAnimationFrame(() => { isSyncing.current = false; });
+  }, []);
 
   // Export CSV
   const exportToCSV = () => {
@@ -287,7 +319,22 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
 
       {/* Vue Tableau ou Grille */}
       {viewMode === 'table' ? (
-        <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+        <>
+          {/* Scrollbar sticky — visible quelle que soit la position de scroll vertical */}
+          <div
+            ref={topScrollRef}
+            className="sticky top-0 z-10 overflow-x-auto overflow-y-hidden rounded-t-xl border border-b-0 border-[#e5e7eb] bg-gray-50"
+            style={{ height: 14 }}
+            onScroll={handleTopScroll}
+          >
+            <div ref={phantomRef} style={{ height: 1 }} />
+          </div>
+
+          <div
+            ref={tableContainerRef}
+            className="rounded-b-xl border border-[#e5e7eb] overflow-x-auto bg-white"
+            onScroll={handleTableScroll}
+          >
           <Table>
             <TableHeader>
               <TableRow>
@@ -424,7 +471,8 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
               )}
             </TableBody>
           </Table>
-        </div>
+          </div>
+        </>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredEleves.length === 0 ? (

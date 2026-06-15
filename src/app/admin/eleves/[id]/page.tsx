@@ -7,10 +7,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
 import { getTousLesGroupes } from '@/lib/actions/groupes';
+import { getTousGroupesParOrganisation } from '@/lib/actions/transfert-filiere';
 import { query } from '@/lib/db';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
+import { EleveTransfertFiliere } from './eleve-transfert-filiere';
 import { EleveArchiveButton } from './eleve-archive-button';
 import { EleveIdentiteSection } from './eleve-identite-section';
 import { EleveInscriptionSection } from './eleve-inscription-section';
@@ -38,6 +40,10 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   // Charger toutes les classes pour le sélecteur
   const classesResult = await getTousLesGroupes({ actif: true });
   const classes = classesResult.success && classesResult.data ? classesResult.data : [];
+
+  // Charger toutes les orgs+groupes pour le transfert de filière
+  const orgGroupesResult = await getTousGroupesParOrganisation();
+  const orgGroupes = orgGroupesResult.success && orgGroupesResult.data ? orgGroupesResult.data : [];
 
   // Récupérer les statistiques de présence (30 derniers jours)
   const thirtyDaysAgo = new Date();
@@ -195,6 +201,15 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
           classeIdActuel={eleve.classe_id}
           nomClasseActuel={(eleve as any).classe?.nom || null}
           classes={classes}
+        />
+
+        {/* Transfert de filière */}
+        <EleveTransfertFiliere
+          eleveId={eleve.id}
+          organisationActuelleId={eleve.organisation_id ?? null}
+          formuleActuelle={eleve.formule_inscription ?? null}
+          classeActuelleId={eleve.classe_id ?? null}
+          orgGroupes={orgGroupes}
         />
 
         {/* Champs éditables inline */}
