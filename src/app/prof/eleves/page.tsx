@@ -141,39 +141,62 @@ export default async function ProfElevesPage() {
                             </td>
                             <td className="py-3 px-4">
                               <div className="flex flex-col gap-2">
-                                {/* Téléphone Papa */}
-                                {eleve.telephone_tuteur && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-semibold text-blue-600 text-xs">Papa:</span>
-                                    <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
-                                    <WhatsAppButton
-                                      phoneNumber={eleve.telephone_tuteur}
-                                      message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
-                                      variant="ghost"
-                                      size="sm"
-                                      showText={false}
-                                      className="h-8 w-8 p-0"
-                                    />
-                                  </div>
-                                )}
-                                {/* Téléphone Maman */}
-                                {eleve.telephone_maman && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-semibold text-pink-600 text-xs">Maman:</span>
-                                    <span className="text-sm font-mono">{eleve.telephone_maman}</span>
-                                    <WhatsAppButton
-                                      phoneNumber={eleve.telephone_maman}
-                                      message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
-                                      variant="ghost"
-                                      size="sm"
-                                      showText={false}
-                                      className="h-8 w-8 p-0"
-                                    />
-                                  </div>
-                                )}
-                                {/* Aucun téléphone */}
-                                {!eleve.telephone_tuteur && !eleve.telephone_maman && (
-                                  <span className="text-gray-400 text-sm">Non renseigné</span>
+                                {eleve.formule_inscription.toLowerCase().includes('enfant') ? (
+                                  <>
+                                    {/* Enfant : afficher téléphones des parents */}
+                                    {eleve.telephone_tuteur && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-semibold text-blue-600 text-xs">Papa:</span>
+                                        <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
+                                        <WhatsAppButton
+                                          phoneNumber={eleve.telephone_tuteur}
+                                          message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                                          variant="ghost"
+                                          size="sm"
+                                          showText={false}
+                                          className="h-8 w-8 p-0"
+                                        />
+                                      </div>
+                                    )}
+                                    {eleve.telephone_maman && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-semibold text-pink-600 text-xs">Maman:</span>
+                                        <span className="text-sm font-mono">{eleve.telephone_maman}</span>
+                                        <WhatsAppButton
+                                          phoneNumber={eleve.telephone_maman}
+                                          message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
+                                          variant="ghost"
+                                          size="sm"
+                                          showText={false}
+                                          className="h-8 w-8 p-0"
+                                        />
+                                      </div>
+                                    )}
+                                    {!eleve.telephone_tuteur && !eleve.telephone_maman && (
+                                      <span className="text-gray-400 text-sm">Non renseigné</span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <>
+                                    {/* Adulte : afficher son propre numéro */}
+                                    {eleve.telephone_tuteur && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-semibold text-gray-600 text-xs">Tél:</span>
+                                        <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
+                                        <WhatsAppButton
+                                          phoneNumber={eleve.telephone_tuteur}
+                                          message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom} ${eleve.nom},\n\nNous vous contactons au sujet de votre cours.\n\nCordialement,\nMosquée Omar`}
+                                          variant="ghost"
+                                          size="sm"
+                                          showText={false}
+                                          className="h-8 w-8 p-0"
+                                        />
+                                      </div>
+                                    )}
+                                    {!eleve.telephone_tuteur && (
+                                      <span className="text-gray-400 text-sm">Non renseigné</span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </td>
