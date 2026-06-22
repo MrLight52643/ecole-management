@@ -5,8 +5,27 @@ import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import { logger } from '@/lib/utils/logger';
 
+const BUILD_ID_KEY = 'pwa-build-v';
+
+async function checkBuildVersion() {
+  try {
+    const res = await fetch('/api/version', { cache: 'no-store' });
+    const { v } = await res.json();
+    const stored = localStorage.getItem(BUILD_ID_KEY);
+    localStorage.setItem(BUILD_ID_KEY, v);
+    if (stored && stored !== v) {
+      logger.log('[PWA] Nouvelle version détectée au lancement - Rechargement...');
+      window.location.reload();
+    }
+  } catch {
+    // Réseau indisponible, on ignore
+  }
+}
+
 export function PWAUpdateNotification() {
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const hadControllerRef = useRef(false);
+  const isRefreshingRef = useRef(false);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -14,12 +33,17 @@ export function PWAUpdateNotification() {
       return;
     }
 
+    // Vérification immédiate de version à l'ouverture de l'app
+    checkBuildVersion();
+
+    // Capturer si un SW contrôle déjà la page avant l'enregistrement
+    hadControllerRef.current = !!navigator.serviceWorker.controller;
+
     navigator.serviceWorker.register('/sw.js').then((registration) => {
       registrationRef.current = registration;
 
       registration.addEventListener('updatefound', () => {
         const newWorker = registration.installing;
-
         if (!newWorker) return;
 
         newWorker.addEventListener('statechange', () => {
@@ -28,12 +52,10 @@ export function PWAUpdateNotification() {
             navigator.serviceWorker.controller
           ) {
             logger.log('[PWA] Nouvelle version détectée - Rechargement automatique...');
-
             toast.info('Mise à jour en cours...', {
               description: 'Application en cours de mise à jour',
               duration: 2000,
             });
-
             setTimeout(() => {
               window.location.reload();
             }, 2000);
@@ -47,9 +69,32 @@ export function PWAUpdateNotification() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Ignorer le premier contrôleur (installation initiale du SW)
+      if (!hadControllerRef.current) {
+        hadControllerRef.current = true;
+        return;
+      }
+      // Éviter les rechargements multiples si l'événement se déclenche plusieurs fois
+      if (isRefreshingRef.current) return;
+      isRefreshingRef.current = true;
       logger.log('[PWA] Nouveau Service Worker activé - Rechargement...');
       window.location.reload();
     });
+
+    // Vérifier la version et les mises à jour SW au retour au premier plan (PWA minimisée)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkBuildVersion();
+        if (registrationRef.current) {
+          registrationRef.current.update();
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   // Vérifier les mises à jour à chaque changement de page

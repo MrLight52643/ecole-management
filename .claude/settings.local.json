@@ -16,7 +16,8 @@
       "Bash(tar -t)",
       "Bash(tar -x -O \"r/project/Login.html\")",
       "Bash(gunzip -c webfetch-1777445706897-hc8dr1.bin)",
-      "Bash(docker exec ecole-postgres *)"
+      "Bash(docker exec ecole-postgres *)",
+      "Bash(git push *)"
     ]
   },
   "enableAllProjectMcpServers": true,
