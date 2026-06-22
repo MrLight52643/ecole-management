@@ -58,6 +58,7 @@ export function ReglementInterieur() {
                 <li>Les Coran et cahiers seront notés et devront être séparés des cahiers de cours pris ailleurs.</li>
                 <li>L'élève devra avoir obligatoirement un comportement respectueux à l'égard des autres élèves, professeurs et des lieux. Les entrées et sorties des salles et de la mosquée devront se faire sereinement.</li>
                 <li>Aucun bavardage ne sera toléré pendant les heures de cours</li>
+                <li>Les téléphones portables sont interdits et seront mis dans un panier juste avant le cours</li>
                 <li>L'élève devra prendre place à l'endroit indiqué par l'enseignant et être assis de façon convenable et
                 respectueux de l'éthique musulmane. Il devra être habillé de manière descente (qamis, foulard)</li>
                 <li><span className="font-semibold">L'utilisation des téléphones portable durant le cours est interdite.</span> Tout élève en faisant usage pendant le cours sans autorisation préalable de l'enseignant pour un cas d'urgence sera immédiatement
