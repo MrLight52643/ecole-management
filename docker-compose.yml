@@ -7,8 +7,8 @@ services:
     ports:
       - "3004:3004"
     environment:
-      # Base de données PostgreSQL
-      DATABASE_URL: postgresql://ecole_user:${DB_PASSWORD}@postgres:5432/ecole_management
+      # Base de données PostgreSQL (role applicatif non-superuser)
+      DATABASE_URL: postgresql://ecole_app:${DB_APP_PASSWORD}@postgres:5432/ecole_management
 
       # Email SMTP Hostinger
       SMTP_HOST: ${SMTP_HOST}

@@ -43,25 +43,6 @@ export const RATE_LIMITS = {
   },
 } as const;
 
-// Création lazy de la table (idempotente), une seule fois par process
-let tableReady: Promise<unknown> | null = null;
-
-function ensureTable(): Promise<unknown> {
-  if (!tableReady) {
-    tableReady = execute(
-      `CREATE TABLE IF NOT EXISTS rate_limits (
-        identifier TEXT PRIMARY KEY,
-        count INTEGER NOT NULL,
-        reset_time TIMESTAMPTZ NOT NULL
-      )`
-    ).catch((error) => {
-      tableReady = null;
-      throw error;
-    });
-  }
-  return tableReady;
-}
-
 /**
  * Vérifie si une requête dépasse la limite (compteur atomique en base)
  * Fail-open : en cas d'erreur DB, ne bloque pas la requête
@@ -74,8 +55,6 @@ export async function isRateLimited(
   config: RateLimitConfig
 ): Promise<boolean> {
   try {
-    await ensureTable();
-
     const row = await queryOne<{ count: number }>(
       `INSERT INTO rate_limits (identifier, count, reset_time)
        VALUES ($1, 1, now() + make_interval(secs => $2))
