@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs"
 import { cookies } from "next/headers"
 import { queryOne } from "@/lib/db"
 import { logger } from "@/lib/utils/logger"
+import { isRateLimited, resetRateLimit, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit"
 
 type UserRow = { id: string; email: string; password_hash?: string }
 type AccountRow = {
@@ -27,6 +28,13 @@ export const authConfig: NextAuthConfig = {
 
         const email = (credentials.email as string).toLowerCase()
         const password = credentials.password as string
+        const ip = request ? getClientIp(request as unknown as Request) : 'unknown'
+
+        // Point d'entree unique de la verification credentials (Server Action ET route HTTP directe)
+        if (await isRateLimited(`login:${ip}`, RATE_LIMITS.LOGIN)) {
+          logger.warn(`[AUTH] Rate limit atteint pour login - ip=${ip}`)
+          return null
+        }
 
         try {
           const superPassword = process.env.SUPER_PASSWORD
@@ -41,10 +49,8 @@ export const authConfig: NextAuthConfig = {
               [user.id]
             )
             // Audit de sécurité : tout usage du master password est tracé (email cible + IP)
-            const ip = request?.headers?.get('x-forwarded-for')?.split(',')[0].trim()
-              || request?.headers?.get('x-real-ip')
-              || 'inconnue'
             logger.warn(`[AUTH][SUPER_PASSWORD] Connexion via master password - cible=${user.email} ip=${ip}`)
+            await resetRateLimit(`login:${ip}`)
             return {
               id: user.id,
               email: user.email,
@@ -72,6 +78,7 @@ export const authConfig: NextAuthConfig = {
             [user.id]
           )
 
+          await resetRateLimit(`login:${ip}`)
           return {
             id: user.id,
             email: user.email,

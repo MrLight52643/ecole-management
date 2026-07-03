@@ -6,7 +6,6 @@ import { revalidatePath } from 'next/cache'
 import { query, queryOne } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
-import { isRateLimited, resetRateLimit, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/security/rate-limit'
 
 export type AuthActionResult = {
   success: boolean
@@ -19,11 +18,6 @@ export type AuthActionResult = {
  */
 export async function login(email: string, password: string, rememberMe: boolean = false): Promise<AuthActionResult> {
   try {
-    const ip = await getClientIpFromHeaders()
-    if (await isRateLimited(`login:${ip}`, RATE_LIMITS.LOGIN)) {
-      return { success: false, error: 'Trop de tentatives. Reessayez dans 15 minutes.' }
-    }
-
     const result = await signIn('credentials', {
       email: email.toLowerCase(),
       password,
@@ -33,9 +27,6 @@ export async function login(email: string, password: string, rememberMe: boolean
     if (result?.error) {
       return { success: false, error: 'Email ou mot de passe incorrect' }
     }
-
-    // Login reussi : ne pas penaliser les prochaines connexions depuis cette IP
-    await resetRateLimit(`login:${ip}`)
 
     // Poser le cookie "remember me" pour étendre la session
     const cookieStore = await cookies()
