@@ -15,6 +15,7 @@ import { logger } from '@/lib/utils/logger';
 import { getAdminSubscriptionsForOrganisation, getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { generateAvatarUrl } from '@/lib/utils/avatar';
+import { isRateLimited, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/security/rate-limit';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -95,6 +96,11 @@ export async function createInscription(
   formData: Omit<InscriptionInsert, 'id' | 'created_at' | 'updated_at'>
 ): Promise<ActionResult<Inscription>> {
   try {
+    const ip = await getClientIpFromHeaders();
+    if (await isRateLimited(`inscription:${ip}`, RATE_LIMITS.INSCRIPTION)) {
+      return { success: false, error: 'Trop de soumissions. Reessayez dans 1 heure.' };
+    }
+
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
@@ -775,6 +781,11 @@ export async function createInscriptionAdulte(
   logger.log('🟦 [ADULTE] formData reçu:', JSON.stringify(formData, null, 2));
 
   try {
+    const ip = await getClientIpFromHeaders();
+    if (await isRateLimited(`inscription:${ip}`, RATE_LIMITS.INSCRIPTION)) {
+      return { success: false, error: 'Trop de soumissions. Reessayez dans 1 heure.' };
+    }
+
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 

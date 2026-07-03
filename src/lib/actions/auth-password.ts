@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs'
 import { sendEmail } from '@/lib/email/send-email'
 import { passwordChangedTemplate, resetPasswordTemplate } from '@/lib/email/templates'
 import { logger } from '@/lib/utils/logger'
+import { isRateLimited, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/security/rate-limit'
 
 type PasswordResult = {
   success: boolean
@@ -77,6 +78,11 @@ export async function changePassword(
  */
 export async function requestPasswordReset(email: string): Promise<PasswordResult> {
   try {
+    const ip = await getClientIpFromHeaders()
+    if (await isRateLimited(`pwreset:${ip}`, RATE_LIMITS.PASSWORD_RESET)) {
+      return { success: false, error: 'Trop de demandes. Reessayez dans 1 heure.' }
+    }
+
     // Verifier que l'email existe
     const user = await queryOne<{ id: string }>(
       'SELECT id FROM users WHERE email = $1',

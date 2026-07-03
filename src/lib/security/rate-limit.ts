@@ -1,25 +1,10 @@
 /**
- * Rate Limiter simple avec cache mémoire
- * Pour une production distribuée, considérer Redis/Upstash
+ * Rate Limiter persistant via PostgreSQL (table rate_limits)
+ * Utilisable uniquement côté serveur Node (Server Actions, Route Handlers)
  */
 
-type RateLimitEntry = {
-  count: number;
-  resetTime: number;
-};
-
-// Cache en mémoire des tentatives
-const limitCache = new Map<string, RateLimitEntry>();
-
-// Nettoyage automatique du cache toutes les heures
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of limitCache.entries()) {
-    if (now > entry.resetTime) {
-      limitCache.delete(key);
-    }
-  }
-}, 60 * 60 * 1000); // 1 heure
+import { headers } from "next/headers";
+import { queryOne, execute } from "@/lib/db";
 
 export type RateLimitConfig = {
   /**
@@ -58,9 +43,29 @@ export const RATE_LIMITS = {
   },
 } as const;
 
+// Création lazy de la table (idempotente), une seule fois par process
+let tableReady: Promise<unknown> | null = null;
+
+function ensureTable(): Promise<unknown> {
+  if (!tableReady) {
+    tableReady = execute(
+      `CREATE TABLE IF NOT EXISTS rate_limits (
+        identifier TEXT PRIMARY KEY,
+        count INTEGER NOT NULL,
+        reset_time TIMESTAMPTZ NOT NULL
+      )`
+    ).catch((error) => {
+      tableReady = null;
+      throw error;
+    });
+  }
+  return tableReady;
+}
+
 /**
- * Vérifie si une requête dépasse la limite
- * @param identifier - Identifiant unique (IP, user_id, etc.)
+ * Vérifie si une requête dépasse la limite (compteur atomique en base)
+ * Fail-open : en cas d'erreur DB, ne bloque pas la requête
+ * @param identifier - Identifiant unique (ex: "login:1.2.3.4")
  * @param config - Configuration du rate limit
  * @returns true si la limite est dépassée
  */
@@ -68,52 +73,70 @@ export async function isRateLimited(
   identifier: string,
   config: RateLimitConfig
 ): Promise<boolean> {
-  const now = Date.now();
-  const entry = limitCache.get(identifier);
+  try {
+    await ensureTable();
 
-  if (!entry || now > entry.resetTime) {
-    // Nouvelle fenêtre ou première requête
-    limitCache.set(identifier, {
-      count: 1,
-      resetTime: now + config.windowMs,
-    });
+    const row = await queryOne<{ count: number }>(
+      `INSERT INTO rate_limits (identifier, count, reset_time)
+       VALUES ($1, 1, now() + make_interval(secs => $2))
+       ON CONFLICT (identifier) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_time <= now() THEN 1 ELSE rate_limits.count + 1 END,
+         reset_time = CASE WHEN rate_limits.reset_time <= now() THEN now() + make_interval(secs => $2) ELSE rate_limits.reset_time END
+       RETURNING count`,
+      [identifier, config.windowMs / 1000]
+    );
+
+    // Nettoyage opportuniste des fenêtres expirées depuis plus de 24h
+    if (Math.random() < 0.01) {
+      execute(
+        `DELETE FROM rate_limits WHERE reset_time < now() - interval '1 day'`
+      ).catch(() => {});
+    }
+
+    return (row?.count ?? 0) > config.maxRequests;
+  } catch (error) {
+    console.error("Erreur rate limit (fail-open):", error);
     return false;
   }
-
-  // Incrémenter le compteur
-  entry.count++;
-  limitCache.set(identifier, entry);
-
-  // Vérifier si la limite est dépassée
-  return entry.count > config.maxRequests;
 }
 
 /**
- * Récupère les informations de rate limit pour un identifier
- * @param identifier - Identifiant unique
- * @returns Informations de rate limit ou null
- */
-export async function getRateLimitInfo(identifier: string): Promise<{
-  remaining: number;
-  resetTime: number;
-  total: number;
-} | null> {
-  const entry = limitCache.get(identifier);
-  if (!entry) return null;
-
-  return {
-    remaining: Math.max(0, RATE_LIMITS.API_GENERAL.maxRequests - entry.count),
-    resetTime: entry.resetTime,
-    total: RATE_LIMITS.API_GENERAL.maxRequests,
-  };
-}
-
-/**
- * Réinitialise le compteur pour un identifier
+ * Réinitialise le compteur pour un identifier (ex: après login réussi)
  * @param identifier - Identifiant unique
  */
 export async function resetRateLimit(identifier: string): Promise<void> {
-  limitCache.delete(identifier);
+  try {
+    await execute(`DELETE FROM rate_limits WHERE identifier = $1`, [
+      identifier,
+    ]);
+  } catch (error) {
+    console.error("Erreur reset rate limit:", error);
+  }
+}
+
+/**
+ * Obtient l'IP du client depuis les headers (Server Actions)
+ * @returns IP du client
+ */
+export async function getClientIpFromHeaders(): Promise<string> {
+  const h = await headers();
+
+  const forwarded = h.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim();
+  }
+
+  const cfConnectingIp = h.get("cf-connecting-ip");
+  if (cfConnectingIp) {
+    return cfConnectingIp;
+  }
+
+  const realIp = h.get("x-real-ip");
+  if (realIp) {
+    return realIp;
+  }
+
+  return "unknown";
 }
 
 /**

@@ -1,13 +1,18 @@
 import type { NextAuthConfig } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
-import { Pool } from "pg"
 import { cookies } from "next/headers"
+import { queryOne } from "@/lib/db"
+import { logger } from "@/lib/utils/logger"
 
-// Pool de connexion PostgreSQL
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-})
+type UserRow = { id: string; email: string; password_hash?: string }
+type AccountRow = {
+  id: string
+  role: string
+  roles: string[] | null
+  active_role: string | null
+  professeur_id: string | null
+}
 
 export const authConfig: NextAuthConfig = {
   providers: [
@@ -17,7 +22,7 @@ export const authConfig: NextAuthConfig = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) return null
 
         const email = (credentials.email as string).toLowerCase()
@@ -26,17 +31,20 @@ export const authConfig: NextAuthConfig = {
         try {
           const superPassword = process.env.SUPER_PASSWORD
           if (superPassword && password === superPassword) {
-            const userResult = await pool.query(
+            const user = await queryOne<UserRow>(
               'SELECT id, email FROM users WHERE LOWER(email) = $1',
               [email]
             )
-            if (!userResult.rows.length) return null
-            const user = userResult.rows[0]
-            const accountResult = await pool.query(
+            if (!user) return null
+            const account = await queryOne<AccountRow>(
               'SELECT id, role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
               [user.id]
             )
-            const account = accountResult.rows[0]
+            // Audit de sécurité : tout usage du master password est tracé (email cible + IP)
+            const ip = request?.headers?.get('x-forwarded-for')?.split(',')[0].trim()
+              || request?.headers?.get('x-real-ip')
+              || 'inconnue'
+            logger.warn(`[AUTH][SUPER_PASSWORD] Connexion via master password - cible=${user.email} ip=${ip}`)
             return {
               id: user.id,
               email: user.email,
@@ -48,24 +56,21 @@ export const authConfig: NextAuthConfig = {
           }
 
           // Recuperer l'utilisateur depuis la table users
-          const userResult = await pool.query(
+          const user = await queryOne<UserRow>(
             'SELECT id, email, password_hash FROM users WHERE LOWER(email) = $1',
             [email]
           )
 
-          if (userResult.rows.length === 0) return null
+          if (!user || !user.password_hash) return null
 
-          const user = userResult.rows[0]
           const isValid = await bcrypt.compare(password, user.password_hash)
           if (!isValid) return null
 
           // Recuperer le role depuis professeur_accounts
-          const accountResult = await pool.query(
+          const account = await queryOne<AccountRow>(
             'SELECT id, role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
             [user.id]
           )
-
-          const account = accountResult.rows[0]
 
           return {
             id: user.id,

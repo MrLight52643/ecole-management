@@ -65,3 +65,11 @@ docker-compose.override.yml
 
 # Backups (les backups sont gérés par backups/.gitignore)
 # Ne pas mettre backups/ ici car on veut garder le dossier avec .gitkeep
+
+# Dumps SQL / backups / logs (peuvent contenir des données personnelles - RGPD)
+*.sql
+*.sql.gz
+*.log
+# Garder les fichiers de schéma/migration (pas de données perso)
+!migrations/*.sql
+!supabase/migrations/*.sql

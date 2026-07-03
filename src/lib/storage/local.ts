@@ -6,6 +6,19 @@ import { randomUUID } from 'crypto'
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads'
 
 /**
+ * Résout un chemin relatif à l'intérieur de UPLOAD_DIR en bloquant tout
+ * échappement (path traversal via ../, chemins absolus, etc.)
+ */
+function resolveSafe(relPath: string): string | null {
+  const root = path.resolve(UPLOAD_DIR)
+  const full = path.resolve(root, relPath)
+  if (full !== root && !full.startsWith(root + path.sep)) {
+    return null
+  }
+  return full
+}
+
+/**
  * Upload un fichier localement
  */
 export async function uploadFile(
@@ -13,7 +26,8 @@ export async function uploadFile(
   folder: string
 ): Promise<{ path: string; url: string }> {
   // Créer le dossier si nécessaire
-  const folderPath = path.join(UPLOAD_DIR, folder)
+  const folderPath = resolveSafe(folder)
+  if (!folderPath) throw new Error('Chemin de dossier invalide')
   await fs.mkdir(folderPath, { recursive: true })
 
   // Générer un nom unique
@@ -40,7 +54,8 @@ export async function uploadBuffer(
   extension: string = '.jpg'
 ): Promise<{ path: string; url: string }> {
   // Créer le dossier si nécessaire
-  const folderPath = path.join(UPLOAD_DIR, folder)
+  const folderPath = resolveSafe(folder)
+  if (!folderPath) throw new Error('Chemin de dossier invalide')
   await fs.mkdir(folderPath, { recursive: true })
 
   // Générer un nom unique
@@ -61,7 +76,8 @@ export async function uploadBuffer(
  */
 export async function deleteFile(filePath: string): Promise<boolean> {
   try {
-    const fullPath = path.join(UPLOAD_DIR, filePath)
+    const fullPath = resolveSafe(filePath)
+    if (!fullPath) return false
     await fs.unlink(fullPath)
     return true
   } catch (error) {
@@ -94,7 +110,8 @@ export async function deleteFileByUrl(url: string): Promise<boolean> {
  */
 export async function readFile(filePath: string): Promise<Buffer | null> {
   try {
-    const fullPath = path.join(UPLOAD_DIR, filePath)
+    const fullPath = resolveSafe(filePath)
+    if (!fullPath) return null
     return await fs.readFile(fullPath)
   } catch (error) {
     console.error('Erreur lecture fichier:', error)
@@ -107,7 +124,8 @@ export async function readFile(filePath: string): Promise<Buffer | null> {
  */
 export async function fileExists(filePath: string): Promise<boolean> {
   try {
-    const fullPath = path.join(UPLOAD_DIR, filePath)
+    const fullPath = resolveSafe(filePath)
+    if (!fullPath) return false
     await fs.access(fullPath)
     return true
   } catch {

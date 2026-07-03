@@ -1,21 +1,7 @@
 services:
   # Application Next.js
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
-        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
-        VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
-        VAPID_SUBJECT: ${VAPID_SUBJECT}
-        SMTP_HOST: ${SMTP_HOST}
-        SMTP_PORT: ${SMTP_PORT}
-        SMTP_USER: ${SMTP_USER}
-        SMTP_PASSWORD: ${SMTP_PASSWORD}
-        SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL}
-        SMTP_FROM_NAME: ${SMTP_FROM_NAME}
-    image: ecole-management:latest
+    image: ghcr.io/mrlight52643/ecole-management:latest
     container_name: ecole-app
     restart: unless-stopped
     ports:
