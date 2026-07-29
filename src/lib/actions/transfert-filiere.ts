@@ -1,6 +1,6 @@
 'use server';
 
-import { query, execute } from '@/lib/db';
+import { query, transaction } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { revalidatePath } from 'next/cache';
 
@@ -63,10 +63,16 @@ export async function transfererEleveFiliere(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    await execute(
-      `UPDATE eleves SET organisation_id = $1, classe_id = $2, formule_inscription = $3 WHERE id = $4`,
-      [nouvelOrganisationId, nouvelleClasseId, nouvelleFormule, eleveId]
-    );
+    await transaction(async (client) => {
+      await client.query(
+        `UPDATE eleves SET organisation_id = $1, classe_id = $2, formule_inscription = $3 WHERE id = $4`,
+        [nouvelOrganisationId, nouvelleClasseId, nouvelleFormule, eleveId]
+      );
+      await client.query(
+        `UPDATE inscriptions SET organisation_id = $1 WHERE eleve_id = $2`,
+        [nouvelOrganisationId, eleveId]
+      );
+    });
 
     revalidatePath('/admin/eleves');
     revalidatePath(`/admin/eleves/${eleveId}`);
