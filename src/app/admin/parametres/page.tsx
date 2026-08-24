@@ -1,5 +1,6 @@
 import { getAllParametres } from '@/lib/actions/parametres-systeme';
 import { getAllAccounts } from '@/lib/actions/admin-system';
+import { getCodesActivation } from '@/lib/actions/codes-activation';
 import { AdminParametresTabs } from './parametres-tabs';
 
 export default async function ParametresPage() {
@@ -18,5 +19,14 @@ export default async function ParametresPage() {
     inactifs: accounts.filter(a => !a.actif).length,
   };
 
-  return <AdminParametresTabs inscriptionsActives={inscriptionsActives} stats={stats} />;
+  const codesResult = await getCodesActivation();
+  const codesActivation = codesResult.success ? codesResult.data || [] : [];
+
+  return (
+    <AdminParametresTabs
+      inscriptionsActives={inscriptionsActives}
+      stats={stats}
+      codesActivation={codesActivation}
+    />
+  );
 }

@@ -31,6 +31,11 @@ export const RATE_LIMITS = {
     maxRequests: 3,
     windowMs: 60 * 60 * 1000,
   },
+  // Code d'activation: 10 tentatives par 15 minutes
+  CODE_ACTIVATION: {
+    maxRequests: 10,
+    windowMs: 15 * 60 * 1000,
+  },
   // Reset password: 3 tentatives par heure
   PASSWORD_RESET: {
     maxRequests: 3,

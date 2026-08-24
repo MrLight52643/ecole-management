@@ -16,6 +16,8 @@ import { getAdminSubscriptionsForOrganisation, getUserSubscriptions } from '@/li
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { generateAvatarUrl } from '@/lib/utils/avatar';
 import { isRateLimited, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/security/rate-limit';
+import { lireCodeValideDepuisCookie, consommerCode, effacerCodeCookie } from '@/lib/helpers/code-activation';
+import { getCurrentUserRole } from '@/lib/auth/actions';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -101,6 +103,14 @@ export async function createInscription(
       return { success: false, error: 'Trop de soumissions. Reessayez dans 1 heure.' };
     }
 
+    // Code d'activation obligatoire pour le formulaire public (pas pour un admin connecté)
+    const role = await getCurrentUserRole();
+    const codeActivation = role === 'admin' ? null : await lireCodeValideDepuisCookie();
+
+    if (role !== 'admin' && !codeActivation) {
+      return { success: false, error: 'Code d\'activation invalide ou expiré. Recommencez l\'inscription.' };
+    }
+
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
@@ -154,6 +164,12 @@ export async function createInscription(
 
     if (!data) {
       return { success: false, error: 'Échec de la création de l\'inscription' };
+    }
+
+    // Consommer le code d'activation (usage unique)
+    if (codeActivation) {
+      await consommerCode(codeActivation.id, data.id);
+      await effacerCodeCookie();
     }
 
     // Envoyer email de confirmation de réception
@@ -786,6 +802,14 @@ export async function createInscriptionAdulte(
       return { success: false, error: 'Trop de soumissions. Reessayez dans 1 heure.' };
     }
 
+    // Code d'activation obligatoire pour le formulaire public (pas pour un admin connecté)
+    const role = await getCurrentUserRole();
+    const codeActivation = role === 'admin' ? null : await lireCodeValideDepuisCookie();
+
+    if (role !== 'admin' && !codeActivation) {
+      return { success: false, error: 'Code d\'activation invalide ou expiré. Recommencez l\'inscription.' };
+    }
+
     // Déterminer l'organisation selon la formule
     let organisationId: string | null = null;
 
@@ -894,6 +918,12 @@ export async function createInscriptionAdulte(
     }
 
     logger.log('✅ [ADULTE] Inscription créée avec succès, ID:', (data as any)?.id);
+
+    // Consommer le code d'activation (usage unique)
+    if (codeActivation) {
+      await consommerCode(codeActivation.id, data.id);
+      await effacerCodeCookie();
+    }
 
     // Envoyer email de confirmation (avec le nom/prénom de l'adulte lui-même)
     if (formData.email) {

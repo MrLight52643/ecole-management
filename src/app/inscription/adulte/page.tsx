@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { InscriptionWizardAdulte } from './inscription-wizard-adulte';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
+import { lireCodeValideDepuisCookie } from '@/lib/helpers/code-activation';
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400','500','600','700','800'] });
 
@@ -13,6 +14,11 @@ export default async function InscriptionAdultePage() {
   const inscriptionsActives = await isInscriptionsActives();
 
   if (!inscriptionsActives) {
+    redirect('/inscription');
+  }
+
+  const codeActive = await lireCodeValideDepuisCookie();
+  if (!codeActive) {
     redirect('/inscription');
   }
 

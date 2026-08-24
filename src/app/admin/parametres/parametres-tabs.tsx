@@ -2,22 +2,26 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Gear, Key, Users, Shield } from '@phosphor-icons/react';
+import { Gear, Key, Users, Shield, Ticket } from '@phosphor-icons/react';
 import { InscriptionsToggle } from './inscriptions-toggle';
+import { CodesActivationPanel } from './codes-activation-panel';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import NextLink from 'next/link';
 import { Button } from '@/components/ui/button';
+import type { CodeActivation } from '@/lib/helpers/code-activation';
 
 interface AdminParametresTabsProps {
   inscriptionsActives: boolean;
   stats: { total: number; actifs: number; inactifs: number };
+  codesActivation: CodeActivation[];
 }
 
-export function AdminParametresTabs({ inscriptionsActives, stats }: AdminParametresTabsProps) {
-  const [tab, setTab] = useState<'systeme' | 'securite'>('systeme');
+export function AdminParametresTabs({ inscriptionsActives, stats, codesActivation }: AdminParametresTabsProps) {
+  const [tab, setTab] = useState<'systeme' | 'codes' | 'securite'>('systeme');
 
   const tabs = [
     { id: 'systeme', label: 'Système', icon: Gear },
+    { id: 'codes', label: "Codes d'activation", icon: Ticket },
     { id: 'securite', label: 'Sécurité', icon: Key },
   ] as const;
 
@@ -126,6 +130,8 @@ export function AdminParametresTabs({ inscriptionsActives, stats }: AdminParamet
           </div>
         </div>
       )}
+
+      {tab === 'codes' && <CodesActivationPanel codes={codesActivation} />}
 
       {tab === 'securite' && (
         <div className="bg-white rounded-xl border border-gray-200 p-7 max-w-[560px]">

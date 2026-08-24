@@ -2,7 +2,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
+import { lireCodeValideDepuisCookie } from '@/lib/helpers/code-activation';
 import { ChoixFormule } from './choix-formule';
+import { CodeActivationForm } from './code-activation-form';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -15,6 +17,7 @@ const TEAL = '#2bbfa4';
 
 export default async function InscriptionPage() {
   const inscriptionsActives = await isInscriptionsActives();
+  const codeActive = await lireCodeValideDepuisCookie();
 
   if (!inscriptionsActives) {
     return (
@@ -88,19 +91,23 @@ export default async function InscriptionPage() {
             <h1 style={{ fontSize: 28, fontWeight: 800, color: '#1a1f36', marginTop: 24, marginBottom: 8 }}>
               Inscription
             </h1>
-            <p style={{ fontSize: 14.5, color: '#8a94a6', fontWeight: 500 }}>
-              Choisissez le type d'inscription qui vous correspond
+            <p style={{ fontSize: 14.5, color: '#8a94a6', fontWeight: 500, textAlign: 'center' }}>
+              {codeActive
+                ? "Choisissez le type d'inscription qui vous correspond"
+                : "Saisissez votre code d'activation pour accéder au formulaire"}
             </p>
           </div>
 
-          {/* Type cards */}
-          <ChoixFormule />
+          {/* Code d'activation ou choix du type */}
+          {codeActive ? <ChoixFormule /> : <CodeActivationForm />}
 
           {/* Footer note */}
-          <p style={{ fontSize: 12.5, color: '#8a94a6', textAlign: 'center', marginTop: 28 }}>
-            Tous les champs marqués d'un astérisque (<span style={{ color: '#e05252', fontWeight: 700 }}>*</span>) sont{' '}
-            <span style={{ color: TEAL, fontWeight: 600 }}>obligatoires</span>
-          </p>
+          {codeActive && (
+            <p style={{ fontSize: 12.5, color: '#8a94a6', textAlign: 'center', marginTop: 28 }}>
+              Tous les champs marqués d'un astérisque (<span style={{ color: '#e05252', fontWeight: 700 }}>*</span>) sont{' '}
+              <span style={{ color: TEAL, fontWeight: 600 }}>obligatoires</span>
+            </p>
+          )}
         </div>
       </div>
     </main>
