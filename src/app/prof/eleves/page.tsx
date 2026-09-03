@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './[id]/photo-lightbox';
+import { ClasseCollapsible } from './classe-collapsible';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -72,16 +73,12 @@ export default async function ProfElevesPage() {
       ) : (
         <div className="space-y-6">
           {classesAvecEleves.map(({ classe, eleves }) => (
-            <Card key={classe.id}>
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>{classe.nom}</span>
-                  <Badge variant="secondary">
-                    {eleves.length} élève{eleves.length > 1 ? 's' : ''}
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            <ClasseCollapsible
+              key={classe.id}
+              nom={classe.nom}
+              nombreEleves={eleves.length}
+              defaultOpen={classesAvecEleves.length === 1}
+            >
                 {eleves.length === 0 ? (
                   <p className="text-gray-500 text-center py-8">
                     Aucun élève dans cette classe
@@ -214,8 +211,7 @@ export default async function ProfElevesPage() {
                     </table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </ClasseCollapsible>
           ))}
         </div>
       )}
