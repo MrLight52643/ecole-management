@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Plus, X, UserCheck } from 'lucide-react';
-import { ajouterAffectationProfesseur, terminerAffectationProfesseur, getProfesseursActifs } from '@/lib/actions/professeurs-admin';
+import { ajouterAffectationProfesseur, getProfesseursActifs } from '@/lib/actions/professeurs-admin';
+import { retirerProfesseurClasse } from '@/lib/actions/groupes';
 import { useToast } from '@/hooks/use-toast';
 import type { Tables } from '@/types/database.types';
 
@@ -97,16 +98,22 @@ export function GroupeProfsManager({ classeId, professeurs }: GroupeProfsManager
       return;
     }
 
-    // Il faut récupérer l'ID de l'affectation pour ce prof et cette classe
-    // Pour simplifier, on va recharger après avoir terminé toutes les affectations de ce prof pour cette classe
     startTransition(async () => {
-      // Note: Il faudrait idéalement passer l'affectation_id directement
-      // Pour l'instant on va juste recharger
-      toast({
-        title: 'Information',
-        description: 'Pour retirer un professeur, allez dans Admin > Professeurs > [Nom du prof] et terminez l\'affectation',
-        variant: 'default',
-      });
+      const result = await retirerProfesseurClasse(classeId, profId);
+
+      if (result.success) {
+        toast({
+          title: 'Succès',
+          description: `${profNom} a été retiré de cette classe.`,
+        });
+        window.location.reload();
+      } else {
+        toast({
+          title: 'Erreur',
+          description: result.error,
+          variant: 'destructive',
+        });
+      }
     });
   };
 

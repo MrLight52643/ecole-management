@@ -10,13 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,7 +43,7 @@ export function CreerGroupeModal() {
     horaire_debut: '',
     horaire_fin: '',
     jours_semaine: [] as string[],
-    professeur_id: '',
+    professeur_ids: [] as string[],
     horaires_par_jour: {} as Record<string, { debut: string; fin: string }>,
   });
 
@@ -77,7 +71,7 @@ export function CreerGroupeModal() {
         horaire_debut: formData.horaire_debut || null,
         horaire_fin: formData.horaire_fin || null,
         jours_semaine: formData.jours_semaine.length > 0 ? formData.jours_semaine : null,
-        professeur_id: formData.professeur_id || null,
+        professeur_ids: formData.professeur_ids,
         horaires_par_jour: Object.keys(formData.horaires_par_jour).length > 0 ? formData.horaires_par_jour : null,
       });
 
@@ -95,7 +89,7 @@ export function CreerGroupeModal() {
           horaire_debut: '',
           horaire_fin: '',
           jours_semaine: [],
-          professeur_id: '',
+          professeur_ids: [],
           horaires_par_jour: {},
         });
         router.refresh();
@@ -115,6 +109,15 @@ export function CreerGroupeModal() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const toggleProfesseur = (professeurId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      professeur_ids: prev.professeur_ids.includes(professeurId)
+        ? prev.professeur_ids.filter((id) => id !== professeurId)
+        : [...prev.professeur_ids, professeurId],
+    }));
   };
 
   const toggleJour = (jour: string) => {
@@ -207,23 +210,25 @@ export function CreerGroupeModal() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="professeur">Professeur affecté</Label>
-            <Select
-              value={formData.professeur_id || 'none'}
-              onValueChange={(value) => setFormData({ ...formData, professeur_id: value === 'none' ? '' : value })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Sélectionner un professeur (optionnel)" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Aucun professeur</SelectItem>
-                {professeurs.map((prof) => (
-                  <SelectItem key={prof.id} value={prof.id}>
-                    {prof.prenom} {prof.nom}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Professeurs affectés</Label>
+            <div className="space-y-2 max-h-48 overflow-y-auto rounded-lg border p-3">
+              {professeurs.length === 0 ? (
+                <p className="text-sm text-gray-500">Aucun professeur disponible</p>
+              ) : (
+                professeurs.map((prof) => (
+                  <div key={prof.id} className="flex items-center gap-3">
+                    <Checkbox
+                      id={`prof-${prof.id}`}
+                      checked={formData.professeur_ids.includes(prof.id)}
+                      onCheckedChange={() => toggleProfesseur(prof.id)}
+                    />
+                    <Label htmlFor={`prof-${prof.id}`} className="font-normal cursor-pointer">
+                      {prof.prenom} {prof.nom}
+                    </Label>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">

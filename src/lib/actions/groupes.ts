@@ -232,7 +232,7 @@ export async function creerGroupe(data: {
   jours_semaine?: string[] | null;
   horaires_par_jour?: Record<string, { debut: string; fin: string }> | null;
   actif?: boolean;
-  professeur_id?: string | null;
+  professeur_ids?: string[];
 }): Promise<ActionResult<Classe>> {
   try {
     const role = await getCurrentUserRole();
@@ -268,9 +268,9 @@ export async function creerGroupe(data: {
       return { success: false, error: 'Échec de la création du groupe' };
     }
 
-    // Si un professeur est sélectionné, créer l'affectation
-    if (data.professeur_id) {
-      await affecterProfesseurClasse(newGroupe.id, data.professeur_id);
+    // Créer les affectations pour chaque professeur sélectionné
+    for (const professeurId of data.professeur_ids || []) {
+      await affecterProfesseurClasse(newGroupe.id, professeurId);
     }
 
     return { success: true, data: newGroupe };
@@ -297,7 +297,7 @@ export async function modifierGroupe(
     jours_semaine: string[] | null;
     horaires_par_jour: Record<string, { debut: string; fin: string }> | null;
     actif: boolean;
-    professeur_id: string | null;
+    professeur_ids: string[];
   }>
 ): Promise<ActionResult<Classe>> {
   try {
@@ -312,8 +312,8 @@ export async function modifierGroupe(
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    // Séparer professeur_id des autres données
-    const { professeur_id, horaires_par_jour, ...classeData } = data;
+    // Séparer professeur_ids des autres données
+    const { professeur_ids, horaires_par_jour, ...classeData } = data;
 
     // Construire la requête UPDATE dynamiquement
     const setClauses: string[] = [];
@@ -334,7 +334,7 @@ export async function modifierGroupe(
       paramIndex++;
     }
 
-    if (setClauses.length === 0 && professeur_id === undefined) {
+    if (setClauses.length === 0 && professeur_ids === undefined) {
       return { success: false, error: 'Aucune donnée à mettre à jour' };
     }
 
@@ -355,22 +355,22 @@ export async function modifierGroupe(
       );
     }
 
-    // Gérer l'affectation du professeur si fournie
-    if (professeur_id !== undefined) {
-      const affectationActuelle = await queryOne<{ professeur_id: string }>(
+    // Synchroniser les affectations de professeurs si fournies
+    if (professeur_ids !== undefined) {
+      const affectationsActuelles = await query<{ professeur_id: string }>(
         `SELECT professeur_id FROM affectations_profs_classes
          WHERE classe_id = $1 AND actif = true AND date_fin IS NULL`,
         [groupeId]
       );
 
-      const profActuelId = affectationActuelle?.professeur_id;
+      const profsActuels = affectationsActuelles.map((a) => a.professeur_id);
 
-      if (professeur_id === null) {
-        if (profActuelId) {
-          await desaffecterProfesseurClasse(groupeId);
-        }
-      } else if (professeur_id !== profActuelId) {
-        await affecterProfesseurClasse(groupeId, professeur_id);
+      for (const profId of profsActuels.filter((id) => !professeur_ids.includes(id))) {
+        await retirerProfesseurClasse(groupeId, profId);
+      }
+
+      for (const profId of professeur_ids.filter((id) => !profsActuels.includes(id))) {
+        await affecterProfesseurClasse(groupeId, profId);
       }
     }
 
@@ -496,7 +496,7 @@ export async function getStatsGroupes(): Promise<ActionResult<{
 }
 
 /**
- * Affecter un professeur à une classe
+ * Affecter un professeur à une classe (les autres professeurs restent affectés)
  */
 export async function affecterProfesseurClasse(
   classeId: string,
@@ -508,13 +508,46 @@ export async function affecterProfesseurClasse(
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    // D'abord, désaffecter l'ancien professeur
-    await desaffecterProfesseurClasse(classeId);
+    const organisationId = await getCurrentUserOrganisationId();
 
-    // Créer la nouvelle affectation
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    // La classe et le professeur doivent appartenir à la filière de l'admin
+    const classe = await queryOne<{ id: string }>(
+      'SELECT id FROM classes WHERE id = $1 AND organisation_id = $2',
+      [classeId, organisationId]
+    );
+
+    if (!classe) {
+      return { success: false, error: 'Classe non trouvée dans votre filière' };
+    }
+
+    const professeur = await queryOne<{ id: string }>(
+      'SELECT id FROM professeurs WHERE id = $1 AND organisation_id = $2 AND actif = true',
+      [professeurId, organisationId]
+    );
+
+    if (!professeur) {
+      return { success: false, error: 'Professeur non trouvé dans votre filière' };
+    }
+
+    const dejaAffecte = await queryOne<{ id: string }>(
+      `SELECT id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND classe_id = $2 AND actif = true AND date_fin IS NULL`,
+      [professeurId, classeId]
+    );
+
+    if (dejaAffecte) {
+      return { success: true };
+    }
+
     await execute(
       `INSERT INTO affectations_profs_classes (professeur_id, classe_id, date_debut, actif)
-       VALUES ($1, $2, CURRENT_DATE, true)`,
+       VALUES ($1, $2, CURRENT_DATE, true)
+       ON CONFLICT (professeur_id, classe_id, date_debut)
+       DO UPDATE SET actif = true, date_fin = NULL`,
       [professeurId, classeId]
     );
 
@@ -528,27 +561,45 @@ export async function affecterProfesseurClasse(
 }
 
 /**
- * Désaffecter le professeur actuel d'une classe
+ * Retirer un professeur d'une classe (les autres professeurs restent affectés)
  */
-export async function desaffecterProfesseurClasse(classeId: string): Promise<ActionResult<void>> {
+export async function retirerProfesseurClasse(
+  classeId: string,
+  professeurId: string
+): Promise<ActionResult<void>> {
   try {
     const role = await getCurrentUserRole();
     if (role !== 'admin') {
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const classe = await queryOne<{ id: string }>(
+      'SELECT id FROM classes WHERE id = $1 AND organisation_id = $2',
+      [classeId, organisationId]
+    );
+
+    if (!classe) {
+      return { success: false, error: 'Classe non trouvée dans votre filière' };
+    }
+
     await execute(
       `UPDATE affectations_profs_classes
        SET actif = false, date_fin = CURRENT_DATE
-       WHERE classe_id = $1 AND actif = true AND date_fin IS NULL`,
-      [classeId]
+       WHERE classe_id = $1 AND professeur_id = $2 AND actif = true AND date_fin IS NULL`,
+      [classeId, professeurId]
     );
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la désaffectation du professeur',
+      error: error instanceof Error ? error.message : 'Erreur lors du retrait du professeur',
     };
   }
 }
