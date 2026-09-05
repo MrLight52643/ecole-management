@@ -7,6 +7,26 @@ import { logger } from '@/lib/utils/logger';
 
 const TEAL = '#2bbfa4';
 
+const PURGE_FLAG = 'login-cache-purged';
+
+// Un build périmé servi par le service worker appelle des IDs de Server Action qui
+// n'existent plus : l'appel rejette. On purge caches + SW et on recharge une seule fois.
+async function purgeCachesAndReload() {
+  try {
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((r) => r.unregister()));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch {
+    // purge best-effort : on recharge quand même
+  }
+  window.location.reload();
+}
+
 type View = 'login' | 'forgot' | 'forgot-sent';
 
 function FloatingInput({
@@ -120,18 +140,29 @@ export function LoginForm() {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await login(email, password, rememberMe);
-      if (result.success) {
-        const role = await getCurrentUserRole();
-        let redirectUrl = '/admin/dashboard';
-        if (role === 'admin_system') redirectUrl = '/admin-system';
-        else if (role === 'admin') redirectUrl = '/admin/dashboard';
-        else if (role === 'professeur') redirectUrl = '/prof/dashboard';
-        else if (role === 'parent') redirectUrl = '/parent/dashboard';
-        logger.log('[LOGIN FORM] Redirecting to', redirectUrl);
-        window.location.href = redirectUrl;
-      } else {
-        setError(result.error || 'Erreur de connexion');
+      try {
+        const result = await login(email, password, rememberMe);
+        if (result.success) {
+          sessionStorage.removeItem(PURGE_FLAG);
+          const role = await getCurrentUserRole();
+          let redirectUrl = '/admin/dashboard';
+          if (role === 'admin_system') redirectUrl = '/admin-system';
+          else if (role === 'admin') redirectUrl = '/admin/dashboard';
+          else if (role === 'professeur') redirectUrl = '/prof/dashboard';
+          else if (role === 'parent') redirectUrl = '/parent/dashboard';
+          logger.log('[LOGIN FORM] Redirecting to', redirectUrl);
+          window.location.href = redirectUrl;
+        } else {
+          setError(result.error || 'Erreur de connexion');
+        }
+      } catch (err) {
+        logger.error('[LOGIN FORM] Server Action injoignable', err);
+        if (sessionStorage.getItem(PURGE_FLAG)) {
+          setError('Erreur de connexion. Videz le cache du navigateur puis réessayez.');
+          return;
+        }
+        sessionStorage.setItem(PURGE_FLAG, '1');
+        await purgeCachesAndReload();
       }
     });
   };

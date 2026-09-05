@@ -14,8 +14,8 @@ const withPWA = isProd
       clientsClaim: true,
       scope: '/',
       sw: 'sw.js',
-      cacheOnFrontEndNav: true,
-      aggressiveFrontEndNavCaching: true,
+      cacheOnFrontEndNav: false,
+      aggressiveFrontEndNavCaching: false,
       reloadOnOnline: true,
       fallbacks: {
         document: '/offline',
@@ -24,17 +24,35 @@ const withPWA = isProd
       customWorkerSrc: 'src/worker',
       workboxOptions: {
         runtimeCaching: [
+          // Assets immuables (hash dans le nom de fichier) : cache agressif sans risque de péremption
           {
-            urlPattern: /^https?.*/,
-            handler: 'NetworkFirst',
+            urlPattern: /\/_next\/static\/.*/i,
+            handler: 'CacheFirst',
             options: {
-              cacheName: 'offline-cache',
-              networkTimeoutSeconds: 3,
+              cacheName: 'next-static',
               expiration: {
-                maxEntries: 200,
-                maxAgeSeconds: 7 * 24 * 60 * 60,
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
               },
             },
+          },
+          {
+            urlPattern: /\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'static-assets',
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          // Navigations HTML : JAMAIS de cache. Un document périmé référence des IDs de
+          // Server Action supprimés au redéploiement, ce qui casse le login (Chrome/Safari).
+          // NetworkOnly déclenche quand même le fallback /offline si le réseau est absent.
+          {
+            urlPattern: ({ request }: { request: Request }) => request.mode === 'navigate',
+            handler: 'NetworkOnly',
           },
         ],
       },

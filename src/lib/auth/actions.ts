@@ -1,5 +1,6 @@
 'use server'
 
+import { AuthError } from 'next-auth'
 import { signIn, signOut, auth } from '@/lib/auth/auth'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -18,15 +19,11 @@ export type AuthActionResult = {
  */
 export async function login(email: string, password: string, rememberMe: boolean = false): Promise<AuthActionResult> {
   try {
-    const result = await signIn('credentials', {
+    await signIn('credentials', {
       email: email.toLowerCase(),
       password,
       redirect: false,
     })
-
-    if (result?.error) {
-      return { success: false, error: 'Email ou mot de passe incorrect' }
-    }
 
     // Poser le cookie "remember me" pour étendre la session
     const cookieStore = await cookies()
@@ -57,6 +54,10 @@ export async function login(email: string, password: string, rememberMe: boolean
     return { success: true, redirectTo }
 
   } catch (error) {
+    // signIn lève CredentialsSignin au lieu de retourner une erreur : identifiants invalides
+    if (error instanceof AuthError && error.type === 'CredentialsSignin') {
+      return { success: false, error: 'Email ou mot de passe incorrect' }
+    }
     console.error('Erreur login:', error)
     return { success: false, error: 'Erreur de connexion' }
   }
