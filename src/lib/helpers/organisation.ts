@@ -25,6 +25,22 @@ export const getCurrentUserOrganisationId = cache(async (): Promise<string | nul
 })
 
 /**
+ * Récupère l'organisation_id de l'utilisateur connecté, ou échoue.
+ *
+ * À utiliser dans toute requête qui doit être cloisonnée : sans organisation,
+ * la requête doit échouer plutôt que renvoyer les données des deux filières.
+ */
+export const requireOrganisationId = cache(async (): Promise<string> => {
+  const organisationId = await getCurrentUserOrganisationId()
+
+  if (!organisationId) {
+    throw new Error("Aucune organisation associée à ce compte")
+  }
+
+  return organisationId
+})
+
+/**
  * Vérifie si l'utilisateur est admin
  *
  * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -261,10 +261,10 @@ export async function getToutesSessions(
       FROM sessions_cours s
       LEFT JOIN classes c ON c.id = s.classe_id
       LEFT JOIN professeurs p ON p.id = s.professeur_id
-      WHERE s.statut != 'annule'
+      WHERE s.statut != 'annule' AND s.organisation_id = $1
     `;
-    const params: unknown[] = [];
-    let paramIndex = 1;
+    const params: unknown[] = [await requireOrganisationId()];
+    let paramIndex = 2;
 
     if (dateDebut) {
       sql += ` AND s.date >= $${paramIndex++}`;

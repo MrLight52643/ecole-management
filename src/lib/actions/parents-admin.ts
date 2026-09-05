@@ -4,6 +4,7 @@ import { query, queryOne, execute } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
+import { requireOrganisationId } from '@/lib/helpers/organisation'
 import { hashPassword } from '@/lib/utils/password'
 import { sendEmail } from '@/lib/email/send-email'
 import { sendParentCredentials } from '@/lib/email/send-credentials'
@@ -60,7 +61,16 @@ export async function getAllParents(): Promise<{
        FROM professeur_accounts pa
        LEFT JOIN users u ON u.id = pa.user_id
        WHERE pa.roles @> ARRAY['parent']::text[]
-       ORDER BY pa.created_at DESC`
+       AND (
+         pa.organisation_id = $1
+         OR EXISTS (
+           SELECT 1 FROM parent_eleves pe2
+           JOIN eleves e ON e.id = pe2.eleve_id
+           WHERE pe2.parent_account_id = pa.id AND e.organisation_id = $1
+         )
+       )
+       ORDER BY pa.created_at DESC`,
+      [await requireOrganisationId()]
     )
 
     const parentsWithDetails = accounts.map((acc) => ({

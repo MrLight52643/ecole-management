@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
@@ -102,7 +102,9 @@ export async function getElevesNecessitantPriseEnCharge(): Promise<ActionResult<
               c.nom as classe_nom, c.niveau as classe_niveau
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
-       WHERE e.actif = true AND e.besoin_prise_en_charge = true`
+       WHERE e.actif = true AND e.besoin_prise_en_charge = true
+       AND e.organisation_id = $1`,
+      [await requireOrganisationId()]
     );
 
     const elevesAvecStatut = eleves.map((eleve) => ({
@@ -165,7 +167,9 @@ export async function getParentsDisponibles(): Promise<ActionResult<Array<{
        FROM inscriptions i
        WHERE i.statut = 'valide'
        AND i.accepte_prise_en_charge = true
-       AND i.eleve_id IS NOT NULL`
+       AND i.eleve_id IS NOT NULL
+       AND i.organisation_id = $1`,
+      [await requireOrganisationId()]
     );
 
     const parentsAvecStats = inscriptions.map((insc) => ({

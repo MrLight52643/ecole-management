@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -1154,7 +1154,8 @@ export async function getProfesseurs(): Promise<
 > {
   try {
     const data = await query<{ id: string; prenom: string; nom: string }>(
-      `SELECT id, prenom, nom FROM professeurs WHERE actif = true ORDER BY nom`
+      `SELECT id, prenom, nom FROM professeurs WHERE actif = true AND organisation_id = $1 ORDER BY nom`,
+      [await requireOrganisationId()]
     );
 
     return {

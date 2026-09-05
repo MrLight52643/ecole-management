@@ -2,6 +2,7 @@
 
 import { query } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { requireOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -38,8 +39,9 @@ export async function getElevesArchives(): Promise<ActionResult<EleveArchive[]>>
               END as classe
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
-       WHERE e.actif = false
-       ORDER BY LOWER(e.nom) ASC, LOWER(e.prenom) ASC`
+       WHERE e.actif = false AND e.organisation_id = $1
+       ORDER BY LOWER(e.nom) ASC, LOWER(e.prenom) ASC`,
+      [await requireOrganisationId()]
     );
 
     return { success: true, data: data || [] };

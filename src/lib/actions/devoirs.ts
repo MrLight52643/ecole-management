@@ -8,6 +8,7 @@ import { devoirSchema, marquerDevoirVuSchema } from '@/lib/validations/devoir';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
+import { requireOrganisationId } from '@/lib/helpers/organisation';
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -313,7 +314,9 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
        FROM devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes c ON c.id = d.classe_id
-       ORDER BY d.created_at DESC`
+       WHERE d.organisation_id = $1
+       ORDER BY d.created_at DESC`,
+      [await requireOrganisationId()]
     );
 
     return { success: true, data: devoirs };
@@ -332,6 +335,33 @@ export async function getDevoirsForParent(): Promise<ActionResult<any[]>> {
     if (!session?.user?.id) {
       return { success: false, error: 'Non authentifié' };
     }
+
+    const parentAccount = await queryOne<{ id: string }>(
+      `SELECT id FROM professeur_accounts
+       WHERE user_id = $1
+       AND (role = 'parent' OR active_role = 'parent' OR 'parent' = ANY(roles))`,
+      [session.user.id]
+    );
+
+    if (!parentAccount) {
+      return { success: false, error: 'Compte parent introuvable' };
+    }
+
+    // Enfants rattaches au parent : un devoir ne le concerne que via l'un d'eux
+    const enfants = await query<{ eleve_id: string; classe_id: string | null }>(
+      `SELECT pe.eleve_id, e.classe_id
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true`,
+      [parentAccount.id]
+    );
+
+    if (enfants.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const eleveIds = enfants.map((e) => e.eleve_id);
+    const classeIds = [...new Set(enfants.map((e) => e.classe_id).filter((c): c is string => !!c))];
 
     // Récupérer les devoirs avec relations et statut "vu"
     const devoirs = await query<any>(
@@ -359,7 +389,12 @@ export async function getDevoirsForParent(): Promise<ActionResult<any[]>> {
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes ec ON ec.id = e.classe_id
        LEFT JOIN classes c ON c.id = d.classe_id
-       ORDER BY d.created_at DESC`
+       WHERE (
+         d.eleve_id = ANY($1::uuid[])
+         OR (d.classe_id IS NOT NULL AND d.classe_id = ANY($2::uuid[]))
+       )
+       ORDER BY d.created_at DESC`,
+      [eleveIds, classeIds]
     );
 
     return { success: true, data: devoirs };

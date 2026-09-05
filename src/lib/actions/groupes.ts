@@ -2,7 +2,8 @@
 
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
+import { getClasseIdsDuProfesseur } from '@/lib/helpers/auth-professeur';
 import type { Tables } from '@/types/database.types';
 
 export type ActionResult<T = unknown> = {
@@ -609,14 +610,18 @@ export async function retirerProfesseurClasse(
  */
 export async function getClassesActives(): Promise<ActionResult<{ id: string; nom: string }[]>> {
   try {
-    const organisationId = await getCurrentUserOrganisationId();
+    const params: unknown[] = [await requireOrganisationId()];
 
-    let sql = `SELECT id, nom FROM classes WHERE actif = true`;
-    const params: unknown[] = [];
+    let sql = `SELECT id, nom FROM classes WHERE actif = true AND organisation_id = $1`;
 
-    if (organisationId) {
-      params.push(organisationId);
-      sql += ` AND organisation_id = $${params.length}`;
+    // Un professeur ne peut cibler que les classes qui lui sont affectees
+    const classeIds = await getClasseIdsDuProfesseur();
+    if (classeIds !== null) {
+      if (classeIds.length === 0) {
+        return { success: true, data: [] };
+      }
+      params.push(classeIds);
+      sql += ` AND id = ANY($${params.length}::uuid[])`;
     }
 
     sql += ` ORDER BY LOWER(nom) ASC`;

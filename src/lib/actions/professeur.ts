@@ -7,6 +7,7 @@ import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
+import { requireOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -427,8 +428,9 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
       const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
       const countResult = await queryOne<{ count: string }>(
         `SELECT COUNT(*) as count FROM eleves
-         WHERE classe_id IN (${placeholders}) AND actif = true`,
-        classeIds
+         WHERE classe_id IN (${placeholders}) AND actif = true
+         AND organisation_id = $${classeIds.length + 1}`,
+        [...classeIds, await requireOrganisationId()]
       );
       nombreElevesTotal = parseInt(countResult?.count || '0');
     }
@@ -445,8 +447,9 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
       const placeholders = classeIds.map((_, i) => `$${i + 2}`).join(', ');
       const presences = await query<{ statut: string }>(
         `SELECT statut FROM presences
-         WHERE classe_id IN (${placeholders}) AND date = $1`,
-        [today, ...classeIds]
+         WHERE classe_id IN (${placeholders}) AND date = $1
+         AND organisation_id = $${classeIds.length + 2}`,
+        [today, ...classeIds, await requireOrganisationId()]
       );
 
       if (presences.length > 0) {
@@ -739,8 +742,9 @@ export async function getElevesARisque(): Promise<ActionResult<{
        FROM presences p
        LEFT JOIN eleves e ON e.id = p.eleve_id
        LEFT JOIN classes c ON c.id = p.classe_id
-       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2`,
-      [debutMois, finMois, ...classeIds]
+       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2
+       AND p.organisation_id = $${classeIds.length + 3}`,
+      [debutMois, finMois, ...classeIds, await requireOrganisationId()]
     );
 
     // Grouper par élève et calculer les stats
@@ -980,8 +984,9 @@ export async function getRecapHebdo(): Promise<ActionResult<{
       `SELECT p.statut, p.eleve_id, c.nom as classe_nom
        FROM presences p
        LEFT JOIN classes c ON c.id = p.classe_id
-       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2`,
-      [dateDebut, dateFin, ...classeIds]
+       WHERE p.classe_id IN (${placeholders}) AND p.date >= $1 AND p.date <= $2
+       AND p.organisation_id = $${classeIds.length + 3}`,
+      [dateDebut, dateFin, ...classeIds, await requireOrganisationId()]
     );
 
     // Calculer les stats globales

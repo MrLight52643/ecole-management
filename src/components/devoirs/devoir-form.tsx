@@ -20,7 +20,7 @@ import {
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import type { Tables } from '@/types/database.types';
 
-type Eleve = Tables<'eleves'>;
+type Eleve = Tables<'eleves'> & { classe_nom?: string | null };
 type Classe = Tables<'classes'>;
 
 interface DevoirFormProps {
@@ -65,9 +65,12 @@ export function DevoirForm({
   const assignationType = watch('assignation_type');
 
   // Préparer les options pour les Combobox
+  // La classe leve l'ambiguite entre homonymes (des groupes portent le meme nom d'une filiere a l'autre)
   const elevesOptions: ComboboxOption[] = eleves.map((eleve) => ({
     value: eleve.id,
-    label: `${eleve.prenom} ${eleve.nom}`,
+    label: eleve.classe_nom
+      ? `${eleve.prenom} ${eleve.nom} — ${eleve.classe_nom}`
+      : `${eleve.prenom} ${eleve.nom}`,
   }));
 
   const classesOptions: ComboboxOption[] = classes.map((classe) => ({

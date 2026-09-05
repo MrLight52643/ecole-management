@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
@@ -804,8 +804,10 @@ export async function getStatistiquesProfesseur(professeurId: string): Promise<A
     if (classeIds.length > 0) {
       const placeholders = classeIds.map((_, i) => `$${i + 1}`).join(', ');
       const countResult = await queryOne<{ count: string }>(
-        `SELECT COUNT(*) as count FROM eleves WHERE classe_id IN (${placeholders}) AND actif = true`,
-        classeIds
+        `SELECT COUNT(*) as count FROM eleves
+         WHERE classe_id IN (${placeholders}) AND actif = true
+         AND organisation_id = $${classeIds.length + 1}`,
+        [...classeIds, await requireOrganisationId()]
       );
       totalEleves = parseInt(countResult?.count || '0');
     }

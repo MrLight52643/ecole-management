@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentUserRole, getCurrentAccount } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -30,7 +30,11 @@ export async function forcerResetComportementMensuel(): Promise<ActionResult<{ a
 
     // Compter les élèves affectés (réinitialisés à 100 points)
     const countResult = await queryOne<{ count: number }>(
-      `SELECT COUNT(*) as count FROM solde_points_eleves WHERE points_actuels = 100`
+      `SELECT COUNT(*) as count
+       FROM solde_points_eleves s
+       JOIN eleves e ON e.id = s.eleve_id
+       WHERE s.points_actuels = 100 AND e.organisation_id = $1`,
+      [await requireOrganisationId()]
     );
 
     revalidatePath('/admin/eleves');
@@ -344,8 +348,8 @@ export async function getSoldesClasse(classeId: string): Promise<ActionResult<So
   try {
     // Récupérer les élèves de la classe avec leurs soldes
     const elevesData = await query<{ id: string; nom: string; prenom: string }>(
-      `SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true ORDER BY LOWER(nom) ASC`,
-      [classeId]
+      `SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true AND organisation_id = $2 ORDER BY LOWER(nom) ASC`,
+      [classeId, await requireOrganisationId()]
     );
 
     if (!elevesData || elevesData.length === 0) {

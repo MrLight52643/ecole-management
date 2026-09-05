@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { Tables } from '@/types/database.types'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation'
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation'
 import { hashPassword } from '@/lib/utils/password'
 import { randomUUID } from 'crypto'
 import { sendEmail } from '@/lib/email/send-email'
@@ -61,9 +61,6 @@ export async function getAllAccounts(): Promise<{
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    const currentOrgId = await getCurrentUserOrganisationId()
-    logger.log('[getAllAccounts] Organisation ID:', currentOrgId)
-
     // Récupérer tous les comptes avec jointures
     let sql = `
       SELECT pa.*,
@@ -92,22 +89,20 @@ export async function getAllAccounts(): Promise<{
     `
     const params: any[] = []
 
-    if (currentOrgId) {
-      sql += ` WHERE (
-        pa.organisation_id = $1
-        OR EXISTS (
-          SELECT 1 FROM parent_eleves pe
-          JOIN eleves e ON e.id = pe.eleve_id
-          WHERE pe.parent_account_id = pa.id AND e.organisation_id = $1
-        )
-        OR EXISTS (
-          SELECT 1 FROM eleves e2
-          JOIN users u2 ON u2.email = e2.email_tuteur
-          WHERE u2.id = pa.user_id AND e2.organisation_id = $1
-        )
-      )`
-      params.push(currentOrgId)
-    }
+    sql += ` WHERE (
+      pa.organisation_id = $1
+      OR EXISTS (
+        SELECT 1 FROM parent_eleves pe
+        JOIN eleves e ON e.id = pe.eleve_id
+        WHERE pe.parent_account_id = pa.id AND e.organisation_id = $1
+      )
+      OR EXISTS (
+        SELECT 1 FROM eleves e2
+        JOIN users u2 ON u2.email = e2.email_tuteur
+        WHERE u2.id = pa.user_id AND e2.organisation_id = $1
+      )
+    )`
+    params.push(await requireOrganisationId())
 
     sql += ` ORDER BY pa.created_at DESC`
 
@@ -485,8 +480,6 @@ export async function getAccountById(accountId: string): Promise<{
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    const currentOrgId = await getCurrentUserOrganisationId()
-
     // Récupérer le compte avec jointures
     let sql = `
       SELECT pa.*,
@@ -503,8 +496,7 @@ export async function getAccountById(accountId: string): Promise<{
       LEFT JOIN professeurs p ON p.id = pa.professeur_id
       WHERE pa.id = $1
       AND (
-        $2::uuid IS NULL
-        OR pa.organisation_id = $2
+        pa.organisation_id = $2
         OR EXISTS (
           SELECT 1 FROM parent_eleves pe
           JOIN eleves e ON e.id = pe.eleve_id
@@ -517,7 +509,7 @@ export async function getAccountById(accountId: string): Promise<{
         )
       )
     `
-    const params: any[] = [accountId, currentOrgId || null]
+    const params: any[] = [accountId, await requireOrganisationId()]
 
     const data = await queryOne<any>(sql, params)
 

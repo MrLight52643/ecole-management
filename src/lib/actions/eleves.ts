@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute, transaction } from '@/lib/db';
 import { eleveSchema, type EleveFormData } from '@/lib/validations/eleve';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
+import { getClasseIdsDuProfesseur } from '@/lib/helpers/auth-professeur';
 import { logger } from '@/lib/utils/logger';
 import { deleteFileByUrl } from '@/lib/storage/local';
 
@@ -1097,21 +1098,28 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
 /**
  * Récupérer les élèves avec classe_id pour les formulaires devoirs
  */
-export async function getElevesForDevoirs(): Promise<ActionResult<{ id: string; nom: string; prenom: string; classe_id: string | null }[]>> {
+export async function getElevesForDevoirs(): Promise<ActionResult<{ id: string; nom: string; prenom: string; classe_id: string | null; classe_nom: string | null }[]>> {
   try {
-    const orgId = await getCurrentUserOrganisationId();
+    const params: unknown[] = [await requireOrganisationId()];
 
-    let sql = `SELECT id, nom, prenom, classe_id FROM eleves WHERE actif = true`;
-    const params: unknown[] = [];
+    let sql = `SELECT e.id, e.nom, e.prenom, e.classe_id, c.nom as classe_nom
+               FROM eleves e
+               LEFT JOIN classes c ON c.id = e.classe_id
+               WHERE e.actif = true AND e.organisation_id = $1`;
 
-    if (orgId) {
-      params.push(orgId);
-      sql += ` AND organisation_id = $${params.length}`;
+    // Un professeur ne peut cibler que les eleves des classes qui lui sont affectees
+    const classeIds = await getClasseIdsDuProfesseur();
+    if (classeIds !== null) {
+      if (classeIds.length === 0) {
+        return { success: true, data: [] };
+      }
+      params.push(classeIds);
+      sql += ` AND e.classe_id = ANY($${params.length}::uuid[])`;
     }
 
-    sql += ` ORDER BY LOWER(nom) ASC`;
+    sql += ` ORDER BY LOWER(e.nom) ASC`;
 
-    const data = await query<{ id: string; nom: string; prenom: string; classe_id: string | null }>(sql, params);
+    const data = await query<{ id: string; nom: string; prenom: string; classe_id: string | null; classe_nom: string | null }>(sql, params);
 
     return { success: true, data };
   } catch (error) {

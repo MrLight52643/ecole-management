@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole, getCurrentUserOrganisationId } from '@/lib/auth/actions';
+import { requireOrganisationId } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
@@ -252,6 +253,9 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
       params.push(...classeIds);
     }
 
+    params.push(await requireOrganisationId());
+    sql += ` AND p.organisation_id = $${params.length}`;
+
     sql += ' ORDER BY p.date DESC';
 
     const data = await query<any>(sql, params);
@@ -318,6 +322,9 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<any[]>> {
       sql += ` AND p.classe_id IN (${placeholders})`;
       params.push(...classeIds);
     }
+
+    params.push(await requireOrganisationId());
+    sql += ` AND p.organisation_id = $${params.length}`;
 
     sql += ' ORDER BY p.date DESC';
 

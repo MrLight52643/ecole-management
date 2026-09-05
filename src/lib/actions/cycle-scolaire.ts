@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { auth } from '@/lib/auth/auth';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { requireOrganisationId } from '@/lib/helpers/organisation';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -52,19 +53,24 @@ export async function getStatsCycleScolaire(): Promise<ActionResult<StatsCycleSc
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
+    const organisationId = await requireOrganisationId();
+
     // Compter les élèves actifs
     const totalActifsResult = await queryOne<{ count: string }>(
-      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true`
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true AND organisation_id = $1`,
+      [organisationId]
     );
 
     // Compter les réinscrits
     const reinscritsResult = await queryOne<{ count: string }>(
-      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true AND reinscrit_annee_suivante = true`
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'actif' AND actif = true AND reinscrit_annee_suivante = true AND organisation_id = $1`,
+      [organisationId]
     );
 
     // Compter les anciens élèves
     const anciensResult = await queryOne<{ count: string }>(
-      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'ancien_eleve'`
+      `SELECT COUNT(*) as count FROM eleves WHERE statut_eleve = 'ancien_eleve' AND organisation_id = $1`,
+      [organisationId]
     );
 
     const total = parseInt(totalActifsResult?.count || '0', 10);
@@ -242,8 +248,9 @@ export async function getElevesAReincrire(): Promise<ActionResult<EleveAvecClass
               END as classe
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
-       WHERE e.statut_eleve = 'actif' AND e.actif = true
-       ORDER BY e.reinscrit_annee_suivante ASC, LOWER(e.nom) ASC`
+       WHERE e.statut_eleve = 'actif' AND e.actif = true AND e.organisation_id = $1
+       ORDER BY e.reinscrit_annee_suivante ASC, LOWER(e.nom) ASC`,
+      [await requireOrganisationId()]
     );
 
     return {
@@ -277,8 +284,9 @@ export async function getAnciensEleves(): Promise<ActionResult<EleveAvecClasse[]
               END as classe
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
-       WHERE e.statut_eleve = 'ancien_eleve'
-       ORDER BY e.date_changement_statut DESC NULLS LAST, LOWER(e.nom) ASC`
+       WHERE e.statut_eleve = 'ancien_eleve' AND e.organisation_id = $1
+       ORDER BY e.date_changement_statut DESC NULLS LAST, LOWER(e.nom) ASC`,
+      [await requireOrganisationId()]
     );
 
     return {

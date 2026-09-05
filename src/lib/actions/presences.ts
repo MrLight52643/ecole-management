@@ -2,7 +2,7 @@
 
 import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -58,8 +58,8 @@ export async function getPresencesByDate(date: string): Promise<ActionResult<Pre
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM presences WHERE date = $1 ORDER BY created_at DESC`,
-      [date]
+      `SELECT * FROM presences WHERE date = $1 AND organisation_id = $2 ORDER BY created_at DESC`,
+      [date, await requireOrganisationId()]
     );
 
     // Récupérer les élèves avec leurs classes
