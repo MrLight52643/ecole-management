@@ -13,6 +13,7 @@ import type { Tables } from '@/types/database.types';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 
 type Classe = Tables<'classes'>;
 type Eleve = Tables<'eleves'>;
@@ -223,6 +224,59 @@ export default function AppelInterface({
                       </Badge>
                     </div>
                   </div>
+
+                  {/* Téléphones parents */}
+                  {(eleve.telephone_tuteur || eleve.telephone_maman) && (
+                    <div className="mb-3 flex flex-col gap-2 rounded-md border bg-gray-50 p-2">
+                      {eleve.formule_inscription.toLowerCase().includes('enfant') ? (
+                        <>
+                          {eleve.telephone_tuteur && (
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-blue-600 text-xs">Papa:</span>
+                              <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
+                              <WhatsAppButton
+                                phoneNumber={eleve.telephone_tuteur}
+                                message=""
+                                variant="ghost"
+                                size="sm"
+                                showText={false}
+                                className="h-8 w-8 p-0"
+                              />
+                            </div>
+                          )}
+                          {eleve.telephone_maman && (
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-pink-600 text-xs">Maman:</span>
+                              <span className="text-sm font-mono">{eleve.telephone_maman}</span>
+                              <WhatsAppButton
+                                phoneNumber={eleve.telephone_maman}
+                                message=""
+                                variant="ghost"
+                                size="sm"
+                                showText={false}
+                                className="h-8 w-8 p-0"
+                              />
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        eleve.telephone_tuteur && (
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-gray-600 text-xs">Tél:</span>
+                            <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
+                            <WhatsAppButton
+                              phoneNumber={eleve.telephone_tuteur}
+                              message=""
+                              variant="ghost"
+                              size="sm"
+                              showText={false}
+                              className="h-8 w-8 p-0"
+                            />
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )}
 
                   {/* Boutons statut - Mobile-first: gros boutons tactiles */}
                   <div className="grid grid-cols-3 gap-2">

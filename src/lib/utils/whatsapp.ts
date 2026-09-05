@@ -30,6 +30,11 @@ export function generateWhatsAppLink(
   // Ex: +33612345678 → 33612345678
   cleanPhone = cleanPhone.replace(/^\+/, '');
 
+  // Sans message pré-rempli : ouvrir simplement la conversation
+  if (!message) {
+    return `https://wa.me/${cleanPhone}`;
+  }
+
   // Encoder le message pour l'URL
   const encodedMessage = encodeURIComponent(message);
 
