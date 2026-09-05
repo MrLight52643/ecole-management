@@ -111,7 +111,7 @@ export async function creerRecitation(data: {
     }
 
     // Utiliser directement professeur_id de professeur_accounts
-    const professeurId = account.professeur_id;
+    let professeurId = account.professeur_id;
     logger.log('🔍 [creerRecitation] Professeur ID (depuis account):', professeurId);
 
     if (!professeurId && role === 'professeur') {
@@ -133,6 +133,23 @@ export async function creerRecitation(data: {
         logger.error('❌ [creerRecitation] Pas affecté à cette classe');
         return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
       }
+    }
+
+    // Admin sans profil professeur : rattacher la récitation au prof de la classe
+    if (!professeurId) {
+      const profClasse = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM affectations_profs_classes
+         WHERE classe_id = $1 AND actif = true
+         LIMIT 1`,
+        [data.classeId]
+      );
+
+      if (!profClasse) {
+        logger.error('❌ [creerRecitation] Aucun professeur affecté à la classe');
+        return { success: false, error: 'Aucun professeur affecté à cette classe' };
+      }
+
+      professeurId = profClasse.professeur_id;
     }
 
     // Validations
@@ -177,7 +194,7 @@ export async function creerRecitation(data: {
       RETURNING *`,
       [
         data.eleveId,
-        professeurId || account.professeur_id!,
+        professeurId,
         data.classeId,
         data.sourateDebutNumero,
         data.sourateDebutNom,

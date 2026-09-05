@@ -8,6 +8,7 @@ import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './[id]/photo-lightbox';
 import { ClasseCollapsible } from './classe-collapsible';
+import NoterRecitationButton from '../recitations/noter-recitation-button';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -197,13 +198,22 @@ export default async function ProfElevesPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-right">
-                              <Link href={`/prof/eleves/${eleve.id}`}>
-                                <Button variant="outline" size="sm">
-                                  <Eye className="h-4 w-4 mr-2" />
-                                  Voir
-                                </Button>
-                              </Link>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-end gap-2">
+                                <NoterRecitationButton
+                                  eleveId={eleve.id}
+                                  eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                                  classeId={classe.id}
+                                  classeNom={classe.nom}
+                                  triggerVariant="row"
+                                />
+                                <Link href={`/prof/eleves/${eleve.id}`}>
+                                  <Button variant="outline" size="sm">
+                                    <Eye className="h-4 w-4 mr-2" />
+                                    Voir
+                                  </Button>
+                                </Link>
+                              </div>
                             </td>
                           </tr>
                         ))}

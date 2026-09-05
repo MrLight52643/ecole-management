@@ -35,14 +35,29 @@ const NOTES: { value: NoteRecitation; label: string; color: string }[] = [
   { value: 'excellent', label: 'Excellent', color: 'bg-green-500 hover:bg-green-600' },
 ];
 
-export default function NoterRecitationButton() {
+interface NoterRecitationButtonProps {
+  eleveId?: string;
+  eleveNom?: string;
+  classeId?: string;
+  classeNom?: string;
+  triggerVariant?: 'default' | 'row';
+}
+
+export default function NoterRecitationButton({
+  eleveId: eleveIdProp,
+  eleveNom,
+  classeId: classeIdProp,
+  classeNom,
+  triggerVariant = 'default',
+}: NoterRecitationButtonProps) {
+  const prefill = Boolean(eleveIdProp && classeIdProp);
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   // Form state
-  const [classeId, setClasseId] = useState<string>('');
-  const [eleveId, setEleveId] = useState<string>('');
+  const [classeId, setClasseId] = useState<string>(classeIdProp || '');
+  const [eleveId, setEleveId] = useState<string>(eleveIdProp || '');
   const [sourateDebutNumero, setSourateDebutNumero] = useState<string>('');
   const [sourateFinNumero, setSourateFinNumero] = useState<string>('');
   const [versetDebut, setVersetDebut] = useState<string>('');
@@ -61,6 +76,11 @@ export default function NoterRecitationButton() {
 
   // Charger les classes du professeur au montage
   useEffect(() => {
+    if (prefill) {
+      setLoadingClasses(false);
+      return;
+    }
+
     async function chargerClasses() {
       setLoadingClasses(true);
       const result = await getClassesProfesseur();
@@ -74,7 +94,7 @@ export default function NoterRecitationButton() {
     }
 
     chargerClasses();
-  }, []);
+  }, [prefill]);
 
   // Charger élèves quand classe sélectionnée
   const handleClasseChange = async (value: string) => {
@@ -100,9 +120,8 @@ export default function NoterRecitationButton() {
     }
   };
 
-  // Charger dernière progression quand élève sélectionné
-  const handleEleveChange = async (value: string) => {
-    setEleveId(value);
+  // Charger dernière progression d'un élève
+  const chargerProgression = async (value: string) => {
     setSuggestion(null);
     setVersetDebut('');
     setVersetFin('');
@@ -135,6 +154,20 @@ export default function NoterRecitationButton() {
       }
     }
   };
+
+  // Charger dernière progression quand élève sélectionné
+  const handleEleveChange = async (value: string) => {
+    setEleveId(value);
+    await chargerProgression(value);
+  };
+
+  // Mode pré-rempli : charger la progression à l'ouverture
+  useEffect(() => {
+    if (open && prefill && eleveIdProp) {
+      chargerProgression(eleveIdProp);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, prefill, eleveIdProp]);
 
   // Validation et soumission
   const handleSubmit = async (e: React.FormEvent) => {
@@ -220,8 +253,8 @@ export default function NoterRecitationButton() {
   };
 
   const resetForm = () => {
-    setClasseId('');
-    setEleveId('');
+    setClasseId(classeIdProp || '');
+    setEleveId(eleveIdProp || '');
     setSourateDebutNumero('');
     setSourateFinNumero('');
     setVersetDebut('');
@@ -238,10 +271,17 @@ export default function NoterRecitationButton() {
       if (!isOpen) resetForm();
     }}>
       <DialogTrigger asChild>
-        <Button size="lg">
-          <Plus className="h-5 w-5 mr-2" />
-          Noter une récitation
-        </Button>
+        {triggerVariant === 'row' ? (
+          <Button variant="outline" size="sm">
+            <BookOpen className="h-4 w-4 mr-2" />
+            Réciter
+          </Button>
+        ) : (
+          <Button size="lg">
+            <Plus className="h-5 w-5 mr-2" />
+            Noter une récitation
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -255,53 +295,62 @@ export default function NoterRecitationButton() {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Sélection Classe */}
-          <div>
-            <Label htmlFor="classe">Classe *</Label>
-            {loadingClasses ? (
-              <p className="text-sm text-gray-500 py-2">Chargement de vos classes...</p>
-            ) : classes.length === 0 ? (
-              <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
-                <p className="text-sm text-yellow-800">Aucune classe affectée</p>
-              </div>
-            ) : (
-              <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
-                <SelectTrigger id="classe">
-                  <SelectValue placeholder="Sélectionnez une classe" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((classe) => (
-                    <SelectItem key={classe.id} value={classe.id}>
-                      {classe.nom}
-                      {classe.niveau && ` - ${classe.niveau}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-
-          {/* Sélection Élève */}
-          {classeId && (
-            <div>
-              <Label htmlFor="eleve">Élève *</Label>
-              {loadingEleves ? (
-                <p className="text-sm text-gray-500">Chargement des élèves...</p>
-              ) : (
-                <Select value={eleveId} onValueChange={handleEleveChange} disabled={isPending}>
-                  <SelectTrigger id="eleve">
-                    <SelectValue placeholder="Sélectionnez un élève" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {eleves.map((eleve) => (
-                      <SelectItem key={eleve.id} value={eleve.id}>
-                        {eleve.prenom} {eleve.nom}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+          {prefill ? (
+            <div className="rounded-md border bg-gray-50 p-3">
+              <p className="font-medium text-gray-900">{eleveNom}</p>
+              {classeNom && <p className="text-sm text-gray-600">{classeNom}</p>}
             </div>
+          ) : (
+            <>
+              {/* Sélection Classe */}
+              <div>
+                <Label htmlFor="classe">Classe *</Label>
+                {loadingClasses ? (
+                  <p className="text-sm text-gray-500 py-2">Chargement de vos classes...</p>
+                ) : classes.length === 0 ? (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                    <p className="text-sm text-yellow-800">Aucune classe affectée</p>
+                  </div>
+                ) : (
+                  <Select value={classeId} onValueChange={handleClasseChange} disabled={isPending}>
+                    <SelectTrigger id="classe">
+                      <SelectValue placeholder="Sélectionnez une classe" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {classes.map((classe) => (
+                        <SelectItem key={classe.id} value={classe.id}>
+                          {classe.nom}
+                          {classe.niveau && ` - ${classe.niveau}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              {/* Sélection Élève */}
+              {classeId && (
+                <div>
+                  <Label htmlFor="eleve">Élève *</Label>
+                  {loadingEleves ? (
+                    <p className="text-sm text-gray-500">Chargement des élèves...</p>
+                  ) : (
+                    <Select value={eleveId} onValueChange={handleEleveChange} disabled={isPending}>
+                      <SelectTrigger id="eleve">
+                        <SelectValue placeholder="Sélectionnez un élève" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {eleves.map((eleve) => (
+                          <SelectItem key={eleve.id} value={eleve.id}>
+                            {eleve.prenom} {eleve.nom}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {/* Suggestion automatique */}

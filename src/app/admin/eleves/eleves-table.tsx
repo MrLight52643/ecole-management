@@ -42,6 +42,7 @@ import type { Tables } from '@/types/database.types';
 import { archiveMultipleEleves, archiverEleve, desarchiverEleve } from '@/lib/actions/eleves';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import NoterRecitationButton from '@/app/prof/recitations/noter-recitation-button';
 
 type Eleve = Tables<'eleves'>;
 
@@ -432,39 +433,50 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem asChild>
-                            <Link href={`/admin/eleves/${eleve.id}`}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              Voir détails
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {eleve.actif ? (
-                            <DropdownMenuItem
-                              onClick={() => handleSingleArchive(eleve.id, `${eleve.prenom} ${eleve.nom}`)}
-                              className="text-orange-600"
-                            >
-                              <Archive className="mr-2 h-4 w-4" />
-                              Archiver
+                      <div className="flex items-center justify-end gap-2">
+                        {eleve.classe_id && (
+                          <NoterRecitationButton
+                            eleveId={eleve.id}
+                            eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                            classeId={eleve.classe_id}
+                            classeNom={(eleve as any).classe?.nom}
+                            triggerVariant="row"
+                          />
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                              <Link href={`/admin/eleves/${eleve.id}`}>
+                                <Eye className="mr-2 h-4 w-4" />
+                                Voir détails
+                              </Link>
                             </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem
-                              onClick={() => handleSingleUnarchive(eleve.id, `${eleve.prenom} ${eleve.nom}`)}
-                              className="text-green-600"
-                            >
-                              <RotateCcw className="mr-2 h-4 w-4" />
-                              Réactiver
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            <DropdownMenuSeparator />
+                            {eleve.actif ? (
+                              <DropdownMenuItem
+                                onClick={() => handleSingleArchive(eleve.id, `${eleve.prenom} ${eleve.nom}`)}
+                                className="text-orange-600"
+                              >
+                                <Archive className="mr-2 h-4 w-4" />
+                                Archiver
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                onClick={() => handleSingleUnarchive(eleve.id, `${eleve.prenom} ${eleve.nom}`)}
+                                className="text-green-600"
+                              >
+                                <RotateCcw className="mr-2 h-4 w-4" />
+                                Réactiver
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -550,6 +562,15 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                 </div>
 
                 <div className="mt-3 pt-3 border-t flex justify-center gap-2">
+                  {eleve.classe_id && (
+                    <NoterRecitationButton
+                      eleveId={eleve.id}
+                      eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                      classeId={eleve.classe_id}
+                      classeNom={(eleve as any).classe?.nom}
+                      triggerVariant="row"
+                    />
+                  )}
                   {eleve.telephone_tuteur && (
                     <WhatsAppButton
                       phoneNumber={eleve.telephone_tuteur}
