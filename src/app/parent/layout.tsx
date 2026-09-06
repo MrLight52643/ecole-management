@@ -3,6 +3,7 @@ import ParentSidebar from './parent-sidebar';
 import { parentNavItems } from './parent-nav-items';
 import { ParentMobileHeader } from './parent-mobile-header';
 import { AppTopbar } from '@/components/app-topbar';
+import { NotificationsSeenTracker } from '@/components/notifications-seen-tracker';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,7 @@ export default async function ParentLayout({
 
   return (
     <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
+      <NotificationsSeenTracker />
       <ParentSidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <ParentMobileHeader />

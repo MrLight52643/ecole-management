@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth/auth';
 import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import type { DevoirFormData, MarquerDevoirVuData, ValiderDevoirData } from '@/lib/validations/devoir';
-import { devoirSchema, marquerDevoirVuSchema, validerDevoirSchema } from '@/lib/validations/devoir';
+import { devoirSchema, marquerDevoirVuSchema, validerDevoirSchema, DEVOIR_STATUTS } from '@/lib/validations/devoir';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -88,49 +88,42 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
       return { success: false, error: 'Erreur lors de la création du devoir' };
     }
 
-    // Envoyer notification push aux parents de tous les élèves de la classe
-    if (data.classe_id) {
-      logger.log('📤 [createDevoir] Préparation notifications pour classe:', data.classe_id);
+    // Envoyer notification push aux parents des eleves concernes
+    try {
+      const eleves = classeId
+        ? await query<{ id: string; nom: string; prenom: string }>(
+            'SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true',
+            [classeId]
+          )
+        : await query<{ id: string; nom: string; prenom: string }>(
+            'SELECT id, nom, prenom FROM eleves WHERE id = $1',
+            [eleveId]
+          );
 
-      try {
-        // Récupérer tous les élèves de la classe
-        const eleves = await query<{ id: string; nom: string; prenom: string }>(
-          'SELECT id, nom, prenom FROM eleves WHERE classe_id = $1 AND actif = true',
-          [data.classe_id]
-        );
+      logger.log(`📤 [createDevoir] ${eleves.length} élève(s) concerné(s)`);
 
-        if (eleves && eleves.length > 0) {
-          logger.log(`📤 [createDevoir] ${eleves.length} élève(s) dans la classe`);
+      for (const eleve of eleves) {
+        const eleveNom = `${eleve.prenom} ${eleve.nom}`;
+        const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
 
-          // Envoyer une notification à chaque parent
-          for (const eleve of eleves) {
-            const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-            const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-
-            if (subscriptions.length > 0) {
-              const notifBody = `Nouveau devoir : ${data.titre}`;
-
-              await sendPushToSubscriptions(subscriptions, {
-                title: eleveNom,
-                body: notifBody,
-                icon: '/icon-192x192.png',
-                data: {
-                  type: 'deduction', // Pas de type "devoir" pour l'instant
-                  eleveId: eleve.id,
-                  url: `/parent/devoirs`,
-                },
-              }).catch((error) => {
-                logger.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
-              });
-            }
-          }
-
-          logger.log('✅ [createDevoir] Notifications envoyées');
+        if (subscriptions.length > 0) {
+          await sendPushToSubscriptions(subscriptions, {
+            title: eleveNom,
+            body: `Nouveau devoir : ${validated.titre}`,
+            icon: '/icon-192x192.png',
+            data: {
+              type: 'devoir',
+              eleveId: eleve.id,
+              url: '/parent/devoirs',
+            },
+          }).catch((error) => {
+            logger.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
+          });
         }
-      } catch (error) {
-        logger.error('❌ [createDevoir] Erreur envoi notifications:', error);
-        // Ne pas bloquer la création du devoir si les notifications échouent
       }
+    } catch (error) {
+      logger.error('❌ [createDevoir] Erreur envoi notifications:', error);
+      // Ne pas bloquer la création du devoir si les notifications échouent
     }
 
     revalidatePath('/admin/devoirs');
@@ -553,6 +546,36 @@ export async function validerDevoirEleve(data: ValiderDevoirData): Promise<Actio
                      valide_at = now()`,
       [validated.devoir_id, validated.eleve_id, validated.statut, validated.commentaire || null, userId]
     );
+
+    // Prévenir les parents du résultat
+    try {
+      const infos = await queryOne<{ titre: string; nom: string; prenom: string }>(
+        `SELECT d.titre, e.nom, e.prenom
+         FROM devoirs d, eleves e
+         WHERE d.id = $1 AND e.id = $2`,
+        [validated.devoir_id, validated.eleve_id]
+      );
+
+      const subscriptions = await getParentSubscriptionsForEleve(validated.eleve_id);
+
+      if (infos && subscriptions.length > 0) {
+        await sendPushToSubscriptions(subscriptions, {
+          title: `${infos.prenom} ${infos.nom}`,
+          body: `Devoir « ${infos.titre} » : ${DEVOIR_STATUTS[validated.statut]}`,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'devoir',
+            eleveId: validated.eleve_id,
+            url: '/parent/devoirs',
+          },
+        }).catch((error) => {
+          logger.error('❌ [validerDevoirEleve] Erreur envoi notification:', error);
+        });
+      }
+    } catch (error) {
+      logger.error('❌ [validerDevoirEleve] Erreur envoi notifications:', error);
+      // Ne pas bloquer la validation si les notifications échouent
+    }
 
     revalidatePath('/admin/devoirs');
     revalidatePath('/prof/devoirs');

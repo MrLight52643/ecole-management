@@ -71,6 +71,17 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
+  // Signaler le clic au serveur pour stopper les relances
+  if (data.notificationId) {
+    event.waitUntil(
+      fetch('/api/notifications/clic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: data.notificationId }),
+      }).catch((err) => console.error('[SW Push] Erreur signalement clic:', err))
+    );
+  }
+
   // Déterminer l'URL de destination
   let targetUrl = '/';
 
@@ -82,6 +93,8 @@ self.addEventListener('notificationclick', (event) => {
     targetUrl = `/parent/enfants/${data.eleveId}`;
   } else if (data.type === 'deduction' && data.eleveId) {
     targetUrl = `/parent/enfants/${data.eleveId}`;
+  } else if (data.type === 'devoir') {
+    targetUrl = '/parent/devoirs';
   } else if (data.type === 'inscription') {
     targetUrl = '/admin/inscriptions';
   }

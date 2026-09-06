@@ -200,7 +200,7 @@ export async function POST(request: NextRequest) {
           body: message,
           icon: '/icon-192x192.png',
           data: { type: 'inscription', url: '/parent/dashboard' } as any,
-        });
+        }, { tracer: false }); // Message de masse : pas de relance
         pushSent = result.sent;
         pushFailed = result.failed;
       }

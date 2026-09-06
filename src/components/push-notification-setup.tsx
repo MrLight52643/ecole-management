@@ -15,35 +15,12 @@ import {
 } from '@/lib/notifications/subscribe';
 import { toast } from 'sonner';
 
-type NotificationStatus = {
-  summary?: {
-    vapidConfigured: boolean;
-    userAuthenticated: boolean;
-    hasActiveSubscription: boolean;
-    ready: boolean;
-  };
-  diagnostics?: Array<{
-    level: 'error' | 'warning' | 'success';
-    message: string;
-    fix?: string;
-  }>;
-  checks?: {
-    subscriptions?: {
-      active: number;
-      total: number;
-    };
-  };
-};
-
 export function PushNotificationSetup() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const [status, setStatus] = useState<NotificationStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
-  const [testLoading, setTestLoading] = useState(false);
 
   useEffect(() => {
     // Vérifier le statut au chargement et resynchroniser la subscription
@@ -117,40 +94,6 @@ export function PushNotificationSetup() {
     initNotifications();
   }, []);
 
-  const fetchStatus = async () => {
-    setStatusLoading(true);
-    try {
-      const res = await fetch('/api/notifications/status');
-      const data = await res.json();
-      setStatus(data);
-    } catch (error) {
-      console.error('Erreur fetch status:', error);
-    }
-    setStatusLoading(false);
-  };
-
-  const handleTest = async () => {
-    setTestLoading(true);
-    try {
-      const res = await fetch('/api/notifications/test');
-      const data = await res.json();
-      if (data.success) {
-        toast.success('Notification de test envoyée !', {
-          description: data.message,
-        });
-      } else {
-        toast.error('Échec du test', {
-          description: data.message || data.error,
-        });
-      }
-    } catch (error) {
-      toast.error('Erreur', {
-        description: 'Impossible d\'envoyer la notification de test',
-      });
-    }
-    setTestLoading(false);
-  };
-
   const handleSubscribe = async () => {
     setIsLoading(true);
 
@@ -172,8 +115,6 @@ export function PushNotificationSetup() {
       toast.success('Notifications activées !', {
         description: 'Vous recevrez désormais des notifications en temps réel',
       });
-      // Rafraîchir le statut
-      fetchStatus();
     } else {
       console.error('[PushNotification] Erreur subscribe:', result.error);
       toast.error('Erreur', {
@@ -196,8 +137,6 @@ export function PushNotificationSetup() {
       toast.success('Notifications désactivées', {
         description: 'Vous ne recevrez plus de notifications push',
       });
-      // Rafraîchir le statut
-      fetchStatus();
     } else {
       console.error('[PushNotification] Erreur unsubscribe:', result.error);
       toast.error('Erreur', {
@@ -222,10 +161,7 @@ export function PushNotificationSetup() {
   return (
     <>
       {/* Bouton dans la navbar/header avec Popover */}
-      <Popover open={popoverOpen} onOpenChange={(open) => {
-        setPopoverOpen(open);
-        if (open) fetchStatus();
-      }}>
+      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <PopoverTrigger asChild>
           <div className="relative">
             <Button
@@ -279,72 +215,19 @@ export function PushNotificationSetup() {
               )}
             </div>
 
-            {/* Statut */}
-            {statusLoading ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
-              </div>
-            ) : status ? (
-              <div className="space-y-3">
-                {/* Diagnostics */}
-                <div className="space-y-1">
-                  {status.diagnostics?.map((diag, i) => (
-                    <div
-                      key={i}
-                      className={`text-xs p-2 rounded ${
-                        diag.level === 'error'
-                          ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
-                          : diag.level === 'warning'
-                            ? 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
-                            : 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300'
-                      }`}
-                    >
-                      <div className="font-medium">{diag.message}</div>
-                      {diag.fix && (
-                        <div className="text-xs opacity-75 mt-0.5">{diag.fix}</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Info subscriptions */}
-                {status.checks?.subscriptions && (
-                  <div className="text-xs text-gray-500">
-                    Appareils enregistrés : {status.checks.subscriptions.active} actif(s) / {status.checks.subscriptions.total} total
-                  </div>
-                )}
-              </div>
-            ) : null}
-
             {/* Actions */}
             <div className="flex flex-col gap-2 pt-2 border-t">
               {isSubscribed ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleTest}
-                    disabled={testLoading}
-                    className="w-full"
-                  >
-                    {testLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : (
-                      <Bell className="h-4 w-4 mr-2" />
-                    )}
-                    Tester les notifications
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleUnsubscribe}
-                    disabled={isLoading}
-                    className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
-                  >
-                    <BellOff className="h-4 w-4 mr-2" />
-                    Désactiver
-                  </Button>
-                </>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleUnsubscribe}
+                  disabled={isLoading}
+                  className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                >
+                  <BellOff className="h-4 w-4 mr-2" />
+                  Désactiver
+                </Button>
               ) : (
                 <Button
                   size="sm"

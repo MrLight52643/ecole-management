@@ -5,7 +5,7 @@ services:
     container_name: ecole-app
     restart: unless-stopped
     ports:
-      - "3004:3004"
+      - "127.0.0.1:3004:3004"
     environment:
       # Base de données PostgreSQL (role applicatif non-superuser)
       DATABASE_URL: postgresql://ecole_app:${DB_APP_PASSWORD}@postgres:5432/ecole_management
@@ -26,6 +26,9 @@ services:
 
       # App
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+
+      # Taches planifiees (service cron)
+      CRON_SECRET: ${CRON_SECRET:-}
 
       # Redis (optionnel)
       REDIS_URL: redis://redis:6379
@@ -117,6 +120,21 @@ services:
     networks:
       - ecole-network
     entrypoint: ["/bin/sh", "-c", "cd /migrations && sh migrate.sh"]
+
+  # Taches planifiees quotidiennes (relances de notifications)
+  cron:
+    image: alpine:3.20
+    container_name: ecole-cron
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET:-}
+    volumes:
+      - ./scripts/cron-entrypoint.sh:/cron-entrypoint.sh:ro
+    depends_on:
+      - app
+    networks:
+      - ecole-network
+    entrypoint: ["/bin/sh", "/cron-entrypoint.sh"]
 
   # Backup automatique PostgreSQL
   postgres-backup:
