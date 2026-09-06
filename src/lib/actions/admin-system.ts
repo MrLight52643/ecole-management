@@ -38,7 +38,14 @@ export type AccountWithDetails = ProfesseurAccount & {
     nom?: string
     prenom?: string
     telephone?: string
+    telephone_2?: string
+    email?: string
   } | null
+  eleves?: {
+    id: string
+    nom: string
+    prenom: string
+  }[] | null
 }
 
 /**
@@ -74,7 +81,13 @@ export async function getAllAccounts(): Promise<{
              ) as professeur,
              CASE
                WHEN pa.role = 'parent' THEN (
-                 SELECT json_build_object('nom', e.nom_tuteur, 'prenom', e.prenom_tuteur)
+                 SELECT json_build_object(
+                   'nom', e.nom_tuteur,
+                   'prenom', e.prenom_tuteur,
+                   'telephone', e.telephone_tuteur,
+                   'telephone_2', e.telephone_tuteur_2,
+                   'email', e.email_tuteur
+                 )
                  FROM parent_eleves pe2
                  JOIN eleves e ON e.id = pe2.eleve_id
                  WHERE pe2.parent_account_id = pa.id
@@ -82,7 +95,22 @@ export async function getAllAccounts(): Promise<{
                  LIMIT 1
                )
                ELSE NULL
-             END as parent_metadata
+             END as parent_metadata,
+             CASE
+               WHEN pa.role = 'parent' THEN (
+                 SELECT COALESCE(json_agg(json_build_object('id', e3.id, 'nom', e3.nom, 'prenom', e3.prenom)), '[]'::json)
+                 FROM eleves e3
+                 WHERE e3.organisation_id = $1
+                   AND (
+                     EXISTS (
+                       SELECT 1 FROM parent_eleves pe3
+                       WHERE pe3.parent_account_id = pa.id AND pe3.eleve_id = e3.id
+                     )
+                     OR (u.email IS NOT NULL AND e3.email_tuteur = u.email)
+                   )
+               )
+               ELSE NULL
+             END as eleves
       FROM professeur_accounts pa
       LEFT JOIN users u ON u.id = pa.user_id
       LEFT JOIN professeurs p ON p.id = pa.professeur_id
@@ -114,6 +142,7 @@ export async function getAllAccounts(): Promise<{
         ...account,
         professeur: account.professeur?.id ? account.professeur : null,
         parent_metadata: account.parent_metadata ?? null,
+        eleves: account.eleves ?? null,
       }
     })
 

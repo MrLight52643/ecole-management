@@ -41,15 +41,32 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
   const [loading, setLoading] = useState<string | null>(null)
   const [search, setSearch] = useUrlFilter('q', '')
 
+  const normalizePhone = (value: string) => value.replace(/[\s.\-()]/g, '')
+
   const filteredAccounts = search.trim()
     ? accounts.filter((acc) => {
-        const q = search.toLowerCase()
-        const fullName = acc.professeur
-          ? `${acc.professeur.prenom ?? ''} ${acc.professeur.nom ?? ''}`.toLowerCase()
-          : acc.parent_metadata
-          ? `${acc.parent_metadata.prenom ?? ''} ${acc.parent_metadata.nom ?? ''}`.toLowerCase()
-          : (acc.auth_email ?? '').toLowerCase()
-        return fullName.includes(q)
+        const q = search.toLowerCase().trim()
+        const haystack = [
+          acc.professeur ? `${acc.professeur.prenom ?? ''} ${acc.professeur.nom ?? ''}` : '',
+          acc.professeur?.email ?? '',
+          acc.professeur?.telephone ?? '',
+          acc.parent_metadata
+            ? `${acc.parent_metadata.prenom ?? ''} ${acc.parent_metadata.nom ?? ''}`
+            : '',
+          acc.parent_metadata?.email ?? '',
+          acc.parent_metadata?.telephone ?? '',
+          acc.parent_metadata?.telephone_2 ?? '',
+          acc.auth_email ?? '',
+          ...(acc.eleves ?? []).map((e) => `${e.prenom ?? ''} ${e.nom ?? ''}`),
+        ]
+          .filter(Boolean)
+          .map((value) => value.toLowerCase())
+
+        if (haystack.some((value) => value.includes(q))) return true
+
+        const phoneQuery = normalizePhone(q)
+        if (phoneQuery.length < 3 || !/\d/.test(phoneQuery)) return false
+        return haystack.some((value) => normalizePhone(value).includes(phoneQuery))
       })
     : accounts
 
@@ -111,7 +128,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
         <Input
-          placeholder="Rechercher par nom ou prénom..."
+          placeholder="Rechercher par nom, élève, email ou téléphone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9"
@@ -164,11 +181,21 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                         {account.parent_metadata.telephone && (
                           <div className="text-sm text-gray-500">{account.parent_metadata.telephone}</div>
                         )}
+                        {(account.parent_metadata.email || account.auth_email) && (
+                          <div className="text-sm text-gray-500">
+                            {account.parent_metadata.email || account.auth_email}
+                          </div>
+                        )}
                       </div>
                     ) : account.auth_email ? (
                       <span className="text-sm text-gray-500 italic">{account.auth_email}</span>
                     ) : (
                       <span className="text-gray-400 italic">Non renseigné</span>
+                    )}
+                    {account.eleves && account.eleves.length > 0 && (
+                      <div className="text-sm text-gray-500 mt-1">
+                        Élèves : {account.eleves.map((e) => `${e.prenom} ${e.nom}`).join(', ')}
+                      </div>
                     )}
                   </TableCell>
                   <TableCell>
