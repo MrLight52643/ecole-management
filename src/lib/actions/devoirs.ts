@@ -3,12 +3,13 @@
 import { auth } from '@/lib/auth/auth';
 import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import type { DevoirFormData, MarquerDevoirVuData } from '@/lib/validations/devoir';
-import { devoirSchema, marquerDevoirVuSchema } from '@/lib/validations/devoir';
+import type { DevoirFormData, MarquerDevoirVuData, ValiderDevoirData } from '@/lib/validations/devoir';
+import { devoirSchema, marquerDevoirVuSchema, validerDevoirSchema } from '@/lib/validations/devoir';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 import { requireOrganisationId } from '@/lib/helpers/organisation';
+import { getClasseIdsDuProfesseur } from '@/lib/helpers/auth-professeur';
 
 type ActionResult<T = unknown> = {
   success: boolean;
@@ -300,9 +301,9 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
       return { success: false, error: authError };
     }
 
-    // Récupérer avec relations (élève, classe)
-    const devoirs = await query<DevoirWithRelations>(
-      `SELECT d.*,
+    const params: unknown[] = [await requireOrganisationId()];
+
+    let sql = `SELECT d.*,
               CASE WHEN e.id IS NOT NULL
                    THEN json_build_object('id', e.id, 'nom', e.nom, 'prenom', e.prenom)
                    ELSE NULL
@@ -310,14 +311,26 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
               CASE WHEN c.id IS NOT NULL
                    THEN json_build_object('id', c.id, 'nom', c.nom)
                    ELSE NULL
-              END as classe
+              END as classe,
+              (SELECT COUNT(*) FROM devoirs_validations dval WHERE dval.devoir_id = d.id) as nb_valides
        FROM devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes c ON c.id = d.classe_id
-       WHERE d.organisation_id = $1
-       ORDER BY d.created_at DESC`,
-      [await requireOrganisationId()]
-    );
+       WHERE d.organisation_id = $1`;
+
+    // Un professeur ne voit que les devoirs de ses classes (et ceux de leurs eleves)
+    const classeIds = await getClasseIdsDuProfesseur();
+    if (classeIds !== null) {
+      if (classeIds.length === 0) {
+        return { success: true, data: [] };
+      }
+      params.push(classeIds);
+      sql += ` AND (d.classe_id = ANY($${params.length}::uuid[]) OR e.classe_id = ANY($${params.length}::uuid[]))`;
+    }
+
+    sql += ` ORDER BY d.created_at DESC`;
+
+    const devoirs = await query<DevoirWithRelations>(sql, params);
 
     return { success: true, data: devoirs };
   } catch (error: unknown) {
@@ -384,7 +397,12 @@ export async function getDevoirsForParent(): Promise<ActionResult<any[]>> {
                 (SELECT json_agg(json_build_object('id', dv.id, 'vu_at', dv.vu_at, 'eleve_id', dv.eleve_id))
                  FROM devoirs_vus dv WHERE dv.devoir_id = d.id),
                 '[]'::json
-              ) as devoirs_vus
+              ) as devoirs_vus,
+              COALESCE(
+                (SELECT json_agg(json_build_object('eleve_id', dval.eleve_id, 'statut', dval.statut, 'commentaire', dval.commentaire, 'valide_at', dval.valide_at))
+                 FROM devoirs_validations dval WHERE dval.devoir_id = d.id),
+                '[]'::json
+              ) as devoirs_validations
        FROM devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes ec ON ec.id = e.classe_id
@@ -457,18 +475,133 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
 }
 
 /**
+ * Vérifier que l'utilisateur (admin/prof) a accès à ce devoir.
+ * Un professeur est limité aux devoirs de ses classes.
+ */
+async function getDevoirAutorise(devoirId: string) {
+  const { user, account, error: authError } = await getCurrentUserAccount();
+  if (authError) {
+    return { error: authError };
+  }
+
+  const userRole = account!.active_role || account!.role;
+  if (!['admin', 'professeur'].includes(userRole)) {
+    return { error: 'Accès non autorisé' };
+  }
+
+  const devoir = await queryOne<{
+    id: string;
+    classe_id: string | null;
+    eleve_id: string | null;
+    eleve_classe_id: string | null;
+  }>(
+    `SELECT d.id, d.classe_id, d.eleve_id, e.classe_id as eleve_classe_id
+     FROM devoirs d
+     LEFT JOIN eleves e ON e.id = d.eleve_id
+     WHERE d.id = $1 AND d.organisation_id = $2`,
+    [devoirId, await requireOrganisationId()]
+  );
+
+  if (!devoir) {
+    return { error: 'Devoir non trouvé' };
+  }
+
+  const classeIds = await getClasseIdsDuProfesseur();
+  if (classeIds !== null) {
+    const classeDuDevoir = devoir.classe_id || devoir.eleve_classe_id;
+    if (!classeDuDevoir || !classeIds.includes(classeDuDevoir)) {
+      return { error: 'Accès non autorisé' };
+    }
+  }
+
+  return { userId: user!.id, devoir };
+}
+
+/**
+ * Valider un devoir pour un élève (prof/admin)
+ */
+export async function validerDevoirEleve(data: ValiderDevoirData): Promise<ActionResult> {
+  try {
+    const validated = validerDevoirSchema.parse(data);
+
+    const { userId, devoir, error: accesError } = await getDevoirAutorise(validated.devoir_id);
+    if (accesError) {
+      return { success: false, error: accesError };
+    }
+
+    // L'élève doit bien être concerné par ce devoir
+    const eleve = await queryOne<{ classe_id: string | null }>(
+      'SELECT classe_id FROM eleves WHERE id = $1',
+      [validated.eleve_id]
+    );
+
+    const eleveConcerne = devoir!.eleve_id
+      ? devoir!.eleve_id === validated.eleve_id
+      : !!eleve && eleve.classe_id === devoir!.classe_id;
+
+    if (!eleveConcerne) {
+      return { success: false, error: 'Cet élève n\'est pas concerné par ce devoir' };
+    }
+
+    await execute(
+      `INSERT INTO devoirs_validations (devoir_id, eleve_id, statut, commentaire, valide_par)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (devoir_id, eleve_id)
+       DO UPDATE SET statut = EXCLUDED.statut,
+                     commentaire = EXCLUDED.commentaire,
+                     valide_par = EXCLUDED.valide_par,
+                     valide_at = now()`,
+      [validated.devoir_id, validated.eleve_id, validated.statut, validated.commentaire || null, userId]
+    );
+
+    revalidatePath('/admin/devoirs');
+    revalidatePath('/prof/devoirs');
+    revalidatePath('/parent/devoirs');
+
+    return { success: true };
+  } catch (error: unknown) {
+    logger.error('Erreur validerDevoirEleve:', error);
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
+  }
+}
+
+/**
+ * Supprimer la validation d'un devoir pour un élève (prof/admin)
+ */
+export async function supprimerValidationDevoir(
+  devoirId: string,
+  eleveId: string
+): Promise<ActionResult> {
+  try {
+    const { error: accesError } = await getDevoirAutorise(devoirId);
+    if (accesError) {
+      return { success: false, error: accesError };
+    }
+
+    await execute(
+      'DELETE FROM devoirs_validations WHERE devoir_id = $1 AND eleve_id = $2',
+      [devoirId, eleveId]
+    );
+
+    revalidatePath('/admin/devoirs');
+    revalidatePath('/prof/devoirs');
+    revalidatePath('/parent/devoirs');
+
+    return { success: true };
+  } catch (error: unknown) {
+    logger.error('Erreur supprimerValidationDevoir:', error);
+    return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
+  }
+}
+
+/**
  * Récupérer les statuts "vu" pour un devoir (admin/prof)
  */
 export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResult> {
   try {
-    const { account, error: authError } = await getCurrentUserAccount();
-    if (authError) {
-      return { success: false, error: authError };
-    }
-
-    const userRole = account!.active_role || account!.role;
-    if (!['admin', 'professeur'].includes(userRole)) {
-      return { success: false, error: 'Accès non autorisé' };
+    const { error: accesError } = await getDevoirAutorise(devoirId);
+    if (accesError) {
+      return { success: false, error: accesError };
     }
 
     // Récupérer le devoir avec ses vus
@@ -486,6 +619,11 @@ export async function getDevoirStatutsVus(devoirId: string): Promise<ActionResul
                  FROM devoirs_vus dv WHERE dv.devoir_id = d.id),
                 '[]'::json
               ) as devoirs_vus,
+              COALESCE(
+                (SELECT json_agg(json_build_object('eleve_id', dval.eleve_id, 'statut', dval.statut, 'commentaire', dval.commentaire, 'valide_at', dval.valide_at))
+                 FROM devoirs_validations dval WHERE dval.devoir_id = d.id),
+                '[]'::json
+              ) as devoirs_validations,
               CASE WHEN e.id IS NOT NULL
                    THEN json_build_object('id', e.id, 'nom', e.nom, 'prenom', e.prenom)
                    ELSE NULL

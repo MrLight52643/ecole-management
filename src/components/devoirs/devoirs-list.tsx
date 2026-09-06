@@ -113,6 +113,15 @@ export function DevoirsList({
 
                 {/* Actions */}
                 <div className="flex items-center gap-2">
+                  {Number(devoir.nb_valides) > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="bg-green-100 text-green-700 border-green-300"
+                    >
+                      {Number(devoir.nb_valides)} validé
+                      {Number(devoir.nb_valides) > 1 ? 's' : ''}
+                    </Badge>
+                  )}
                   {onViewStatuts && (
                     <Button
                       size="sm"

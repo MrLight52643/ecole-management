@@ -35,7 +35,7 @@ export default function ProfDevoirsPage() {
   const fetchData = async () => {
     setLoading(true);
 
-    // Récupérer devoirs (RLS filtre automatiquement pour ne montrer que ceux du prof)
+    // Récupérer devoirs (filtres sur les classes affectées au prof)
     const devoirsResult = await getDevoirs();
     if (devoirsResult.success) {
       setDevoirs(devoirsResult.data || []);
@@ -141,6 +141,7 @@ export default function ProfDevoirsPage() {
         devoirId={viewingStatutsDevoir}
         isOpen={!!viewingStatutsDevoir}
         onClose={() => setViewingStatutsDevoir(null)}
+        onValidationChange={fetchData}
       />
     </div>
   );

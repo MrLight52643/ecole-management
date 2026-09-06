@@ -136,6 +136,7 @@ export default function AdminDevoirsPage() {
         devoirId={viewingStatutsDevoir}
         isOpen={!!viewingStatutsDevoir}
         onClose={() => setViewingStatutsDevoir(null)}
+        onValidationChange={fetchData}
       />
     </div>
   );

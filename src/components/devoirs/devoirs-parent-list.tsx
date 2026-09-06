@@ -7,8 +7,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { marquerDevoirVu } from '@/lib/actions/devoirs';
+import { DEVOIR_STATUTS, type DevoirStatut } from '@/lib/validations/devoir';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, Users, User, Check, Eye } from 'lucide-react';
+
+const STATUT_BADGE_CLASSES: Record<DevoirStatut, string> = {
+  fait: 'bg-green-100 text-green-700 border-green-300',
+  partiel: 'bg-orange-100 text-orange-700 border-orange-300',
+  non_fait: 'bg-red-100 text-red-700 border-red-300',
+};
 
 interface DevoirsParentListProps {
   devoirs: any[];
@@ -48,6 +55,10 @@ export function DevoirsParentList({
 
     setMarkingVu(null);
   };
+
+  // Validation du prof pour cet enfant
+  const getValidation = (devoir: any, eleveId: string) =>
+    devoir.devoirs_validations?.find((v: any) => v.eleve_id === eleveId);
 
   // Vérifier si un devoir est vu pour un enfant
   const isDevoirVu = (devoir: any, eleveId: string) => {
@@ -107,6 +118,7 @@ export function DevoirsParentList({
             <div className="space-y-3">
               {devoirsEnfant.map((devoir) => {
                 const estVu = isDevoirVu(devoir, enfant.id);
+                const validation = getValidation(devoir, enfant.id);
                 const isPastDeadline =
                   devoir.deadline && new Date(devoir.deadline) < new Date();
 
@@ -129,6 +141,14 @@ export function DevoirsParentList({
                               >
                                 <Check className="h-3 w-3 mr-1" />
                                 Vu
+                              </Badge>
+                            )}
+                            {validation && (
+                              <Badge
+                                variant="outline"
+                                className={STATUT_BADGE_CLASSES[validation.statut as DevoirStatut]}
+                              >
+                                {DEVOIR_STATUTS[validation.statut as DevoirStatut]}
                               </Badge>
                             )}
                           </div>
@@ -183,7 +203,7 @@ export function DevoirsParentList({
                       </div>
                     </CardHeader>
 
-                    {(devoir.description || devoir.note) && (
+                    {(devoir.description || devoir.note || validation?.commentaire) && (
                       <CardContent className="space-y-3">
                         {devoir.description && (
                           <div>
@@ -199,6 +219,15 @@ export function DevoirsParentList({
                             <p className="text-sm font-medium">Note:</p>
                             <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                               {devoir.note}
+                            </p>
+                          </div>
+                        )}
+
+                        {validation?.commentaire && (
+                          <div>
+                            <p className="text-sm font-medium">Retour du professeur:</p>
+                            <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                              {validation.commentaire}
                             </p>
                           </div>
                         )}

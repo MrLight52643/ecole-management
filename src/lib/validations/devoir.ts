@@ -63,6 +63,32 @@ export const marquerDevoirVuSchema = z.object({
 export type MarquerDevoirVuData = z.infer<typeof marquerDevoirVuSchema>;
 
 /**
+ * Statuts de validation d'un devoir par le professeur
+ */
+export const DEVOIR_STATUTS = {
+  fait: 'Fait',
+  partiel: 'Partiellement fait',
+  non_fait: 'Non fait',
+} as const;
+
+export type DevoirStatut = keyof typeof DEVOIR_STATUTS;
+
+/**
+ * Schéma pour valider un devoir pour un élève
+ */
+export const validerDevoirSchema = z.object({
+  devoir_id: z.string().uuid(),
+  eleve_id: z.string().uuid(),
+  statut: z.enum(['fait', 'partiel', 'non_fait']),
+  commentaire: z.string()
+    .max(500, 'Le commentaire ne peut pas dépasser 500 caractères')
+    .optional()
+    .nullable(),
+});
+
+export type ValiderDevoirData = z.infer<typeof validerDevoirSchema>;
+
+/**
  * Valeurs par défaut pour le formulaire de devoir
  */
 export const devoirDefaultValues: Partial<DevoirFormData> = {
