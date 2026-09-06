@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -16,9 +18,34 @@ interface PresencesTableProps {
   presences: Presence[];
 }
 
+// Mémorise le dernier statut choisi pour qu'il reste appliqué
+// tant que l'admin ne le change pas lui-même (changement de date, retour sur la page...)
+const STATUT_STORAGE_KEY = 'admin-presences-statut-filter';
+
 export function PresencesTable({ presences }: PresencesTableProps) {
+  const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
   const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'tous');
+  const restaurationFaite = useRef(false);
+
+  // Au premier chargement, si l'URL ne précise pas de statut, reprendre le dernier choix mémorisé
+  useEffect(() => {
+    if (restaurationFaite.current) return;
+    restaurationFaite.current = true;
+
+    if (!searchParams.has('statut')) {
+      const statutMemorise = window.localStorage.getItem(STATUT_STORAGE_KEY);
+      if (statutMemorise && statutMemorise !== 'tous') {
+        setStatutFilter(statutMemorise);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleStatutChange = (value: string) => {
+    setStatutFilter(value);
+    window.localStorage.setItem(STATUT_STORAGE_KEY, value);
+  };
 
   // Filtrer les présences selon la recherche et le statut
   const filteredPresences = presences.filter((presence) => {
@@ -84,7 +111,7 @@ export function PresencesTable({ presences }: PresencesTableProps) {
             className="pl-10"
           />
         </div>
-        <Select value={statutFilter} onValueChange={setStatutFilter}>
+        <Select value={statutFilter} onValueChange={handleStatutChange}>
           <SelectTrigger className="w-full sm:w-[200px]">
             <SelectValue placeholder="Filtrer par statut" />
           </SelectTrigger>

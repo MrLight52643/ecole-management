@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, addDays, subDays } from 'date-fns';
@@ -12,6 +12,7 @@ interface DateNavigationProps {
 
 export function DateNavigation({ currentDate }: DateNavigationProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const date = new Date(currentDate + 'T00:00:00');
   const today = new Date();
@@ -21,12 +22,18 @@ export function DateNavigation({ currentDate }: DateNavigationProps) {
   const todayStr = format(today, 'yyyy-MM-dd');
 
   const navigateToDate = (dateStr: string) => {
+    // Conserver les autres filtres actifs (statut, recherche) lors du changement de date
+    const params = new URLSearchParams(searchParams.toString());
     const newDate = new Date(dateStr + 'T00:00:00');
+
     if (newDate.toDateString() === today.toDateString()) {
-      router.push('/admin/presences');
+      params.delete('date');
     } else {
-      router.push(`/admin/presences?date=${dateStr}`);
+      params.set('date', dateStr);
     }
+
+    const qs = params.toString();
+    router.push(`/admin/presences${qs ? `?${qs}` : ''}`);
   };
 
   const goToPreviousDay = () => {
