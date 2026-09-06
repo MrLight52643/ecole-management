@@ -19,6 +19,7 @@ import {
   CaretRight,
   BookOpen,
   CheckSquare,
+  CalendarX,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +37,7 @@ export const profNavItems: NavItem[] = [
   { href: '/prof/comportement', label: 'Comportement', icon: Medal },
   { href: '/prof/devoirs', label: 'Devoirs', icon: BookOpen },
   { href: '/prof/presences', label: 'Présences', icon: ClipboardText },
+  { href: '/prof/absences-prevues', label: 'Absences annoncées', icon: CalendarX },
   { href: '/prof/parametres', label: 'Paramètres', icon: GearSix },
 ];
 

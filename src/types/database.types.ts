@@ -69,6 +69,100 @@ export type Database = {
           },
         ]
       }
+      absences_prevues: {
+        Row: {
+          classe_id: string
+          created_at: string
+          date: string
+          date_demande: string
+          date_traitement: string | null
+          eleve_id: string
+          id: string
+          motif: string
+          organisation_id: string | null
+          parent_account_id: string
+          presence_id: string | null
+          statut: string
+          updated_at: string
+          valideur_id: string | null
+        }
+        Insert: {
+          classe_id: string
+          created_at?: string
+          date: string
+          date_demande?: string
+          date_traitement?: string | null
+          eleve_id: string
+          id?: string
+          motif: string
+          organisation_id?: string | null
+          parent_account_id: string
+          presence_id?: string | null
+          statut?: string
+          updated_at?: string
+          valideur_id?: string | null
+        }
+        Update: {
+          classe_id?: string
+          created_at?: string
+          date?: string
+          date_demande?: string
+          date_traitement?: string | null
+          eleve_id?: string
+          id?: string
+          motif?: string
+          organisation_id?: string | null
+          parent_account_id?: string
+          presence_id?: string | null
+          statut?: string
+          updated_at?: string
+          valideur_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "absences_prevues_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "absences_prevues_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "absences_prevues_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "absences_prevues_parent_account_id_fkey"
+            columns: ["parent_account_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "absences_prevues_presence_id_fkey"
+            columns: ["presence_id"]
+            isOneToOne: false
+            referencedRelation: "presences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "absences_prevues_valideur_id_fkey"
+            columns: ["valideur_id"]
+            isOneToOne: false
+            referencedRelation: "professeur_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           actif: boolean | null

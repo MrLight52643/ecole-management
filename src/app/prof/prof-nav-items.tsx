@@ -11,5 +11,6 @@ export const profNavLinks: ProfNavLink[] = [
   { href: '/prof/comportement', label: 'Comportement' },
   { href: '/prof/devoirs', label: 'Devoirs' },
   { href: '/prof/presences', label: 'Présences' },
+  { href: '/prof/absences-prevues', label: 'Absences annoncées' },
   { href: '/prof/parametres', label: 'Paramètres' },
 ];

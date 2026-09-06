@@ -11,6 +11,7 @@ import {
   BookOpenText,
   FileText,
   GearSix,
+  CalendarX,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
@@ -26,6 +27,7 @@ const iconByHref: Record<string, React.ElementType> = {
   '/parent/recitations': BookOpenText,
   '/parent/devoirs': BookOpen,
   '/parent/justifications': FileText,
+  '/parent/absences': CalendarX,
   '/parent/parametres': GearSix,
 };
 

@@ -16,6 +16,7 @@ export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): Ad
     { href: '/admin/inscriptions', label: 'Inscriptions' },
     { href: '/admin/prises-en-charge', label: 'Prises en charge' },
     { href: '/admin/justifications', label: 'Justifications' },
+    { href: '/admin/absences-prevues', label: 'Absences annoncées' },
     { href: '/admin/comportements', label: 'Comportement' },
     { href: '/admin/recitations', label: 'Récitations' },
     { href: '/admin/devoirs', label: 'Devoirs' },
