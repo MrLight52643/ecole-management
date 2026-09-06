@@ -31,19 +31,21 @@ const withPWA = isProd
             options: {
               cacheName: 'next-static',
               expiration: {
-                maxEntries: 300,
+                maxEntries: 150,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
               },
             },
           },
+          // Photos d'élèves jusqu'à 5 Mo pièce : maxEntries seul ne borne pas la taille totale
+          // du cache (constaté à 282 Mo sur un poste), donc plafond bas + péremption courte
           {
             urlPattern: /\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'static-assets',
               expiration: {
-                maxEntries: 200,
-                maxAgeSeconds: 30 * 24 * 60 * 60,
+                maxEntries: 60,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
               },
             },
           },
