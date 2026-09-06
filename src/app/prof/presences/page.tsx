@@ -26,6 +26,7 @@ type AbsenceAvecDetails = {
   date: string;
   statut: string;
   justifie: boolean;
+  justification_statut: string | null;
   classe: { nom: string } | null;
   eleve: {
     prenom: string;
@@ -222,6 +223,10 @@ export default function ProfPresencesPage() {
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 Justifié
                               </Badge>
+                            ) : absence.justification_statut === 'en_attente' ? (
+                              <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                                Justification en attente
+                              </Badge>
                             ) : (
                               <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                                 <XCircle className="h-3 w-3 mr-1" />
@@ -259,16 +264,27 @@ export default function ProfPresencesPage() {
                                 ));
                               })()}
 
-                              {/* Bouton Justifier (seulement pour absences non justifiées) */}
+                              {/* Bouton Justifier : desactive et renomme si une justification est deja en attente */}
                               {!absence.justifie && (
-                                <Button
-                                  onClick={() => handleJustifier(absence)}
-                                  size="sm"
-                                  className="bg-blue-600 hover:bg-blue-700"
-                                >
-                                  <Send className="h-4 w-4 mr-2" />
-                                  Justifier
-                                </Button>
+                                absence.justification_statut === 'en_attente' ? (
+                                  <Button
+                                    disabled
+                                    size="sm"
+                                    className="bg-orange-100 text-orange-700 hover:bg-orange-100 cursor-not-allowed"
+                                  >
+                                    <Send className="h-4 w-4 mr-2" />
+                                    Justification en attente
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    onClick={() => handleJustifier(absence)}
+                                    size="sm"
+                                    className="bg-blue-600 hover:bg-blue-700"
+                                  >
+                                    <Send className="h-4 w-4 mr-2" />
+                                    Justifier
+                                  </Button>
+                                )
                               )}
                             </div>
                           </TableCell>

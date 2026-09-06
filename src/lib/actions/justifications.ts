@@ -232,6 +232,7 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
     let sql = `
       SELECT
         p.id, p.eleve_id, p.classe_id, p.professeur_id, p.date, p.statut, p.justifie,
+        j.statut as justification_statut,
         json_build_object('nom', c.nom) as classe,
         json_build_object(
           'prenom', e.prenom, 'nom', e.nom,
@@ -242,6 +243,7 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
       FROM presences p
       LEFT JOIN classes c ON c.id = p.classe_id
       LEFT JOIN eleves e ON e.id = p.eleve_id
+      LEFT JOIN justifications j ON j.presence_id = p.id
       WHERE p.statut = 'absent'
     `;
 
@@ -380,6 +382,21 @@ export async function soumettreJustification(data: {
 
     if (presence.justifie) {
       return { success: false, error: 'Cette absence est déjà justifiée' };
+    }
+
+    // Empêcher le prof de justifier une absence déjà prise en charge par le parent
+    const justificationExistante = await queryOne<{ id: string; statut: string }>(
+      'SELECT id, statut FROM justifications WHERE presence_id = $1',
+      [data.presence_id]
+    );
+
+    if (justificationExistante) {
+      if (justificationExistante.statut === 'en_attente') {
+        return { success: false, error: 'Une justification est déjà en attente de validation pour cette absence' };
+      }
+      if (justificationExistante.statut === 'valide') {
+        return { success: false, error: 'Cette absence a déjà été justifiée et validée' };
+      }
     }
 
     // Créer la justification
