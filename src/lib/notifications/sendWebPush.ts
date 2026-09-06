@@ -78,7 +78,7 @@ export async function sendPushToSubscription(
  * URL ouverte au clic sur la notification.
  * Reproduit la logique de public/sw-push-handler.js
  */
-export function resolveNotificationUrl(data: PushNotificationPayload['data']): string {
+function resolveNotificationUrl(data: PushNotificationPayload['data']): string {
   if (!data) return '/';
   if (data.url) return data.url;
 
