@@ -24,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
   creerRecitation,
+  creerDevoirRecitation,
   getDerniereProgression,
   getDevoirActifPourEleve,
   type NoteRecitation,
@@ -32,6 +33,12 @@ import {
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { useRouter } from 'next/navigation';
+
+function dansSeptJours(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  return d.toISOString().split('T')[0];
+}
 
 const NOTES: { value: NoteRecitation; label: string; color: string }[] = [
   { value: 'a_refaire', label: 'À refaire', color: 'bg-red-500 hover:bg-red-600' },
@@ -80,6 +87,37 @@ export default function NoterRecitationButton({
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [loadingSuggestion, setLoadingSuggestion] = useState(false);
   const [devoirActif, setDevoirActif] = useState<DevoirRecitation | null>(null);
+
+  // Devoir pour la semaine prochaine, saisi dans la foulée de la récitation du jour
+  const [devoirSourateDebutNumero, setDevoirSourateDebutNumero] = useState('');
+  const [devoirSourateFinNumero, setDevoirSourateFinNumero] = useState('');
+  const [devoirVersetDebut, setDevoirVersetDebut] = useState('');
+  const [devoirVersetFin, setDevoirVersetFin] = useState('');
+  const [devoirDatePrevue, setDevoirDatePrevue] = useState(dansSeptJours());
+  const [devoirTouche, setDevoirTouche] = useState(false);
+
+  // Propose par défaut la suite juste après le dernier verset récité, tant que le prof n'a pas modifié le devoir lui-même
+  useEffect(() => {
+    if (devoirTouche || !sourateFinNumero || !versetFin) return;
+
+    const sFinNum = parseInt(sourateFinNumero);
+    const vFin = parseInt(versetFin);
+    const sourate = SOURATES.find(s => s.numero === sFinNum);
+    if (!sourate || Number.isNaN(vFin)) return;
+
+    if (vFin < sourate.nombre_versets) {
+      setDevoirSourateDebutNumero(sFinNum.toString());
+      setDevoirSourateFinNumero(sFinNum.toString());
+      setDevoirVersetDebut((vFin + 1).toString());
+    } else if (sFinNum < 114) {
+      const suivante = SOURATES.find(s => s.numero === sFinNum + 1);
+      if (suivante) {
+        setDevoirSourateDebutNumero(suivante.numero.toString());
+        setDevoirSourateFinNumero(suivante.numero.toString());
+        setDevoirVersetDebut('1');
+      }
+    }
+  }, [sourateFinNumero, versetFin, devoirTouche]);
 
   // Charger les classes du professeur au montage
   useEffect(() => {
@@ -249,6 +287,49 @@ export default function NoterRecitationButton({
       return;
     }
 
+    // Devoir pour la semaine prochaine : optionnel, on ne le crée que si "Verset fin" est renseigné
+    let devoirData: Parameters<typeof creerDevoirRecitation>[0] | null = null;
+    if (devoirVersetFin.trim()) {
+      if (!devoirSourateDebutNumero || !devoirSourateFinNumero || !devoirVersetDebut || !devoirDatePrevue) {
+        setError('Complétez tous les champs du devoir, ou laissez "Verset fin" du devoir vide pour ne pas en donner');
+        return;
+      }
+
+      const dsDebutNum = parseInt(devoirSourateDebutNumero);
+      const dsFinNum = parseInt(devoirSourateFinNumero);
+      const dvDebut = parseInt(devoirVersetDebut);
+      const dvFin = parseInt(devoirVersetFin);
+      const devoirSourateDebut = SOURATES.find(s => s.numero === dsDebutNum);
+      const devoirSourateFin = SOURATES.find(s => s.numero === dsFinNum);
+
+      if (!devoirSourateDebut || !devoirSourateFin) {
+        setError('Sourate du devoir invalide');
+        return;
+      }
+
+      if (dsFinNum < dsDebutNum) {
+        setError('Devoir : la sourate de fin doit être >= à la sourate de début');
+        return;
+      }
+
+      if (dsDebutNum === dsFinNum && dvFin < dvDebut) {
+        setError('Devoir : verset de fin doit être >= verset de début pour une même sourate');
+        return;
+      }
+
+      devoirData = {
+        eleveId,
+        classeId,
+        sourateDebutNumero: dsDebutNum,
+        sourateDebutNom: devoirSourateDebut.nom_francais,
+        sourateFinNumero: dsFinNum,
+        sourateFinNom: devoirSourateFin.nom_francais,
+        versetDebut: dvDebut,
+        versetFin: dvFin,
+        datePrevue: devoirDatePrevue,
+      };
+    }
+
     startTransition(async () => {
       const result = await creerRecitation({
         eleveId,
@@ -267,6 +348,13 @@ export default function NoterRecitationButton({
       if (!result.success) {
         setError(result.error || 'Erreur lors de la création');
         return;
+      }
+
+      if (devoirData) {
+        const devoirResult = await creerDevoirRecitation(devoirData);
+        if (!devoirResult.success) {
+          console.error('[NoterRecitationButton] Échec création devoir:', devoirResult.error);
+        }
       }
 
       // Succès : reset + close
@@ -288,6 +376,12 @@ export default function NoterRecitationButton({
     setError(null);
     setSuggestion(null);
     setDevoirActif(null);
+    setDevoirSourateDebutNumero('');
+    setDevoirSourateFinNumero('');
+    setDevoirVersetDebut('');
+    setDevoirVersetFin('');
+    setDevoirDatePrevue(dansSeptJours());
+    setDevoirTouche(false);
   };
 
   return (
@@ -502,6 +596,105 @@ export default function NoterRecitationButton({
                   Dans {SOURATES.find(s => s.numero === parseInt(sourateFinNumero))?.nom_francais} (
                   {getNombreVersets(parseInt(sourateFinNumero))} versets)
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* Devoir pour la semaine prochaine : reprend juste après le dernier verset récité, modifiable */}
+          {versetFin && (
+            <div className="border-t pt-4">
+              <Label className="text-purple-900">Devoir pour la semaine prochaine (optionnel)</Label>
+              <p className="text-xs text-gray-500 mb-2">
+                Reprend automatiquement juste après le dernier verset récité ci-dessus — ajustez le verset de fin voulu
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="devoir-sourate-debut" className="text-xs">Sourate début</Label>
+                  <Select
+                    value={devoirSourateDebutNumero}
+                    onValueChange={(value) => {
+                      setDevoirTouche(true);
+                      setDevoirSourateDebutNumero(value);
+                      if (!devoirSourateFinNumero) setDevoirSourateFinNumero(value);
+                    }}
+                    disabled={isPending}
+                  >
+                    <SelectTrigger id="devoir-sourate-debut">
+                      <SelectValue placeholder="Sourate" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[300px]">
+                      {SOURATES.map((sourate) => (
+                        <SelectItem key={sourate.numero} value={sourate.numero.toString()}>
+                          {sourate.numero}. {sourate.nom_arabe} - {sourate.nom_francais}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="devoir-sourate-fin" className="text-xs">Sourate fin</Label>
+                  <Select
+                    value={devoirSourateFinNumero}
+                    onValueChange={(value) => {
+                      setDevoirTouche(true);
+                      setDevoirSourateFinNumero(value);
+                    }}
+                    disabled={isPending || !devoirSourateDebutNumero}
+                  >
+                    <SelectTrigger id="devoir-sourate-fin">
+                      <SelectValue placeholder="Sourate" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[300px]">
+                      {SOURATES.filter((s) => s.numero >= parseInt(devoirSourateDebutNumero || '1')).map((sourate) => (
+                        <SelectItem key={sourate.numero} value={sourate.numero.toString()}>
+                          {sourate.numero}. {sourate.nom_arabe} - {sourate.nom_francais}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                <div>
+                  <Label htmlFor="devoir-verset-debut" className="text-xs">Verset début</Label>
+                  <Input
+                    id="devoir-verset-debut"
+                    type="number"
+                    min="1"
+                    value={devoirVersetDebut}
+                    onChange={(e) => {
+                      setDevoirTouche(true);
+                      setDevoirVersetDebut(e.target.value);
+                    }}
+                    disabled={isPending}
+                    placeholder="1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="devoir-verset-fin" className="text-xs">Verset fin</Label>
+                  <Input
+                    id="devoir-verset-fin"
+                    type="number"
+                    min="1"
+                    value={devoirVersetFin}
+                    onChange={(e) => setDevoirVersetFin(e.target.value)}
+                    disabled={isPending}
+                    placeholder="Jusqu'où ?"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3">
+                <Label htmlFor="devoir-date" className="text-xs">Pour le</Label>
+                <Input
+                  id="devoir-date"
+                  type="date"
+                  value={devoirDatePrevue}
+                  onChange={(e) => setDevoirDatePrevue(e.target.value)}
+                  disabled={isPending}
+                />
               </div>
             </div>
           )}
