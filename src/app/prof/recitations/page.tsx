@@ -6,6 +6,7 @@ import NoterEvaluationButton from './noter-evaluation-button';
 import RecitationsListe from './recitations-liste';
 import EvaluationsListe from './evaluations-liste';
 import RecitationsStats from './recitations-stats';
+import DevoirsRecitationListe from './devoirs-recitation-liste';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
@@ -111,6 +112,23 @@ export default async function RecitationsPage({
           <CardContent>
             <Suspense fallback={<div>Chargement...</div>}>
               <EvaluationsListe />
+            </Suspense>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Devoirs de récitation donnés à l'avance (pour TOUS : Arabe + Qoran) */}
+      {!isArabe && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Devoirs de récitation</CardTitle>
+            <CardDescription>
+              Ce que chaque élève doit réciter à la prochaine séance — préremplit automatiquement le formulaire le jour venu
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<div>Chargement...</div>}>
+              <DevoirsRecitationListe classeId={classe} />
             </Suspense>
           </CardContent>
         </Card>

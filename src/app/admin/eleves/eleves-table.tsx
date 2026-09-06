@@ -43,6 +43,7 @@ import { archiveMultipleEleves, archiverEleve, desarchiverEleve } from '@/lib/ac
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import NoterRecitationButton from '@/app/prof/recitations/noter-recitation-button';
+import DevoirRecitationDialog from '@/app/prof/recitations/devoir-recitation-dialog';
 
 type Eleve = Tables<'eleves'>;
 
@@ -435,13 +436,22 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
                         {eleve.classe_id && (
-                          <NoterRecitationButton
-                            eleveId={eleve.id}
-                            eleveNom={`${eleve.prenom} ${eleve.nom}`}
-                            classeId={eleve.classe_id}
-                            classeNom={(eleve as any).classe?.nom}
-                            triggerVariant="row"
-                          />
+                          <>
+                            <NoterRecitationButton
+                              eleveId={eleve.id}
+                              eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                              classeId={eleve.classe_id}
+                              classeNom={(eleve as any).classe?.nom}
+                              triggerVariant="row"
+                            />
+                            <DevoirRecitationDialog
+                              mode="create"
+                              eleveId={eleve.id}
+                              eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                              classeId={eleve.classe_id}
+                              classeNom={(eleve as any).classe?.nom}
+                            />
+                          </>
                         )}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -563,13 +573,22 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
 
                 <div className="mt-3 pt-3 border-t flex justify-center gap-2">
                   {eleve.classe_id && (
-                    <NoterRecitationButton
-                      eleveId={eleve.id}
-                      eleveNom={`${eleve.prenom} ${eleve.nom}`}
-                      classeId={eleve.classe_id}
-                      classeNom={(eleve as any).classe?.nom}
-                      triggerVariant="row"
-                    />
+                    <>
+                      <NoterRecitationButton
+                        eleveId={eleve.id}
+                        eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                        classeId={eleve.classe_id}
+                        classeNom={(eleve as any).classe?.nom}
+                        triggerVariant="row"
+                      />
+                      <DevoirRecitationDialog
+                        mode="create"
+                        eleveId={eleve.id}
+                        eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                        classeId={eleve.classe_id}
+                        classeNom={(eleve as any).classe?.nom}
+                      />
+                    </>
                   )}
                   {eleve.telephone_tuteur && (
                     <WhatsAppButton

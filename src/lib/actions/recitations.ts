@@ -92,6 +92,7 @@ export async function creerRecitation(data: {
   versetFin: number;
   note: NoteRecitation;
   remarque?: string;
+  devoirId?: string;
 }): Promise<ActionResult<Recitation>> {
   try {
     logger.log('🚀 [creerRecitation] Début création récitation:', data);
@@ -184,13 +185,25 @@ export async function creerRecitation(data: {
 
     logger.log('📝 [creerRecitation] Données à insérer');
 
+    // Vérifier que le devoir honoré appartient bien à cet élève (si fourni)
+    if (data.devoirId) {
+      const devoir = await queryOne<{ id: string }>(
+        `SELECT id FROM recitations_devoirs WHERE id = $1 AND eleve_id = $2 AND statut = 'a_faire'`,
+        [data.devoirId, data.eleveId]
+      );
+
+      if (!devoir) {
+        return { success: false, error: 'Devoir introuvable ou déjà honoré' };
+      }
+    }
+
     // Créer la récitation
     logger.log('⏳ [creerRecitation] Insertion dans PostgreSQL...');
     const recitation = await queryOne<Recitation>(
       `INSERT INTO recitations_coran (
         eleve_id, professeur_id, classe_id, sourate_debut_numero, sourate_debut_nom,
-        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id, devoir_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING *`,
       [
         data.eleveId,
@@ -205,11 +218,20 @@ export async function creerRecitation(data: {
         data.note,
         data.remarque || null,
         organisationId || null,
+        data.devoirId || null,
       ]
     );
 
     if (!recitation) {
       throw new Error('Échec de la création de la récitation');
+    }
+
+    // Marquer le devoir comme honoré
+    if (data.devoirId) {
+      await execute(
+        `UPDATE recitations_devoirs SET statut = 'fait', updated_at = now() WHERE id = $1`,
+        [data.devoirId]
+      );
     }
 
     logger.log('✅ [creerRecitation] Récitation créée:', recitation);
@@ -470,6 +492,355 @@ export async function getDerniereProgression(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
+    };
+  }
+}
+
+// =====================================================
+// DEVOIRS DE RÉCITATION (assignation à l'avance)
+// =====================================================
+
+export type StatutDevoirRecitation = 'a_faire' | 'fait';
+
+export type DevoirRecitation = {
+  id: string;
+  eleve_id: string;
+  classe_id: string;
+  professeur_id: string;
+  sourate_debut_numero: number;
+  sourate_debut_nom: string;
+  sourate_fin_numero: number;
+  sourate_fin_nom: string;
+  verset_debut: number;
+  verset_fin: number;
+  consignes: string | null;
+  date_prevue: string;
+  statut: StatutDevoirRecitation;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DevoirRecitationAvecDetails = DevoirRecitation & {
+  eleve: { prenom: string; nom: string } | null;
+  classe: { nom: string } | null;
+};
+
+/**
+ * Assigner un devoir de récitation à un élève (ex: pour la semaine prochaine)
+ */
+export async function creerDevoirRecitation(data: {
+  eleveId: string;
+  classeId: string;
+  sourateDebutNumero: number;
+  sourateDebutNom: string;
+  sourateFinNumero: number;
+  sourateFinNom: string;
+  versetDebut: number;
+  versetFin: number;
+  datePrevue: string;
+  consignes?: string;
+}): Promise<ActionResult<DevoirRecitation>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    let professeurId = account.professeur_id;
+
+    if (role === 'professeur') {
+      if (!professeurId) {
+        return { success: false, error: 'Profil professeur non trouvé' };
+      }
+
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [professeurId, data.classeId]
+      );
+
+      if (!affectation) {
+        return { success: false, error: "Vous n'êtes pas affecté à cette classe" };
+      }
+    }
+
+    if (!professeurId) {
+      const profClasse = await queryOne<{ professeur_id: string }>(
+        `SELECT professeur_id FROM affectations_profs_classes
+         WHERE classe_id = $1 AND actif = true
+         LIMIT 1`,
+        [data.classeId]
+      );
+
+      if (!profClasse) {
+        return { success: false, error: 'Aucun professeur affecté à cette classe' };
+      }
+
+      professeurId = profClasse.professeur_id;
+    }
+
+    if (data.sourateFinNumero < data.sourateDebutNumero) {
+      return { success: false, error: 'La sourate de fin doit être >= à la sourate de début' };
+    }
+
+    if (data.versetDebut < 1 || data.versetFin < 1) {
+      return { success: false, error: 'Versets invalides' };
+    }
+
+    if (data.sourateDebutNumero === data.sourateFinNumero && data.versetFin < data.versetDebut) {
+      return { success: false, error: 'Verset de fin doit être >= verset de début pour une même sourate' };
+    }
+
+    const organisationId = await getCurrentUserOrganisationId();
+
+    const devoir = await queryOne<DevoirRecitation>(
+      `INSERT INTO recitations_devoirs (
+        eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
+        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      RETURNING *`,
+      [
+        data.eleveId,
+        data.classeId,
+        professeurId,
+        data.sourateDebutNumero,
+        data.sourateDebutNom,
+        data.sourateFinNumero,
+        data.sourateFinNom,
+        data.versetDebut,
+        data.versetFin,
+        data.consignes || null,
+        data.datePrevue,
+        organisationId || null,
+      ]
+    );
+
+    if (!devoir) {
+      throw new Error('Échec de la création du devoir');
+    }
+
+    // Notifier le parent du devoir donné
+    const eleve = await queryOne<{ nom: string; prenom: string }>(
+      `SELECT nom, prenom FROM eleves WHERE id = $1`,
+      [data.eleveId]
+    );
+
+    if (eleve) {
+      const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
+
+      if (subscriptions.length > 0) {
+        await sendPushToSubscriptions(subscriptions, {
+          title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
+          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin})`,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'recitation',
+            eleveId: data.eleveId,
+            url: `/parent/enfants/${data.eleveId}`,
+          },
+        }).catch((error) => {
+          logger.error('[creerDevoirRecitation] Erreur envoi notification:', error);
+        });
+      }
+    }
+
+    revalidatePath('/prof/recitations');
+    revalidatePath(`/prof/eleves/${data.eleveId}`);
+    revalidatePath(`/parent/enfants/${data.eleveId}`);
+
+    return { success: true, data: devoir };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la création du devoir',
+    };
+  }
+}
+
+/**
+ * Devoirs de récitation d'une classe (à faire + faits)
+ * - Admin : toute classe de son organisation
+ * - Professeur : uniquement ses classes affectées
+ */
+export async function getDevoirsRecitationClasse(
+  classeId: string
+): Promise<ActionResult<DevoirRecitationAvecDetails[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    if (role === 'professeur') {
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [account.professeur_id!, classeId]
+      );
+
+      if (!affectation) {
+        return { success: false, error: 'Accès refusé' };
+      }
+    }
+
+    const devoirs = await query<DevoirRecitationAvecDetails>(
+      `SELECT d.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', c.nom) as classe
+       FROM recitations_devoirs d
+       LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes c ON c.id = d.classe_id
+       WHERE d.classe_id = $1
+       ORDER BY d.statut ASC, d.date_prevue ASC`,
+      [classeId]
+    );
+
+    return { success: true, data: devoirs };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des devoirs',
+    };
+  }
+}
+
+/**
+ * Devoir de récitation actif d'un élève, pour préremplir le formulaire le jour J
+ * Renvoie le devoir "à faire" le plus ancien (le plus en retard en priorité)
+ */
+export async function getDevoirActifPourEleve(
+  eleveId: string
+): Promise<ActionResult<DevoirRecitation | null>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const devoir = await queryOne<DevoirRecitation>(
+      `SELECT * FROM recitations_devoirs
+       WHERE eleve_id = $1 AND statut = 'a_faire'
+       ORDER BY date_prevue ASC
+       LIMIT 1`,
+      [eleveId]
+    );
+
+    return { success: true, data: devoir };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération du devoir',
+    };
+  }
+}
+
+/**
+ * Modifier un devoir de récitation non encore honoré
+ */
+export async function modifierDevoirRecitation(
+  devoirId: string,
+  data: {
+    sourateDebutNumero?: number;
+    sourateDebutNom?: string;
+    sourateFinNumero?: number;
+    sourateFinNom?: string;
+    versetDebut?: number;
+    versetFin?: number;
+    datePrevue?: string;
+    consignes?: string;
+  }
+): Promise<ActionResult<DevoirRecitation>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const devoir = await queryOne<DevoirRecitation>(
+      `UPDATE recitations_devoirs SET
+        sourate_debut_numero = COALESCE($2, sourate_debut_numero),
+        sourate_debut_nom = COALESCE($3, sourate_debut_nom),
+        sourate_fin_numero = COALESCE($4, sourate_fin_numero),
+        sourate_fin_nom = COALESCE($5, sourate_fin_nom),
+        verset_debut = COALESCE($6, verset_debut),
+        verset_fin = COALESCE($7, verset_fin),
+        date_prevue = COALESCE($8, date_prevue),
+        consignes = COALESCE($9, consignes),
+        updated_at = now()
+       WHERE id = $1 AND statut = 'a_faire'
+       RETURNING *`,
+      [
+        devoirId,
+        data.sourateDebutNumero ?? null,
+        data.sourateDebutNom ?? null,
+        data.sourateFinNumero ?? null,
+        data.sourateFinNom ?? null,
+        data.versetDebut ?? null,
+        data.versetFin ?? null,
+        data.datePrevue ?? null,
+        data.consignes ?? null,
+      ]
+    );
+
+    if (!devoir) {
+      return { success: false, error: 'Devoir introuvable ou déjà honoré' };
+    }
+
+    revalidatePath('/prof/recitations');
+
+    return { success: true, data: devoir };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification',
+    };
+  }
+}
+
+/**
+ * Supprimer un devoir de récitation
+ */
+export async function supprimerDevoirRecitation(devoirId: string): Promise<ActionResult<void>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    await execute(`DELETE FROM recitations_devoirs WHERE id = $1`, [devoirId]);
+
+    revalidatePath('/prof/recitations');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
     };
   }
 }

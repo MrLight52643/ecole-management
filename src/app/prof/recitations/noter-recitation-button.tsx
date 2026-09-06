@@ -22,7 +22,13 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { creerRecitation, getDerniereProgression, type NoteRecitation } from '@/lib/actions/recitations';
+import {
+  creerRecitation,
+  getDerniereProgression,
+  getDevoirActifPourEleve,
+  type NoteRecitation,
+  type DevoirRecitation,
+} from '@/lib/actions/recitations';
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { useRouter } from 'next/navigation';
@@ -73,6 +79,7 @@ export default function NoterRecitationButton({
   const [loadingEleves, setLoadingEleves] = useState(false);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [loadingSuggestion, setLoadingSuggestion] = useState(false);
+  const [devoirActif, setDevoirActif] = useState<DevoirRecitation | null>(null);
 
   // Charger les classes du professeur au montage
   useEffect(() => {
@@ -120,15 +127,31 @@ export default function NoterRecitationButton({
     }
   };
 
-  // Charger dernière progression d'un élève
+  // Charger le devoir donné à l'élève, sinon suggérer la suite de sa dernière progression
   const chargerProgression = async (value: string) => {
     setSuggestion(null);
+    setDevoirActif(null);
     setVersetDebut('');
     setVersetFin('');
+    setRemarque('');
 
     if (!value) return;
 
     setLoadingSuggestion(true);
+    const devoirResult = await getDevoirActifPourEleve(value);
+
+    if (devoirResult.success && devoirResult.data) {
+      const devoir = devoirResult.data;
+      setLoadingSuggestion(false);
+      setDevoirActif(devoir);
+      setSourateDebutNumero(devoir.sourate_debut_numero.toString());
+      setSourateFinNumero(devoir.sourate_fin_numero.toString());
+      setVersetDebut(devoir.verset_debut.toString());
+      setVersetFin(devoir.verset_fin.toString());
+      if (devoir.consignes) setRemarque(devoir.consignes);
+      return;
+    }
+
     const result = await getDerniereProgression(value);
     setLoadingSuggestion(false);
 
@@ -238,6 +261,7 @@ export default function NoterRecitationButton({
         versetFin: vFin,
         note,
         remarque: remarque.trim() || undefined,
+        devoirId: devoirActif?.id,
       });
 
       if (!result.success) {
@@ -263,6 +287,7 @@ export default function NoterRecitationButton({
     setRemarque('');
     setError(null);
     setSuggestion(null);
+    setDevoirActif(null);
   };
 
   return (
@@ -351,6 +376,23 @@ export default function NoterRecitationButton({
                 </div>
               )}
             </>
+          )}
+
+          {/* Devoir assigné à l'avance : prérempli, modifiable librement ci-dessous */}
+          {devoirActif && (
+            <div className="bg-purple-50 border border-purple-200 rounded-md p-3 flex items-start">
+              <Sparkles className="h-5 w-5 text-purple-600 mr-2 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-purple-900">
+                  Devoir donné pour le {new Date(`${devoirActif.date_prevue}T00:00:00`).toLocaleDateString('fr-FR')}
+                </p>
+                <p className="text-sm text-purple-800">
+                  {devoirActif.sourate_debut_nom}
+                  {devoirActif.sourate_fin_numero !== devoirActif.sourate_debut_numero && ` → ${devoirActif.sourate_fin_nom}`}
+                  {' '}(v.{devoirActif.verset_debut}-{devoirActif.verset_fin})
+                </p>
+              </div>
+            </div>
           )}
 
           {/* Suggestion automatique */}

@@ -1700,12 +1700,99 @@ export type Database = {
           },
         ]
       }
+      recitations_devoirs: {
+        Row: {
+          classe_id: string
+          consignes: string | null
+          created_at: string
+          date_prevue: string
+          eleve_id: string
+          id: string
+          organisation_id: string | null
+          professeur_id: string
+          sourate_debut_nom: string
+          sourate_debut_numero: number
+          sourate_fin_nom: string
+          sourate_fin_numero: number
+          statut: string
+          updated_at: string
+          verset_debut: number
+          verset_fin: number
+        }
+        Insert: {
+          classe_id: string
+          consignes?: string | null
+          created_at?: string
+          date_prevue: string
+          eleve_id: string
+          id?: string
+          organisation_id?: string | null
+          professeur_id: string
+          sourate_debut_nom: string
+          sourate_debut_numero: number
+          sourate_fin_nom: string
+          sourate_fin_numero: number
+          statut?: string
+          updated_at?: string
+          verset_debut: number
+          verset_fin: number
+        }
+        Update: {
+          classe_id?: string
+          consignes?: string | null
+          created_at?: string
+          date_prevue?: string
+          eleve_id?: string
+          id?: string
+          organisation_id?: string | null
+          professeur_id?: string
+          sourate_debut_nom?: string
+          sourate_debut_numero?: number
+          sourate_fin_nom?: string
+          sourate_fin_numero?: number
+          statut?: string
+          updated_at?: string
+          verset_debut?: number
+          verset_fin?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recitations_devoirs_classe_id_fkey"
+            columns: ["classe_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_devoirs_eleve_id_fkey"
+            columns: ["eleve_id"]
+            isOneToOne: false
+            referencedRelation: "eleves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_devoirs_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recitations_devoirs_professeur_id_fkey"
+            columns: ["professeur_id"]
+            isOneToOne: false
+            referencedRelation: "professeurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recitations_coran: {
         Row: {
           annee_scolaire: string | null
           classe_id: string
           created_at: string | null
           date_recitation: string
+          devoir_id: string | null
           eleve_id: string
           id: string
           note: string
@@ -1725,6 +1812,7 @@ export type Database = {
           classe_id: string
           created_at?: string | null
           date_recitation?: string
+          devoir_id?: string | null
           eleve_id: string
           id?: string
           note: string
@@ -1744,6 +1832,7 @@ export type Database = {
           classe_id?: string
           created_at?: string | null
           date_recitation?: string
+          devoir_id?: string | null
           eleve_id?: string
           id?: string
           note?: string
@@ -1759,6 +1848,13 @@ export type Database = {
           verset_fin?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "recitations_coran_devoir_id_fkey"
+            columns: ["devoir_id"]
+            isOneToOne: false
+            referencedRelation: "recitations_devoirs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "recitations_coran_classe_id_fkey"
             columns: ["classe_id"]
