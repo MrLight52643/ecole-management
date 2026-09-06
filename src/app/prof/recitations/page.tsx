@@ -14,8 +14,13 @@ import { logger } from '@/lib/utils/logger';
 // Revalidation automatique toutes les 10 secondes (données fréquemment modifiées)
 export const revalidate = 10;
 
-export default async function RecitationsPage() {
+export default async function RecitationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ classe?: string }>;
+}) {
   try {
+    const { classe } = await searchParams;
     // Détection du type d'organisation
     const orgType = await getCurrentUserOrganisationType();
     const isArabe = orgType === 'arabe';
@@ -121,7 +126,7 @@ export default async function RecitationsPage() {
         </CardHeader>
         <CardContent>
           <Suspense fallback={<div>Chargement...</div>}>
-            <RecitationsListe />
+            <RecitationsListe classeId={classe} />
           </Suspense>
         </CardContent>
       </Card>

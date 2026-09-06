@@ -35,7 +35,6 @@ import RecitationActions from './recitation-actions';
 type Props = {
   classes: ClasseProfesseur[];
   initialRecitations: RecitationAvecDetails[];
-  initialClasseId: string;
 };
 
 const NOTE_CONFIG: Record<string, { label: string; color: string }> = {
@@ -56,8 +55,10 @@ type RecitationsGroupees = {
   nombreRecitations: number;
 };
 
-export default function RecitationsListeClient({ classes, initialRecitations, initialClasseId }: Props) {
-  const [classeId, setClasseId] = useState(initialClasseId);
+export default function RecitationsListeClient({ classes, initialRecitations }: Props) {
+  // La classe vit dans l'URL : le choix survit au retour arrière et au partage du lien.
+  // Défaut = première classe, celle que le serveur charge sans paramètre.
+  const [classeId, setClasseId] = useUrlFilter('classe', classes[0]?.id ?? '', 0);
   const [recitations, setRecitations] = useState(initialRecitations);
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
   const [expandedEleves, setExpandedEleves] = useState<Set<string>>(new Set());
@@ -266,7 +267,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
               <TableHead className="hidden sm:table-cell">Versets</TableHead>
               <TableHead className="min-w-[100px]">Note</TableHead>
               <TableHead className="min-w-[80px]">Remarque</TableHead>
-              <TableHead className="w-[90px] text-right">Actions</TableHead>
+              <TableHead className="w-[90px] text-right sticky right-0 bg-[#fafafa] shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -382,7 +383,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                           <p className="text-xs md:text-sm text-gray-600">-</p>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right sticky right-0 bg-white shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
                         <RecitationActions recitation={recitation} onDone={rechargerRecitations} />
                       </TableCell>
                     </TableRow>
@@ -464,7 +465,7 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                               <p className="text-xs md:text-sm text-gray-600">-</p>
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right sticky right-0 bg-[#fafafa] shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
                             <RecitationActions recitation={rec} onDone={rechargerRecitations} />
                           </TableCell>
                         </TableRow>

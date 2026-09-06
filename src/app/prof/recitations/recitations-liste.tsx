@@ -3,7 +3,7 @@ import { getRecitationsClasse } from '@/lib/actions/recitations';
 import RecitationsListeClient from './recitations-liste-client';
 import { BookOpen } from 'lucide-react';
 
-export default async function RecitationsListe() {
+export default async function RecitationsListe({ classeId }: { classeId?: string }) {
   // Charger les classes du professeur
   const classesResult = await getClassesProfesseur();
 
@@ -23,10 +23,10 @@ export default async function RecitationsListe() {
 
   const classes = classesResult.data;
 
-  // Par défaut, charger la première classe
-  const premiereClasse = classes[0];
-  const recitationsResult = await getRecitationsClasse(premiereClasse.id);
+  // Classe demandée dans l'URL si le professeur y est affecté, sinon la première
+  const classeActive = classes.find(c => c.id === classeId) ?? classes[0];
+  const recitationsResult = await getRecitationsClasse(classeActive.id);
   const recitations = recitationsResult.success && recitationsResult.data ? recitationsResult.data : [];
 
-  return <RecitationsListeClient classes={classes} initialRecitations={recitations} initialClasseId={premiereClasse.id} />;
+  return <RecitationsListeClient classes={classes} initialRecitations={recitations} />;
 }
