@@ -161,7 +161,9 @@ export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
               value={sourateDebutNumero}
               onValueChange={(value) => {
                 setSourateDebutNumero(value);
-                if (!sourateFinNumero) setSourateFinNumero(value);
+                if (!sourateFinNumero || parseInt(sourateFinNumero) < parseInt(value)) {
+                  setSourateFinNumero(value);
+                }
               }}
               disabled={isPending}
             >

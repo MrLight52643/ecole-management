@@ -515,8 +515,9 @@ export default function NoterRecitationButton({
                 value={sourateDebutNumero}
                 onValueChange={(value) => {
                   setSourateDebutNumero(value);
-                  // Par défaut, sourate fin = sourate début
-                  if (!sourateFinNumero) {
+                  // Sourate fin suit la sourate début tant qu'elle ne couvre pas au moins cette sourate
+                  // (ex: suggestion automatique restée sur une sourate antérieure)
+                  if (!sourateFinNumero || parseInt(sourateFinNumero) < parseInt(value)) {
                     setSourateFinNumero(value);
                   }
                 }}
@@ -616,7 +617,9 @@ export default function NoterRecitationButton({
                     onValueChange={(value) => {
                       setDevoirTouche(true);
                       setDevoirSourateDebutNumero(value);
-                      if (!devoirSourateFinNumero) setDevoirSourateFinNumero(value);
+                      if (!devoirSourateFinNumero || parseInt(devoirSourateFinNumero) < parseInt(value)) {
+                        setDevoirSourateFinNumero(value);
+                      }
                     }}
                     disabled={isPending}
                   >
