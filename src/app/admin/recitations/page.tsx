@@ -274,6 +274,94 @@ export default function AdminRecitationsPage() {
     }
   }
 
+  function openEdit(item: RecitationOuEvaluation) {
+    setSelectedItem(item);
+
+    if (item.type === 'coran') {
+      setFormCoran({
+        eleveId: item.eleve_id,
+        classeId: item.classe_id,
+        professeurId: item.professeur_id,
+        sourateDebutNumero: item.sourate_debut_numero.toString(),
+        sourateDebutNom: item.sourate_debut_nom,
+        sourateFinNumero: item.sourate_fin_numero.toString(),
+        sourateFinNom: item.sourate_fin_nom,
+        versetDebut: item.verset_debut.toString(),
+        versetFin: item.verset_fin.toString(),
+        note: item.note,
+        remarque: item.remarque || '',
+      });
+      setOpenEditCoran(true);
+    } else {
+      setFormArabe({
+        eleveId: item.eleve_id,
+        classeId: item.classe_id,
+        professeurId: item.professeur_id,
+        appreciation: item.appreciation,
+        commentaire: item.commentaire || '',
+      });
+      setOpenEditArabe(true);
+    }
+  }
+
+  async function handleEditCoran(e: React.FormEvent) {
+    e.preventDefault();
+
+    if (!selectedItem) return;
+
+    if (!formCoran.note) {
+      toast.error('Veuillez remplir tous les champs obligatoires');
+      return;
+    }
+
+    const result = await modifierRecitation(selectedItem.id, {
+      sourateDebutNumero: parseInt(formCoran.sourateDebutNumero),
+      sourateDebutNom: formCoran.sourateDebutNom,
+      sourateFinNumero: parseInt(formCoran.sourateFinNumero),
+      sourateFinNom: formCoran.sourateFinNom,
+      versetDebut: parseInt(formCoran.versetDebut),
+      versetFin: parseInt(formCoran.versetFin),
+      note: formCoran.note as NoteRecitation,
+      remarque: formCoran.remarque,
+    });
+
+    if (result.success) {
+      toast.success('Récitation modifiée');
+      setOpenEditCoran(false);
+      setSelectedItem(null);
+      resetFormCoran();
+      chargerRecitations();
+    } else {
+      toast.error(result.error || 'Erreur');
+    }
+  }
+
+  async function handleEditArabe(e: React.FormEvent) {
+    e.preventDefault();
+
+    if (!selectedItem) return;
+
+    if (!formArabe.appreciation) {
+      toast.error('Veuillez remplir tous les champs obligatoires');
+      return;
+    }
+
+    const result = await modifierEvaluationArabe(selectedItem.id, {
+      appreciation: formArabe.appreciation,
+      commentaire: formArabe.commentaire,
+    });
+
+    if (result.success) {
+      toast.success('Évaluation modifiée');
+      setOpenEditArabe(false);
+      setSelectedItem(null);
+      resetFormArabe();
+      chargerRecitations();
+    } else {
+      toast.error(result.error || 'Erreur');
+    }
+  }
+
   async function handleDelete(item: RecitationOuEvaluation) {
     const result = item.type === 'coran'
       ? await supprimerRecitation(item.id)
@@ -764,6 +852,10 @@ export default function AdminRecitationsPage() {
                           </div>
 
                           <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="sm">
@@ -880,6 +972,179 @@ export default function AdminRecitationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Dialog édition récitation Coran */}
+      <Dialog open={openEditCoran} onOpenChange={(open) => {
+        setOpenEditCoran(open);
+        if (!open) {
+          setSelectedItem(null);
+          resetFormCoran();
+        }
+      }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Modifier la récitation</DialogTitle>
+            <DialogDescription>
+              {(selectedItem as any)?.eleve?.prenom} {(selectedItem as any)?.eleve?.nom}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditCoran} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Sourate début - N° *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="114"
+                  value={formCoran.sourateDebutNumero}
+                  onChange={(e) => setFormCoran({ ...formCoran, sourateDebutNumero: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label>Sourate début - Nom *</Label>
+                <Input
+                  value={formCoran.sourateDebutNom}
+                  onChange={(e) => setFormCoran({ ...formCoran, sourateDebutNom: e.target.value })}
+                  placeholder="Ex: Al-Fatiha"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Sourate fin - N° *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="114"
+                  value={formCoran.sourateFinNumero}
+                  onChange={(e) => setFormCoran({ ...formCoran, sourateFinNumero: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label>Sourate fin - Nom *</Label>
+                <Input
+                  value={formCoran.sourateFinNom}
+                  onChange={(e) => setFormCoran({ ...formCoran, sourateFinNom: e.target.value })}
+                  placeholder="Ex: Al-Fatiha"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Verset début *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={formCoran.versetDebut}
+                  onChange={(e) => setFormCoran({ ...formCoran, versetDebut: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label>Verset fin *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={formCoran.versetFin}
+                  onChange={(e) => setFormCoran({ ...formCoran, versetFin: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Note *</Label>
+              <Select
+                value={formCoran.note}
+                onValueChange={(val) => setFormCoran({ ...formCoran, note: val as NoteRecitation })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {NOTES_OPTIONS.map(opt => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      <div className="flex items-center gap-2">
+                        <div className={`w-3 h-3 rounded-full ${opt.color}`} />
+                        {opt.label}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label>Remarque</Label>
+              <Textarea
+                value={formCoran.remarque}
+                onChange={(e) => setFormCoran({ ...formCoran, remarque: e.target.value })}
+                rows={3}
+                placeholder="Commentaire optionnel..."
+              />
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpenEditCoran(false)}>
+                Annuler
+              </Button>
+              <Button type="submit">Enregistrer</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog édition évaluation Arabe */}
+      <Dialog open={openEditArabe} onOpenChange={(open) => {
+        setOpenEditArabe(open);
+        if (!open) {
+          setSelectedItem(null);
+          resetFormArabe();
+        }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier l&apos;évaluation arabe</DialogTitle>
+            <DialogDescription>
+              {(selectedItem as any)?.eleve?.prenom} {(selectedItem as any)?.eleve?.nom}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditArabe} className="space-y-4">
+            <div>
+              <Label>Appréciation *</Label>
+              <Input
+                value={formArabe.appreciation}
+                onChange={(e) => setFormArabe({ ...formArabe, appreciation: e.target.value })}
+                placeholder="Ex: Très bien, Bon, À améliorer..."
+                required
+              />
+            </div>
+
+            <div>
+              <Label>Commentaire</Label>
+              <Textarea
+                value={formArabe.commentaire}
+                onChange={(e) => setFormArabe({ ...formArabe, commentaire: e.target.value })}
+                rows={3}
+                placeholder="Commentaire optionnel..."
+              />
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpenEditArabe(false)}>
+                Annuler
+              </Button>
+              <Button type="submit">Enregistrer</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

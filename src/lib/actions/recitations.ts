@@ -484,6 +484,12 @@ export async function getDerniereProgression(
 export async function modifierRecitation(
   recitationId: string,
   data: {
+    sourateDebutNumero?: number;
+    sourateDebutNom?: string;
+    sourateFinNumero?: number;
+    sourateFinNom?: string;
+    versetDebut?: number;
+    versetFin?: number;
     note?: NoteRecitation;
     remarque?: string;
   }
@@ -515,6 +521,30 @@ export async function modifierRecitation(
     const params: unknown[] = [];
     let paramIndex = 1;
 
+    if (data.sourateDebutNumero !== undefined) {
+      setClauses.push(`sourate_debut_numero = $${paramIndex++}`);
+      params.push(data.sourateDebutNumero);
+    }
+    if (data.sourateDebutNom !== undefined) {
+      setClauses.push(`sourate_debut_nom = $${paramIndex++}`);
+      params.push(data.sourateDebutNom);
+    }
+    if (data.sourateFinNumero !== undefined) {
+      setClauses.push(`sourate_fin_numero = $${paramIndex++}`);
+      params.push(data.sourateFinNumero);
+    }
+    if (data.sourateFinNom !== undefined) {
+      setClauses.push(`sourate_fin_nom = $${paramIndex++}`);
+      params.push(data.sourateFinNom);
+    }
+    if (data.versetDebut !== undefined) {
+      setClauses.push(`verset_debut = $${paramIndex++}`);
+      params.push(data.versetDebut);
+    }
+    if (data.versetFin !== undefined) {
+      setClauses.push(`verset_fin = $${paramIndex++}`);
+      params.push(data.versetFin);
+    }
     if (data.note) {
       setClauses.push(`note = $${paramIndex++}`);
       params.push(data.note);
@@ -536,6 +566,7 @@ export async function modifierRecitation(
     );
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/admin/recitations');
 
     return {
       success: true,

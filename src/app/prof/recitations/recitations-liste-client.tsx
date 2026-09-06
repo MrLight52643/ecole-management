@@ -30,6 +30,7 @@ import {
 import { getRecitationsClasse, type RecitationAvecDetails } from '@/lib/actions/recitations';
 import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
+import RecitationActions from './recitation-actions';
 
 type Props = {
   classes: ClasseProfesseur[];
@@ -82,6 +83,17 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
         setRecitations(result.data);
       }
       router.refresh(); // Rafraîchir les données serveur
+    });
+  };
+
+  // Recharger la liste après modification ou suppression
+  const rechargerRecitations = () => {
+    startTransition(async () => {
+      const result = await getRecitationsClasse(classeId);
+      if (result.success && result.data) {
+        setRecitations(result.data);
+      }
+      router.refresh();
     });
   };
 
@@ -254,12 +266,13 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
               <TableHead className="hidden sm:table-cell">Versets</TableHead>
               <TableHead className="min-w-[100px]">Note</TableHead>
               <TableHead className="min-w-[80px]">Remarque</TableHead>
+              <TableHead className="w-[90px] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {recitationsGroupees.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   {searchQuery ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
                 </TableCell>
               </TableRow>
@@ -369,6 +382,9 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                           <p className="text-xs md:text-sm text-gray-600">-</p>
                         )}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <RecitationActions recitation={recitation} onDone={rechargerRecitations} />
+                      </TableCell>
                     </TableRow>
 
                     {/* Lignes expandées - Historique */}
@@ -447,6 +463,9 @@ export default function RecitationsListeClient({ classes, initialRecitations, in
                             ) : (
                               <p className="text-xs md:text-sm text-gray-600">-</p>
                             )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <RecitationActions recitation={rec} onDone={rechargerRecitations} />
                           </TableCell>
                         </TableRow>
                       );
