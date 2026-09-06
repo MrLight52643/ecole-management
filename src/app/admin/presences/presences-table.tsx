@@ -4,6 +4,7 @@ import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, CheckCircle, XCircle, Clock } from 'lucide-react';
 import type { Presence } from '@/lib/actions/presences';
 import { JustifierAbsenceButton } from './justifier-absence-button';
@@ -17,15 +18,18 @@ interface PresencesTableProps {
 
 export function PresencesTable({ presences }: PresencesTableProps) {
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'tous');
 
-  // Filtrer les présences selon la recherche
+  // Filtrer les présences selon la recherche et le statut
   const filteredPresences = presences.filter((presence) => {
     const nomComplet = `${presence.eleve?.prenom || ''} ${presence.eleve?.nom || ''}`.toLowerCase();
     const classe = presence.eleve?.classe?.nom?.toLowerCase() || '';
-    return (
+    const matchRecherche =
       nomComplet.includes(searchQuery.toLowerCase()) ||
-      classe.includes(searchQuery.toLowerCase())
-    );
+      classe.includes(searchQuery.toLowerCase());
+    const matchStatut = statutFilter === 'tous' || presence.statut === statutFilter;
+
+    return matchRecherche && matchStatut;
   });
 
   const getStatutBadge = (statut: string) => {
@@ -69,15 +73,28 @@ export function PresencesTable({ presences }: PresencesTableProps) {
 
   return (
     <div className="space-y-4">
-      {/* Barre de recherche */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Rechercher un élève ou une classe..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
+      {/* Barre de recherche et filtre par statut */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Rechercher un élève ou une classe..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <Select value={statutFilter} onValueChange={setStatutFilter}>
+          <SelectTrigger className="w-full sm:w-[200px]">
+            <SelectValue placeholder="Filtrer par statut" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tous">Tous les statuts</SelectItem>
+            <SelectItem value="present">Présents</SelectItem>
+            <SelectItem value="absent">Absents</SelectItem>
+            <SelectItem value="retard">Retards</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Tableau */}
