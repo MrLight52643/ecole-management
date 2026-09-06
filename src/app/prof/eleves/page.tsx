@@ -9,7 +9,6 @@ import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './[id]/photo-lightbox';
 import { ClasseCollapsible } from './classe-collapsible';
 import NoterRecitationButton from '../recitations/noter-recitation-button';
-import DevoirRecitationDialog from '../recitations/devoir-recitation-dialog';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -207,13 +206,6 @@ export default async function ProfElevesPage() {
                                   classeId={classe.id}
                                   classeNom={classe.nom}
                                   triggerVariant="row"
-                                />
-                                <DevoirRecitationDialog
-                                  mode="create"
-                                  eleveId={eleve.id}
-                                  eleveNom={`${eleve.prenom} ${eleve.nom}`}
-                                  classeId={classe.id}
-                                  classeNom={classe.nom}
                                 />
                                 <Link href={`/prof/eleves/${eleve.id}`}>
                                   <Button variant="outline" size="sm">

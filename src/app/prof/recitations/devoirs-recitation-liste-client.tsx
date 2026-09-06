@@ -97,7 +97,6 @@ export default function DevoirsRecitationListeClient({
         {devoir.statut === 'a_faire' ? (
           <>
             <DevoirRecitationDialog
-              mode="edit"
               devoir={devoir}
               eleveNom={`${devoir.eleve?.prenom} ${devoir.eleve?.nom}`}
             />

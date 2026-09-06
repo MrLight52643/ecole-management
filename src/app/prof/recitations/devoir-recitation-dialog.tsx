@@ -21,57 +21,30 @@ import {
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  creerDevoirRecitation,
-  modifierDevoirRecitation,
-  type DevoirRecitation,
-} from '@/lib/actions/recitations';
+import { modifierDevoirRecitation, type DevoirRecitation } from '@/lib/actions/recitations';
 import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { useRouter } from 'next/navigation';
 
-function dansSeptJours(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 7);
-  return d.toISOString().split('T')[0];
-}
+// Le devoir se donne desormais depuis le formulaire "Noter une recitation" (juste apres
+// le dernier verset recite). Ce composant ne sert plus qu'a modifier un devoir existant.
+type Props = {
+  devoir: DevoirRecitation;
+  eleveNom: string;
+};
 
-type Props =
-  | {
-      mode: 'create';
-      eleveId: string;
-      eleveNom: string;
-      classeId: string;
-      classeNom?: string;
-    }
-  | {
-      mode: 'edit';
-      devoir: DevoirRecitation;
-      eleveNom: string;
-    };
-
-export default function DevoirRecitationDialog(props: Props) {
+export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  const initial =
-    props.mode === 'edit'
-      ? {
-          sourateDebutNumero: props.devoir.sourate_debut_numero.toString(),
-          sourateFinNumero: props.devoir.sourate_fin_numero.toString(),
-          versetDebut: props.devoir.verset_debut.toString(),
-          versetFin: props.devoir.verset_fin.toString(),
-          datePrevue: props.devoir.date_prevue,
-          consignes: props.devoir.consignes || '',
-        }
-      : {
-          sourateDebutNumero: '',
-          sourateFinNumero: '',
-          versetDebut: '',
-          versetFin: '',
-          datePrevue: dansSeptJours(),
-          consignes: '',
-        };
+  const initial = {
+    sourateDebutNumero: devoir.sourate_debut_numero.toString(),
+    sourateFinNumero: devoir.sourate_fin_numero.toString(),
+    versetDebut: devoir.verset_debut.toString(),
+    versetFin: devoir.verset_fin.toString(),
+    datePrevue: devoir.date_prevue,
+    consignes: devoir.consignes || '',
+  };
 
   const [sourateDebutNumero, setSourateDebutNumero] = useState(initial.sourateDebutNumero);
   const [sourateFinNumero, setSourateFinNumero] = useState(initial.sourateFinNumero);
@@ -124,30 +97,16 @@ export default function DevoirRecitationDialog(props: Props) {
     }
 
     startTransition(async () => {
-      const result =
-        props.mode === 'create'
-          ? await creerDevoirRecitation({
-              eleveId: props.eleveId,
-              classeId: props.classeId,
-              sourateDebutNumero: sDebutNum,
-              sourateDebutNom: sourateDebut.nom_francais,
-              sourateFinNumero: sFinNum,
-              sourateFinNom: sourateFin.nom_francais,
-              versetDebut: vDebut,
-              versetFin: vFin,
-              datePrevue,
-              consignes: consignes.trim() || undefined,
-            })
-          : await modifierDevoirRecitation(props.devoir.id, {
-              sourateDebutNumero: sDebutNum,
-              sourateDebutNom: sourateDebut.nom_francais,
-              sourateFinNumero: sFinNum,
-              sourateFinNom: sourateFin.nom_francais,
-              versetDebut: vDebut,
-              versetFin: vFin,
-              datePrevue,
-              consignes: consignes.trim() || undefined,
-            });
+      const result = await modifierDevoirRecitation(devoir.id, {
+        sourateDebutNumero: sDebutNum,
+        sourateDebutNom: sourateDebut.nom_francais,
+        sourateFinNumero: sFinNum,
+        sourateFinNom: sourateFin.nom_francais,
+        versetDebut: vDebut,
+        versetFin: vFin,
+        datePrevue,
+        consignes: consignes.trim() || undefined,
+      });
 
       if (!result.success) {
         setError(result.error || 'Erreur lors de l\'enregistrement');
@@ -168,25 +127,18 @@ export default function DevoirRecitationDialog(props: Props) {
       }}
     >
       <DialogTrigger asChild>
-        {props.mode === 'create' ? (
-          <Button variant="outline" size="sm">
-            <CalendarClock className="h-4 w-4 mr-2" />
-            Donner un devoir
-          </Button>
-        ) : (
-          <Button variant="ghost" size="sm">
-            <Pencil className="h-4 w-4" />
-          </Button>
-        )}
+        <Button variant="ghost" size="sm">
+          <Pencil className="h-4 w-4" />
+        </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarClock className="h-5 w-5" />
-            {props.mode === 'create' ? 'Donner un devoir de récitation' : 'Modifier le devoir'}
+            Modifier le devoir
           </DialogTitle>
           <DialogDescription>
-            {props.eleveNom} — indiquez ce que l&apos;élève doit réciter pour la prochaine séance
+            {eleveNom} — indiquez ce que l&apos;élève doit réciter pour la prochaine séance
           </DialogDescription>
         </DialogHeader>
 
@@ -302,7 +254,7 @@ export default function DevoirRecitationDialog(props: Props) {
               type="submit"
               disabled={isPending || !sourateDebutNumero || !sourateFinNumero || !versetDebut || !versetFin}
             >
-              {isPending ? 'Enregistrement...' : props.mode === 'create' ? 'Assigner le devoir' : 'Enregistrer'}
+              {isPending ? 'Enregistrement...' : 'Enregistrer'}
             </Button>
           </div>
         </form>
