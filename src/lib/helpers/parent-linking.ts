@@ -57,8 +57,8 @@ export async function createOrLinkParentAccountNew(
         // Créer la liaison parent-élève si eleveId fourni
         if (eleveId && account.id) {
           // Vérifier si la liaison existe déjà
-          const existingLink = await queryOne<{ id: string }>(
-            'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
+          const existingLink = await queryOne<{ id: string; actif: boolean }>(
+            'SELECT id, actif FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2',
             [account.id, eleveId]
           );
 
@@ -69,6 +69,12 @@ export async function createOrLinkParentAccountNew(
               [account.id, eleveId, organisationId]
             );
             logger.log(`✅ Liaison parent-élève créée (compte existant, eleve: ${eleveId}, account: ${account.id})`);
+          } else if (!existingLink.actif) {
+            await execute(
+              'UPDATE parent_eleves SET actif = true, updated_at = NOW() WHERE id = $1',
+              [existingLink.id]
+            );
+            logger.log(`✅ Liaison parent-élève réactivée (eleve: ${eleveId}, account: ${account.id})`);
           } else {
             logger.log(`ℹ️  Liaison parent-élève existe déjà (compte existant, eleve: ${eleveId}, account: ${account.id})`);
           }

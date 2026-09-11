@@ -332,18 +332,29 @@ export async function updateEleve(id: string, formData: Partial<EleveFormData>):
     }
 
     // Si l'email du tuteur a changé, gérer le compte parent
-    if (formData.email_tuteur && oldEmail !== formData.email_tuteur) {
+    const oldEmailNormalise = oldEmail?.toLowerCase().trim() || null;
+    const newEmailNormalise = formData.email_tuteur?.toLowerCase().trim() || null;
+
+    if (newEmailNormalise && oldEmailNormalise !== newEmailNormalise) {
       const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking');
 
-      // Désactiver les anciens liens parent-élève AVANT de créer le nouveau
-      await execute(
-        'UPDATE parent_eleves SET actif = false WHERE eleve_id = $1',
-        [id]
-      );
+      // Désactiver uniquement le lien du compte de l'ancien email (les autres parents restent liés)
+      if (oldEmailNormalise) {
+        await execute(
+          `UPDATE parent_eleves SET actif = false, updated_at = NOW()
+           WHERE eleve_id = $1
+             AND parent_account_id IN (
+               SELECT pa.id FROM professeur_accounts pa
+               JOIN users u ON u.id = pa.user_id
+               WHERE LOWER(u.email) = $2
+             )`,
+          [id, oldEmailNormalise]
+        );
+      }
 
       // Créer ou lier le nouveau compte parent (avec liaison automatique)
       const accountResult = await createOrLinkParentAccountNew(
-        formData.email_tuteur,
+        newEmailNormalise,
         orgId || '',
         {
           nom: formData.nom_tuteur || currentEleve?.nom_tuteur || '',
