@@ -59,8 +59,11 @@ export async function getUserProfile(): Promise<{
       roles: string[] | null
       active_role: string | null
       professeur_id: string | null
+      nom: string | null
+      prenom: string | null
+      telephone: string | null
     }>(
-      'SELECT role, roles, active_role, professeur_id FROM professeur_accounts WHERE user_id = $1',
+      'SELECT role, roles, active_role, professeur_id, nom, prenom, telephone FROM professeur_accounts WHERE user_id = $1',
       [user.id]
     )
 
@@ -105,23 +108,14 @@ export async function getUserProfile(): Promise<{
       }
     }
 
-    // Si parent, récupérer les données depuis l'élève lié
+    // Si parent, l'identite appartient au compte : deux parents d'un meme enfant
+    // ont chacun la leur, la fiche eleve n'est plus la source du nom
     let parentData = null
     if (activeRole === 'parent' || account.roles?.includes('parent')) {
-      // Récupérer les infos depuis le premier élève lié
-      const eleveInfo = await queryOne<{ nom_tuteur: string; prenom_tuteur: string; telephone_tuteur: string | null }>(
-        `SELECT e.nom_tuteur, e.prenom_tuteur, e.telephone_tuteur
-         FROM eleves e
-         JOIN parent_eleves pe ON pe.eleve_id = e.id
-         JOIN professeur_accounts pa ON pa.id = pe.parent_account_id
-         WHERE pa.user_id = $1
-         LIMIT 1`,
-        [session.user.id]
-      )
       parentData = {
-        nom: eleveInfo?.nom_tuteur || '',
-        prenom: eleveInfo?.prenom_tuteur || '',
-        telephone: eleveInfo?.telephone_tuteur || null,
+        nom: account.nom || '',
+        prenom: account.prenom || '',
+        telephone: account.telephone || null,
       }
     }
 
@@ -268,7 +262,6 @@ export async function updateParentProfile(data: {
       return { success: false, error: 'Cette action est réservée aux parents' }
     }
 
-    // Mettre à jour les infos tuteur dans tous les élèves liés au parent
     const parentAccount = await queryOne<{ id: string }>(
       'SELECT id FROM professeur_accounts WHERE user_id = $1',
       [session.user.id]
@@ -276,10 +269,26 @@ export async function updateParentProfile(data: {
 
     if (parentAccount) {
       await execute(
+        `UPDATE professeur_accounts
+         SET nom = $1, prenom = $2, telephone = $3, updated_at = NOW()
+         WHERE id = $4`,
+        [data.nom, data.prenom, data.telephone || null, parentAccount.id]
+      )
+
+      // Ne propager au tuteur de la fiche eleve que si ce compte est le seul parent actif :
+      // sur un enfant partage, ecraser le tuteur effacerait l'identite du co-parent
+      await execute(
         `UPDATE eleves
          SET nom_tuteur = $1, prenom_tuteur = $2, telephone_tuteur = $3, updated_at = NOW()
          WHERE id IN (
-           SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $4
+           SELECT pe.eleve_id
+           FROM parent_eleves pe
+           WHERE pe.parent_account_id = $4
+             AND pe.actif = true
+             AND (
+               SELECT COUNT(*) FROM parent_eleves pe2
+               WHERE pe2.eleve_id = pe.eleve_id AND pe2.actif = true
+             ) = 1
          )`,
         [data.nom, data.prenom, data.telephone || null, parentAccount.id]
       )

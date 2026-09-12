@@ -1519,10 +1519,13 @@ export type Database = {
           active_role: string | null
           created_at: string | null
           id: string
+          nom: string | null
           organisation_id: string | null
+          prenom: string | null
           professeur_id: string | null
           role: string
           roles: string[] | null
+          telephone: string | null
           updated_at: string | null
           user_id: string
         }
@@ -1532,10 +1535,13 @@ export type Database = {
           active_role?: string | null
           created_at?: string | null
           id?: string
+          nom?: string | null
           organisation_id?: string | null
+          prenom?: string | null
           professeur_id?: string | null
           role?: string
           roles?: string[] | null
+          telephone?: string | null
           updated_at?: string | null
           user_id: string
         }
@@ -1545,10 +1551,13 @@ export type Database = {
           active_role?: string | null
           created_at?: string | null
           id?: string
+          nom?: string | null
           organisation_id?: string | null
+          prenom?: string | null
           professeur_id?: string | null
           role?: string
           roles?: string[] | null
+          telephone?: string | null
           updated_at?: string | null
           user_id?: string
         }
