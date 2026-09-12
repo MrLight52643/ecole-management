@@ -263,11 +263,11 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                   <div className="flex gap-2 flex-shrink-0">
                     <Button size="sm" variant="outline" onClick={() => ouvrirLien(fratrie)}>
                       <LinkIcon size={14} className="mr-1.5" />
-                      Lier un compte
+                      Rattacher un compte
                     </Button>
                     <Button size="sm" onClick={() => ouvrirEmail(fratrie)}>
                       <UserPlus size={14} className="mr-1.5" />
-                      Ajouter un email
+                      Renseigner le tuteur
                     </Button>
                   </div>
                 )}
@@ -275,11 +275,18 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
               {estOuvert && ouvert.mode === 'email' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
-                  <p className="text-xs text-gray-600">
-                    Un seul compte parent sera créé pour les {fratrie.enfants.length} enfant(s) de
-                    cette fratrie, et ses identifiants envoyés par email. Si un compte existe déjà
-                    avec cette adresse, il est simplement lié et conserve son mot de passe.
-                  </p>
+                  <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5">
+                    <p className="text-xs font-medium text-gray-900">Renseigner le tuteur</p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Met à jour la fiche des {fratrie.enfants.length} enfant(s) (email, nom et
+                      prénom du tuteur), puis crée le compte parent et lui envoie ses identifiants.
+                      Si un compte existe déjà avec cette adresse, il est rattaché et conserve son
+                      mot de passe.
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      À utiliser quand l&apos;adresse saisie est bien celle du parent de la fratrie.
+                    </p>
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <Label htmlFor={`prenom-${fratrie.cle}`}>Prénom du tuteur</Label>
@@ -321,8 +328,17 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
               {estOuvert && ouvert.mode === 'lien' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
+                  <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5">
+                    <p className="text-xs font-medium text-gray-900">Rattacher un compte</p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Donne à un compte l&apos;accès aux {fratrie.enfants.length} enfant(s), sans
+                      modifier leur fiche. Le rôle parent est ajouté au compte s&apos;il ne l&apos;a
+                      pas, sinon il ne verrait rien.
+                    </p>
+                  </div>
+
                   <div>
-                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte à rattacher</Label>
+                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte de l&apos;organisation</Label>
                     <Input
                       id={`recherche-${fratrie.cle}`}
                       placeholder="Rechercher par email"
@@ -400,7 +416,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
                   <div>
                     <Label htmlFor={`email-lien-${fratrie.cle}`}>
-                      Ou saisir directement l&apos;email du compte
+                      Ou n&apos;importe quel email
                     </Label>
                     <Input
                       id={`email-lien-${fratrie.cle}`}
@@ -418,7 +434,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                   </div>
 
                   <div>
-                    <Label>Relation</Label>
+                    <Label>Relation avec les enfants</Label>
                     <Select value={relation} onValueChange={setRelation} disabled={enCours}>
                       <SelectTrigger className="w-full sm:w-[200px]">
                         <SelectValue placeholder="Choisir une relation" />
