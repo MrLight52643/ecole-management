@@ -160,7 +160,8 @@ export default function AddSecondaryEmailForm() {
           minLength={6}
         />
         <p className="text-xs text-muted-foreground mt-1">
-          Ce mot de passe sera utilisé pour se connecter avec l&apos;email secondaire
+          Ce mot de passe sera utilisé pour se connecter avec l&apos;email secondaire. Si un compte
+          existe déjà avec cet email, il conserve son mot de passe actuel.
         </p>
       </div>
 
@@ -183,7 +184,8 @@ export default function AddSecondaryEmailForm() {
       </Button>
 
       <p className="text-xs text-muted-foreground">
-        ⚠️ Un nouveau compte sera créé avec cet email. Ce compte aura accès à tous vos enfants.
+        ⚠️ Un compte sera créé avec cet email, ou le compte existant sera lié. Dans les deux cas,
+        ce compte aura accès à tous vos enfants.
       </p>
     </form>
   )

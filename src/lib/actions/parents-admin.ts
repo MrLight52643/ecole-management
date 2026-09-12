@@ -364,23 +364,31 @@ export async function addEnfantToParent(
   contactPrincipal: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Vérifier que l'élève n'est pas déjà affecté à ce parent
-    const existing = await queryOne<{ id: string }>(
-      `SELECT id FROM parent_eleves
-       WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true`,
+    // Une ligne peut exister mais etre desactivee : la reactiver au lieu d'inserer un doublon
+    const existing = await queryOne<{ id: string; actif: boolean }>(
+      `SELECT id, actif FROM parent_eleves
+       WHERE parent_account_id = $1 AND eleve_id = $2`,
       [parentAccountId, eleveId]
     )
 
-    if (existing) {
+    if (existing?.actif) {
       return { success: false, error: 'Cet élève est déjà affecté à ce parent' }
     }
 
-    // Ajouter la relation
-    await execute(
-      `INSERT INTO parent_eleves (parent_account_id, eleve_id, relation, contact_principal, actif)
-       VALUES ($1, $2, $3, $4, true)`,
-      [parentAccountId, eleveId, relation, contactPrincipal]
-    )
+    if (existing) {
+      await execute(
+        `UPDATE parent_eleves
+         SET actif = true, relation = $1, contact_principal = $2, updated_at = NOW()
+         WHERE id = $3`,
+        [relation, contactPrincipal, existing.id]
+      )
+    } else {
+      await execute(
+        `INSERT INTO parent_eleves (parent_account_id, eleve_id, relation, contact_principal, actif)
+         VALUES ($1, $2, $3, $4, true)`,
+        [parentAccountId, eleveId, relation, contactPrincipal]
+      )
+    }
 
     revalidatePath('/admin/parents')
     revalidatePath(`/admin/parents/${parentAccountId}`)

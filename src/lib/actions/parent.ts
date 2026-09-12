@@ -891,11 +891,8 @@ export async function addSecondaryParentAccount(data: {
     let isNewAuthAccount = false;
 
     if (existingUser) {
-      // Un compte existe deja avec cet email : on ne touche jamais a son mot de passe
-      return {
-        success: false,
-        error: 'Un compte existe déjà avec cet email. Demandez à l\'administration de le lier à vos enfants.',
-      };
+      // Un compte existe deja : on le lie aux enfants sans jamais toucher a son mot de passe
+      finalUserId = existingUser.id;
     } else {
       // Créer un nouveau compte
       const passwordHash = await hashPassword(data.password);
@@ -976,7 +973,9 @@ export async function addSecondaryParentAccount(data: {
     return {
       success: true,
       data: {
-        message: `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
+        message: existingUser
+          ? `Compte existant lié avec succès (${totalLinks} enfant(s)). Il conserve son mot de passe actuel.`
+          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
       },
     };
   } catch (error) {
