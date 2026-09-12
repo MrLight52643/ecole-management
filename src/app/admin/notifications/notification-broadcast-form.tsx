@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { generateWhatsAppLink } from '@/lib/utils/whatsapp';
+import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { Send, MessageSquare, Bell, Copy, Check, Users, FileText } from 'lucide-react';
 import type { ContactWhatsApp } from '@/app/api/notifications/broadcast/route';
 
@@ -347,14 +347,12 @@ export function NotificationBroadcastForm() {
                             <Copy className="h-3 w-3" />
                           )}
                         </Button>
-                        <Button
+                        <WhatsAppButton
+                          phoneNumber={c.telephone}
                           size="sm"
                           variant="outline"
                           className="text-green-700 border-green-300 hover:bg-green-50"
-                          onClick={() => window.open(generateWhatsAppLink(c.telephone, message), '_blank')}
-                        >
-                          WhatsApp
-                        </Button>
+                        />
                       </div>
                     </div>
                   ))}
