@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Gear, Key, Users, Shield, Ticket } from '@phosphor-icons/react';
+import { Gear, Key, Users, Shield, Ticket, Warning } from '@phosphor-icons/react';
 import { InscriptionsToggle } from './inscriptions-toggle';
 import { CodesActivationPanel } from './codes-activation-panel';
+import { ComptesOrphelinsPanel } from './comptes-orphelins-panel';
+import type { ComptesOrphelinsPanelProps } from './comptes-orphelins-panel';
 import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import NextLink from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -14,13 +16,22 @@ interface AdminParametresTabsProps {
   inscriptionsActives: boolean;
   stats: { total: number; actifs: number; inactifs: number };
   codesActivation: CodeActivation[];
+  elevesOrphelins: ComptesOrphelinsPanelProps['eleves'];
+  parents: ComptesOrphelinsPanelProps['parents'];
 }
 
-export function AdminParametresTabs({ inscriptionsActives, stats, codesActivation }: AdminParametresTabsProps) {
-  const [tab, setTab] = useState<'systeme' | 'codes' | 'securite'>('systeme');
+export function AdminParametresTabs({
+  inscriptionsActives,
+  stats,
+  codesActivation,
+  elevesOrphelins,
+  parents,
+}: AdminParametresTabsProps) {
+  const [tab, setTab] = useState<'systeme' | 'orphelins' | 'codes' | 'securite'>('systeme');
 
   const tabs = [
     { id: 'systeme', label: 'Système', icon: Gear },
+    { id: 'orphelins', label: 'Comptes orphelins', icon: Warning },
     { id: 'codes', label: "Codes d'activation", icon: Ticket },
     { id: 'securite', label: 'Sécurité', icon: Key },
   ] as const;
@@ -52,6 +63,11 @@ export function AdminParametresTabs({ inscriptionsActives, stats, codesActivatio
             >
               <Icon size={15} />
               {t.label}
+              {t.id === 'orphelins' && elevesOrphelins.length > 0 && (
+                <span className="ml-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                  {elevesOrphelins.length}
+                </span>
+              )}
             </button>
           );
         })}
@@ -129,6 +145,10 @@ export function AdminParametresTabs({ inscriptionsActives, stats, codesActivatio
             </p>
           </div>
         </div>
+      )}
+
+      {tab === 'orphelins' && (
+        <ComptesOrphelinsPanel eleves={elevesOrphelins} parents={parents} />
       )}
 
       {tab === 'codes' && <CodesActivationPanel codes={codesActivation} />}

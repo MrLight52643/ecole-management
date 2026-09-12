@@ -24,6 +24,127 @@ async function getParentDisplayName(parentAccountId: string): Promise<string> {
 
 
 /**
+ * Récupère les élèves actifs sans aucun compte parent lié (comptes orphelins)
+ */
+export async function getElevesSansCompteParent(): Promise<{
+  success: boolean
+  eleves?: {
+    id: string
+    nom: string
+    prenom: string
+    email_tuteur: string | null
+    nom_tuteur: string | null
+    prenom_tuteur: string | null
+    telephone_tuteur: string | null
+    classe_nom: string | null
+  }[]
+  error?: string
+}> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const eleves = await query<{
+      id: string
+      nom: string
+      prenom: string
+      email_tuteur: string | null
+      nom_tuteur: string | null
+      prenom_tuteur: string | null
+      telephone_tuteur: string | null
+      classe_nom: string | null
+    }>(
+      `SELECT e.id, e.nom, e.prenom, e.email_tuteur, e.nom_tuteur, e.prenom_tuteur,
+              e.telephone_tuteur, c.nom as classe_nom
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.actif = true
+         AND e.organisation_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM parent_eleves pe
+           WHERE pe.eleve_id = e.id AND pe.actif = true
+         )
+       ORDER BY e.nom ASC, e.prenom ASC`,
+      [await requireOrganisationId()]
+    )
+
+    return { success: true, eleves }
+  } catch (error: any) {
+    logger.error('[getElevesSansCompteParent] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Renseigne l'email du tuteur d'un élève et cree ou lie le compte parent correspondant
+ */
+export async function lierEleveParEmailTuteur(
+  eleveId: string,
+  email: string,
+  nomTuteur: string,
+  prenomTuteur: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const emailNormalise = email.toLowerCase().trim()
+    if (!emailNormalise.includes('@')) {
+      return { success: false, error: 'Adresse email invalide' }
+    }
+
+    const orgId = await requireOrganisationId()
+
+    const eleve = await queryOne<{ organisation_id: string | null }>(
+      'SELECT organisation_id FROM eleves WHERE id = $1',
+      [eleveId]
+    )
+
+    if (!eleve) {
+      return { success: false, error: 'Élève introuvable' }
+    }
+
+    if (eleve.organisation_id !== orgId) {
+      return { success: false, error: 'Élève d\'une autre organisation' }
+    }
+
+    await execute(
+      `UPDATE eleves SET email_tuteur = $1, nom_tuteur = $2, prenom_tuteur = $3 WHERE id = $4`,
+      [emailNormalise, nomTuteur.trim(), prenomTuteur.trim(), eleveId]
+    )
+
+    const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking')
+    const result = await createOrLinkParentAccountNew(
+      emailNormalise,
+      orgId,
+      { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
+      eleveId
+    )
+
+    if (!result.success) {
+      return { success: false, error: result.error || 'Erreur lors de la création du compte parent' }
+    }
+
+    revalidatePath('/admin/parametres')
+    revalidatePath('/admin/eleves')
+
+    return {
+      success: true,
+      message: result.isNewAccount
+        ? `Compte parent créé, les identifiants ont été envoyés à ${emailNormalise}.`
+        : `Compte parent existant lié à l'élève.`,
+    }
+  } catch (error: any) {
+    logger.error('[lierEleveParEmailTuteur] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
  * Récupère tous les comptes parents avec leurs informations
  */
 export async function getAllParents(): Promise<{
@@ -364,6 +485,42 @@ export async function addEnfantToParent(
   contactPrincipal: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    // Cloisonnement organisation : l'eleve et le compte parent doivent appartenir a l'organisation courante
+    const orgId = await requireOrganisationId()
+
+    const eleve = await queryOne<{ organisation_id: string | null }>(
+      'SELECT organisation_id FROM eleves WHERE id = $1',
+      [eleveId]
+    )
+
+    if (!eleve || eleve.organisation_id !== orgId) {
+      return { success: false, error: 'Élève introuvable dans cette organisation' }
+    }
+
+    const parentAutorise = await queryOne<{ id: string }>(
+      `SELECT pa.id FROM professeur_accounts pa
+       WHERE pa.id = $1
+         AND pa.roles @> ARRAY['parent']::text[]
+         AND (
+           pa.organisation_id = $2
+           OR EXISTS (
+             SELECT 1 FROM parent_eleves pe
+             JOIN eleves e ON e.id = pe.eleve_id
+             WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2
+           )
+         )`,
+      [parentAccountId, orgId]
+    )
+
+    if (!parentAutorise) {
+      return { success: false, error: 'Compte parent introuvable dans cette organisation' }
+    }
+
     // Une ligne peut exister mais etre desactivee : la reactiver au lieu d'inserer un doublon
     const existing = await queryOne<{ id: string; actif: boolean }>(
       `SELECT id, actif FROM parent_eleves
