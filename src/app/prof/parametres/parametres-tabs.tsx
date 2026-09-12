@@ -56,7 +56,7 @@ export function ProfParametresTabs({ professeur }: ProfParametresTabsProps) {
       </div>
 
       {tab === 'profil' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-7">
+        <div className="bg-card rounded-xl border border-border p-7">
           <div className="flex gap-8 items-start">
             <div className="flex-shrink-0">
               <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-400 to-red-500 flex items-center justify-center relative overflow-hidden group cursor-pointer">
@@ -74,7 +74,7 @@ export function ProfParametresTabs({ professeur }: ProfParametresTabsProps) {
       )}
 
       {tab === 'securite' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-7 max-w-[560px]">
+        <div className="bg-card rounded-xl border border-border p-7 max-w-[560px]">
           <PasswordForm />
         </div>
       )}

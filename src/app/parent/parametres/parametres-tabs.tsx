@@ -60,7 +60,7 @@ export function ParentParametresTabs({ email, parent, enfants }: ParentParametre
       </div>
 
       {tab === 'profil' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-7">
+        <div className="bg-card rounded-xl border border-border p-7">
           <div className="flex gap-8 items-start">
             {/* Avatar */}
             <div className="flex-shrink-0">
@@ -90,7 +90,7 @@ export function ParentParametresTabs({ email, parent, enfants }: ParentParametre
       )}
 
       {tab === 'securite' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-7 max-w-[560px]">
+        <div className="bg-card rounded-xl border border-border p-7 max-w-[560px]">
           <PasswordForm />
         </div>
       )}

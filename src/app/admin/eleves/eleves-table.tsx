@@ -333,7 +333,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
 
           <div
             ref={tableContainerRef}
-            className="rounded-b-xl border border-[#e5e7eb] overflow-x-auto bg-white"
+            className="rounded-b-xl border border-border overflow-x-auto bg-card"
             onScroll={handleTableScroll}
           >
           <Table>

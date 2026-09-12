@@ -106,7 +106,7 @@ export default function AppelInterface({
   return (
     <div className="space-y-4">
       {/* Header sticky */}
-      <div className="sticky top-0 z-40 bg-white border-b border-[#e5e7eb] shadow-sm -mx-4 px-4 py-4">
+      <div className="sticky top-0 z-40 bg-background border-b border-border shadow-sm -mx-4 px-4 py-4">
         <div className="container mx-auto">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -386,7 +386,7 @@ export default function AppelInterface({
 
       {/* Bouton de validation fixe en bas */}
       {eleves.length > 0 && (
-        <div className="mt-4 bg-white border-t shadow-lg p-4">
+        <div className="mt-4 bg-card border-t border-border shadow-lg p-4">
           <div className="container mx-auto max-w-2xl">
             <Button
               className="w-full h-14 text-lg"

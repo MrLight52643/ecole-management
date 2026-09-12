@@ -75,7 +75,7 @@ export function AnciensElevesTable({ anciens }: Props) {
         />
       </div>
 
-      <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+      <div className="rounded-xl border border-border overflow-hidden bg-card">
         <Table>
           <TableHeader>
             <TableRow>

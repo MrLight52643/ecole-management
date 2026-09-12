@@ -439,7 +439,7 @@ export function EleveForm({ eleve, onSuccess }: EleveFormProps) {
       )}
 
       {/* Actions */}
-      <div className="flex items-center justify-end space-x-4 pt-6 border-t-2 border-gray-200 mt-6 bg-white sticky bottom-0">
+      <div className="flex items-center justify-end space-x-4 pt-6 border-t-2 border-border mt-6 bg-background sticky bottom-0">
         <Button type="button" variant="outline" onClick={() => onSuccess?.()} disabled={isPending} className="px-6">
           Annuler
         </Button>

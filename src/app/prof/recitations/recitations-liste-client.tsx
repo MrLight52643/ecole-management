@@ -257,7 +257,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
       </div>
 
       {/* Tableau */}
-      <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+      <div className="rounded-xl border border-border overflow-hidden bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -383,7 +383,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           <p className="text-xs md:text-sm text-gray-600">-</p>
                         )}
                       </TableCell>
-                      <TableCell className="text-right sticky right-0 bg-white shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
+                      <TableCell className="text-right sticky right-0 bg-card shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
                         <RecitationActions recitation={recitation} onDone={rechargerRecitations} />
                       </TableCell>
                     </TableRow>

@@ -72,7 +72,7 @@ export function StatsProfesseurs({ professeurs, dateDebut, dateFin }: StatsProfe
   };
 
   return (
-    <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+    <div className="rounded-xl border border-border overflow-hidden bg-card">
       <Table>
         <TableHeader>
           <TableRow>

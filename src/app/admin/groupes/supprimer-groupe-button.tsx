@@ -89,7 +89,7 @@ export function SupprimerGroupeButton({
           Supprimer
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="sm:max-w-[500px] bg-white">
+      <AlertDialogContent className="sm:max-w-[500px]">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-xl flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-red-600" />
@@ -100,7 +100,7 @@ export function SupprimerGroupeButton({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="space-y-4 py-4 bg-white">
+        <div className="space-y-4 py-4">
           {/* Nom du groupe */}
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
             <p className="font-semibold text-lg text-slate-900">{groupeNom}</p>

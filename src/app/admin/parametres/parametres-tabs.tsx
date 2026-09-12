@@ -76,7 +76,7 @@ export function AdminParametresTabs({
       {tab === 'systeme' && (
         <div className="space-y-5">
           {/* Inscriptions */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-card rounded-xl border border-border p-6">
             <h2 className="text-base font-semibold text-gray-900 mb-1">Période d'inscription</h2>
             <p className="text-sm text-gray-500 mb-5">
               Contrôlez l'ouverture et la fermeture des inscriptions. Lorsque activées, le bouton
@@ -92,7 +92,7 @@ export function AdminParametresTabs({
           </div>
 
           {/* Comptes */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-card rounded-xl border border-border p-6">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h2 className="text-base font-semibold text-gray-900">Gestion des comptes</h2>
@@ -124,7 +124,7 @@ export function AdminParametresTabs({
           </div>
 
           {/* Permissions */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-card rounded-xl border border-border p-6">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-base font-semibold text-gray-900">Gestion des permissions</h2>
@@ -154,7 +154,7 @@ export function AdminParametresTabs({
       {tab === 'codes' && <CodesActivationPanel codes={codesActivation} />}
 
       {tab === 'securite' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-7 max-w-[560px]">
+        <div className="bg-card rounded-xl border border-border p-7 max-w-[560px]">
           <ChangePasswordForm />
         </div>
       )}

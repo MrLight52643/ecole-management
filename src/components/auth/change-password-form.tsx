@@ -71,7 +71,7 @@ export function ChangePasswordForm() {
   };
 
   return (
-    <div className="rounded-lg border bg-white p-6">
+    <div className="rounded-lg border border-border bg-card p-6">
       <div className="flex items-start gap-4">
         <div className="rounded-full bg-indigo-100 p-3">
           <Lock className="h-6 w-6 text-indigo-600" />

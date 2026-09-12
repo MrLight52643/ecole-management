@@ -94,7 +94,7 @@ export function CodesActivationPanel({ codes }: CodesActivationPanelProps) {
   return (
     <div className="space-y-5">
       {/* Génération */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-card rounded-xl border border-border p-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Générer un code d&apos;activation</h2>
         <p className="text-sm text-gray-500 mb-5">
           Chaque code est à usage unique : il est consommé dès qu&apos;une inscription (enfant ou adulte)
@@ -147,7 +147,7 @@ export function CodesActivationPanel({ codes }: CodesActivationPanelProps) {
       </div>
 
       {/* Liste */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-card rounded-xl border border-border p-6">
         <h2 className="text-base font-semibold text-gray-900 mb-4">Codes générés</h2>
 
         {codes.length === 0 ? (

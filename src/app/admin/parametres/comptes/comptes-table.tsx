@@ -135,7 +135,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
         />
       </div>
 
-      <div className="bg-white rounded-lg shadow">
+      <div className="bg-card rounded-lg shadow">
         <Table>
           <TableHeader>
             <TableRow>

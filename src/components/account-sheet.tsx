@@ -42,7 +42,7 @@ export function AccountSheet({
   return (
     <Sheet>
       <SheetTrigger asChild>{children}</SheetTrigger>
-      <SheetContent side="right" className="w-[300px] p-0 flex flex-col bg-white">
+      <SheetContent side="right" className="w-[300px] p-0 flex flex-col">
         {/* Avatar + infos */}
         <div className="flex flex-col items-center gap-3 pt-12 pb-6 px-6 border-b border-gray-100">
           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-amber-400 to-red-500 flex items-center justify-center border-4 border-[#e8f8f7]">

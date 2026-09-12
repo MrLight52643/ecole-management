@@ -263,7 +263,7 @@ export default function MotifsSection() {
             <p className="text-sm mt-2">Créez des motifs pour faciliter le travail des professeurs</p>
           </div>
         ) : (
-          <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+          <div className="rounded-xl border border-border overflow-hidden bg-card">
             <Table>
               <TableHeader>
                 <TableRow>

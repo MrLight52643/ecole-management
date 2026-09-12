@@ -116,7 +116,7 @@ export function EleveActionsManuellesClient({
         {statutEleve === 'actif' ? (
           <>
             {/* Toggle Réinscription */}
-            <div className="flex items-center justify-between rounded-lg border bg-white p-4">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
               <div className="space-y-1">
                 <div className="font-medium">Statut de réinscription</div>
                 <div className="text-sm text-muted-foreground">
@@ -232,7 +232,7 @@ export function EleveActionsManuellesClient({
             </div>
 
             {/* Archiver élève */}
-            <div className="flex items-center justify-between rounded-lg border bg-white p-4">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
               <div className="space-y-1">
                 <div className="font-medium">Archivage manuel</div>
                 <div className="text-sm text-muted-foreground">
@@ -293,7 +293,7 @@ export function EleveActionsManuellesClient({
           </>
         ) : (
           // Élève ancien - Bouton réactiver
-          <div className="flex items-center justify-between rounded-lg border bg-white p-4">
+          <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
             <div className="space-y-1">
               <div className="font-medium">Réactivation</div>
               <div className="text-sm text-muted-foreground">

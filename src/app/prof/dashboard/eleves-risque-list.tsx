@@ -54,7 +54,7 @@ export default function ElevesRisqueList({ eleves }: { eleves: EleveARisque[] })
                 href={`/prof/eleves/${eleve.eleve_id}`}
                 className="block"
               >
-                <div className="flex items-center justify-between p-3 rounded-lg bg-white hover:bg-orange-100 transition-colors border border-orange-100">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-card hover:bg-orange-100 dark:hover:bg-orange-950 transition-colors border border-orange-100 dark:border-orange-900">
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-full bg-orange-100">
                       <User className="h-4 w-4 text-orange-600" />

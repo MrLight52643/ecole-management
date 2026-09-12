@@ -20,7 +20,7 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("bg-[#fafafa] [&_tr]:border-b", className)} {...props} />
+  <thead ref={ref} className={cn("bg-muted/50 [&_tr]:border-b", className)} {...props} />
 ))
 TableHeader.displayName = "TableHeader"
 
@@ -58,7 +58,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b border-[#e5e7eb] transition-colors hover:bg-[#f9fafb] data-[state=selected]:bg-[#eff6ff]",
+      "border-b border-border transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
       className
     )}
     {...props}
@@ -73,7 +73,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "px-[18px] py-[13px] text-left align-middle font-semibold text-[12.5px] text-[#6b7280] whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&:has([role=checkbox])]:pl-[14px] [&>[role=checkbox]]:translate-y-[2px]",
+      "px-[18px] py-[13px] text-left align-middle font-semibold text-[12.5px] text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&:has([role=checkbox])]:pl-[14px] [&>[role=checkbox]]:translate-y-[2px]",
       className
     )}
     {...props}

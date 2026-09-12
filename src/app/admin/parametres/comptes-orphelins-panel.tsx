@@ -203,7 +203,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
   if (eleves.length === 0) {
     return (
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div className="bg-card rounded-xl border border-border p-6">
         <h2 className="text-base font-semibold text-gray-900 mb-1">Comptes orphelins</h2>
         <p className="text-sm text-gray-500">
           Aucun élève orphelin. Tous les élèves actifs sont rattachés à au moins un compte parent.
@@ -213,7 +213,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       <div className="flex items-start gap-3 mb-5">
         <Warning size={20} className="text-orange-500 flex-shrink-0 mt-0.5" weight="fill" />
         <div>
@@ -279,7 +279,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
               {estOuvert && ouvert.mode === 'email' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
-                  <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5">
+                  <div className="rounded-lg bg-card border border-border px-3 py-2.5">
                     <p className="text-xs font-medium text-gray-900">Renseigner le tuteur</p>
                     <p className="text-xs text-gray-600 mt-1">
                       Met à jour la fiche des {fratrie.enfants.length} enfant(s) (email, nom et
@@ -332,7 +332,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
               {estOuvert && ouvert.mode === 'lien' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
-                  <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5">
+                  <div className="rounded-lg bg-card border border-border px-3 py-2.5">
                     <p className="text-xs font-medium text-gray-900">Rattacher un compte</p>
                     <p className="text-xs text-gray-600 mt-1">
                       Donne l&apos;accès aux {fratrie.enfants.length} enfant(s) à un ou plusieurs
@@ -377,7 +377,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                     ))}
                   </div>
 
-                  <div className="max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white divide-y divide-gray-100">
+                  <div className="max-h-52 overflow-y-auto rounded-lg border border-border bg-card divide-y divide-border">
                     {comptesAffiches.length === 0 ? (
                       <p className="px-3 py-3 text-sm text-gray-500">Aucun compte trouvé</p>
                     ) : (

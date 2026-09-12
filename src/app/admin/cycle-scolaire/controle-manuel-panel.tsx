@@ -76,7 +76,7 @@ export function ControleManuelPanel({ periodeInscriptionActive }: ControleManuel
           </AlertDescription>
         </Alert>
 
-        <div className="flex items-center justify-between rounded-lg border p-4 bg-white">
+        <div className="flex items-center justify-between rounded-lg border border-border p-4 bg-card">
           <div className="space-y-0.5">
             <Label htmlFor="periode-toggle" className="text-base font-medium">
               Période de réinscription
@@ -99,7 +99,7 @@ export function ControleManuelPanel({ periodeInscriptionActive }: ControleManuel
           </div>
         </div>
 
-        <div className="text-sm text-muted-foreground rounded-lg bg-white p-3 border">
+        <div className="text-sm text-muted-foreground rounded-lg bg-card p-3 border border-border">
           <p className="font-medium mb-1">Actions disponibles quand activé:</p>
           <ul className="list-disc list-inside space-y-1 ml-2">
             <li>Marquer/démarquer manuellement la réinscription d'un élève</li>

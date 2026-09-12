@@ -68,7 +68,7 @@ export async function PlanningSemaine() {
                   {jour.classes.map((classe) => (
                     <div
                       key={classe.id}
-                      className="flex items-center justify-between bg-white rounded p-2 shadow-sm"
+                      className="flex items-center justify-between bg-card rounded p-2 shadow-sm"
                     >
                       <span className="text-sm font-medium">{classe.nom}</span>
                       {classe.horaire_debut && (
