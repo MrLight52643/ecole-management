@@ -850,6 +850,7 @@ export async function addSecondaryParentAccount(data: {
   prenom: string;
   email: string;
   password: string;
+  eleveIds: string[];
 }): Promise<ActionResult<{ message: string }>> {
   try {
     logger.log('[addSecondaryParentAccount] DÉBUT');
@@ -871,14 +872,20 @@ export async function addSecondaryParentAccount(data: {
       return { success: false, error: 'Compte parent introuvable' };
     }
 
-    // Récupérer les enfants du parent actuel
+    if (!data.eleveIds || data.eleveIds.length === 0) {
+      return { success: false, error: 'Sélectionnez au moins un enfant' };
+    }
+
+    // Ne retenir que les enfants reellement lies au parent connecte : sans ce filtre,
+    // un parent pourrait rattacher l'enfant d'une autre famille au compte de son choix
     const currentChildren = await query<{ eleve_id: string }>(
-      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
-      [currentParentAccount.id]
+      `SELECT eleve_id FROM parent_eleves
+       WHERE parent_account_id = $1 AND actif = true AND eleve_id = ANY($2::uuid[])`,
+      [currentParentAccount.id, data.eleveIds]
     );
 
-    if (!currentChildren || currentChildren.length === 0) {
-      return { success: false, error: 'Aucun enfant lié à votre compte' };
+    if (currentChildren.length !== data.eleveIds.length) {
+      return { success: false, error: 'Un ou plusieurs enfants sélectionnés ne sont pas liés à votre compte' };
     }
 
     // Vérifier si l'email existe déjà

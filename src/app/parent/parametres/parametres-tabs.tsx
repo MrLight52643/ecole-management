@@ -6,6 +6,7 @@ import { User, Key } from '@phosphor-icons/react';
 import ParentProfileForm from './parent-profile-form';
 import PasswordForm from './password-form';
 import AddSecondaryEmailForm from './add-secondary-email-form';
+import type { EnfantLiable } from './add-secondary-email-form';
 
 interface ParentParametresTabsProps {
   email: string;
@@ -14,9 +15,10 @@ interface ParentParametresTabsProps {
     prenom: string;
     telephone: string | null;
   };
+  enfants: EnfantLiable[];
 }
 
-export function ParentParametresTabs({ email, parent }: ParentParametresTabsProps) {
+export function ParentParametresTabs({ email, parent, enfants }: ParentParametresTabsProps) {
   const [tab, setTab] = useState<'profil' | 'securite'>('profil');
   const userInitial = (parent.prenom.charAt(0) + parent.nom.charAt(0)).toUpperCase();
 
@@ -82,7 +84,7 @@ export function ParentParametresTabs({ email, parent }: ParentParametresTabsProp
             <p className="text-xs text-gray-500 mb-4">
               Créez un compte pour votre conjoint(e) avec accès aux mêmes enfants
             </p>
-            <AddSecondaryEmailForm />
+            <AddSecondaryEmailForm enfants={enfants} />
           </div>
         </div>
       )}

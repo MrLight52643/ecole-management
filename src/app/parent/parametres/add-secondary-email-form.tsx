@@ -9,13 +9,27 @@ import { toast } from 'sonner'
 import { addSecondaryParentAccount } from '@/lib/actions/parent'
 import { logger } from '@/lib/utils/logger';
 
-export default function AddSecondaryEmailForm() {
+export type EnfantLiable = {
+  id: string
+  prenom: string
+  nom: string
+  classe_nom: string | null
+}
+
+export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiable[] }) {
   const [nom, setNom] = useState('')
   const [prenom, setPrenom] = useState('')
   const [secondaryEmail, setSecondaryEmail] = useState('')
   const [secondaryPassword, setSecondaryPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [enfantsChoisis, setEnfantsChoisis] = useState<string[]>(() => enfants.map(e => e.id))
+
+  const basculerEnfant = (id: string) => {
+    setEnfantsChoisis(actuels =>
+      actuels.includes(id) ? actuels.filter(x => x !== id) : [...actuels, id]
+    )
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,6 +55,11 @@ export default function AddSecondaryEmailForm() {
       return
     }
 
+    if (enfantsChoisis.length === 0) {
+      toast.error('Sélectionnez au moins un enfant')
+      return
+    }
+
     try {
       setIsLoading(true)
 
@@ -49,6 +68,7 @@ export default function AddSecondaryEmailForm() {
         prenom: prenom.trim(),
         email: secondaryEmail,
         password: secondaryPassword,
+        eleveIds: enfantsChoisis,
       })
 
       if (result.success) {
@@ -59,6 +79,7 @@ export default function AddSecondaryEmailForm() {
         setPrenom('')
         setSecondaryEmail('')
         setSecondaryPassword('')
+        setEnfantsChoisis(enfants.map(en => en.id))
       } else {
         toast.error(result.error || 'Erreur lors de la création du compte')
       }
@@ -78,8 +99,8 @@ export default function AddSecondaryEmailForm() {
         </p>
         <p className="text-xs text-blue-800">
           Ajoutez un email secondaire (ex: email du conjoint) pour créer un compte qui aura accès
-          aux <strong>mêmes enfants</strong> que vous. Les deux comptes pourront se connecter
-          indépendamment et voir les informations des enfants.
+          aux <strong>enfants que vous choisissez</strong>. Les deux comptes pourront se connecter
+          indépendamment et voir les informations de ces enfants.
         </p>
       </div>
 
@@ -105,6 +126,67 @@ export default function AddSecondaryEmailForm() {
           </div>
         </div>
       )}
+
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <Label>Enfants à lier</Label>
+          <div className="flex gap-3 text-xs">
+            <button
+              type="button"
+              onClick={() => setEnfantsChoisis(enfants.map(en => en.id))}
+              disabled={isLoading}
+              className="text-[#2dc5b2] hover:underline"
+            >
+              Tout
+            </button>
+            <button
+              type="button"
+              onClick={() => setEnfantsChoisis([])}
+              disabled={isLoading}
+              className="text-gray-500 hover:underline"
+            >
+              Aucun
+            </button>
+          </div>
+        </div>
+
+        {enfants.length === 0 ? (
+          <p className="text-sm text-gray-500 rounded-lg border border-gray-200 px-3 py-3">
+            Aucun enfant lié à votre compte.
+          </p>
+        ) : (
+          <div className="rounded-lg border border-gray-200 divide-y divide-gray-100">
+            {enfants.map(enfant => {
+              const coche = enfantsChoisis.includes(enfant.id)
+              return (
+                <label
+                  key={enfant.id}
+                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-gray-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={coche}
+                    onChange={() => basculerEnfant(enfant.id)}
+                    disabled={isLoading}
+                    className="h-4 w-4 rounded border-gray-300 accent-[#2dc5b2]"
+                  />
+                  <span className="text-sm text-gray-900">
+                    {enfant.prenom} {enfant.nom}
+                    <span className="text-xs text-gray-500">
+                      {' '}
+                      — {enfant.classe_nom || 'sans classe'}
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground mt-1">
+          {enfantsChoisis.length} enfant(s) sélectionné(s) sur {enfants.length}
+        </p>
+      </div>
 
       <div>
         <Label htmlFor="nom">Nom</Label>
@@ -167,7 +249,7 @@ export default function AddSecondaryEmailForm() {
 
       <Button
         type="submit"
-        disabled={isLoading}
+        disabled={isLoading || enfantsChoisis.length === 0}
         className="w-full"
       >
         {isLoading ? (
@@ -185,7 +267,7 @@ export default function AddSecondaryEmailForm() {
 
       <p className="text-xs text-muted-foreground">
         ⚠️ Un compte sera créé avec cet email, ou le compte existant sera lié. Dans les deux cas,
-        ce compte aura accès à tous vos enfants.
+        ce compte aura accès aux enfants cochés ci-dessus.
       </p>
     </form>
   )
