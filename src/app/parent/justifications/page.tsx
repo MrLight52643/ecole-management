@@ -1,13 +1,14 @@
-import { getMesJustifications, getMesEnfants } from '@/lib/actions/parent';
+import { getMesJustifications, getMesEnfants, getEnfantsAvecAbsences } from '@/lib/actions/parent';
 import JustificationsList from './justifications-list';
 import NouvelleJustificationButton from './nouvelle-justification-button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AlertCircle } from 'lucide-react';
 
 export default async function JustificationsPage() {
-  const [justificationsResult, enfantsResult] = await Promise.all([
+  const [justificationsResult, enfantsResult, enfantsAvecAbsencesResult] = await Promise.all([
     getMesJustifications(),
     getMesEnfants(),
+    getEnfantsAvecAbsences(),
   ]);
 
   if (!justificationsResult.success) {
@@ -28,6 +29,7 @@ export default async function JustificationsPage() {
 
   const justifications = justificationsResult.data || [];
   const enfants = enfantsResult.data || [];
+  const enfantsAvecAbsences = enfantsAvecAbsencesResult.data || [];
 
   return (
     <div className="space-y-6">
@@ -39,7 +41,7 @@ export default async function JustificationsPage() {
             Gérez les justifications d'absence de vos enfants
           </p>
         </div>
-        <NouvelleJustificationButton enfants={enfants} />
+        <NouvelleJustificationButton enfants={enfantsAvecAbsences} />
       </div>
 
       {/* Statistiques rapides */}

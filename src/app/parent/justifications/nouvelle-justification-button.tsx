@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { creerJustification, getAbsencesJustifiables } from '@/lib/actions/parent';
@@ -45,7 +46,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
   const [open, setOpen] = useState(false);
   const [enfantId, setEnfantId] = useState<string>('');
   const [absences, setAbsences] = useState<Presence[]>([]);
-  const [presenceId, setPresenceId] = useState<string>('');
+  const [presenceIds, setPresenceIds] = useState<string[]>([]);
   const [motif, setMotif] = useState('');
   const [fichiers, setFichiers] = useState<FileList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
   // Charger les absences quand enfant sélectionné
   const handleEnfantChange = async (value: string) => {
     setEnfantId(value);
-    setPresenceId('');
+    setPresenceIds([]);
     setAbsences([]);
     setError(null);
 
@@ -106,7 +107,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
     e.preventDefault();
     setError(null);
 
-    if (!enfantId || !presenceId || !motif.trim()) {
+    if (!enfantId || presenceIds.length === 0 || !motif.trim()) {
       setError('Tous les champs sont obligatoires');
       return;
     }
@@ -124,7 +125,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
 
       // Créer justification
       const result = await creerJustification({
-        presenceId,
+        presenceIds,
         eleveId: enfantId,
         motif: motif.trim(),
         piecesJointes: piecesJointes.length > 0 ? piecesJointes : undefined,
@@ -135,10 +136,15 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
         return;
       }
 
+      if (result.data && result.data.erreurs.length > 0) {
+        setError(result.data.erreurs.join(' - '));
+        return;
+      }
+
       // Succès : reset form + close modal
       setOpen(false);
       setEnfantId('');
-      setPresenceId('');
+      setPresenceIds([]);
       setMotif('');
       setFichiers(null);
       setAbsences([]);
@@ -150,7 +156,7 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
 
   const resetForm = () => {
     setEnfantId('');
-    setPresenceId('');
+    setPresenceIds([]);
     setMotif('');
     setFichiers(null);
     setAbsences([]);
@@ -163,16 +169,16 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
       if (!isOpen) resetForm();
     }}>
       <DialogTrigger asChild>
-        <Button>
+        <Button disabled={enfants.length === 0}>
           <Plus className="h-4 w-4 mr-2" />
-          Nouvelle justification
+          {enfants.length === 0 ? 'Aucune absence à justifier' : 'Nouvelle justification'}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Justifier une absence</DialogTitle>
           <DialogDescription>
-            Sélectionnez l&apos;enfant et l&apos;absence à justifier
+            Sélectionnez l&apos;enfant et la ou les absences à justifier
           </DialogDescription>
         </DialogHeader>
 
@@ -197,19 +203,45 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
           {/* Sélection absence */}
           {enfantId && (
             <div>
-              <Label htmlFor="absence">Absence à justifier *</Label>
+              <Label htmlFor="absence">
+                Absences à justifier *
+                {presenceIds.length > 0 && (
+                  <span className="ml-1 font-normal text-gray-500">
+                    ({presenceIds.length} sélectionnée{presenceIds.length > 1 ? 's' : ''})
+                  </span>
+                )}
+              </Label>
               {loadingAbsences ? (
                 <p className="text-sm text-gray-500">Chargement des absences...</p>
               ) : absences.length === 0 ? (
                 <p className="text-sm text-orange-600">Aucune absence non justifiée</p>
               ) : (
-                <Select value={presenceId} onValueChange={setPresenceId} disabled={isPending}>
-                  <SelectTrigger id="absence">
-                    <SelectValue placeholder="Sélectionnez une date" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {absences.map((absence) => (
-                      <SelectItem key={absence.id} value={absence.id}>
+                <div className="border rounded-md divide-y max-h-48 overflow-y-auto">
+                  <label className="flex items-center gap-2 p-2 cursor-pointer bg-gray-50">
+                    <Checkbox
+                      checked={presenceIds.length === absences.length}
+                      onCheckedChange={(checked) =>
+                        setPresenceIds(checked ? absences.map((a) => a.id) : [])
+                      }
+                      disabled={isPending}
+                    />
+                    <span className="text-sm font-medium">Tout sélectionner</span>
+                  </label>
+                  {absences.map((absence) => (
+                    <label
+                      key={absence.id}
+                      className="flex items-center gap-2 p-2 cursor-pointer hover:bg-gray-50"
+                    >
+                      <Checkbox
+                        checked={presenceIds.includes(absence.id)}
+                        onCheckedChange={(checked) =>
+                          setPresenceIds((prev) =>
+                            checked ? [...prev, absence.id] : prev.filter((id) => id !== absence.id)
+                          )
+                        }
+                        disabled={isPending}
+                      />
+                      <span className="text-sm">
                         {new Date(absence.date).toLocaleDateString('fr-FR', {
                           weekday: 'long',
                           year: 'numeric',
@@ -217,10 +249,10 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
                           day: 'numeric',
                         })}
                         {absence.classe && ` - ${absence.classe.nom}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      </span>
+                    </label>
+                  ))}
+                </div>
               )}
             </div>
           )}
@@ -278,9 +310,13 @@ export default function NouvelleJustificationButton({ enfants }: { enfants: Enfa
             </Button>
             <Button
               type="submit"
-              disabled={isPending || !enfantId || !presenceId || !motif.trim()}
+              disabled={isPending || !enfantId || presenceIds.length === 0 || !motif.trim()}
             >
-              {isPending ? 'Envoi...' : 'Soumettre la justification'}
+              {isPending
+                ? 'Envoi...'
+                : presenceIds.length > 1
+                  ? 'Soumettre les justifications'
+                  : 'Soumettre la justification'}
             </Button>
           </div>
         </form>

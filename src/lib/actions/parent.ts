@@ -101,6 +101,44 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<number>> 
 }
 
 /**
+ * Récupère les enfants du parent ayant au moins une absence justifiable
+ */
+export async function getEnfantsAvecAbsences(): Promise<ActionResult<{ id: string; prenom: string; nom: string }[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const enfants = await query<{ id: string; prenom: string; nom: string }>(
+      `SELECT e.id, e.prenom, e.nom
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true AND e.actif = true
+         AND EXISTS (
+           SELECT 1 FROM presences p
+           WHERE p.eleve_id = e.id AND p.statut = 'absent' AND p.justifie = false
+             AND NOT EXISTS (SELECT 1 FROM justifications j WHERE j.presence_id = p.id)
+         )
+       ORDER BY e.prenom ASC`,
+      [account.id]
+    );
+
+    return { success: true, data: enfants };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des enfants',
+    };
+  }
+}
+
+/**
  * Récupère tous les enfants du parent connecté
  */
 export async function getMesEnfants(): Promise<ActionResult<EleveAvecClasse[]>> {
@@ -514,11 +552,11 @@ export async function getAbsencesJustifiables(enfantId: string): Promise<ActionR
  * Créer une demande de justification d'absence
  */
 export async function creerJustification(data: {
-  presenceId: string;
+  presenceIds: string[];
   eleveId: string;
   motif: string;
   piecesJointes?: string[];
-}): Promise<ActionResult<Justification>> {
+}): Promise<ActionResult<{ crees: number; erreurs: string[] }>> {
   try {
     const account = await getCurrentAccount();
     if (!account) {
@@ -528,6 +566,10 @@ export async function creerJustification(data: {
     const role = await getCurrentUserRole();
     if (role !== 'parent') {
       return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    if (data.presenceIds.length === 0) {
+      return { success: false, error: 'Aucune absence sélectionnée' };
     }
 
     // Vérifier que le parent a accès à cet enfant
@@ -540,56 +582,75 @@ export async function creerJustification(data: {
       return { success: false, error: 'Accès refusé' };
     }
 
-    // Vérifier que la présence existe et est une absence
-    const presence = await queryOne<{ statut: string; justifie: boolean }>(
-      'SELECT statut, justifie FROM presences WHERE id = $1 AND eleve_id = $2',
-      [data.presenceId, data.eleveId]
-    );
+    const piecesJointes = data.piecesJointes ? JSON.stringify(data.piecesJointes) : null;
+    const erreurs: string[] = [];
+    let crees = 0;
 
-    if (!presence) {
-      return { success: false, error: 'Présence non trouvée' };
-    }
+    for (const presenceId of data.presenceIds) {
+      // Vérifier que la présence existe et est une absence
+      const presence = await queryOne<{ statut: string; justifie: boolean; date: string }>(
+        'SELECT statut, justifie, date FROM presences WHERE id = $1 AND eleve_id = $2',
+        [presenceId, data.eleveId]
+      );
 
-    if (presence.statut !== 'absent') {
-      return { success: false, error: 'Seules les absences peuvent être justifiées' };
-    }
-
-    if (presence.justifie) {
-      return { success: false, error: 'Cette absence est déjà justifiée' };
-    }
-
-    // Vérifier qu'il n'existe pas déjà une justification
-    const existingJustif = await queryOne<{ id: string; statut: string }>(
-      'SELECT id, statut FROM justifications WHERE presence_id = $1',
-      [data.presenceId]
-    );
-
-    if (existingJustif) {
-      if (existingJustif.statut === 'en_attente') {
-        return { success: false, error: 'Une demande de justification est déjà en attente pour cette absence' };
-      } else if (existingJustif.statut === 'valide') {
-        return { success: false, error: 'Cette absence a déjà été justifiée et validée' };
-      } else if (existingJustif.statut === 'refuse') {
-        return { success: false, error: "Une justification pour cette absence a été refusée. Veuillez contacter l'administration." };
+      if (!presence) {
+        erreurs.push('Présence non trouvée');
+        continue;
       }
+
+      const dateLabel = new Date(presence.date).toLocaleDateString('fr-FR');
+
+      if (presence.statut !== 'absent') {
+        erreurs.push(`${dateLabel} : seules les absences peuvent être justifiées`);
+        continue;
+      }
+
+      if (presence.justifie) {
+        erreurs.push(`${dateLabel} : absence déjà justifiée`);
+        continue;
+      }
+
+      // Vérifier qu'il n'existe pas déjà une justification
+      const existingJustif = await queryOne<{ id: string; statut: string }>(
+        'SELECT id, statut FROM justifications WHERE presence_id = $1',
+        [presenceId]
+      );
+
+      if (existingJustif) {
+        if (existingJustif.statut === 'en_attente') {
+          erreurs.push(`${dateLabel} : une demande de justification est déjà en attente`);
+        } else if (existingJustif.statut === 'valide') {
+          erreurs.push(`${dateLabel} : absence déjà justifiée et validée`);
+        } else {
+          erreurs.push(`${dateLabel} : justification refusée, veuillez contacter l'administration`);
+        }
+        continue;
+      }
+
+      // Créer la justification
+      const justification = await queryOne<Justification>(
+        `INSERT INTO justifications (presence_id, eleve_id, parent_account_id, motif, pieces_jointes, statut)
+         VALUES ($1, $2, $3, $4, $5, 'en_attente')
+         RETURNING *`,
+        [presenceId, data.eleveId, account.id, data.motif, piecesJointes]
+      );
+
+      if (!justification) {
+        erreurs.push(`${dateLabel} : échec de la création de la justification`);
+        continue;
+      }
+
+      crees++;
     }
 
-    // Créer la justification
-    const justification = await queryOne<Justification>(
-      `INSERT INTO justifications (presence_id, eleve_id, parent_account_id, motif, pieces_jointes, statut)
-       VALUES ($1, $2, $3, $4, $5, 'en_attente')
-       RETURNING *`,
-      [data.presenceId, data.eleveId, account.id, data.motif, data.piecesJointes ? JSON.stringify(data.piecesJointes) : null]
-    );
-
-    if (!justification) {
-      return { success: false, error: 'Échec de la création de la justification' };
+    if (crees === 0) {
+      return { success: false, error: erreurs[0] || 'Échec de la création de la justification' };
     }
 
     revalidatePath('/parent/justifications');
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 
-    return { success: true, data: justification };
+    return { success: true, data: { crees, erreurs } };
   } catch (error) {
     return {
       success: false,
