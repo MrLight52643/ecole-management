@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
-import { Plus, BookOpen, AlertCircle, Sparkles } from 'lucide-react';
+import { Plus, BookOpen, AlertCircle, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,10 +29,13 @@ import {
   getDevoirActifPourEleve,
   type NoteRecitation,
   type DevoirRecitation,
+  type PlageSourate,
 } from '@/lib/actions/recitations';
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { useRouter } from 'next/navigation';
+
+type SourateSupplementaire = { sourateNumero: string; versetDebut: string; versetFin: string };
 
 function dansSeptJours(): string {
   const d = new Date();
@@ -93,6 +96,7 @@ export default function NoterRecitationButton({
   const [devoirSourateFinNumero, setDevoirSourateFinNumero] = useState('');
   const [devoirVersetDebut, setDevoirVersetDebut] = useState('');
   const [devoirVersetFin, setDevoirVersetFin] = useState('');
+  const [devoirSouratesSupp, setDevoirSouratesSupp] = useState<SourateSupplementaire[]>([]);
   const [devoirDatePrevue, setDevoirDatePrevue] = useState(dansSeptJours());
   const [devoirTouche, setDevoirTouche] = useState(false);
 
@@ -287,8 +291,9 @@ export default function NoterRecitationButton({
       return;
     }
 
-    // Devoir pour la semaine prochaine : optionnel, on ne le crée que si "Verset fin" est renseigné
-    let devoirData: Parameters<typeof creerDevoirRecitation>[0] | null = null;
+    // Devoir pour la semaine prochaine : optionnel, la plage principale n'est retenue que si "Verset fin" est renseigné
+    const devoirPlages: PlageSourate[] = [];
+
     if (devoirVersetFin.trim()) {
       if (!devoirSourateDebutNumero || !devoirSourateFinNumero || !devoirVersetDebut || !devoirDatePrevue) {
         setError('Complétez tous les champs du devoir, ou laissez "Verset fin" du devoir vide pour ne pas en donner');
@@ -317,17 +322,57 @@ export default function NoterRecitationButton({
         return;
       }
 
-      devoirData = {
-        eleveId,
-        classeId,
+      devoirPlages.push({
         sourateDebutNumero: dsDebutNum,
         sourateDebutNom: devoirSourateDebut.nom_francais,
         sourateFinNumero: dsFinNum,
         sourateFinNom: devoirSourateFin.nom_francais,
         versetDebut: dvDebut,
         versetFin: dvFin,
-        datePrevue: devoirDatePrevue,
-      };
+      });
+    }
+
+    // Sourates supplementaires du devoir : une plage par sourate, elles n'ont pas besoin de se suivre
+    for (const ligne of devoirSouratesSupp) {
+      if (!ligne.sourateNumero || !ligne.versetDebut || !ligne.versetFin) {
+        setError('Complétez les sourates supplémentaires du devoir, ou supprimez les lignes vides');
+        return;
+      }
+
+      const numero = parseInt(ligne.sourateNumero);
+      const sourate = SOURATES.find((s) => s.numero === numero);
+
+      if (!sourate) {
+        setError('Sourate supplémentaire invalide');
+        return;
+      }
+
+      const lvDebut = parseInt(ligne.versetDebut);
+      const lvFin = parseInt(ligne.versetFin);
+
+      if (lvFin < lvDebut) {
+        setError(`Devoir : ${sourate.nom_francais} - verset de fin doit être >= verset de début`);
+        return;
+      }
+
+      if (lvFin > sourate.nombre_versets) {
+        setError(`Devoir : ${sourate.nom_francais} ne contient que ${sourate.nombre_versets} versets`);
+        return;
+      }
+
+      devoirPlages.push({
+        sourateDebutNumero: numero,
+        sourateDebutNom: sourate.nom_francais,
+        sourateFinNumero: numero,
+        sourateFinNom: sourate.nom_francais,
+        versetDebut: lvDebut,
+        versetFin: lvFin,
+      });
+    }
+
+    if (devoirPlages.length > 0 && !devoirDatePrevue) {
+      setError('Indiquez la date du devoir');
+      return;
     }
 
     startTransition(async () => {
@@ -350,8 +395,13 @@ export default function NoterRecitationButton({
         return;
       }
 
-      if (devoirData) {
-        const devoirResult = await creerDevoirRecitation(devoirData);
+      if (devoirPlages.length > 0) {
+        const devoirResult = await creerDevoirRecitation({
+          eleveId,
+          classeId,
+          plages: devoirPlages,
+          datePrevue: devoirDatePrevue,
+        });
         if (!devoirResult.success) {
           console.error('[NoterRecitationButton] Échec création devoir:', devoirResult.error);
         }
@@ -362,6 +412,18 @@ export default function NoterRecitationButton({
       resetForm();
       router.refresh();
     });
+  };
+
+  const ajouterDevoirSourate = () => {
+    setDevoirSouratesSupp((prev) => [...prev, { sourateNumero: '', versetDebut: '', versetFin: '' }]);
+  };
+
+  const majDevoirSourate = (index: number, valeurs: Partial<SourateSupplementaire>) => {
+    setDevoirSouratesSupp((prev) => prev.map((ligne, i) => (i === index ? { ...ligne, ...valeurs } : ligne)));
+  };
+
+  const supprimerDevoirSourate = (index: number) => {
+    setDevoirSouratesSupp((prev) => prev.filter((_, i) => i !== index));
   };
 
   const resetForm = () => {
@@ -380,6 +442,7 @@ export default function NoterRecitationButton({
     setDevoirSourateFinNumero('');
     setDevoirVersetDebut('');
     setDevoirVersetFin('');
+    setDevoirSouratesSupp([]);
     setDevoirDatePrevue(dansSeptJours());
     setDevoirTouche(false);
   };
@@ -687,6 +750,85 @@ export default function NoterRecitationButton({
                     placeholder="Jusqu'où ?"
                   />
                 </div>
+              </div>
+
+              {/* Sourates supplémentaires : pour les sourates qui ne se suivent pas */}
+              <div className="mt-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">Autres sourates</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={ajouterDevoirSourate}
+                    disabled={isPending}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Ajouter une sourate
+                  </Button>
+                </div>
+
+                {devoirSouratesSupp.length > 0 && (
+                  <div className="space-y-2 mt-1">
+                    {devoirSouratesSupp.map((ligne, index) => (
+                      <div key={index} className="flex items-end gap-2">
+                        <div className="flex-1 min-w-0">
+                          <Select
+                            value={ligne.sourateNumero}
+                            onValueChange={(value) =>
+                              majDevoirSourate(index, {
+                                sourateNumero: value,
+                                versetDebut: '1',
+                                versetFin: getNombreVersets(parseInt(value)).toString(),
+                              })
+                            }
+                            disabled={isPending}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Sourate" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-[300px]">
+                              {SOURATES.map((sourate) => (
+                                <SelectItem key={sourate.numero} value={sourate.numero.toString()}>
+                                  {sourate.numero}. {sourate.nom_arabe} - {sourate.nom_francais}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <Input
+                          type="number"
+                          min="1"
+                          max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
+                          value={ligne.versetDebut}
+                          onChange={(e) => majDevoirSourate(index, { versetDebut: e.target.value })}
+                          disabled={isPending || !ligne.sourateNumero}
+                          className="w-20"
+                          placeholder="v. dèb"
+                        />
+                        <Input
+                          type="number"
+                          min="1"
+                          max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
+                          value={ligne.versetFin}
+                          onChange={(e) => majDevoirSourate(index, { versetFin: e.target.value })}
+                          disabled={isPending || !ligne.sourateNumero}
+                          className="w-20"
+                          placeholder="v. fin"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => supprimerDevoirSourate(index)}
+                          disabled={isPending}
+                        >
+                          <Trash2 className="h-4 w-4 text-red-600" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="mt-3">

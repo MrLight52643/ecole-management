@@ -528,18 +528,55 @@ export type DevoirRecitationAvecDetails = DevoirRecitation & {
 /**
  * Assigner un devoir de récitation à un élève (ex: pour la semaine prochaine)
  */
-export async function creerDevoirRecitation(data: {
-  eleveId: string;
-  classeId: string;
+export type PlageSourate = {
   sourateDebutNumero: number;
   sourateDebutNom: string;
   sourateFinNumero: number;
   sourateFinNom: string;
   versetDebut: number;
   versetFin: number;
+};
+
+function validerPlages(plages: PlageSourate[]): string | null {
+  if (plages.length === 0) {
+    return 'Sélectionnez au moins une sourate';
+  }
+
+  for (const plage of plages) {
+    if (plage.sourateFinNumero < plage.sourateDebutNumero) {
+      return 'La sourate de fin doit être >= à la sourate de début';
+    }
+
+    if (plage.versetDebut < 1 || plage.versetFin < 1) {
+      return 'Versets invalides';
+    }
+
+    if (plage.sourateDebutNumero === plage.sourateFinNumero && plage.versetFin < plage.versetDebut) {
+      return 'Verset de fin doit être >= verset de début pour une même sourate';
+    }
+  }
+
+  return null;
+}
+
+// Corps de la notification push : "An-Nas (v.1-6), Al-Kafirun (v.1-6)"
+function resumePlages(plages: PlageSourate[]): string {
+  return plages
+    .map((plage) =>
+      plage.sourateDebutNumero === plage.sourateFinNumero
+        ? `${plage.sourateDebutNom} (v.${plage.versetDebut}-${plage.versetFin})`
+        : `${plage.sourateDebutNom} (v.${plage.versetDebut}) à ${plage.sourateFinNom} (v.${plage.versetFin})`
+    )
+    .join(', ');
+}
+
+export async function creerDevoirRecitation(data: {
+  eleveId: string;
+  classeId: string;
+  plages: PlageSourate[];
   datePrevue: string;
   consignes?: string;
-}): Promise<ActionResult<DevoirRecitation>> {
+}): Promise<ActionResult<DevoirRecitation[]>> {
   try {
     const account = await getCurrentAccount();
     if (!account) {
@@ -584,47 +621,47 @@ export async function creerDevoirRecitation(data: {
       professeurId = profClasse.professeur_id;
     }
 
-    if (data.sourateFinNumero < data.sourateDebutNumero) {
-      return { success: false, error: 'La sourate de fin doit être >= à la sourate de début' };
-    }
-
-    if (data.versetDebut < 1 || data.versetFin < 1) {
-      return { success: false, error: 'Versets invalides' };
-    }
-
-    if (data.sourateDebutNumero === data.sourateFinNumero && data.versetFin < data.versetDebut) {
-      return { success: false, error: 'Verset de fin doit être >= verset de début pour une même sourate' };
+    const erreurPlages = validerPlages(data.plages);
+    if (erreurPlages) {
+      return { success: false, error: erreurPlages };
     }
 
     const organisationId = await getCurrentUserOrganisationId();
 
-    const devoir = await queryOne<DevoirRecitation>(
-      `INSERT INTO recitations_devoirs (
-        eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
-        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-      RETURNING *`,
-      [
-        data.eleveId,
-        data.classeId,
-        professeurId,
-        data.sourateDebutNumero,
-        data.sourateDebutNom,
-        data.sourateFinNumero,
-        data.sourateFinNom,
-        data.versetDebut,
-        data.versetFin,
-        data.consignes || null,
-        data.datePrevue,
-        organisationId || null,
-      ]
-    );
+    // Une ligne par sourate : les sourates d'un devoir peuvent ne pas se suivre
+    const devoirs: DevoirRecitation[] = [];
 
-    if (!devoir) {
-      throw new Error('Échec de la création du devoir');
+    for (const plage of data.plages) {
+      const devoir = await queryOne<DevoirRecitation>(
+        `INSERT INTO recitations_devoirs (
+          eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
+          sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING *`,
+        [
+          data.eleveId,
+          data.classeId,
+          professeurId,
+          plage.sourateDebutNumero,
+          plage.sourateDebutNom,
+          plage.sourateFinNumero,
+          plage.sourateFinNom,
+          plage.versetDebut,
+          plage.versetFin,
+          data.consignes || null,
+          data.datePrevue,
+          organisationId || null,
+        ]
+      );
+
+      if (!devoir) {
+        throw new Error('Échec de la création du devoir');
+      }
+
+      devoirs.push(devoir);
     }
 
-    // Notifier le parent du devoir donné
+    // Notifier le parent du devoir donné (une seule notification, toutes sourates confondues)
     const eleve = await queryOne<{ nom: string; prenom: string }>(
       `SELECT nom, prenom FROM eleves WHERE id = $1`,
       [data.eleveId]
@@ -636,7 +673,7 @@ export async function creerDevoirRecitation(data: {
       if (subscriptions.length > 0) {
         await sendPushToSubscriptions(subscriptions, {
           title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
-          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin})`,
+          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resumePlages(data.plages)}`,
           icon: '/icon-192x192.png',
           data: {
             type: 'recitation',
@@ -653,7 +690,7 @@ export async function creerDevoirRecitation(data: {
     revalidatePath(`/prof/eleves/${data.eleveId}`);
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 
-    return { success: true, data: devoir };
+    return { success: true, data: devoirs };
   } catch (error) {
     return {
       success: false,
@@ -668,12 +705,7 @@ export async function creerDevoirRecitation(data: {
 export async function creerDevoirsRecitationClasse(data: {
   eleveIds: string[];
   classeId: string;
-  sourateDebutNumero: number;
-  sourateDebutNom: string;
-  sourateFinNumero: number;
-  sourateFinNom: string;
-  versetDebut: number;
-  versetFin: number;
+  plages: PlageSourate[];
   datePrevue: string;
   consignes?: string;
 }): Promise<ActionResult<{ count: number }>> {
@@ -725,16 +757,9 @@ export async function creerDevoirsRecitationClasse(data: {
       professeurId = profClasse.professeur_id;
     }
 
-    if (data.sourateFinNumero < data.sourateDebutNumero) {
-      return { success: false, error: 'La sourate de fin doit être >= à la sourate de début' };
-    }
-
-    if (data.versetDebut < 1 || data.versetFin < 1) {
-      return { success: false, error: 'Versets invalides' };
-    }
-
-    if (data.sourateDebutNumero === data.sourateFinNumero && data.versetFin < data.versetDebut) {
-      return { success: false, error: 'Verset de fin doit être >= verset de début pour une même sourate' };
+    const erreurPlages = validerPlages(data.plages);
+    if (erreurPlages) {
+      return { success: false, error: erreurPlages };
     }
 
     const organisationId = await getCurrentUserOrganisationId();
@@ -750,37 +775,46 @@ export async function creerDevoirsRecitationClasse(data: {
       return { success: false, error: 'Aucun élève valide dans cette classe' };
     }
 
-    const result = await execute(
-      `INSERT INTO recitations_devoirs (
-        eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
-        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
-      )
-      SELECT eleve_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-      FROM unnest($1::uuid[]) AS eleve_id`,
-      [
-        eleves.map((e) => e.id),
-        data.classeId,
-        professeurId,
-        data.sourateDebutNumero,
-        data.sourateDebutNom,
-        data.sourateFinNumero,
-        data.sourateFinNom,
-        data.versetDebut,
-        data.versetFin,
-        data.consignes || null,
-        data.datePrevue,
-        organisationId || null,
-      ]
-    );
+    // Une ligne par élève et par sourate : les sourates d'un devoir peuvent ne pas se suivre
+    let count = 0;
 
-    // Notifier les parents de chaque élève concerné
+    for (const plage of data.plages) {
+      const result = await execute(
+        `INSERT INTO recitations_devoirs (
+          eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
+          sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
+        )
+        SELECT eleve_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+        FROM unnest($1::uuid[]) AS eleve_id`,
+        [
+          eleves.map((e) => e.id),
+          data.classeId,
+          professeurId,
+          plage.sourateDebutNumero,
+          plage.sourateDebutNom,
+          plage.sourateFinNumero,
+          plage.sourateFinNom,
+          plage.versetDebut,
+          plage.versetFin,
+          data.consignes || null,
+          data.datePrevue,
+          organisationId || null,
+        ]
+      );
+
+      count += result.rowCount;
+    }
+
+    // Notifier les parents de chaque élève concerné (une seule notification, toutes sourates confondues)
+    const resume = resumePlages(data.plages);
+
     for (const eleve of eleves) {
       const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
 
       if (subscriptions.length > 0) {
         await sendPushToSubscriptions(subscriptions, {
           title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
-          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin})`,
+          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resume}`,
           icon: '/icon-192x192.png',
           data: {
             type: 'recitation',
@@ -798,7 +832,7 @@ export async function creerDevoirsRecitationClasse(data: {
 
     revalidatePath('/prof/recitations');
 
-    return { success: true, data: { count: result.rowCount } };
+    return { success: true, data: { count } };
   } catch (error) {
     return {
       success: false,
