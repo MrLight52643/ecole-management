@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { auth } from '@/lib/auth/auth';
-import { hashPassword } from '@/lib/utils/password';
+import { hashPassword, generateSecurePassword } from '@/lib/utils/password';
+import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { deleteFileByUrl } from '@/lib/storage/local';
 import type { Tables } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
@@ -846,12 +847,12 @@ export async function supprimerJustification(justificationId: string): Promise<A
  * Ajouter un email secondaire (compte parent lié) pour partager l'accès aux enfants
  */
 export async function addSecondaryParentAccount(data: {
-  nom: string;
-  prenom: string;
+  nom?: string;
+  prenom?: string;
   email: string;
-  password: string;
+  password?: string;
   eleveIds: string[];
-}): Promise<ActionResult<{ message: string }>> {
+}): Promise<ActionResult<{ message: string; emailEnvoye: boolean; compteExistant: boolean }>> {
   try {
     logger.log('[addSecondaryParentAccount] DÉBUT');
 
@@ -861,6 +862,17 @@ export async function addSecondaryParentAccount(data: {
     }
 
     const normalizedEmail = data.email.toLowerCase().trim();
+    const nomSaisi = data.nom?.trim() || '';
+    const prenomSaisi = data.prenom?.trim() || '';
+    const motDePasseSaisi = data.password?.trim() || '';
+
+    if (!normalizedEmail.includes('@')) {
+      return { success: false, error: 'Adresse email invalide' };
+    }
+
+    if (motDePasseSaisi && motDePasseSaisi.length < 6) {
+      return { success: false, error: 'Le mot de passe doit contenir au moins 6 caractères' };
+    }
 
     // Récupérer le compte parent actuel
     const currentParentAccount = await queryOne<{ id: string; organisation_id: string }>(
@@ -896,13 +908,15 @@ export async function addSecondaryParentAccount(data: {
 
     let finalUserId: string;
     let isNewAuthAccount = false;
+    // Sans mot de passe saisi, on en genere un et on l'envoie par email au nouveau parent
+    const motDePasseCompte = motDePasseSaisi || generateSecurePassword();
 
     if (existingUser) {
       // Un compte existe deja : on le lie aux enfants sans jamais toucher a son mot de passe
       finalUserId = existingUser.id;
     } else {
       // Créer un nouveau compte
-      const passwordHash = await hashPassword(data.password);
+      const passwordHash = await hashPassword(motDePasseCompte);
       const newUser = await queryOne<{ id: string }>(
         'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id',
         [normalizedEmail, passwordHash]
@@ -975,14 +989,42 @@ export async function addSecondaryParentAccount(data: {
 
     const totalLinks = currentChildren.length;
 
+    // L'email ne doit jamais faire echouer la creation : on remonte l'info au parent
+    let emailEnvoye = false;
+    if (!existingUser) {
+      const envoi = await sendCredentialsEmail({
+        to: normalizedEmail,
+        nom: nomSaisi,
+        prenom: prenomSaisi,
+        email: normalizedEmail,
+        password: motDePasseCompte,
+        role: 'parent',
+        demanderProfil: true,
+      });
+
+      emailEnvoye = envoi.success;
+      if (!envoi.success) {
+        logger.error('[addSecondaryParentAccount] Envoi email échoué:', envoi.error);
+      }
+    }
+
     revalidatePath('/parent/parametres');
+
+    let message: string;
+    if (existingUser) {
+      message = `Compte existant lié avec succès (${totalLinks} enfant(s)). Son mot de passe et ses informations sont conservés.`;
+    } else if (emailEnvoye) {
+      message = `Compte secondaire créé et identifiants envoyés à ${normalizedEmail}. ${totalLinks} enfant(s) lié(s).`;
+    } else {
+      message = `Compte secondaire créé (${totalLinks} enfant(s) lié(s)) mais l'email n'a pas pu être envoyé. Mot de passe à transmettre : ${motDePasseCompte}`;
+    }
 
     return {
       success: true,
       data: {
-        message: existingUser
-          ? `Compte existant lié avec succès (${totalLinks} enfant(s)). Il conserve son mot de passe actuel.`
-          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
+        message,
+        emailEnvoye,
+        compteExistant: Boolean(existingUser),
       },
     };
   } catch (error) {

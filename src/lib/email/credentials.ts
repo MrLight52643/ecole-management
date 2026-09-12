@@ -21,6 +21,7 @@ export async function sendCredentialsEmail(params: {
   email: string;
   password: string;
   role: Role;
+  demanderProfil?: boolean;
 }): Promise<{ success: boolean; error?: string }> {
   try {
     logger.log(`📧 Envoi identifiants ${params.role} à ${params.to} (SMTP)`);
@@ -44,6 +45,7 @@ export async function sendCredentialsEmail(params: {
     const fromName = process.env.SMTP_FROM_NAME || 'Mosquée Omar';
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3004';
     const roleLabel = ROLE_LABELS[params.role];
+    const displayName = [params.prenom, params.nom].filter(Boolean).join(' ').trim();
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -64,7 +66,7 @@ export async function sendCredentialsEmail(params: {
         <body>
           <div class="container">
             <div class="header">
-              <h1>Bienvenue ${params.prenom} ${params.nom}</h1>
+              <h1>Bienvenue${displayName ? ` ${displayName}` : ''}</h1>
             </div>
             <div class="content">
               <p>Votre compte ${roleLabel.toLowerCase()} a été créé avec succès.</p>
@@ -83,6 +85,7 @@ export async function sendCredentialsEmail(params: {
                 <p><strong>⚠️ Important :</strong></p>
                 <p>Pour des raisons de sécurité, veuillez <strong>modifier votre mot de passe</strong> dès votre première connexion.</p>
                 <p>Vous pouvez le faire dans la section <strong>Paramètres</strong> après vous être connecté.</p>
+                ${params.demanderProfil ? '<p>Pensez également à renseigner votre <strong>nom et prénom</strong> dans la section <strong>Paramètres</strong>.</p>' : ''}
               </div>
 
               <p>Si vous rencontrez des difficultés pour vous connecter, n'hésitez pas à contacter l'administration.</p>

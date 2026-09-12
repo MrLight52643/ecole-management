@@ -22,7 +22,7 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
   const [secondaryEmail, setSecondaryEmail] = useState('')
   const [secondaryPassword, setSecondaryPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [successInfo, setSuccessInfo] = useState<{ message: string; emailEnvoye: boolean } | null>(null)
   const [enfantsChoisis, setEnfantsChoisis] = useState<string[]>(() => enfants.map(e => e.id))
 
   const basculerEnfant = (id: string) => {
@@ -33,24 +33,24 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSuccessMessage(null) // Réinitialiser le message
-
-    if (!nom || nom.trim().length < 2) {
-      toast.error('Le nom doit contenir au moins 2 caractères')
-      return
-    }
-
-    if (!prenom || prenom.trim().length < 2) {
-      toast.error('Le prénom doit contenir au moins 2 caractères')
-      return
-    }
+    setSuccessInfo(null) // Réinitialiser le message
 
     if (!secondaryEmail || !secondaryEmail.includes('@')) {
       toast.error('Veuillez entrer une adresse email valide')
       return
     }
 
-    if (!secondaryPassword || secondaryPassword.length < 6) {
+    if (nom.trim() && nom.trim().length < 2) {
+      toast.error('Le nom doit contenir au moins 2 caractères')
+      return
+    }
+
+    if (prenom.trim() && prenom.trim().length < 2) {
+      toast.error('Le prénom doit contenir au moins 2 caractères')
+      return
+    }
+
+    if (secondaryPassword && secondaryPassword.length < 6) {
       toast.error('Le mot de passe doit contenir au moins 6 caractères')
       return
     }
@@ -64,17 +64,17 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
       setIsLoading(true)
 
       const result = await addSecondaryParentAccount({
-        nom: nom.trim(),
-        prenom: prenom.trim(),
+        nom: nom.trim() || undefined,
+        prenom: prenom.trim() || undefined,
         email: secondaryEmail,
-        password: secondaryPassword,
+        password: secondaryPassword.trim() || undefined,
         eleveIds: enfantsChoisis,
       })
 
       if (result.success) {
         const message = result.data?.message || 'Compte secondaire créé avec succès'
         toast.success(message)
-        setSuccessMessage(message)
+        setSuccessInfo({ message, emailEnvoye: result.data?.emailEnvoye ?? false })
         setNom('')
         setPrenom('')
         setSecondaryEmail('')
@@ -99,12 +99,13 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
         </p>
         <p className="text-xs text-blue-800">
           Ajoutez un email secondaire (ex: email du conjoint) pour créer un compte qui aura accès
-          aux <strong>enfants que vous choisissez</strong>. Les deux comptes pourront se connecter
-          indépendamment et voir les informations de ces enfants.
+          aux <strong>enfants que vous choisissez</strong>. Seul l&apos;email est obligatoire : les
+          identifiants sont envoyés automatiquement à cette adresse. Les deux comptes pourront se
+          connecter indépendamment et voir les informations de ces enfants.
         </p>
       </div>
 
-      {successMessage && (
+      {successInfo && (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4 animate-in fade-in slide-in-from-top-2">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0">
@@ -117,10 +118,12 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
                 Compte créé avec succès !
               </p>
               <p className="text-xs text-green-800 mt-1">
-                {successMessage}
+                {successInfo.message}
               </p>
               <p className="text-xs text-green-700 mt-2">
-                Le nouveau compte peut maintenant se connecter avec l&apos;email et le mot de passe fournis.
+                {successInfo.emailEnvoye
+                  ? 'Les identifiants de connexion ont été envoyés par email à cette adresse.'
+                  : 'Le compte peut maintenant se connecter avec cet email.'}
               </p>
             </div>
           </div>
@@ -189,7 +192,7 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
       </div>
 
       <div>
-        <Label htmlFor="nom">Nom</Label>
+        <Label htmlFor="nom">Nom (facultatif)</Label>
         <Input
           id="nom"
           type="text"
@@ -197,13 +200,11 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
           value={nom}
           onChange={(e) => setNom(e.target.value)}
           disabled={isLoading}
-          required
-          minLength={2}
         />
       </div>
 
       <div>
-        <Label htmlFor="prenom">Prénom</Label>
+        <Label htmlFor="prenom">Prénom (facultatif)</Label>
         <Input
           id="prenom"
           type="text"
@@ -211,9 +212,11 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
           value={prenom}
           onChange={(e) => setPrenom(e.target.value)}
           disabled={isLoading}
-          required
-          minLength={2}
         />
+        <p className="text-xs text-muted-foreground mt-1">
+          Nom et prénom servent uniquement à personnaliser l&apos;email d&apos;invitation. Le nouveau
+          parent les renseignera lui-même dans ses paramètres.
+        </p>
       </div>
 
       <div>
@@ -230,20 +233,19 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
       </div>
 
       <div>
-        <Label htmlFor="secondary-password">Mot de passe pour ce compte</Label>
+        <Label htmlFor="secondary-password">Mot de passe (facultatif)</Label>
         <Input
           id="secondary-password"
           type="password"
-          placeholder="Minimum 6 caractères"
+          placeholder="Laisser vide pour un mot de passe généré"
           value={secondaryPassword}
           onChange={(e) => setSecondaryPassword(e.target.value)}
           disabled={isLoading}
-          required
           minLength={6}
         />
         <p className="text-xs text-muted-foreground mt-1">
-          Ce mot de passe sera utilisé pour se connecter avec l&apos;email secondaire. Si un compte
-          existe déjà avec cet email, il conserve son mot de passe actuel.
+          Laissez vide : un mot de passe sera généré et envoyé par email. Si un compte existe déjà
+          avec cet email, il conserve son mot de passe et ses informations actuelles.
         </p>
       </div>
 
@@ -266,8 +268,9 @@ export default function AddSecondaryEmailForm({ enfants }: { enfants: EnfantLiab
       </Button>
 
       <p className="text-xs text-muted-foreground">
-        ⚠️ Un compte sera créé avec cet email, ou le compte existant sera lié. Dans les deux cas,
-        ce compte aura accès aux enfants cochés ci-dessus.
+        ⚠️ Un compte sera créé avec cet email, ou le compte existant sera lié sans que ses
+        informations soient modifiées. Dans les deux cas, ce compte aura accès aux enfants cochés
+        ci-dessus.
       </p>
     </form>
   )
