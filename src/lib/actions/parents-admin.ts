@@ -675,12 +675,18 @@ export async function addFratrieToParent(
 export async function addFratrieToCompteParEmail(
   email: string,
   eleveIds: string[],
-  relation: string
+  relation: string,
+  nomTuteur: string,
+  prenomTuteur: string
 ): Promise<{ success: boolean; error?: string; message?: string }> {
   try {
     const role = await getCurrentUserRole()
     if (role !== 'admin') {
       return { success: false, error: 'Permission refusée' }
+    }
+
+    if (eleveIds.length === 0) {
+      return { success: false, error: 'Aucun élève sélectionné' }
     }
 
     const emailNormalise = email.toLowerCase().trim()
@@ -690,29 +696,59 @@ export async function addFratrieToCompteParEmail(
 
     const orgId = await requireOrganisationId()
 
-    const compte = await queryOne<{ id: string }>(
-      `SELECT pa.id FROM professeur_accounts pa
-       JOIN users u ON u.id = pa.user_id
-       WHERE LOWER(u.email) = $1
-         AND (
-           pa.organisation_id = $2
-           OR EXISTS (
-             SELECT 1 FROM parent_eleves pe
-             JOIN eleves e ON e.id = pe.eleve_id
-             WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2
-           )
-         )`,
-      [emailNormalise, orgId]
+    // Cloisonnement : les eleves rattaches doivent appartenir a l'organisation courante
+    const elevesAutorises = await query<{ id: string }>(
+      'SELECT id FROM eleves WHERE id = ANY($1::uuid[]) AND organisation_id = $2',
+      [eleveIds, orgId]
     )
 
-    if (!compte) {
-      return {
-        success: false,
-        error: 'Aucun compte de cette organisation avec cet email. Utilisez « Ajouter un email » pour en créer un.',
-      }
+    if (elevesAutorises.length !== eleveIds.length) {
+      return { success: false, error: 'Un ou plusieurs élèves n\'appartiennent pas à cette organisation' }
     }
 
-    return addFratrieToParent(compte.id, eleveIds, relation)
+    // createOrLinkParentAccountNew couvre les trois cas : compte inexistant (creation +
+    // envoi des identifiants), compte existant sans role parent (ajout du role), lien
+    // deja present mais desactive (reactivation)
+    const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking')
+
+    let compteCree = false
+    let accountId: string | undefined
+
+    for (const eleveId of eleveIds) {
+      const result = await createOrLinkParentAccountNew(
+        emailNormalise,
+        orgId,
+        { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
+        eleveId
+      )
+
+      if (!result.success) {
+        return { success: false, error: result.error || 'Erreur lors du rattachement' }
+      }
+
+      compteCree = compteCree || result.isNewAccount === true
+      accountId = result.accountId
+    }
+
+    if (accountId) {
+      await execute(
+        `UPDATE parent_eleves SET relation = $1, updated_at = NOW()
+         WHERE parent_account_id = $2 AND eleve_id = ANY($3::uuid[])`,
+        [relation, accountId, eleveIds]
+      )
+    }
+
+    revalidatePath('/admin/parametres')
+    revalidatePath('/admin/parents')
+
+    const enfants = `${eleveIds.length} enfant(s)`
+
+    return {
+      success: true,
+      message: compteCree
+        ? `Compte créé et rattaché à ${enfants}. Les identifiants ont été envoyés à ${emailNormalise}.`
+        : `Compte existant rattaché à ${enfants} (rôle parent ajouté si besoin).`,
+    }
   } catch (error: any) {
     logger.error('[addFratrieToCompteParEmail] Erreur:', error)
     return { success: false, error: error.message }

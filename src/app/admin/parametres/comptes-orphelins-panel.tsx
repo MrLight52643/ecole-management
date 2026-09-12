@@ -169,7 +169,13 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
     setEnCours(true);
     const result = parEmail
-      ? await addFratrieToCompteParEmail(parEmail, eleveIds, relation)
+      ? await addFratrieToCompteParEmail(
+          parEmail,
+          eleveIds,
+          relation,
+          fratrie.nomTuteur || fratrie.enfants[0].nom,
+          fratrie.prenomTuteur || fratrie.enfants[0].prenom
+        )
       : await addFratrieToParent(parentChoisi as string, eleveIds, relation);
     setEnCours(false);
 
@@ -404,11 +410,11 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                       onChange={e => setEmailLien(e.target.value)}
                       disabled={enCours}
                     />
-                    {emailLien.trim() && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        L&apos;email saisi est prioritaire sur la sélection ci-dessus.
-                      </p>
-                    )}
+                    <p className="text-xs text-gray-500 mt-1">
+                      {emailLien.trim()
+                        ? "L'email saisi est prioritaire sur la sélection ci-dessus. Si le compte existe, le rôle parent lui est ajouté ; sinon le compte est créé et ses identifiants envoyés."
+                        : "N'importe quel email est accepté : compte existant ou non."}
+                    </p>
                   </div>
 
                   <div>
