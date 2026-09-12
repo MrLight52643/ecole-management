@@ -6,6 +6,24 @@ import { toast } from 'sonner';
 import { logger } from '@/lib/utils/logger';
 
 const BUILD_ID_KEY = 'pwa-build-v';
+const VERSION_CHECK_INTERVAL = 5 * 60 * 1000;
+
+// Sans purge, les caches Workbox continuent de servir les assets de l'ancienne
+// version (CacheFirst : 30 jours sur next-static, 7 jours sur static-assets)
+async function purgeCaches() {
+  if (!('caches' in window)) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+  } catch {
+    // Cache API indisponible, on ignore
+  }
+}
+
+async function reloadWithFreshCache() {
+  await purgeCaches();
+  window.location.reload();
+}
 
 async function checkBuildVersion() {
   try {
@@ -15,7 +33,7 @@ async function checkBuildVersion() {
     localStorage.setItem(BUILD_ID_KEY, v);
     if (stored && stored !== v) {
       logger.log('[PWA] Nouvelle version détectée au lancement - Rechargement...');
-      window.location.reload();
+      await reloadWithFreshCache();
     }
   } catch {
     // Réseau indisponible, on ignore
@@ -57,7 +75,7 @@ export function PWAUpdateNotification() {
               duration: 2000,
             });
             setTimeout(() => {
-              window.location.reload();
+              reloadWithFreshCache();
             }, 2000);
           }
         });
@@ -78,7 +96,7 @@ export function PWAUpdateNotification() {
       if (isRefreshingRef.current) return;
       isRefreshingRef.current = true;
       logger.log('[PWA] Nouveau Service Worker activé - Rechargement...');
-      window.location.reload();
+      reloadWithFreshCache();
     });
 
     // Vérifier la version et les mises à jour SW au retour au premier plan (PWA minimisée)
@@ -92,8 +110,29 @@ export function PWAUpdateNotification() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    // Retour arrière navigateur : la page est restaurée depuis le bfcache sans
+    // remonter le composant, donc aucune vérification de version n'aurait lieu
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      checkBuildVersion();
+      if (registrationRef.current) {
+        registrationRef.current.update();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+
+    // Onglet laissé ouvert sur la même page : aucun autre déclencheur ne s'active
+    const intervalId = setInterval(() => {
+      checkBuildVersion();
+      if (registrationRef.current) {
+        registrationRef.current.update();
+      }
+    }, VERSION_CHECK_INTERVAL);
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
+      clearInterval(intervalId);
     };
   }, []);
 
