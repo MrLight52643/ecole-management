@@ -136,6 +136,19 @@ services:
       - ecole-network
     entrypoint: ["/bin/sh", "/cron-entrypoint.sh"]
 
+  # Archive append-only des fichiers uploades (photos, assurances, justificatifs)
+  uploads-backup:
+    image: alpine:3.20
+    container_name: ecole-uploads-backup
+    restart: unless-stopped
+    volumes:
+      - uploads_data:/source:ro
+      - ./backups/uploads:/archive
+      - ./scripts/uploads-backup-entrypoint.sh:/uploads-backup-entrypoint.sh:ro
+    networks:
+      - ecole-network
+    entrypoint: ["/bin/sh", "/uploads-backup-entrypoint.sh"]
+
   # Backup automatique PostgreSQL
   postgres-backup:
     image: prodrigestivill/postgres-backup-local
