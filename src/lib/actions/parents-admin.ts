@@ -1,6 +1,6 @@
 'use server'
 
-import { query, queryOne, execute } from '@/lib/db'
+import { query, queryOne, execute, transaction } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 import { logger } from '@/lib/utils/logger'
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions'
@@ -400,7 +400,11 @@ export async function getParentDetails(parentAccountId: string): Promise<{
 export async function updateParentEmail(
   parentAccountId: string,
   newEmail: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean
+  error?: string
+  conflict?: { parentAccountId: string; email: string; nombreEnfants: number }
+}> {
   try {
     // Vérifier que l'utilisateur est admin
     const account = await getCurrentAccount()
@@ -435,7 +439,31 @@ export async function updateParentEmail(
     )
 
     if (emailPris) {
-      return { success: false, error: 'Cet email est déjà utilisé par un autre compte' }
+      // Si l'email appartient a un autre compte parent, proposer la fusion
+      const compteConflit = await queryOne<{ id: string; nombre_enfants: number }>(
+        `SELECT pa.id,
+                COALESCE((
+                  SELECT COUNT(*)::int FROM parent_eleves pe
+                  WHERE pe.parent_account_id = pa.id AND pe.actif = true
+                ), 0) as nombre_enfants
+         FROM professeur_accounts pa
+         WHERE pa.user_id = $1 AND pa.roles @> ARRAY['parent']::text[]`,
+        [emailPris.id]
+      )
+
+      if (!compteConflit) {
+        return { success: false, error: 'Cet email est déjà utilisé par un autre compte' }
+      }
+
+      return {
+        success: false,
+        error: 'Cet email est déjà utilisé par un autre compte parent',
+        conflict: {
+          parentAccountId: compteConflit.id,
+          email: emailNormalise,
+          nombreEnfants: compteConflit.nombre_enfants,
+        },
+      }
     }
 
     // Mettre à jour l'email dans la table users
@@ -482,6 +510,199 @@ export async function updateParentEmail(
     return { success: true }
   } catch (error: any) {
     logger.error('[updateParentEmail] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Fusionne deux comptes parents : les enfants et l'historique du compte source
+ * sont transferes vers le compte cible, puis le compte source est supprime.
+ */
+export async function mergeParentAccounts(
+  sourceAccountId: string,
+  targetAccountId: string
+): Promise<{ success: boolean; error?: string; enfantsTransferes?: number }> {
+  try {
+    const account = await getCurrentAccount()
+    if (!account) {
+      return { success: false, error: 'Non authentifié' }
+    }
+
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    if (sourceAccountId === targetAccountId) {
+      return { success: false, error: 'Impossible de fusionner un compte avec lui-même' }
+    }
+
+    const comptes = await query<{
+      id: string
+      user_id: string
+      email: string | null
+      roles: string[] | null
+    }>(
+      `SELECT pa.id, pa.user_id, u.email, pa.roles
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.id = ANY($1::uuid[])`,
+      [[sourceAccountId, targetAccountId]]
+    )
+
+    const source = comptes.find((c) => c.id === sourceAccountId)
+    const cible = comptes.find((c) => c.id === targetAccountId)
+
+    if (!source || !cible) {
+      return { success: false, error: 'Compte parent introuvable' }
+    }
+
+    const rolesSource = source.roles || []
+    const rolesCible = cible.roles || []
+
+    if (!rolesSource.includes('parent') || !rolesCible.includes('parent')) {
+      return { success: false, error: 'Les deux comptes doivent être des comptes parents' }
+    }
+
+    if (rolesSource.some((r) => r !== 'parent')) {
+      return {
+        success: false,
+        error: 'Le compte à fusionner a aussi un rôle professeur ou admin, fusion impossible',
+      }
+    }
+
+    if (!cible.email) {
+      return { success: false, error: 'Le compte cible n\'a pas d\'email' }
+    }
+
+    const emailCible = cible.email
+
+    const enfants = await query<{ nom: string; prenom: string }>(
+      `SELECT e.nom, e.prenom
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true`,
+      [sourceAccountId]
+    )
+
+    const enfantsTransferes = await transaction(async (client) => {
+      // Supprimer les prises en charge du source qui violeraient l'unicite chez la cible
+      await client.query(
+        `DELETE FROM prises_en_charge p
+         WHERE p.parent_responsable_id = $1
+           AND EXISTS (
+             SELECT 1 FROM prises_en_charge t
+             WHERE t.parent_responsable_id = $2
+               AND t.eleve_id = p.eleve_id
+               AND t.actif IS NOT DISTINCT FROM p.actif
+           )`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      // Repointer les prises en charge vers la liaison equivalente du compte cible
+      await client.query(
+        `UPDATE prises_en_charge p
+         SET parent_eleve_id = t.id
+         FROM parent_eleves s
+         JOIN parent_eleves t ON t.eleve_id = s.eleve_id AND t.parent_account_id = $2
+         WHERE s.parent_account_id = $1 AND p.parent_eleve_id = s.id`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      // Supprimer les liaisons en double (contrainte unique parent_account_id + eleve_id)
+      await client.query(
+        `DELETE FROM parent_eleves s
+         WHERE s.parent_account_id = $1
+           AND EXISTS (
+             SELECT 1 FROM parent_eleves t
+             WHERE t.parent_account_id = $2 AND t.eleve_id = s.eleve_id
+           )`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      const liaisons = await client.query(
+        `UPDATE parent_eleves SET parent_account_id = $2 WHERE parent_account_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      await client.query(
+        `UPDATE prises_en_charge SET parent_responsable_id = $2 WHERE parent_responsable_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      await client.query(
+        `UPDATE absences_prevues SET parent_account_id = $2 WHERE parent_account_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+      await client.query(
+        `UPDATE absences_prevues SET valideur_id = $2 WHERE valideur_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+      await client.query(
+        `UPDATE justifications SET parent_account_id = $2 WHERE parent_account_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+      await client.query(
+        `UPDATE justifications SET valideur_id = $2 WHERE valideur_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+      await client.query(
+        `UPDATE messages SET expediteur_account_id = $2 WHERE expediteur_account_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+      await client.query(
+        `UPDATE messages SET destinataire_account_id = $2 WHERE destinataire_account_id = $1`,
+        [sourceAccountId, targetAccountId]
+      )
+
+      // Aligner l'email tuteur de tous les enfants du compte cible
+      await client.query(
+        `UPDATE eleves SET email_tuteur = $1
+         WHERE id IN (
+           SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $2 AND actif = true
+         )`,
+        [emailCible, targetAccountId]
+      )
+
+      // Purger les abonnements push et l'historique de notifications du compte supprime
+      await client.query(`DELETE FROM notification_subscriptions WHERE user_id = $1`, [
+        source.user_id,
+      ])
+      await client.query(`DELETE FROM notifications_envoyees WHERE user_id = $1`, [
+        source.user_id,
+      ])
+
+      await client.query(`DELETE FROM professeur_accounts WHERE id = $1`, [sourceAccountId])
+      await client.query(`DELETE FROM users WHERE id = $1`, [source.user_id])
+
+      return liaisons.rowCount || 0
+    })
+
+    const parentName = await getParentDisplayName(targetAccountId)
+    const listeEnfants = enfants.map((e) => `${e.prenom} ${e.nom}`).join(', ')
+
+    const emailResult = await sendEmail({
+      to: emailCible,
+      subject: 'Vos comptes ont été regroupés',
+      html: `
+        <p>Assalamou alaykoum ${parentName},</p>
+        <p>Vos deux comptes ont été regroupés en un seul.</p>
+        <p>Vous vous connectez désormais uniquement avec <strong>${emailCible}</strong> et votre mot de passe habituel.</p>
+        ${listeEnfants ? `<p>Enfants rattachés à ce compte : ${listeEnfants}.</p>` : ''}
+        <p>Si vous n'êtes pas à l'origine de cette demande, contactez l'administration.</p>
+      `,
+    })
+
+    if (!emailResult.success) {
+      logger.error('[mergeParentAccounts] Email non envoyé:', emailResult.error)
+    }
+
+    revalidatePath('/admin/parents')
+    revalidatePath(`/admin/parents/${targetAccountId}`)
+
+    return { success: true, enfantsTransferes }
+  } catch (error: any) {
+    logger.error('[mergeParentAccounts] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
