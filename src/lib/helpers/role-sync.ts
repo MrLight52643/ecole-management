@@ -234,12 +234,15 @@ export async function syncRoleEntities(
     }
 
     if (removedRoles.includes('parent')) {
-      // SUPPRIMER les liaisons parent-élèves complètement
-      logger.log('[syncRoleEntities] Suppression liens parent-élèves pour:', accountId);
+      // Désactiver les liaisons parent-élèves (réversible si le rôle est redonné)
+      logger.log('[syncRoleEntities] Désactivation liens parent-élèves pour:', accountId);
 
-      await execute('DELETE FROM parent_eleves WHERE parent_account_id = $1', [accountId]);
+      await execute(
+        'UPDATE parent_eleves SET actif = false, updated_at = NOW() WHERE parent_account_id = $1',
+        [accountId]
+      );
 
-      logger.log('[syncRoleEntities] Liens parent-élèves supprimés');
+      logger.log('[syncRoleEntities] Liens parent-élèves désactivés');
       actions.parentLinksDeactivated = true;
     }
 

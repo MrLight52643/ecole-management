@@ -873,7 +873,7 @@ export async function addSecondaryParentAccount(data: {
 
     // Récupérer les enfants du parent actuel
     const currentChildren = await query<{ eleve_id: string }>(
-      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1',
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
       [currentParentAccount.id]
     );
 
@@ -891,10 +891,11 @@ export async function addSecondaryParentAccount(data: {
     let isNewAuthAccount = false;
 
     if (existingUser) {
-      finalUserId = existingUser.id;
-      // Mettre à jour le mot de passe
-      const passwordHash = await hashPassword(data.password);
-      await execute('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, existingUser.id]);
+      // Un compte existe deja avec cet email : on ne touche jamais a son mot de passe
+      return {
+        success: false,
+        error: 'Un compte existe déjà avec cet email. Demandez à l\'administration de le lier à vos enfants.',
+      };
     } else {
       // Créer un nouveau compte
       const passwordHash = await hashPassword(data.password);
@@ -944,13 +945,14 @@ export async function addSecondaryParentAccount(data: {
       finalAccountId = newParentAccount.id;
     }
 
-    // Lier le parent à tous les enfants (éviter doublons)
-    const existingLinks = await query<{ eleve_id: string }>(
-      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1',
+    // Lier le parent à tous les enfants (éviter doublons, réactiver les liens désactivés)
+    const existingLinks = await query<{ eleve_id: string; actif: boolean }>(
+      'SELECT eleve_id, actif FROM parent_eleves WHERE parent_account_id = $1',
       [finalAccountId]
     );
 
     const existingEleveIds = new Set(existingLinks.map(l => l.eleve_id));
+    const liensInactifs = new Set(existingLinks.filter(l => !l.actif).map(l => l.eleve_id));
 
     for (const child of currentChildren) {
       if (!existingEleveIds.has(child.eleve_id)) {
@@ -959,19 +961,22 @@ export async function addSecondaryParentAccount(data: {
            VALUES ($1, $2, $3, true)`,
           [finalAccountId, child.eleve_id, currentParentAccount.organisation_id]
         );
+      } else if (liensInactifs.has(child.eleve_id)) {
+        await execute(
+          'UPDATE parent_eleves SET actif = true, updated_at = NOW() WHERE parent_account_id = $1 AND eleve_id = $2',
+          [finalAccountId, child.eleve_id]
+        );
       }
     }
 
-    const totalLinks = existingEleveIds.size + currentChildren.filter(c => !existingEleveIds.has(c.eleve_id)).length;
+    const totalLinks = currentChildren.length;
 
     revalidatePath('/parent/parametres');
 
     return {
       success: true,
       data: {
-        message: existingUser
-          ? `Compte existant lié avec succès. ${totalLinks} enfant(s) accessible(s).`
-          : `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
+        message: `Compte secondaire créé avec succès. ${totalLinks} enfant(s) lié(s).`,
       },
     };
   } catch (error) {

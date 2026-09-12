@@ -300,7 +300,7 @@ export async function updateAccountEmail(
   try {
     // Vérifier si le nouvel email existe déjà
     const existingUser = await queryOne<{ id: string }>(
-      'SELECT id FROM users WHERE email = $1 AND id != $2',
+      'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
       [newEmail.toLowerCase(), userId]
     );
 
@@ -313,13 +313,13 @@ export async function updateAccountEmail(
 
     // Mettre à jour dans professeurs si existe
     await execute(
-      'UPDATE professeurs SET email = $1 WHERE email = $2',
+      'UPDATE professeurs SET email = $1 WHERE LOWER(email) = $2',
       [newEmail.toLowerCase(), oldEmail.toLowerCase()]
     );
 
     // Mettre à jour dans eleves (email_tuteur) si existe
     await execute(
-      'UPDATE eleves SET email_tuteur = $1 WHERE email_tuteur = $2',
+      'UPDATE eleves SET email_tuteur = $1 WHERE LOWER(email_tuteur) = $2',
       [newEmail.toLowerCase(), oldEmail.toLowerCase()]
     );
 

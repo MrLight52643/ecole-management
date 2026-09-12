@@ -44,22 +44,54 @@ export async function POST(request: Request) {
       )
     }
 
+    const emailNormalise = newEmail.toLowerCase().trim()
+
+    // Refuser si l'email est deja pris par un autre compte
+    const emailPris = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
+      [emailNormalise, userId]
+    )
+
+    if (emailPris) {
+      return NextResponse.json(
+        { success: false, error: 'Cet email est deja utilise par un autre compte' },
+        { status: 409 }
+      )
+    }
+
+    const ancienEmail = await queryOne<{ email: string }>(
+      'SELECT email FROM users WHERE id = $1',
+      [userId]
+    )
+
     // Mettre a jour l'email dans la table users
     await execute(
       'UPDATE users SET email = $1 WHERE id = $2',
-      [newEmail.toLowerCase(), userId]
+      [emailNormalise, userId]
     )
 
     // Mettre a jour l'email dans professeurs si existe
-    const accountToUpdate = await queryOne<{ professeur_id: string | null }>(
-      'SELECT professeur_id FROM professeur_accounts WHERE user_id = $1',
+    const accountToUpdate = await queryOne<{ id: string; professeur_id: string | null }>(
+      'SELECT id, professeur_id FROM professeur_accounts WHERE user_id = $1',
       [userId]
     )
 
     if (accountToUpdate?.professeur_id) {
       await execute(
         'UPDATE professeurs SET email = $1 WHERE id = $2',
-        [newEmail.toLowerCase(), accountToUpdate.professeur_id]
+        [emailNormalise, accountToUpdate.professeur_id]
+      )
+    }
+
+    // Synchroniser email_tuteur des enfants lies (sinon la desynchro casse les liens parent-eleve)
+    if (accountToUpdate?.id && ancienEmail?.email) {
+      await execute(
+        `UPDATE eleves SET email_tuteur = $1
+         WHERE id IN (
+           SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $2 AND actif = true
+         )
+         AND LOWER(COALESCE(email_tuteur, '')) = LOWER($3)`,
+        [emailNormalise, accountToUpdate.id, ancienEmail.email]
       )
     }
 

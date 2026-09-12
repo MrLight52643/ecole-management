@@ -234,10 +234,32 @@ export async function updateParentEmail(
       return { success: false, error: 'Compte parent introuvable' }
     }
 
+    const emailNormalise = newEmail.toLowerCase().trim()
+
+    // Refuser si l'email est deja utilise par un autre compte
+    const emailPris = await queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2',
+      [emailNormalise, parentAccount.user_id]
+    )
+
+    if (emailPris) {
+      return { success: false, error: 'Cet email est déjà utilisé par un autre compte' }
+    }
+
     // Mettre à jour l'email dans la table users
     await execute(
       `UPDATE users SET email = $1, updated_at = NOW() WHERE id = $2`,
-      [newEmail, parentAccount.user_id]
+      [emailNormalise, parentAccount.user_id]
+    )
+
+    // Synchroniser email_tuteur des enfants liés (evite la desynchro qui casse les liens parent-eleve)
+    await execute(
+      `UPDATE eleves SET email_tuteur = $1
+       WHERE id IN (
+         SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $2 AND actif = true
+       )
+       AND LOWER(COALESCE(email_tuteur, '')) = LOWER($3)`,
+      [emailNormalise, parentAccountId, parentAccount.email || '']
     )
 
     // Mettre à jour updated_at dans professeur_accounts
@@ -248,12 +270,12 @@ export async function updateParentEmail(
 
     const parentName = await getParentDisplayName(parentAccountId)
     const emailResult = await sendEmail({
-      to: newEmail,
+      to: emailNormalise,
       subject: 'Votre adresse email de connexion a été modifiée',
       html: `
         <p>Assalamou alaykoum ${parentName},</p>
         <p>Votre adresse email de connexion a été modifiée.</p>
-        <p>Votre nouvelle adresse de connexion est : <strong>${newEmail}</strong></p>
+        <p>Votre nouvelle adresse de connexion est : <strong>${emailNormalise}</strong></p>
         <p>Si vous n'êtes pas à l'origine de cette demande, contactez l'administration.</p>
       `,
     })

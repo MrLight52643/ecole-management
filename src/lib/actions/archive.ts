@@ -1,6 +1,6 @@
 'use server';
 
-import { query, queryOne, execute } from '@/lib/db';
+import { query, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { logger } from '@/lib/utils/logger';
@@ -68,6 +68,11 @@ export async function toggleInscriptionsOuvertes(
         code_postal: string | null;
         formule_inscription: string | null;
         photo_url: string | null;
+        nom_tuteur: string | null;
+        prenom_tuteur: string | null;
+        email_tuteur: string | null;
+        telephone_tuteur: string | null;
+        telephone_maman: string | null;
       }>(
         `SELECT e.* FROM eleves e WHERE e.organisation_id = $1 AND e.actif = true`,
         [orgId]
@@ -76,37 +81,23 @@ export async function toggleInscriptionsOuvertes(
       if (elevesActifs && elevesActifs.length > 0) {
         // Pour chaque élève actif
         for (const eleve of elevesActifs) {
-          // a) Récupérer les infos parent
-          const parentAccount = await queryOne<{
-            nom: string;
-            prenom: string;
-            email: string;
-            telephone: string;
-          }>(
-            `SELECT pa.nom, pa.prenom, pa.email, pa.telephone
-             FROM parent_eleves pe
-             JOIN parent_accounts pa ON pa.id = pe.parent_account_id
-             WHERE pe.eleve_id = $1
-             LIMIT 1`,
-            [eleve.id]
-          );
-
-          // b) Créer une inscription en attente
+          // a) Créer une inscription en attente
           await execute(
             `INSERT INTO inscriptions (nom, prenom, date_naissance, lieu_naissance, sexe, adresse, ville, code_postal,
              nom_tuteur, prenom_tuteur, email_tuteur, telephone_tuteur, telephone_maman, formule_inscription,
              statut, organisation_id, photo_url)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, '', $13, 'en_attente', $14, $15)`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'en_attente', $15, $16)`,
             [
               eleve.nom, eleve.prenom, eleve.date_naissance, eleve.lieu_naissance || '',
               eleve.sexe || '', eleve.adresse, eleve.ville || '', eleve.code_postal || '',
-              parentAccount?.nom || '', parentAccount?.prenom || '',
-              parentAccount?.email || '', parentAccount?.telephone || '',
+              eleve.nom_tuteur || '', eleve.prenom_tuteur || '',
+              eleve.email_tuteur || '', eleve.telephone_tuteur || '',
+              eleve.telephone_maman || '',
               eleve.formule_inscription || '', orgId, eleve.photo_url
             ]
           );
 
-          // c) Mettre à jour l'année scolaire sur toutes les données liées
+          // b) Mettre à jour l'année scolaire sur toutes les données liées
           await execute(
             'UPDATE presences SET annee_scolaire = $1 WHERE eleve_id = $2 AND annee_scolaire IS NULL',
             [anneeScolaire, eleve.id]
@@ -127,7 +118,7 @@ export async function toggleInscriptionsOuvertes(
             [anneeScolaire, eleve.id]
           );
 
-          // d) Archiver l'élève
+          // c) Archiver l'élève
           await execute(
             'UPDATE eleves SET actif = false, archived = true, annee_scolaire = $1 WHERE id = $2',
             [anneeScolaire, eleve.id]
