@@ -7,7 +7,7 @@ import { UserPlus, Link as LinkIcon, Warning, X } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { lierEleveParEmailTuteur, addEnfantToParent } from '@/lib/actions/parents-admin';
+import { lierFratrieParEmailTuteur, addFratrieToParent } from '@/lib/actions/parents-admin';
 
 type EleveOrphelin = {
   id: string;
@@ -18,6 +18,7 @@ type EleveOrphelin = {
   prenom_tuteur: string | null;
   telephone_tuteur: string | null;
   classe_nom: string | null;
+  cle_fratrie: string;
 };
 
 type ParentCompte = {
@@ -31,7 +32,41 @@ export interface ComptesOrphelinsPanelProps {
   parents: ParentCompte[];
 }
 
-type ModeOuvert = { eleveId: string; mode: 'email' | 'lien' } | null;
+type Fratrie = {
+  cle: string;
+  enfants: EleveOrphelin[];
+  nomTuteur: string;
+  prenomTuteur: string;
+  telephoneTuteur: string;
+  emailTuteur: string;
+};
+
+type ModeOuvert = { cle: string; mode: 'email' | 'lien' } | null;
+
+function grouperParFratrie(eleves: EleveOrphelin[]): Fratrie[] {
+  const groupes = new Map<string, Fratrie>();
+
+  for (const eleve of eleves) {
+    const existant = groupes.get(eleve.cle_fratrie);
+
+    if (existant) {
+      existant.enfants.push(eleve);
+      existant.emailTuteur = existant.emailTuteur || eleve.email_tuteur || '';
+      continue;
+    }
+
+    groupes.set(eleve.cle_fratrie, {
+      cle: eleve.cle_fratrie,
+      enfants: [eleve],
+      nomTuteur: eleve.nom_tuteur || '',
+      prenomTuteur: eleve.prenom_tuteur || '',
+      telephoneTuteur: eleve.telephone_tuteur || '',
+      emailTuteur: eleve.email_tuteur || '',
+    });
+  }
+
+  return [...groupes.values()].sort((a, b) => b.enfants.length - a.enfants.length);
+}
 
 export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanelProps) {
   const router = useRouter();
@@ -47,15 +82,17 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
   const [parentChoisi, setParentChoisi] = useState<string | null>(null);
   const [relation, setRelation] = useState('parent');
 
-  const ouvrirEmail = (eleve: EleveOrphelin) => {
-    setOuvert({ eleveId: eleve.id, mode: 'email' });
-    setEmail(eleve.email_tuteur || '');
-    setNomTuteur(eleve.nom_tuteur || eleve.nom);
-    setPrenomTuteur(eleve.prenom_tuteur || '');
+  const fratries = grouperParFratrie(eleves);
+
+  const ouvrirEmail = (fratrie: Fratrie) => {
+    setOuvert({ cle: fratrie.cle, mode: 'email' });
+    setEmail(fratrie.emailTuteur);
+    setNomTuteur(fratrie.nomTuteur || fratrie.enfants[0].nom);
+    setPrenomTuteur(fratrie.prenomTuteur);
   };
 
-  const ouvrirLien = (eleve: EleveOrphelin) => {
-    setOuvert({ eleveId: eleve.id, mode: 'lien' });
+  const ouvrirLien = (fratrie: Fratrie) => {
+    setOuvert({ cle: fratrie.cle, mode: 'lien' });
     setRecherche('');
     setParentChoisi(null);
     setRelation('parent');
@@ -63,7 +100,7 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
 
   const fermer = () => setOuvert(null);
 
-  const handleEmail = async (eleveId: string) => {
+  const handleEmail = async (fratrie: Fratrie) => {
     if (!email.includes('@')) {
       toast.error('Adresse email invalide');
       return;
@@ -74,7 +111,12 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
     }
 
     setEnCours(true);
-    const result = await lierEleveParEmailTuteur(eleveId, email, nomTuteur, prenomTuteur);
+    const result = await lierFratrieParEmailTuteur(
+      fratrie.enfants.map(e => e.id),
+      email,
+      nomTuteur,
+      prenomTuteur
+    );
     setEnCours(false);
 
     if (!result.success) {
@@ -87,14 +129,14 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
     startTransition(() => router.refresh());
   };
 
-  const handleLien = async (eleveId: string) => {
+  const handleLien = async (fratrie: Fratrie) => {
     if (!parentChoisi) {
       toast.error('Sélectionnez un compte parent');
       return;
     }
 
     setEnCours(true);
-    const result = await addEnfantToParent(parentChoisi, eleveId, relation, false);
+    const result = await addFratrieToParent(parentChoisi, fratrie.enfants.map(e => e.id), relation);
     setEnCours(false);
 
     if (!result.success) {
@@ -102,7 +144,7 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
       return;
     }
 
-    toast.success('Élève lié au compte parent');
+    toast.success(result.message || 'Fratrie rattachée');
     fermer();
     startTransition(() => router.refresh());
   };
@@ -132,26 +174,41 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
             Ces élèves actifs ne sont rattachés à aucun compte parent : leur famille ne peut pas
-            consulter les présences ni justifier les absences.
+            consulter les présences ni justifier les absences. Les élèves sont regroupés par fratrie
+            (même tuteur) — un seul rattachement suffit pour toute la fratrie.
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
-        {eleves.map(eleve => {
-          const estOuvert = ouvert?.eleveId === eleve.id;
+        {fratries.map(fratrie => {
+          const estOuvert = ouvert?.cle === fratrie.cle;
+          const tuteur = [fratrie.prenomTuteur, fratrie.nomTuteur].filter(Boolean).join(' ');
 
           return (
-            <div key={eleve.id} className="rounded-lg border border-gray-200">
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div key={fratrie.cle} className="rounded-lg border border-gray-200">
+              <div className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {eleve.prenom} {eleve.nom}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-gray-900 truncate">
+                      {tuteur || 'Tuteur non renseigné'}
+                    </p>
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 flex-shrink-0">
+                      {fratrie.enfants.length} enfant{fratrie.enfants.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {eleve.classe_nom || 'Sans classe'}
-                    {eleve.email_tuteur ? ` • ${eleve.email_tuteur}` : ' • aucun email tuteur'}
+                    {fratrie.telephoneTuteur || 'aucun téléphone'}
+                    {fratrie.emailTuteur ? ` • ${fratrie.emailTuteur}` : ' • aucun email tuteur'}
                   </p>
+                  <ul className="mt-2 space-y-0.5">
+                    {fratrie.enfants.map(enfant => (
+                      <li key={enfant.id} className="text-xs text-gray-600">
+                        {enfant.prenom} {enfant.nom}
+                        <span className="text-gray-400"> — {enfant.classe_nom || 'sans classe'}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 {estOuvert ? (
@@ -160,11 +217,11 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
                   </Button>
                 ) : (
                   <div className="flex gap-2 flex-shrink-0">
-                    <Button size="sm" variant="outline" onClick={() => ouvrirLien(eleve)}>
+                    <Button size="sm" variant="outline" onClick={() => ouvrirLien(fratrie)}>
                       <LinkIcon size={14} className="mr-1.5" />
                       Lier un compte
                     </Button>
-                    <Button size="sm" onClick={() => ouvrirEmail(eleve)}>
+                    <Button size="sm" onClick={() => ouvrirEmail(fratrie)}>
                       <UserPlus size={14} className="mr-1.5" />
                       Ajouter un email
                     </Button>
@@ -175,23 +232,24 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
               {estOuvert && ouvert.mode === 'email' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
                   <p className="text-xs text-gray-600">
-                    Le compte parent est créé et ses identifiants envoyés par email. Si un compte
-                    existe déjà avec cette adresse, il est simplement lié et conserve son mot de passe.
+                    Un seul compte parent sera créé pour les {fratrie.enfants.length} enfant(s) de
+                    cette fratrie, et ses identifiants envoyés par email. Si un compte existe déjà
+                    avec cette adresse, il est simplement lié et conserve son mot de passe.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <Label htmlFor={`prenom-${eleve.id}`}>Prénom du tuteur</Label>
+                      <Label htmlFor={`prenom-${fratrie.cle}`}>Prénom du tuteur</Label>
                       <Input
-                        id={`prenom-${eleve.id}`}
+                        id={`prenom-${fratrie.cle}`}
                         value={prenomTuteur}
                         onChange={e => setPrenomTuteur(e.target.value)}
                         disabled={enCours}
                       />
                     </div>
                     <div>
-                      <Label htmlFor={`nom-${eleve.id}`}>Nom du tuteur</Label>
+                      <Label htmlFor={`nom-${fratrie.cle}`}>Nom du tuteur</Label>
                       <Input
-                        id={`nom-${eleve.id}`}
+                        id={`nom-${fratrie.cle}`}
                         value={nomTuteur}
                         onChange={e => setNomTuteur(e.target.value)}
                         disabled={enCours}
@@ -199,9 +257,9 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
                     </div>
                   </div>
                   <div>
-                    <Label htmlFor={`email-${eleve.id}`}>Email du parent</Label>
+                    <Label htmlFor={`email-${fratrie.cle}`}>Email du parent</Label>
                     <Input
-                      id={`email-${eleve.id}`}
+                      id={`email-${fratrie.cle}`}
                       type="email"
                       placeholder="parent@email.com"
                       value={email}
@@ -209,8 +267,10 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
                       disabled={enCours}
                     />
                   </div>
-                  <Button size="sm" onClick={() => handleEmail(eleve.id)} disabled={enCours}>
-                    {enCours ? 'Création...' : 'Créer et lier le compte parent'}
+                  <Button size="sm" onClick={() => handleEmail(fratrie)} disabled={enCours}>
+                    {enCours
+                      ? 'Création...'
+                      : `Créer et lier pour ${fratrie.enfants.length} enfant(s)`}
                   </Button>
                 </div>
               )}
@@ -218,9 +278,9 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
               {estOuvert && ouvert.mode === 'lien' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
                   <div>
-                    <Label htmlFor={`recherche-${eleve.id}`}>Compte parent existant</Label>
+                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte parent existant</Label>
                     <Input
-                      id={`recherche-${eleve.id}`}
+                      id={`recherche-${fratrie.cle}`}
                       placeholder="Rechercher par email"
                       value={recherche}
                       onChange={e => setRecherche(e.target.value)}
@@ -253,17 +313,23 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
                   </div>
 
                   <div>
-                    <Label htmlFor={`relation-${eleve.id}`}>Relation</Label>
+                    <Label htmlFor={`relation-${fratrie.cle}`}>Relation</Label>
                     <Input
-                      id={`relation-${eleve.id}`}
+                      id={`relation-${fratrie.cle}`}
                       value={relation}
                       onChange={e => setRelation(e.target.value)}
                       disabled={enCours}
                     />
                   </div>
 
-                  <Button size="sm" onClick={() => handleLien(eleve.id)} disabled={enCours || !parentChoisi}>
-                    {enCours ? 'Liaison...' : 'Lier au compte sélectionné'}
+                  <Button
+                    size="sm"
+                    onClick={() => handleLien(fratrie)}
+                    disabled={enCours || !parentChoisi}
+                  >
+                    {enCours
+                      ? 'Liaison...'
+                      : `Lier ${fratrie.enfants.length} enfant(s) au compte`}
                   </Button>
                 </div>
               )}

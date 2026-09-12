@@ -37,6 +37,7 @@ export async function getElevesSansCompteParent(): Promise<{
     prenom_tuteur: string | null
     telephone_tuteur: string | null
     classe_nom: string | null
+    cle_fratrie: string
   }[]
   error?: string
 }> {
@@ -55,9 +56,13 @@ export async function getElevesSansCompteParent(): Promise<{
       prenom_tuteur: string | null
       telephone_tuteur: string | null
       classe_nom: string | null
+      cle_fratrie: string
     }>(
       `SELECT e.id, e.nom, e.prenom, e.email_tuteur, e.nom_tuteur, e.prenom_tuteur,
-              e.telephone_tuteur, c.nom as classe_nom
+              e.telephone_tuteur, c.nom as classe_nom,
+              LOWER(TRIM(COALESCE(e.nom_tuteur, ''))) || '|' ||
+              LOWER(TRIM(COALESCE(e.prenom_tuteur, ''))) || '|' ||
+              regexp_replace(COALESCE(e.telephone_tuteur, ''), '\\D', '', 'g') as cle_fratrie
        FROM eleves e
        LEFT JOIN classes c ON c.id = e.classe_id
        WHERE e.actif = true
@@ -78,10 +83,11 @@ export async function getElevesSansCompteParent(): Promise<{
 }
 
 /**
- * Renseigne l'email du tuteur d'un élève et cree ou lie le compte parent correspondant
+ * Renseigne l'email du tuteur d'une fratrie et cree ou lie le compte parent correspondant
+ * a chacun de ses enfants (un seul compte pour toute la fratrie)
  */
-export async function lierEleveParEmailTuteur(
-  eleveId: string,
+export async function lierFratrieParEmailTuteur(
+  eleveIds: string[],
   email: string,
   nomTuteur: string,
   prenomTuteur: string
@@ -92,6 +98,10 @@ export async function lierEleveParEmailTuteur(
       return { success: false, error: 'Permission refusée' }
     }
 
+    if (eleveIds.length === 0) {
+      return { success: false, error: 'Aucun élève sélectionné' }
+    }
+
     const emailNormalise = email.toLowerCase().trim()
     if (!emailNormalise.includes('@')) {
       return { success: false, error: 'Adresse email invalide' }
@@ -99,47 +109,53 @@ export async function lierEleveParEmailTuteur(
 
     const orgId = await requireOrganisationId()
 
-    const eleve = await queryOne<{ organisation_id: string | null }>(
-      'SELECT organisation_id FROM eleves WHERE id = $1',
-      [eleveId]
+    // Cloisonnement : tous les eleves doivent appartenir a l'organisation courante
+    const elevesAutorises = await query<{ id: string }>(
+      'SELECT id FROM eleves WHERE id = ANY($1::uuid[]) AND organisation_id = $2',
+      [eleveIds, orgId]
     )
 
-    if (!eleve) {
-      return { success: false, error: 'Élève introuvable' }
-    }
-
-    if (eleve.organisation_id !== orgId) {
-      return { success: false, error: 'Élève d\'une autre organisation' }
+    if (elevesAutorises.length !== eleveIds.length) {
+      return { success: false, error: 'Un ou plusieurs élèves n\'appartiennent pas à cette organisation' }
     }
 
     await execute(
-      `UPDATE eleves SET email_tuteur = $1, nom_tuteur = $2, prenom_tuteur = $3 WHERE id = $4`,
-      [emailNormalise, nomTuteur.trim(), prenomTuteur.trim(), eleveId]
+      `UPDATE eleves SET email_tuteur = $1, nom_tuteur = $2, prenom_tuteur = $3 WHERE id = ANY($4::uuid[])`,
+      [emailNormalise, nomTuteur.trim(), prenomTuteur.trim(), eleveIds]
     )
 
     const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking')
-    const result = await createOrLinkParentAccountNew(
-      emailNormalise,
-      orgId,
-      { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
-      eleveId
-    )
 
-    if (!result.success) {
-      return { success: false, error: result.error || 'Erreur lors de la création du compte parent' }
+    let compteCree = false
+
+    for (const eleveId of eleveIds) {
+      const result = await createOrLinkParentAccountNew(
+        emailNormalise,
+        orgId,
+        { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
+        eleveId
+      )
+
+      if (!result.success) {
+        return { success: false, error: result.error || 'Erreur lors de la création du compte parent' }
+      }
+
+      compteCree = compteCree || result.isNewAccount === true
     }
 
     revalidatePath('/admin/parametres')
     revalidatePath('/admin/eleves')
 
+    const enfants = `${eleveIds.length} enfant(s)`
+
     return {
       success: true,
-      message: result.isNewAccount
-        ? `Compte parent créé, les identifiants ont été envoyés à ${emailNormalise}.`
-        : `Compte parent existant lié à l'élève.`,
+      message: compteCree
+        ? `Compte parent créé et lié à ${enfants}. Les identifiants ont été envoyés à ${emailNormalise}.`
+        : `Compte parent existant lié à ${enfants}.`,
     }
   } catch (error: any) {
-    logger.error('[lierEleveParEmailTuteur] Erreur:', error)
+    logger.error('[lierFratrieParEmailTuteur] Erreur:', error)
     return { success: false, error: error.message }
   }
 }
@@ -555,6 +571,38 @@ export async function addEnfantToParent(
     logger.error('[addEnfantToParent] Erreur:', error)
     return { success: false, error: error.message }
   }
+}
+
+/**
+ * Rattache toute une fratrie a un compte parent existant
+ */
+export async function addFratrieToParent(
+  parentAccountId: string,
+  eleveIds: string[],
+  relation: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  if (eleveIds.length === 0) {
+    return { success: false, error: 'Aucun élève sélectionné' }
+  }
+
+  let rattaches = 0
+
+  for (const eleveId of eleveIds) {
+    const result = await addEnfantToParent(parentAccountId, eleveId, relation, false)
+
+    if (!result.success) {
+      return {
+        success: false,
+        error: rattaches > 0
+          ? `${rattaches} enfant(s) rattaché(s), puis échec : ${result.error}`
+          : result.error,
+      }
+    }
+
+    rattaches++
+  }
+
+  return { success: true, message: `${rattaches} enfant(s) rattaché(s) au compte parent.` }
 }
 
 /**
