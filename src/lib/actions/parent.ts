@@ -1226,6 +1226,30 @@ async function ensureParentOwnsEnfant(enfantId: string): Promise<ActionResult<{ 
   return { success: true, data: { accountId: account.id } };
 }
 
+/**
+ * Supprime un fichier remplace, sauf si une autre ligne le reference encore
+ * (doublon d'eleve, fiche d'inscription d'origine, justificatif).
+ * A appeler APRES l'UPDATE, pour que la ligne courante ne compte plus.
+ */
+async function deleteFileByUrlSiOrphelin(url: string): Promise<void> {
+  const encoreReference = await queryOne<{ existe: number }>(
+    `SELECT 1 AS existe FROM eleves WHERE photo_url = $1 OR assurance_url = $1
+     UNION ALL
+     SELECT 1 FROM inscriptions WHERE photo_url = $1 OR assurance_url = $1
+     UNION ALL
+     SELECT 1 FROM justifications WHERE document_url = $1
+     LIMIT 1`,
+    [url]
+  );
+
+  if (encoreReference) {
+    logger.log('[uploads] Fichier conserve, encore reference par une autre fiche:', url);
+    return;
+  }
+
+  await deleteFileByUrl(url);
+}
+
 export async function updateEnfantPhoto(
   enfantId: string,
   newPhotoUrl: string
@@ -1250,7 +1274,7 @@ export async function updateEnfantPhoto(
 
     if (current?.photo_url && current.photo_url !== newPhotoUrl) {
       try {
-        await deleteFileByUrl(current.photo_url);
+        await deleteFileByUrlSiOrphelin(current.photo_url);
       } catch (err) {
         logger.error('[updateEnfantPhoto] Suppression ancienne photo échouée:', err);
       }
@@ -1291,7 +1315,7 @@ export async function updateEnfantAssurance(
 
     if (current?.assurance_url && current.assurance_url !== newAssuranceUrl) {
       try {
-        await deleteFileByUrl(current.assurance_url);
+        await deleteFileByUrlSiOrphelin(current.assurance_url);
       } catch (err) {
         logger.error('[updateEnfantAssurance] Suppression ancienne assurance échouée:', err);
       }

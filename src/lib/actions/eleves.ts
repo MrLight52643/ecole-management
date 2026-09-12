@@ -7,7 +7,6 @@ import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { getClasseIdsDuProfesseur } from '@/lib/helpers/auth-professeur';
 import { logger } from '@/lib/utils/logger';
-import { deleteFileByUrl } from '@/lib/storage/local';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -642,8 +641,8 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
   try {
     const orgId = await getCurrentUserOrganisationId();
 
-    const eleve = await queryOne<{ organisation_id: string | null; photo_url: string | null }>(
-      'SELECT organisation_id, photo_url FROM eleves WHERE id = $1',
+    const eleve = await queryOne<{ organisation_id: string | null }>(
+      'SELECT organisation_id FROM eleves WHERE id = $1',
       [eleveId]
     );
 
@@ -653,15 +652,6 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
 
     if (orgId && eleve.organisation_id !== orgId) {
       return { success: false, error: 'Vous ne pouvez pas supprimer un élève d\'une autre organisation' };
-    }
-
-    // Supprimer la photo de storage si elle existe
-    if (eleve.photo_url) {
-      try {
-        await deleteFileByUrl(eleve.photo_url);
-      } catch (err) {
-        logger.error('Erreur lors de la suppression de la photo:', err);
-      }
     }
 
     // Supprimer toutes les données liées (dans l'ordre pour respecter les contraintes FK)
