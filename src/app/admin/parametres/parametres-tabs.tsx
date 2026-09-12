@@ -17,7 +17,7 @@ interface AdminParametresTabsProps {
   stats: { total: number; actifs: number; inactifs: number };
   codesActivation: CodeActivation[];
   elevesOrphelins: ComptesOrphelinsPanelProps['eleves'];
-  parents: ComptesOrphelinsPanelProps['parents'];
+  comptes: ComptesOrphelinsPanelProps['comptes'];
 }
 
 export function AdminParametresTabs({
@@ -25,7 +25,7 @@ export function AdminParametresTabs({
   stats,
   codesActivation,
   elevesOrphelins,
-  parents,
+  comptes,
 }: AdminParametresTabsProps) {
   const [tab, setTab] = useState<'systeme' | 'orphelins' | 'codes' | 'securite'>('systeme');
 
@@ -148,7 +148,7 @@ export function AdminParametresTabs({
       )}
 
       {tab === 'orphelins' && (
-        <ComptesOrphelinsPanel eleves={elevesOrphelins} parents={parents} />
+        <ComptesOrphelinsPanel eleves={elevesOrphelins} comptes={comptes} />
       )}
 
       {tab === 'codes' && <CodesActivationPanel codes={codesActivation} />}

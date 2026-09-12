@@ -83,6 +83,61 @@ export async function getElevesSansCompteParent(): Promise<{
 }
 
 /**
+ * Récupère tous les comptes de l'organisation (parent, admin, professeur)
+ * pouvant recevoir le rattachement d'un élève
+ */
+export async function getComptesRattachables(): Promise<{
+  success: boolean
+  comptes?: { id: string; email: string; roles: string[]; actif: boolean; nombre_enfants: number }[]
+  error?: string
+}> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const comptes = await query<{
+      id: string
+      email: string | null
+      roles: string[] | null
+      actif: boolean
+      nombre_enfants: number
+    }>(
+      `SELECT pa.id, u.email, pa.roles, pa.actif,
+              COALESCE((
+                SELECT COUNT(*)::int FROM parent_eleves pe
+                WHERE pe.parent_account_id = pa.id AND pe.actif = true
+              ), 0) as nombre_enfants
+       FROM professeur_accounts pa
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pa.organisation_id = $1
+          OR EXISTS (
+            SELECT 1 FROM parent_eleves pe2
+            JOIN eleves e ON e.id = pe2.eleve_id
+            WHERE pe2.parent_account_id = pa.id AND e.organisation_id = $1
+          )
+       ORDER BY u.email ASC`,
+      [await requireOrganisationId()]
+    )
+
+    return {
+      success: true,
+      comptes: comptes.map(c => ({
+        id: c.id,
+        email: c.email || 'Email non disponible',
+        roles: c.roles || [],
+        actif: c.actif,
+        nombre_enfants: c.nombre_enfants,
+      })),
+    }
+  } catch (error: any) {
+    logger.error('[getComptesRattachables] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
  * Renseigne l'email du tuteur d'une fratrie et cree ou lie le compte parent correspondant
  * a chacun de ses enfants (un seul compte pour toute la fratrie)
  */
@@ -518,10 +573,9 @@ export async function addEnfantToParent(
       return { success: false, error: 'Élève introuvable dans cette organisation' }
     }
 
-    const parentAutorise = await queryOne<{ id: string }>(
-      `SELECT pa.id FROM professeur_accounts pa
+    const compteCible = await queryOne<{ id: string; roles: string[] | null }>(
+      `SELECT pa.id, pa.roles FROM professeur_accounts pa
        WHERE pa.id = $1
-         AND pa.roles @> ARRAY['parent']::text[]
          AND (
            pa.organisation_id = $2
            OR EXISTS (
@@ -533,8 +587,18 @@ export async function addEnfantToParent(
       [parentAccountId, orgId]
     )
 
-    if (!parentAutorise) {
-      return { success: false, error: 'Compte parent introuvable dans cette organisation' }
+    if (!compteCible) {
+      return { success: false, error: 'Compte introuvable dans cette organisation' }
+    }
+
+    // Sans le role parent, le compte ne verrait pas l'enfant rattache
+    if (!(compteCible.roles || []).includes('parent')) {
+      await execute(
+        `UPDATE professeur_accounts
+         SET roles = array_append(COALESCE(roles, ARRAY[]::text[]), 'parent'), updated_at = NOW()
+         WHERE id = $1`,
+        [parentAccountId]
+      )
     }
 
     // Une ligne peut exister mais etre desactivee : la reactiver au lieu d'inserer un doublon
@@ -603,6 +667,56 @@ export async function addFratrieToParent(
   }
 
   return { success: true, message: `${rattaches} enfant(s) rattaché(s) au compte parent.` }
+}
+
+/**
+ * Rattache une fratrie au compte correspondant a un email (sans passer par le selecteur)
+ */
+export async function addFratrieToCompteParEmail(
+  email: string,
+  eleveIds: string[],
+  relation: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const emailNormalise = email.toLowerCase().trim()
+    if (!emailNormalise.includes('@')) {
+      return { success: false, error: 'Adresse email invalide' }
+    }
+
+    const orgId = await requireOrganisationId()
+
+    const compte = await queryOne<{ id: string }>(
+      `SELECT pa.id FROM professeur_accounts pa
+       JOIN users u ON u.id = pa.user_id
+       WHERE LOWER(u.email) = $1
+         AND (
+           pa.organisation_id = $2
+           OR EXISTS (
+             SELECT 1 FROM parent_eleves pe
+             JOIN eleves e ON e.id = pe.eleve_id
+             WHERE pe.parent_account_id = pa.id AND e.organisation_id = $2
+           )
+         )`,
+      [emailNormalise, orgId]
+    )
+
+    if (!compte) {
+      return {
+        success: false,
+        error: 'Aucun compte de cette organisation avec cet email. Utilisez « Ajouter un email » pour en créer un.',
+      }
+    }
+
+    return addFratrieToParent(compte.id, eleveIds, relation)
+  } catch (error: any) {
+    logger.error('[addFratrieToCompteParEmail] Erreur:', error)
+    return { success: false, error: error.message }
+  }
 }
 
 /**

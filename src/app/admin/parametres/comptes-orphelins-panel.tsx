@@ -7,7 +7,30 @@ import { UserPlus, Link as LinkIcon, Warning, X } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { lierFratrieParEmailTuteur, addFratrieToParent } from '@/lib/actions/parents-admin';
+import {
+  lierFratrieParEmailTuteur,
+  addFratrieToParent,
+  addFratrieToCompteParEmail,
+} from '@/lib/actions/parents-admin';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const LIBELLE_ROLE: Record<string, string> = {
+  admin: 'Admin',
+  professeur: 'Prof',
+  parent: 'Parent',
+};
+
+const CLASSE_ROLE: Record<string, string> = {
+  admin: 'bg-purple-50 text-purple-700',
+  professeur: 'bg-blue-50 text-blue-700',
+  parent: 'bg-gray-100 text-gray-600',
+};
 
 type EleveOrphelin = {
   id: string;
@@ -21,15 +44,17 @@ type EleveOrphelin = {
   cle_fratrie: string;
 };
 
-type ParentCompte = {
+type CompteRattachable = {
   id: string;
   email: string;
+  roles: string[];
+  actif: boolean;
   nombre_enfants: number;
 };
 
 export interface ComptesOrphelinsPanelProps {
   eleves: EleveOrphelin[];
-  parents: ParentCompte[];
+  comptes: CompteRattachable[];
 }
 
 type Fratrie = {
@@ -68,7 +93,7 @@ function grouperParFratrie(eleves: EleveOrphelin[]): Fratrie[] {
   return [...groupes.values()].sort((a, b) => b.enfants.length - a.enfants.length);
 }
 
-export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanelProps) {
+export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanelProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [ouvert, setOuvert] = useState<ModeOuvert>(null);
@@ -81,6 +106,8 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
   const [recherche, setRecherche] = useState('');
   const [parentChoisi, setParentChoisi] = useState<string | null>(null);
   const [relation, setRelation] = useState('parent');
+  const [filtreRole, setFiltreRole] = useState<'tous' | 'parent' | 'admin' | 'professeur'>('tous');
+  const [emailLien, setEmailLien] = useState('');
 
   const fratries = grouperParFratrie(eleves);
 
@@ -96,6 +123,8 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
     setRecherche('');
     setParentChoisi(null);
     setRelation('parent');
+    setFiltreRole('tous');
+    setEmailLien('');
   };
 
   const fermer = () => setOuvert(null);
@@ -130,13 +159,18 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
   };
 
   const handleLien = async (fratrie: Fratrie) => {
-    if (!parentChoisi) {
-      toast.error('Sélectionnez un compte parent');
+    const eleveIds = fratrie.enfants.map(e => e.id);
+    const parEmail = emailLien.trim();
+
+    if (!parentChoisi && !parEmail) {
+      toast.error('Sélectionnez un compte ou saisissez un email');
       return;
     }
 
     setEnCours(true);
-    const result = await addFratrieToParent(parentChoisi, fratrie.enfants.map(e => e.id), relation);
+    const result = parEmail
+      ? await addFratrieToCompteParEmail(parEmail, eleveIds, relation)
+      : await addFratrieToParent(parentChoisi as string, eleveIds, relation);
     setEnCours(false);
 
     if (!result.success) {
@@ -149,9 +183,13 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
     startTransition(() => router.refresh());
   };
 
-  const parentsFiltres = recherche.trim()
-    ? parents.filter(p => p.email.toLowerCase().includes(recherche.toLowerCase().trim()))
-    : parents.slice(0, 8);
+  const comptesFiltres = comptes
+    .filter(c => (filtreRole === 'tous' ? true : c.roles.includes(filtreRole)))
+    .filter(c =>
+      recherche.trim() ? c.email.toLowerCase().includes(recherche.toLowerCase().trim()) : true
+    );
+
+  const comptesAffiches = recherche.trim() ? comptesFiltres : comptesFiltres.slice(0, 12);
 
   if (eleves.length === 0) {
     return (
@@ -278,7 +316,7 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
               {estOuvert && ouvert.mode === 'lien' && (
                 <div className="border-t border-gray-200 px-4 py-4 space-y-3 bg-gray-50">
                   <div>
-                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte parent existant</Label>
+                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte à rattacher</Label>
                     <Input
                       id={`recherche-${fratrie.cle}`}
                       placeholder="Rechercher par email"
@@ -288,44 +326,109 @@ export function ComptesOrphelinsPanel({ eleves, parents }: ComptesOrphelinsPanel
                     />
                   </div>
 
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['tous', 'parent', 'professeur', 'admin'] as const).map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setFiltreRole(r)}
+                        disabled={enCours}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          filtreRole === r
+                            ? 'bg-gray-900 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {r === 'tous' ? 'Tous' : LIBELLE_ROLE[r]}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white divide-y divide-gray-100">
-                    {parentsFiltres.length === 0 ? (
-                      <p className="px-3 py-3 text-sm text-gray-500">Aucun compte parent trouvé</p>
+                    {comptesAffiches.length === 0 ? (
+                      <p className="px-3 py-3 text-sm text-gray-500">Aucun compte trouvé</p>
                     ) : (
-                      parentsFiltres.map(parent => (
+                      comptesAffiches.map(compte => (
                         <button
-                          key={parent.id}
+                          key={compte.id}
                           type="button"
-                          onClick={() => setParentChoisi(parent.id)}
+                          onClick={() => setParentChoisi(compte.id)}
                           className={`w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                            parentChoisi === parent.id
+                            parentChoisi === compte.id
                               ? 'bg-[#f0fdf4] text-gray-900'
                               : 'hover:bg-gray-50 text-gray-700'
                           }`}
                         >
-                          <span className="block truncate">{parent.email}</span>
+                          <span className="flex items-center gap-2">
+                            <span className="truncate">{compte.email}</span>
+                            {compte.roles.map(r => (
+                              <span
+                                key={r}
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-medium flex-shrink-0 ${
+                                  CLASSE_ROLE[r] || 'bg-gray-100 text-gray-600'
+                                }`}
+                              >
+                                {LIBELLE_ROLE[r] || r}
+                              </span>
+                            ))}
+                            {!compte.actif && (
+                              <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600 flex-shrink-0">
+                                Inactif
+                              </span>
+                            )}
+                          </span>
                           <span className="block text-xs text-gray-500 mt-0.5">
-                            {parent.nombre_enfants} enfant(s) lié(s)
+                            {compte.nombre_enfants} enfant(s) lié(s)
                           </span>
                         </button>
                       ))
                     )}
                   </div>
 
+                  {!recherche.trim() && comptesFiltres.length > comptesAffiches.length && (
+                    <p className="text-xs text-gray-500">
+                      {comptesFiltres.length - comptesAffiches.length} autre(s) compte(s) — affinez
+                      par email pour les voir.
+                    </p>
+                  )}
+
                   <div>
-                    <Label htmlFor={`relation-${fratrie.cle}`}>Relation</Label>
+                    <Label htmlFor={`email-lien-${fratrie.cle}`}>
+                      Ou saisir directement l&apos;email du compte
+                    </Label>
                     <Input
-                      id={`relation-${fratrie.cle}`}
-                      value={relation}
-                      onChange={e => setRelation(e.target.value)}
+                      id={`email-lien-${fratrie.cle}`}
+                      type="email"
+                      placeholder="compte@email.com"
+                      value={emailLien}
+                      onChange={e => setEmailLien(e.target.value)}
                       disabled={enCours}
                     />
+                    {emailLien.trim() && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        L&apos;email saisi est prioritaire sur la sélection ci-dessus.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label>Relation</Label>
+                    <Select value={relation} onValueChange={setRelation} disabled={enCours}>
+                      <SelectTrigger className="w-full sm:w-[200px]">
+                        <SelectValue placeholder="Choisir une relation" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="parent">Parent</SelectItem>
+                        <SelectItem value="professeur">Professeur</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <Button
                     size="sm"
                     onClick={() => handleLien(fratrie)}
-                    disabled={enCours || !parentChoisi}
+                    disabled={enCours || (!parentChoisi && !emailLien.trim())}
                   >
                     {enCours
                       ? 'Liaison...'

@@ -1,7 +1,7 @@
 import { getAllParametres } from '@/lib/actions/parametres-systeme';
 import { getAllAccounts } from '@/lib/actions/admin-system';
 import { getCodesActivation } from '@/lib/actions/codes-activation';
-import { getElevesSansCompteParent, getAllParents } from '@/lib/actions/parents-admin';
+import { getElevesSansCompteParent, getComptesRattachables } from '@/lib/actions/parents-admin';
 import { AdminParametresTabs } from './parametres-tabs';
 
 export default async function ParametresPage() {
@@ -26,12 +26,8 @@ export default async function ParametresPage() {
   const orphelinsResult = await getElevesSansCompteParent();
   const elevesOrphelins = orphelinsResult.success ? orphelinsResult.eleves || [] : [];
 
-  const parentsResult = await getAllParents();
-  const parents = (parentsResult.success ? parentsResult.parents || [] : []).map((p) => ({
-    id: p.id,
-    email: p.email,
-    nombre_enfants: p.nombre_enfants,
-  }));
+  const comptesResult = await getComptesRattachables();
+  const comptes = comptesResult.success ? comptesResult.comptes || [] : [];
 
   return (
     <AdminParametresTabs
@@ -39,7 +35,7 @@ export default async function ParametresPage() {
       stats={stats}
       codesActivation={codesActivation}
       elevesOrphelins={elevesOrphelins}
-      parents={parents}
+      comptes={comptes}
     />
   );
 }
