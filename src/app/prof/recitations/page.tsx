@@ -7,6 +7,7 @@ import RecitationsListe from './recitations-liste';
 import EvaluationsListe from './evaluations-liste';
 import RecitationsStats from './recitations-stats';
 import DevoirsRecitationListe from './devoirs-recitation-liste';
+import DevoirClasseButton from './devoir-classe-button';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
@@ -52,6 +53,8 @@ export default async function RecitationsPage({
           )}
           {/* Récitations disponibles pour TOUS (Arabe + Qoran) */}
           <NoterRecitationButton />
+          {/* Devoir groupé : uniquement Coran, comme la carte "Devoirs de récitation" */}
+          {!isArabe && <DevoirClasseButton />}
         </div>
       </div>
 
