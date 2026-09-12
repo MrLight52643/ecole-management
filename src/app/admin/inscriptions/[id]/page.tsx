@@ -132,7 +132,6 @@ export default async function InscriptionDetailPage({
         <div className="flex gap-2">
           <WhatsAppButton
             phoneNumber={inscription.telephone_tuteur}
-            message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous avons bien reçu votre demande d'inscription pour ${inscription.prenom} ${inscription.nom}.`}
             variant="outline"
             showText={true}
           />
@@ -195,7 +194,6 @@ export default async function InscriptionDetailPage({
                 <span className="font-mono text-sm text-gray-900">{inscription.telephone_tuteur}</span>
                 <WhatsAppButton
                   phoneNumber={inscription.telephone_tuteur}
-                  message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
                   variant="outline"
                   size="sm"
                   showText={true}
@@ -211,7 +209,6 @@ export default async function InscriptionDetailPage({
                   <span className="font-mono text-sm text-gray-900">{inscription.telephone_tuteur_2}</span>
                   <WhatsAppButton
                     phoneNumber={inscription.telephone_tuteur_2}
-                    message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
                     variant="outline"
                     size="sm"
                     showText={true}
@@ -228,7 +225,6 @@ export default async function InscriptionDetailPage({
                   <span className="font-mono text-sm text-gray-900">{inscription.telephone_maman}</span>
                   <WhatsAppButton
                     phoneNumber={inscription.telephone_maman}
-                    message={`السلام عليكم ورحمة الله وبركاته ${inscription.prenom_tuteur} ${inscription.nom_tuteur},\n\nNous vous contactons concernant ${inscription.prenom} ${inscription.nom}.\n\nCordialement,\nMosquée Omar`}
                     variant="outline"
                     size="sm"
                     showText={true}

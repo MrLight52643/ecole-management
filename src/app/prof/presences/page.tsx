@@ -16,7 +16,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
-import { generateAbsenceMessage } from '@/lib/utils/whatsapp-messages';
 import { logger } from '@/lib/utils/logger';
 
 type AbsenceAvecDetails = {
@@ -251,11 +250,6 @@ export default function ProfPresencesPage() {
                                     <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
                                     <WhatsAppButton
                                       phoneNumber={contact.number}
-                                      message={generateAbsenceMessage(
-                                        `${absence.eleve?.prenom} ${absence.eleve?.nom}`,
-                                        `${absence.eleve?.prenom_tuteur || ''} ${absence.eleve?.nom_tuteur || ''}`.trim(),
-                                        format(new Date(absence.date), 'dd/MM/yyyy')
-                                      )}
                                       variant="outline"
                                       size="sm"
                                       showText={false}

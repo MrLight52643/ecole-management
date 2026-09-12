@@ -12,7 +12,6 @@ import type { Presence } from '@/lib/actions/presences';
 import { JustifierAbsenceButton } from './justifier-absence-button';
 import { format } from 'date-fns';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
-import { generateAbsenceMessage, generateRetardMessage } from '@/lib/utils/whatsapp-messages';
 
 interface PresencesTableProps {
   presences: Presence[];
@@ -181,11 +180,6 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                               <span className="text-xs text-gray-500 font-medium">Papa</span>
                               <WhatsAppButton
                                 phoneNumber={presence.eleve.telephone_tuteur}
-                                message={generateAbsenceMessage(
-                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                                  format(new Date(presence.date), 'dd/MM/yyyy')
-                                )}
                                 variant="outline"
                                 size="sm"
                                 showText={false}
@@ -197,11 +191,6 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                               <span className="text-xs text-gray-500 font-medium">Maman</span>
                               <WhatsAppButton
                                 phoneNumber={presence.eleve.telephone_maman}
-                                message={generateAbsenceMessage(
-                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                                  format(new Date(presence.date), 'dd/MM/yyyy')
-                                )}
                                 variant="outline"
                                 size="sm"
                                 showText={false}
@@ -219,11 +208,6 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                               <span className="text-xs text-gray-500 font-medium">Papa</span>
                               <WhatsAppButton
                                 phoneNumber={presence.eleve.telephone_tuteur}
-                                message={generateRetardMessage(
-                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                                  format(new Date(presence.date), 'dd/MM/yyyy')
-                                )}
                                 variant="outline"
                                 size="sm"
                                 showText={false}
@@ -236,11 +220,6 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                               <span className="text-xs text-gray-500 font-medium">Maman</span>
                               <WhatsAppButton
                                 phoneNumber={presence.eleve.telephone_maman}
-                                message={generateRetardMessage(
-                                  `${presence.eleve?.prenom} ${presence.eleve?.nom}`,
-                                  `${presence.eleve?.prenom_tuteur || ''} ${presence.eleve?.nom_tuteur || ''}`.trim(),
-                                  format(new Date(presence.date), 'dd/MM/yyyy')
-                                )}
                                 variant="outline"
                                 size="sm"
                                 showText={false}

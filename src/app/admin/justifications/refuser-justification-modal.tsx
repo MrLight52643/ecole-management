@@ -18,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { XCircle, Loader2 } from 'lucide-react';
 import { refuserJustification } from '@/lib/actions/justifications';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
-import { generateJustificationRefuseeMessage } from '@/lib/utils/whatsapp-messages';
 
 type JustificationAvecDetails = {
   id: string;
@@ -142,12 +141,6 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
                       <span className="font-semibold text-blue-600 text-xs">Papa:</span>
                       <WhatsAppButton
                         phoneNumber={phonePapa}
-                        message={generateJustificationRefuseeMessage(
-                          eleveNom,
-                          parentNom,
-                          dateAbsence,
-                          raisonRefus.trim()
-                        )}
                         variant="default"
                         className="flex-1 bg-red-600 hover:bg-red-700"
                       />
@@ -158,12 +151,6 @@ export function RefuserJustificationModal({ justification, onClose }: RefuserJus
                       <span className="font-semibold text-pink-600 text-xs">Maman:</span>
                       <WhatsAppButton
                         phoneNumber={phoneMaman}
-                        message={generateJustificationRefuseeMessage(
-                          eleveNom,
-                          parentNom,
-                          dateAbsence,
-                          raisonRefus.trim()
-                        )}
                         variant="default"
                         className="flex-1 bg-red-600 hover:bg-red-700"
                       />

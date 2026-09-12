@@ -404,7 +404,6 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                         {eleve.telephone_tuteur && (
                           <WhatsAppButton
                             phoneNumber={eleve.telephone_tuteur}
-                            message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                             variant="ghost"
                             size="sm"
                             showText={false}
@@ -420,7 +419,6 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                             <span className="text-sm font-mono">{eleve.telephone_maman}</span>
                             <WhatsAppButton
                               phoneNumber={eleve.telephone_maman}
-                              message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                               variant="ghost"
                               size="sm"
                               showText={false}
@@ -574,7 +572,6 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
                   {eleve.telephone_tuteur && (
                     <WhatsAppButton
                       phoneNumber={eleve.telephone_tuteur}
-                      message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                       variant="outline"
                       size="sm"
                       showText={false}

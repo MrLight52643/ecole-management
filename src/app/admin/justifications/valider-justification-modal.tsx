@@ -18,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { CheckCircle, Loader2 } from 'lucide-react';
 import { validerJustification } from '@/lib/actions/justifications';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
-import { generateJustificationValideeMessage } from '@/lib/utils/whatsapp-messages';
 
 type JustificationAvecDetails = {
   id: string;
@@ -140,12 +139,6 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
                       <span className="font-semibold text-blue-600 text-xs">Papa:</span>
                       <WhatsAppButton
                         phoneNumber={phonePapa}
-                        message={generateJustificationValideeMessage(
-                          eleveNom,
-                          parentNom,
-                          dateAbsence,
-                          noteValideur.trim() || undefined
-                        )}
                         variant="default"
                         className="flex-1 bg-green-600 hover:bg-green-700"
                       />
@@ -156,12 +149,6 @@ export function ValiderJustificationModal({ justification, onClose }: ValiderJus
                       <span className="font-semibold text-pink-600 text-xs">Maman:</span>
                       <WhatsAppButton
                         phoneNumber={phoneMaman}
-                        message={generateJustificationValideeMessage(
-                          eleveNom,
-                          parentNom,
-                          dateAbsence,
-                          noteValideur.trim() || undefined
-                        )}
                         variant="default"
                         className="flex-1 bg-green-600 hover:bg-green-700"
                       />

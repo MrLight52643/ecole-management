@@ -236,7 +236,6 @@ export default function AppelInterface({
                               <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
                               <WhatsAppButton
                                 phoneNumber={eleve.telephone_tuteur}
-                                message=""
                                 variant="ghost"
                                 size="sm"
                                 showText={false}
@@ -250,7 +249,6 @@ export default function AppelInterface({
                               <span className="text-sm font-mono">{eleve.telephone_maman}</span>
                               <WhatsAppButton
                                 phoneNumber={eleve.telephone_maman}
-                                message=""
                                 variant="ghost"
                                 size="sm"
                                 showText={false}
@@ -266,7 +264,6 @@ export default function AppelInterface({
                             <span className="text-sm font-mono">{eleve.telephone_tuteur}</span>
                             <WhatsAppButton
                               phoneNumber={eleve.telephone_tuteur}
-                              message=""
                               variant="ghost"
                               size="sm"
                               showText={false}

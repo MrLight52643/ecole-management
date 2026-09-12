@@ -73,7 +73,6 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
               {eleve.telephone_tuteur && (
                 <WhatsAppButton
                   phoneNumber={eleve.telephone_tuteur}
-                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                   variant="outline"
                   size="sm"
                   showText={true}
@@ -94,7 +93,6 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
               {eleve.telephone_tuteur_2 && (
                 <WhatsAppButton
                   phoneNumber={eleve.telephone_tuteur_2}
-                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                   variant="outline"
                   size="sm"
                   showText={true}
@@ -115,7 +113,6 @@ export function EleveEditableFields({ eleve }: EleveEditableFieldsProps) {
               {eleve.telephone_maman && (
                 <WhatsAppButton
                   phoneNumber={eleve.telephone_maman}
-                  message={`السلام عليكم ورحمة الله وبركاته ${eleve.prenom_tuteur} ${eleve.nom_tuteur},\n\nNous vous contactons concernant ${eleve.prenom} ${eleve.nom}.\n\nCordialement,\nMosquée Omar`}
                   variant="outline"
                   size="sm"
                   showText={true}

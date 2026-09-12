@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button';
 import { MessageCircle } from 'lucide-react';
 import { generateWhatsAppLink } from '@/lib/utils/whatsapp';
 
+const MESSAGE_PAR_DEFAUT = 'السلام عليكم ورحمة الله وبركاته';
+
 interface WhatsAppButtonProps {
   phoneNumber: string;
-  message: string;
   variant?: 'default' | 'outline' | 'ghost';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;
@@ -15,18 +16,17 @@ interface WhatsAppButtonProps {
 
 /**
  * Composant bouton WhatsApp réutilisable
- * Ouvre WhatsApp avec un message pré-rempli via wa.me
+ * Ouvre WhatsApp avec la salutation seule via wa.me
  */
 export function WhatsAppButton({
   phoneNumber,
-  message,
   variant = 'outline',
   size = 'sm',
   className = '',
   showText = true,
 }: WhatsAppButtonProps) {
   const handleClick = () => {
-    const link = generateWhatsAppLink(phoneNumber, message);
+    const link = generateWhatsAppLink(phoneNumber, MESSAGE_PAR_DEFAUT);
     window.open(link, '_blank');
   };
 
