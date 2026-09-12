@@ -638,60 +638,38 @@ export async function addEnfantToParent(
 }
 
 /**
- * Rattache toute une fratrie a un compte parent existant
+ * Rattache une fratrie a plusieurs comptes en une fois : comptes selectionnes dans la
+ * liste et/ou emails saisis librement (compte cree s'il n'existe pas).
  */
-export async function addFratrieToParent(
-  parentAccountId: string,
-  eleveIds: string[],
+export async function rattacherFratrie(params: {
+  eleveIds: string[]
+  comptesIds: string[]
+  emails: string[]
   relation: string
-): Promise<{ success: boolean; error?: string; message?: string }> {
-  if (eleveIds.length === 0) {
-    return { success: false, error: 'Aucun élève sélectionné' }
-  }
-
-  let rattaches = 0
-
-  for (const eleveId of eleveIds) {
-    const result = await addEnfantToParent(parentAccountId, eleveId, relation, false)
-
-    if (!result.success) {
-      return {
-        success: false,
-        error: rattaches > 0
-          ? `${rattaches} enfant(s) rattaché(s), puis échec : ${result.error}`
-          : result.error,
-      }
-    }
-
-    rattaches++
-  }
-
-  return { success: true, message: `${rattaches} enfant(s) rattaché(s) au compte parent.` }
-}
-
-/**
- * Rattache une fratrie au compte correspondant a un email (sans passer par le selecteur)
- */
-export async function addFratrieToCompteParEmail(
-  email: string,
-  eleveIds: string[],
-  relation: string,
-  nomTuteur: string,
+  nomTuteur: string
   prenomTuteur: string
-): Promise<{ success: boolean; error?: string; message?: string }> {
+}): Promise<{ success: boolean; error?: string; message?: string }> {
   try {
     const role = await getCurrentUserRole()
     if (role !== 'admin') {
       return { success: false, error: 'Permission refusée' }
     }
 
+    const { eleveIds, comptesIds, relation, nomTuteur, prenomTuteur } = params
+
     if (eleveIds.length === 0) {
       return { success: false, error: 'Aucun élève sélectionné' }
     }
 
-    const emailNormalise = email.toLowerCase().trim()
-    if (!emailNormalise.includes('@')) {
-      return { success: false, error: 'Adresse email invalide' }
+    const emails = [...new Set(params.emails.map(e => e.toLowerCase().trim()).filter(Boolean))]
+
+    if (comptesIds.length === 0 && emails.length === 0) {
+      return { success: false, error: 'Sélectionnez un compte ou saisissez un email' }
+    }
+
+    const emailInvalide = emails.find(e => !e.includes('@'))
+    if (emailInvalide) {
+      return { success: false, error: `Adresse email invalide : ${emailInvalide}` }
     }
 
     const orgId = await requireOrganisationId()
@@ -706,51 +684,76 @@ export async function addFratrieToCompteParEmail(
       return { success: false, error: 'Un ou plusieurs élèves n\'appartiennent pas à cette organisation' }
     }
 
-    // createOrLinkParentAccountNew couvre les trois cas : compte inexistant (creation +
-    // envoi des identifiants), compte existant sans role parent (ajout du role), lien
-    // deja present mais desactive (reactivation)
-    const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking')
+    let rattaches = 0
+    let crees = 0
 
-    let compteCree = false
-    let accountId: string | undefined
+    // 1. Comptes choisis dans la liste
+    for (const compteId of comptesIds) {
+      for (const eleveId of eleveIds) {
+        const result = await addEnfantToParent(compteId, eleveId, relation, false)
 
-    for (const eleveId of eleveIds) {
-      const result = await createOrLinkParentAccountNew(
-        emailNormalise,
-        orgId,
-        { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
-        eleveId
-      )
-
-      if (!result.success) {
-        return { success: false, error: result.error || 'Erreur lors du rattachement' }
+        if (!result.success) {
+          return {
+            success: false,
+            error: rattaches > 0
+              ? `${rattaches} compte(s) rattaché(s), puis échec : ${result.error}`
+              : result.error,
+          }
+        }
       }
-
-      compteCree = compteCree || result.isNewAccount === true
-      accountId = result.accountId
+      rattaches++
     }
 
-    if (accountId) {
-      await execute(
-        `UPDATE parent_eleves SET relation = $1, updated_at = NOW()
-         WHERE parent_account_id = $2 AND eleve_id = ANY($3::uuid[])`,
-        [relation, accountId, eleveIds]
-      )
+    // 2. Emails saisis : createOrLinkParentAccountNew cree le compte s'il n'existe pas,
+    // ajoute le role parent a un compte existant et reactive un lien desactive
+    const { createOrLinkParentAccountNew } = await import('@/lib/helpers/parent-linking')
+
+    for (const email of emails) {
+      let accountId: string | undefined
+      let nouveau = false
+
+      for (const eleveId of eleveIds) {
+        const result = await createOrLinkParentAccountNew(
+          email,
+          orgId,
+          { nom: nomTuteur.trim(), prenom: prenomTuteur.trim() },
+          eleveId
+        )
+
+        if (!result.success) {
+          return {
+            success: false,
+            error: `${rattaches} compte(s) traité(s), puis échec sur ${email} : ${result.error}`,
+          }
+        }
+
+        accountId = result.accountId
+        nouveau = nouveau || result.isNewAccount === true
+      }
+
+      if (accountId) {
+        await execute(
+          `UPDATE parent_eleves SET relation = $1, updated_at = NOW()
+           WHERE parent_account_id = $2 AND eleve_id = ANY($3::uuid[])`,
+          [relation, accountId, eleveIds]
+        )
+      }
+
+      rattaches++
+      if (nouveau) crees++
     }
 
     revalidatePath('/admin/parametres')
     revalidatePath('/admin/parents')
 
-    const enfants = `${eleveIds.length} enfant(s)`
+    const detail = crees > 0 ? ` dont ${crees} créé(s), identifiants envoyés par email` : ''
 
     return {
       success: true,
-      message: compteCree
-        ? `Compte créé et rattaché à ${enfants}. Les identifiants ont été envoyés à ${emailNormalise}.`
-        : `Compte existant rattaché à ${enfants} (rôle parent ajouté si besoin).`,
+      message: `${rattaches} compte(s) rattaché(s) à ${eleveIds.length} enfant(s)${detail}.`,
     }
   } catch (error: any) {
-    logger.error('[addFratrieToCompteParEmail] Erreur:', error)
+    logger.error('[rattacherFratrie] Erreur:', error)
     return { success: false, error: error.message }
   }
 }

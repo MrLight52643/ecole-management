@@ -7,11 +7,7 @@ import { UserPlus, Link as LinkIcon, Warning, X } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  lierFratrieParEmailTuteur,
-  addFratrieToParent,
-  addFratrieToCompteParEmail,
-} from '@/lib/actions/parents-admin';
+import { lierFratrieParEmailTuteur, rattacherFratrie } from '@/lib/actions/parents-admin';
 import {
   Select,
   SelectContent,
@@ -104,7 +100,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
   const [prenomTuteur, setPrenomTuteur] = useState('');
 
   const [recherche, setRecherche] = useState('');
-  const [parentChoisi, setParentChoisi] = useState<string | null>(null);
+  const [comptesChoisis, setComptesChoisis] = useState<string[]>([]);
   const [relation, setRelation] = useState('parent');
   const [filtreRole, setFiltreRole] = useState<'tous' | 'parent' | 'admin' | 'professeur'>('tous');
   const [emailLien, setEmailLien] = useState('');
@@ -121,7 +117,7 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
   const ouvrirLien = (fratrie: Fratrie) => {
     setOuvert({ cle: fratrie.cle, mode: 'lien' });
     setRecherche('');
-    setParentChoisi(null);
+    setComptesChoisis([]);
     setRelation('parent');
     setFiltreRole('tous');
     setEmailLien('');
@@ -158,25 +154,33 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
     startTransition(() => router.refresh());
   };
 
+  const basculerCompte = (id: string) => {
+    setComptesChoisis(actuels =>
+      actuels.includes(id) ? actuels.filter(x => x !== id) : [...actuels, id]
+    );
+  };
+
   const handleLien = async (fratrie: Fratrie) => {
     const eleveIds = fratrie.enfants.map(e => e.id);
-    const parEmail = emailLien.trim();
+    const emailsSaisis = emailLien
+      .split(/[\s,;]+/)
+      .map(e => e.trim())
+      .filter(Boolean);
 
-    if (!parentChoisi && !parEmail) {
+    if (comptesChoisis.length === 0 && emailsSaisis.length === 0) {
       toast.error('Sélectionnez un compte ou saisissez un email');
       return;
     }
 
     setEnCours(true);
-    const result = parEmail
-      ? await addFratrieToCompteParEmail(
-          parEmail,
-          eleveIds,
-          relation,
-          fratrie.nomTuteur || fratrie.enfants[0].nom,
-          fratrie.prenomTuteur || fratrie.enfants[0].prenom
-        )
-      : await addFratrieToParent(parentChoisi as string, eleveIds, relation);
+    const result = await rattacherFratrie({
+      eleveIds,
+      comptesIds: comptesChoisis,
+      emails: emailsSaisis,
+      relation,
+      nomTuteur: fratrie.nomTuteur || fratrie.enfants[0].nom,
+      prenomTuteur: fratrie.prenomTuteur || fratrie.enfants[0].prenom,
+    });
     setEnCours(false);
 
     if (!result.success) {
@@ -331,14 +335,21 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                   <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5">
                     <p className="text-xs font-medium text-gray-900">Rattacher un compte</p>
                     <p className="text-xs text-gray-600 mt-1">
-                      Donne à un compte l&apos;accès aux {fratrie.enfants.length} enfant(s), sans
-                      modifier leur fiche. Le rôle parent est ajouté au compte s&apos;il ne l&apos;a
-                      pas, sinon il ne verrait rien.
+                      Donne l&apos;accès aux {fratrie.enfants.length} enfant(s) à un ou plusieurs
+                      comptes, sans modifier leur fiche. Le rôle parent est ajouté à chaque compte
+                      s&apos;il ne l&apos;a pas, sinon il ne verrait rien.
                     </p>
                   </div>
 
                   <div>
-                    <Label htmlFor={`recherche-${fratrie.cle}`}>Compte de l&apos;organisation</Label>
+                    <Label htmlFor={`recherche-${fratrie.cle}`}>
+                      Comptes de l&apos;organisation
+                      {comptesChoisis.length > 0 && (
+                        <span className="ml-1.5 text-xs font-normal text-[#2dc5b2]">
+                          {comptesChoisis.length} sélectionné(s)
+                        </span>
+                      )}
+                    </Label>
                     <Input
                       id={`recherche-${fratrie.cle}`}
                       placeholder="Rechercher par email"
@@ -371,17 +382,22 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                       <p className="px-3 py-3 text-sm text-gray-500">Aucun compte trouvé</p>
                     ) : (
                       comptesAffiches.map(compte => (
-                        <button
+                        <label
                           key={compte.id}
-                          type="button"
-                          onClick={() => setParentChoisi(compte.id)}
-                          className={`w-full text-left px-3 py-2.5 text-sm transition-colors ${
-                            parentChoisi === compte.id
+                          className={`block w-full text-left px-3 py-2.5 text-sm transition-colors cursor-pointer ${
+                            comptesChoisis.includes(compte.id)
                               ? 'bg-[#f0fdf4] text-gray-900'
                               : 'hover:bg-gray-50 text-gray-700'
                           }`}
                         >
                           <span className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={comptesChoisis.includes(compte.id)}
+                              onChange={() => basculerCompte(compte.id)}
+                              disabled={enCours}
+                              className="h-4 w-4 rounded border-gray-300 accent-[#2dc5b2] flex-shrink-0"
+                            />
                             <span className="truncate">{compte.email}</span>
                             {compte.roles.map(r => (
                               <span
@@ -399,10 +415,10 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                               </span>
                             )}
                           </span>
-                          <span className="block text-xs text-gray-500 mt-0.5">
+                          <span className="block text-xs text-gray-500 mt-0.5 pl-6">
                             {compte.nombre_enfants} enfant(s) lié(s)
                           </span>
-                        </button>
+                        </label>
                       ))
                     )}
                   </div>
@@ -416,20 +432,19 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
 
                   <div>
                     <Label htmlFor={`email-lien-${fratrie.cle}`}>
-                      Ou n&apos;importe quel email
+                      Et / ou n&apos;importe quels emails
                     </Label>
                     <Input
                       id={`email-lien-${fratrie.cle}`}
-                      type="email"
-                      placeholder="compte@email.com"
+                      placeholder="pere@email.com, mere@email.com"
                       value={emailLien}
                       onChange={e => setEmailLien(e.target.value)}
                       disabled={enCours}
                     />
                     <p className="text-xs text-gray-500 mt-1">
                       {emailLien.trim()
-                        ? "L'email saisi est prioritaire sur la sélection ci-dessus. Si le compte existe, le rôle parent lui est ajouté ; sinon le compte est créé et ses identifiants envoyés."
-                        : "N'importe quel email est accepté : compte existant ou non."}
+                        ? "Les emails saisis s'ajoutent aux comptes cochés. Pour chacun : si le compte existe, le rôle parent lui est ajouté ; sinon le compte est créé et ses identifiants envoyés."
+                        : "Plusieurs adresses acceptées, séparées par une virgule ou un espace. Compte existant ou non."}
                     </p>
                   </div>
 
@@ -450,11 +465,11 @@ export function ComptesOrphelinsPanel({ eleves, comptes }: ComptesOrphelinsPanel
                   <Button
                     size="sm"
                     onClick={() => handleLien(fratrie)}
-                    disabled={enCours || (!parentChoisi && !emailLien.trim())}
+                    disabled={enCours || (comptesChoisis.length === 0 && !emailLien.trim())}
                   >
                     {enCours
                       ? 'Liaison...'
-                      : `Lier ${fratrie.enfants.length} enfant(s) au compte`}
+                      : `Rattacher ${fratrie.enfants.length} enfant(s)`}
                   </Button>
                 </div>
               )}
