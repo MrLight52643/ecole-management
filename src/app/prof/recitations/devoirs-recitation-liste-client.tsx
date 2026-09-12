@@ -92,7 +92,7 @@ export default function DevoirsRecitationListeClient({
       <div className="flex items-center gap-2 flex-shrink-0">
         <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
           <CalendarClock className="h-3 w-3 mr-1" />
-          {format(new Date(`${devoir.date_prevue}T00:00:00`), 'dd/MM/yyyy', { locale: fr })}
+          {format(new Date(devoir.date_prevue), 'dd/MM/yyyy', { locale: fr })}
         </Badge>
         {devoir.statut === 'a_faire' ? (
           <>

@@ -541,7 +541,7 @@ export default function NoterRecitationButton({
               <Sparkles className="h-5 w-5 text-purple-600 mr-2 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-medium text-purple-900">
-                  Devoir donné pour le {new Date(`${devoirActif.date_prevue}T00:00:00`).toLocaleDateString('fr-FR')}
+                  Devoir donné pour le {new Date(devoirActif.date_prevue).toLocaleDateString('fr-FR')}
                 </p>
                 <p className="text-sm text-purple-800">
                   {devoirActif.sourate_debut_nom}
