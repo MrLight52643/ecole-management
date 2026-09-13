@@ -38,6 +38,11 @@ export default async function AppelClassePage({
     presencesExistantes.map((p) => [p.eleve_id, p.statut as 'present' | 'absent' | 'retard'])
   );
 
+  // Absences déjà justifiées (case pré-cochée)
+  const justificationsSet = new Set(
+    presencesExistantes.filter((p) => p.statut === 'absent' && p.justifie).map((p) => p.eleve_id)
+  );
+
   return (
     <div className="space-y-6">
       {/* Saisie heure d'arrivée */}
@@ -53,6 +58,7 @@ export default async function AppelClassePage({
         classe={classe}
         eleves={eleves}
         presencesInitiales={presencesMap}
+        justificationsInitiales={justificationsSet}
       />
     </div>
   );

@@ -142,12 +142,14 @@ export async function getPresencesDuJour(classeId: string): Promise<ActionResult
   }
 }
 
+const MOTIF_JUSTIFICATION_PROF = 'Justifié par le professeur';
+
 /**
  * Marque les présences pour plusieurs élèves (appel complet)
  */
 export async function marquerPresences(
   classeId: string,
-  presences: Array<{ eleveId: string; statut: 'present' | 'absent' | 'retard'; dureeRetard?: number }>
+  presences: Array<{ eleveId: string; statut: 'present' | 'absent' | 'retard'; dureeRetard?: number; justifie?: boolean }>
 ): Promise<ActionResult> {
   try {
     const account = await getCurrentAccount();
@@ -163,8 +165,8 @@ export async function marquerPresences(
     const today = new Date().toISOString().split('T')[0];
 
     // Vérifier les présences existantes
-    const existingPresences = await query<{ id: string; eleve_id: string; statut: string }>(
-      `SELECT id, eleve_id, statut FROM presences
+    const existingPresences = await query<{ id: string; eleve_id: string; statut: string; justifie: boolean | null }>(
+      `SELECT id, eleve_id, statut, justifie FROM presences
        WHERE classe_id = $1 AND date = $2`,
       [classeId, today]
     );
@@ -179,12 +181,17 @@ export async function marquerPresences(
     for (const presence of presences) {
       const existing = existingMap.get(presence.eleveId);
 
+      const justifie = presence.statut === 'absent' && presence.justifie === true;
+
       if (existing) {
-        if (existing.statut !== presence.statut) {
+        const statutChange = existing.statut !== presence.statut;
+        if (statutChange || Boolean(existing.justifie) !== justifie) {
           toUpdate.push({
             id: existing.id,
             statut: presence.statut,
             duree_retard: presence.statut === 'retard' ? (presence.dureeRetard || null) : null,
+            justifie,
+            statutChange,
             eleveId: presence.eleveId,
           });
         }
@@ -196,7 +203,7 @@ export async function marquerPresences(
           date: today,
           statut: presence.statut,
           duree_retard: presence.statut === 'retard' ? (presence.dureeRetard || null) : null,
-          justifie: false,
+          justifie,
         });
       }
     }
@@ -205,10 +212,10 @@ export async function marquerPresences(
     if (toInsert.length > 0) {
       for (const item of toInsert) {
         const insertedPresence = await queryOne<{ id: string; eleve_id: string; statut: string; date: string }>(
-          `INSERT INTO presences (eleve_id, classe_id, professeur_id, date, statut, duree_retard, justifie)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+          `INSERT INTO presences (eleve_id, classe_id, professeur_id, date, statut, duree_retard, justifie, motif_justification, date_justification)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $7 THEN NOW() ELSE NULL END)
            RETURNING id, eleve_id, statut, date`,
-          [item.eleve_id, item.classe_id, item.professeur_id, item.date, item.statut, item.duree_retard, item.justifie]
+          [item.eleve_id, item.classe_id, item.professeur_id, item.date, item.statut, item.duree_retard, item.justifie, item.justifie ? MOTIF_JUSTIFICATION_PROF : null]
         );
 
         // Envoyer notification push pour nouvelle absence
@@ -246,12 +253,15 @@ export async function marquerPresences(
     // Mettre à jour présences existantes
     for (const update of toUpdate) {
       await execute(
-        'UPDATE presences SET statut = $1, duree_retard = $2 WHERE id = $3',
-        [update.statut, update.duree_retard, update.id]
+        `UPDATE presences
+         SET statut = $1, duree_retard = $2, justifie = $3, motif_justification = $4,
+             date_justification = CASE WHEN $3 THEN COALESCE(date_justification, NOW()) ELSE NULL END
+         WHERE id = $5`,
+        [update.statut, update.duree_retard, update.justifie, update.justifie ? MOTIF_JUSTIFICATION_PROF : null, update.id]
       );
 
       // Envoyer notification si changement vers absence
-      if (update.statut === 'absent') {
+      if (update.statut === 'absent' && update.statutChange) {
         try {
           const presence = await queryOne<{ eleve_id: string; date: string }>(
             'SELECT eleve_id, date FROM presences WHERE id = $1',

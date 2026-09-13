@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { marquerPresences } from '@/lib/actions/professeur';
 import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
@@ -23,12 +24,14 @@ interface AppelInterfaceProps {
   classe: Classe;
   eleves: Eleve[];
   presencesInitiales: Map<string, 'present' | 'absent' | 'retard'>;
+  justificationsInitiales: Set<string>;
 }
 
 export default function AppelInterface({
   classe,
   eleves,
   presencesInitiales,
+  justificationsInitiales,
 }: AppelInterfaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -36,6 +39,7 @@ export default function AppelInterface({
     new Map(presencesInitiales)
   );
   const [dureesRetard, setDureesRetard] = useState<Map<string, number>>(new Map());
+  const [justifies, setJustifies] = useState<Set<string>>(new Set(justificationsInitiales));
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -58,6 +62,26 @@ export default function AppelInterface({
       }
       return newMap;
     });
+
+    if (statut !== 'absent') {
+      setJustifies((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(eleveId);
+        return newSet;
+      });
+    }
+  };
+
+  const handleJustifieChange = (eleveId: string, checked: boolean) => {
+    setJustifies((prev) => {
+      const newSet = new Set(prev);
+      if (checked) {
+        newSet.add(eleveId);
+      } else {
+        newSet.delete(eleveId);
+      }
+      return newSet;
+    });
   };
 
   const handleSave = () => {
@@ -76,6 +100,7 @@ export default function AppelInterface({
           eleveId,
           statut: statut as 'present' | 'absent' | 'retard',
           dureeRetard: statut === 'retard' ? dureesRetard.get(eleveId) : undefined,
+          justifie: statut === 'absent' ? justifies.has(eleveId) : undefined,
         }));
 
       const result = await marquerPresences(classe.id, presencesArray);
@@ -343,6 +368,26 @@ export default function AppelInterface({
                       </div>
                     </Button>
                   </div>
+
+                  {/* Case justification rapide */}
+                  {statut === 'absent' && (
+                    <div className="mt-3 pt-3 border-t flex items-center gap-2">
+                      <Checkbox
+                        id={`justifie-${eleve.id}`}
+                        checked={justifies.has(eleve.id)}
+                        onCheckedChange={(checked) =>
+                          handleJustifieChange(eleve.id, checked === true)
+                        }
+                        disabled={isPending}
+                      />
+                      <Label
+                        htmlFor={`justifie-${eleve.id}`}
+                        className="text-sm font-medium cursor-pointer"
+                      >
+                        Justifier cette absence
+                      </Label>
+                    </div>
+                  )}
 
                   {/* Input durée retard */}
                   {statut === 'retard' && (
