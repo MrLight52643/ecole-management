@@ -1034,6 +1034,7 @@ export async function supprimerDevoirRecitation(devoirId: string): Promise<Actio
 export async function modifierRecitation(
   recitationId: string,
   data: {
+    eleveId?: string;
     sourateDebutNumero?: number;
     sourateDebutNom?: string;
     sourateFinNumero?: number;
@@ -1055,21 +1056,47 @@ export async function modifierRecitation(
       return { success: false, error: 'Accès réservé aux professeurs' };
     }
 
+    const recData = await queryOne<{ professeur_id: string; eleve_id: string; classe_id: string; devoir_id: string | null }>(
+      `SELECT professeur_id, eleve_id, classe_id, devoir_id FROM recitations_coran WHERE id = $1`,
+      [recitationId]
+    );
+
+    if (!recData) {
+      return { success: false, error: 'Récitation introuvable' };
+    }
+
     // Vérifier que la récitation appartient au professeur (si professeur)
-    if (role === 'professeur') {
-      const recData = await queryOne<{ professeur_id: string; eleve_id: string }>(
-        `SELECT professeur_id, eleve_id FROM recitations_coran WHERE id = $1`,
-        [recitationId]
+    if (role === 'professeur' && recData.professeur_id !== account.professeur_id) {
+      return { success: false, error: 'Accès refusé' };
+    }
+
+    const changementEleve = data.eleveId !== undefined && data.eleveId !== recData.eleve_id;
+
+    // Le nouvel élève doit appartenir à la même classe
+    if (changementEleve) {
+      const eleve = await queryOne<{ id: string }>(
+        `SELECT id FROM eleves WHERE id = $1 AND classe_id = $2`,
+        [data.eleveId, recData.classe_id]
       );
 
-      if (!recData || recData.professeur_id !== account.professeur_id) {
-        return { success: false, error: 'Accès refusé' };
+      if (!eleve) {
+        return { success: false, error: 'Élève introuvable dans cette classe' };
       }
     }
 
     const setClauses: string[] = [];
     const params: unknown[] = [];
     let paramIndex = 1;
+
+    if (changementEleve) {
+      setClauses.push(`eleve_id = $${paramIndex++}`);
+      params.push(data.eleveId);
+
+      // Le devoir honoré appartenait à l'ancien élève : le détacher
+      if (recData.devoir_id) {
+        setClauses.push(`devoir_id = NULL`);
+      }
+    }
 
     if (data.sourateDebutNumero !== undefined) {
       setClauses.push(`sourate_debut_numero = $${paramIndex++}`);
@@ -1114,6 +1141,14 @@ export async function modifierRecitation(
       `UPDATE recitations_coran SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
       params
     );
+
+    // Remettre le devoir de l'ancien élève à faire
+    if (changementEleve && recData.devoir_id) {
+      await execute(
+        `UPDATE recitations_devoirs SET statut = 'a_faire', updated_at = now() WHERE id = $1`,
+        [recData.devoir_id]
+      );
+    }
 
     revalidatePath('/prof/recitations');
     revalidatePath('/admin/recitations');

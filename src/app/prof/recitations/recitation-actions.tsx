@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Pencil, Trash2, BookOpen, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +32,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  getElevesParClasse,
   modifierRecitation,
   supprimerRecitation,
   type NoteRecitation,
@@ -57,6 +58,8 @@ export default function RecitationActions({ recitation, onDone }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  const [eleveId, setEleveId] = useState(recitation.eleve_id);
+  const [eleves, setEleves] = useState<{ id: string; prenom: string; nom: string }[]>([]);
   const [sourateDebutNumero, setSourateDebutNumero] = useState(recitation.sourate_debut_numero.toString());
   const [sourateFinNumero, setSourateFinNumero] = useState(recitation.sourate_fin_numero.toString());
   const [versetDebut, setVersetDebut] = useState(recitation.verset_debut.toString());
@@ -64,7 +67,18 @@ export default function RecitationActions({ recitation, onDone }: Props) {
   const [note, setNote] = useState<NoteRecitation>(recitation.note);
   const [remarque, setRemarque] = useState(recitation.remarque || '');
 
+  useEffect(() => {
+    if (!open) return;
+
+    getElevesParClasse(recitation.classe_id).then((result) => {
+      if (result.success && result.data) {
+        setEleves(result.data);
+      }
+    });
+  }, [open, recitation.classe_id]);
+
   const resetForm = () => {
+    setEleveId(recitation.eleve_id);
     setSourateDebutNumero(recitation.sourate_debut_numero.toString());
     setSourateFinNumero(recitation.sourate_fin_numero.toString());
     setVersetDebut(recitation.verset_debut.toString());
@@ -129,6 +143,7 @@ export default function RecitationActions({ recitation, onDone }: Props) {
 
     startTransition(async () => {
       const result = await modifierRecitation(recitation.id, {
+        eleveId,
         sourateDebutNumero: sDebutNum,
         sourateDebutNom: sourateDebut.nom_francais,
         sourateFinNumero: sFinNum,
@@ -187,6 +202,22 @@ export default function RecitationActions({ recitation, onDone }: Props) {
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <Label htmlFor="edit-eleve">Élève *</Label>
+              <Select value={eleveId} onValueChange={setEleveId} disabled={isPending || eleves.length === 0}>
+                <SelectTrigger id="edit-eleve">
+                  <SelectValue placeholder="Sélectionnez l'élève" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  {eleves.map((eleve) => (
+                    <SelectItem key={eleve.id} value={eleve.id}>
+                      {eleve.prenom} {eleve.nom}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div>
               <Label htmlFor="edit-sourate-debut">Sourate de début *</Label>
               <Select
