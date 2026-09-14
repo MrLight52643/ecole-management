@@ -19,7 +19,11 @@
       "Bash(docker exec ecole-postgres *)",
       "Bash(git push *)",
       "Bash(docker compose *)",
-      "Bash(docker exec *)"
+      "Bash(docker exec *)",
+      "Bash(jobs -l)",
+      "Bash(docker buildx *)",
+      "Bash(ps -p 789331 -o pid,etime,stat,%cpu,%mem)",
+      "Bash(tail -5 /tmp/build-presences-filter.log)"
     ]
   },
   "enableAllProjectMcpServers": true,
