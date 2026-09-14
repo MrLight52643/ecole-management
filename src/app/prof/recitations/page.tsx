@@ -8,6 +8,7 @@ import EvaluationsListe from './evaluations-liste';
 import RecitationsStats from './recitations-stats';
 import DevoirsRecitationListe from './devoirs-recitation-liste';
 import DevoirClasseButton from './devoir-classe-button';
+import CarteRepliable from './carte-repliable';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getClassesProfesseurAvecEleves } from '@/lib/actions/professeurs';
 import { getCurrentProfesseurId } from '@/lib/helpers/auth-professeur';
@@ -122,19 +123,15 @@ export default async function RecitationsPage({
 
       {/* Devoirs de récitation donnés à l'avance (pour TOUS : Arabe + Qoran) */}
       {!isArabe && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Devoirs de récitation</CardTitle>
-            <CardDescription>
-              Ce que chaque élève doit réciter à la prochaine séance — préremplit automatiquement le formulaire le jour venu
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Suspense fallback={<div>Chargement...</div>}>
-              <DevoirsRecitationListe classeId={classe} />
-            </Suspense>
-          </CardContent>
-        </Card>
+        <CarteRepliable
+          titre="Devoirs de récitation"
+          description="Ce que chaque élève doit réciter à la prochaine séance — préremplit automatiquement le formulaire le jour venu"
+          storageKey="prof-recitations-devoirs-ouvert"
+        >
+          <Suspense fallback={<div>Chargement...</div>}>
+            <DevoirsRecitationListe classeId={classe} />
+          </Suspense>
+        </CarteRepliable>
       )}
 
       {/* Liste des récitations (pour TOUS : Arabe + Qoran) */}
