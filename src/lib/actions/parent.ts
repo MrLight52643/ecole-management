@@ -101,6 +101,66 @@ export async function getAbsencesNonJustifiees(): Promise<ActionResult<number>> 
 }
 
 /**
+ * Récupère le détail des absences non justifiées des enfants du parent
+ */
+export async function getAbsencesNonJustifieesDetails(): Promise<ActionResult<{
+  id: string;
+  eleve_id: string;
+  date: string;
+  eleve: { prenom: string; nom: string } | null;
+  classe: { nom: string } | null;
+}[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const liaisons = await query<{ eleve_id: string }>(
+      'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true',
+      [account.id]
+    );
+
+    if (!liaisons || liaisons.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
+
+    const absences = await query<{
+      id: string;
+      eleve_id: string;
+      date: string;
+      eleve: { prenom: string; nom: string } | null;
+      classe: { nom: string } | null;
+    }>(
+      `SELECT p.id, p.eleve_id, p.date::text as date,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END as classe
+       FROM presences p
+       LEFT JOIN eleves e ON e.id = p.eleve_id
+       LEFT JOIN classes c ON c.id = p.classe_id
+       WHERE p.eleve_id IN (${placeholders}) AND p.statut = 'absent' AND p.justifie = false
+       ORDER BY p.date DESC`,
+      eleveIds
+    );
+
+    return { success: true, data: absences || [] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des absences',
+    };
+  }
+}
+
+/**
  * Récupère les enfants du parent ayant au moins une absence justifiable
  */
 export async function getEnfantsAvecAbsences(): Promise<ActionResult<{ id: string; prenom: string; nom: string }[]>> {

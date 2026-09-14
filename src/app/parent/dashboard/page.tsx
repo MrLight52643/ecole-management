@@ -1,4 +1,4 @@
-import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getPresencesMoisCalendrier } from '@/lib/actions/parent';
+import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getAbsencesNonJustifieesDetails, getPresencesMoisCalendrier } from '@/lib/actions/parent';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -7,15 +7,17 @@ import EnfantCard from './enfant-card';
 import ParentNotifications from './parent-notifications';
 import JustificationsRecentes from './justifications-recentes';
 import CalendrierPresences from './calendrier-presences';
+import AbsencesParEnfant from './absences-par-enfant';
 import ProchainsCours from './prochains-cours';
 
 // Revalidation automatique toutes les 20 secondes (dashboard parent)
 export const revalidate = 20;
 
 export default async function ParentDashboardPage() {
-  const [result, absencesResult, calendrierResult] = await Promise.all([
+  const [result, absencesResult, absencesDetailsResult, calendrierResult] = await Promise.all([
     getMesEnfantsAvecStatsMensuelles(),
     getAbsencesNonJustifiees(),
+    getAbsencesNonJustifieesDetails(),
     getPresencesMoisCalendrier(),
   ]);
 
@@ -37,6 +39,7 @@ export default async function ParentDashboardPage() {
 
   const enfants = result.data;
   const absencesNonJustifiees = absencesResult.data || 0;
+  const absencesDetails = absencesDetailsResult.data || [];
 
   // Calculer statistiques globales
   const totalEnfants = enfants.length;
@@ -77,6 +80,9 @@ export default async function ParentDashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Absences non justifiées regroupées par enfant */}
+      <AbsencesParEnfant absences={absencesDetails} />
 
       {/* Statistiques globales */}
       <div className="grid gap-4 md:grid-cols-3">

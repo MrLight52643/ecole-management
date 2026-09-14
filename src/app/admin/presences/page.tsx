@@ -1,11 +1,14 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPresencesByDate } from '@/lib/actions/presences';
+import { getToutesAbsencesProfesseur } from '@/lib/actions/justifications';
 import { PresencesTable } from './presences-table';
 import { ExportPresencesButton } from './export-presences-button';
 import { DateNavigation } from './date-navigation';
 import { format } from 'date-fns';
 import { Users, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { AdminStatCard } from '../admin-ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AbsencesParEleve } from './absences-par-eleve';
 
 interface PresencesPageProps {
   searchParams: Promise<{ date?: string }>;
@@ -19,6 +22,9 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
 
   const result = await getPresencesByDate(selectedDate);
   const presences = result.data || [];
+
+  const absencesResult = await getToutesAbsencesProfesseur();
+  const toutesAbsences = absencesResult.success ? absencesResult.data || [] : [];
 
   // Calculer les statistiques
   const presents = presences.filter((p) => p.statut === 'present').length;
@@ -47,22 +53,51 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
         <AdminStatCard label="Retards"            value={retards}  icon={Clock}       iconColor="text-orange-500" iconBg="bg-orange-50" sub={retards === 0 ? 'Aucun retard' : `${Math.round((retards / total) * 100)}% de retard`} subColor="text-orange-500" />
       </div>
 
-      {/* Table des présences */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {isToday ? 'Présences du Jour' : `Présences du ${format(new Date(selectedDate + 'T00:00:00'), 'dd/MM/yyyy')}`}
-          </CardTitle>
-          <CardDescription>
-            {isToday
-              ? "Liste complète des présences, absences et retards enregistrés aujourd'hui"
-              : 'Liste complète des présences, absences et retards enregistrés à cette date'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <PresencesTable presences={presences} />
-        </CardContent>
-      </Card>
+      {/* Présences du jour / absences par élève */}
+      <Tabs defaultValue="jour" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="jour" className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            Présences du jour
+          </TabsTrigger>
+          <TabsTrigger value="par-eleve" className="flex items-center gap-2">
+            <XCircle className="h-4 w-4" />
+            Absences par élève
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="jour">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {isToday ? 'Présences du Jour' : `Présences du ${format(new Date(selectedDate + 'T00:00:00'), 'dd/MM/yyyy')}`}
+              </CardTitle>
+              <CardDescription>
+                {isToday
+                  ? "Liste complète des présences, absences et retards enregistrés aujourd'hui"
+                  : 'Liste complète des présences, absences et retards enregistrés à cette date'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PresencesTable presences={presences} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="par-eleve">
+          <Card>
+            <CardHeader>
+              <CardTitle>Absences par élève</CardTitle>
+              <CardDescription>
+                Toutes les absences enregistrées, regroupées par élève
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AbsencesParEleve absences={toutesAbsences} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

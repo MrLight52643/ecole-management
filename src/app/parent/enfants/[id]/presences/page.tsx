@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { BlocDepliable } from '@/components/presences/bloc-depliable';
 
 export default async function PresencesCompletesPage({
   params,
@@ -41,6 +42,18 @@ export default async function PresencesCompletesPage({
 
   const enfant = enfantResult.data;
   const presences = presencesResult.data || [];
+
+  // Regrouper l'historique par mois (le plus recent en premier)
+  const presencesParMois = Object.values(
+    presences.reduce((acc, presence) => {
+      const cle = format(new Date(presence.date), 'yyyy-MM');
+      if (!acc[cle]) {
+        acc[cle] = { cle, presences: [] };
+      }
+      acc[cle].presences.push(presence);
+      return acc;
+    }, {} as Record<string, { cle: string; presences: typeof presences }>)
+  ).sort((a, b) => b.cle.localeCompare(a.cle));
 
   // Fonction helper pour le badge statut
   const getStatutBadge = (statut: string) => {
@@ -145,38 +158,65 @@ export default async function PresencesCompletesPage({
               <p>Aucune présence enregistrée</p>
             </div>
           ) : (
-            <div className="space-y-2">
-              {presences.map((presence) => (
-                <div
-                  key={presence.id}
-                  className="flex items-center justify-between py-3 border-b last:border-0"
-                >
-                  <div className="flex-1">
-                    <p className="font-medium">
-                      {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
-                    </p>
-                    {presence.classe && (
-                      <p className="text-sm text-gray-600">{presence.classe.nom}</p>
-                    )}
-                    {presence.notes && (
-                      <p className="text-xs text-gray-500 mt-1">Note: {presence.notes}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    {getStatutBadge(presence.statut)}
-                    {presence.statut === 'absent' && (
-                      <Badge variant={presence.justifie ? 'outline' : 'destructive'} className="text-xs">
-                        {presence.justifie ? '✓ Justifié' : '✗ Non justifié'}
-                      </Badge>
-                    )}
-                    {presence.statut === 'retard' && presence.duree_retard && (
-                      <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
-                        {presence.duree_retard} min
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="space-y-3">
+              {presencesParMois.map((mois, index) => {
+                const presentsMois = mois.presences.filter((p) => p.statut === 'present').length;
+                const absentsMois = mois.presences.filter((p) => p.statut === 'absent').length;
+                const retardsMois = mois.presences.filter((p) => p.statut === 'retard').length;
+
+                return (
+                  <BlocDepliable
+                    key={mois.cle}
+                    titre={format(new Date(`${mois.cle}-01T00:00:00`), 'MMMM yyyy', { locale: fr })}
+                    defaultOpen={index === 0}
+                    badges={
+                      <>
+                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                          {presentsMois} présent{presentsMois > 1 ? 's' : ''}
+                        </Badge>
+                        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                          {absentsMois} absent{absentsMois > 1 ? 's' : ''}
+                        </Badge>
+                        <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                          {retardsMois} retard{retardsMois > 1 ? 's' : ''}
+                        </Badge>
+                      </>
+                    }
+                  >
+                    {mois.presences.map((presence) => (
+                      <div
+                        key={presence.id}
+                        className="flex items-center justify-between px-4 py-3"
+                      >
+                        <div className="flex-1">
+                          <p className="font-medium">
+                            {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
+                          </p>
+                          {presence.classe && (
+                            <p className="text-sm text-gray-600">{presence.classe.nom}</p>
+                          )}
+                          {presence.notes && (
+                            <p className="text-xs text-gray-500 mt-1">Note: {presence.notes}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          {getStatutBadge(presence.statut)}
+                          {presence.statut === 'absent' && (
+                            <Badge variant={presence.justifie ? 'outline' : 'destructive'} className="text-xs">
+                              {presence.justifie ? '✓ Justifié' : '✗ Non justifié'}
+                            </Badge>
+                          )}
+                          {presence.statut === 'retard' && presence.duree_retard && (
+                            <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
+                              {presence.duree_retard} min
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </BlocDepliable>
+                );
+              })}
             </div>
           )}
         </CardContent>

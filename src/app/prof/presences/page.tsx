@@ -5,9 +5,8 @@ import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import { ClipboardCheck, XCircle, CheckCircle2, AlertCircle, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
+import { ClipboardCheck, XCircle, CheckCircle2, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
 import { getToutesAbsencesProfesseur, soumettreJustification } from '@/lib/actions/justifications';
 import { modifierStatutPresence, supprimerPresence } from '@/lib/actions/presences';
 import { format } from 'date-fns';
@@ -32,6 +31,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { BlocDepliable } from '@/components/presences/bloc-depliable';
 import { logger } from '@/lib/utils/logger';
 
 type AbsenceAvecDetails = {
@@ -202,6 +202,27 @@ export default function ProfPresencesPage() {
     );
   });
 
+  // Regrouper les absences par eleve (tri par prenom)
+  const absencesParEleve = Object.values(
+    filteredAbsences.reduce((acc, absence) => {
+      if (!acc[absence.eleve_id]) {
+        acc[absence.eleve_id] = {
+          eleveId: absence.eleve_id,
+          eleve: absence.eleve,
+          classe: absence.classe,
+          absences: [],
+        };
+      }
+      acc[absence.eleve_id].absences.push(absence);
+      return acc;
+    }, {} as Record<string, { eleveId: string; eleve: AbsenceAvecDetails['eleve']; classe: AbsenceAvecDetails['classe']; absences: AbsenceAvecDetails[] }>)
+  ).sort((a, b) =>
+    `${a.eleve?.prenom || ''} ${a.eleve?.nom || ''}`.localeCompare(
+      `${b.eleve?.prenom || ''} ${b.eleve?.nom || ''}`,
+      'fr'
+    )
+  );
+
   // Statistiques
   const total = absences.length;
   const nonJustifiees = absences.filter((a) => !a.justifie).length;
@@ -276,78 +297,77 @@ export default function ProfPresencesPage() {
                 />
               </div>
 
-              {/* Tableau */}
-              <div className="rounded-xl border border-border overflow-hidden bg-card">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Élève</TableHead>
-                      <TableHead>Classe</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Justifié</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredAbsences.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center text-muted-foreground">
-                          Aucun résultat trouvé
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredAbsences.map((absence) => (
-                        <TableRow key={absence.id}>
-                          <TableCell className="font-medium">
-                            {absence.eleve?.prenom} {absence.eleve?.nom}
-                          </TableCell>
-                          <TableCell>{absence.classe?.nom || 'N/A'}</TableCell>
-                          <TableCell>
-                            {format(new Date(absence.date), 'dd/MM/yyyy', { locale: fr })}
-                          </TableCell>
-                          <TableCell>
-                            {absence.justifie ? (
-                              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                <CheckCircle2 className="h-3 w-3 mr-1" />
-                                Justifié
-                              </Badge>
-                            ) : absence.justification_statut === 'en_attente' ? (
-                              <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                                Justification en attente
-                              </Badge>
-                            ) : (
+              {/* Blocs par eleve */}
+              <div className="space-y-3">
+                {absencesParEleve.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-6">Aucun résultat trouvé</p>
+                ) : (
+                  absencesParEleve.map((groupe) => {
+                    const nonJustifieesEleve = groupe.absences.filter((a) => !a.justifie).length;
+                    const whatsappNumbers = [];
+                    if (groupe.eleve?.telephone_tuteur) {
+                      whatsappNumbers.push({ label: 'Papa', number: groupe.eleve.telephone_tuteur });
+                    }
+                    if (groupe.eleve?.telephone_maman) {
+                      whatsappNumbers.push({ label: 'Maman', number: groupe.eleve.telephone_maman });
+                    }
+
+                    return (
+                      <BlocDepliable
+                        key={groupe.eleveId}
+                        titre={`${groupe.eleve?.prenom || ''} ${groupe.eleve?.nom || ''}`.trim()}
+                        sousTitre={groupe.classe?.nom || 'Classe inconnue'}
+                        badges={
+                          <>
+                            <Badge variant="outline">
+                              {groupe.absences.length} absence{groupe.absences.length > 1 ? 's' : ''}
+                            </Badge>
+                            {nonJustifieesEleve > 0 && (
                               <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                                <XCircle className="h-3 w-3 mr-1" />
-                                Non justifié
+                                {nonJustifieesEleve} non justifiée{nonJustifieesEleve > 1 ? 's' : ''}
                               </Badge>
                             )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              {/* Boutons WhatsApp pour tous les téléphones */}
-                              {(() => {
-                                const whatsappNumbers = [];
-                                if (absence.eleve?.telephone_tuteur) {
-                                  whatsappNumbers.push({ label: 'Papa', number: absence.eleve.telephone_tuteur });
-                                }
-                                if (absence.eleve?.telephone_maman) {
-                                  whatsappNumbers.push({ label: 'Maman', number: absence.eleve.telephone_maman });
-                                }
+                          </>
+                        }
+                        actions={whatsappNumbers.map((contact, idx) => (
+                          <div key={idx} className="flex flex-col items-center">
+                            <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
+                            <WhatsAppButton
+                              phoneNumber={contact.number}
+                              variant="outline"
+                              size="sm"
+                              showText={false}
+                            />
+                          </div>
+                        ))}
+                      >
+                        {groupe.absences.map((absence) => (
+                          <div
+                            key={absence.id}
+                            className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="text-sm font-medium">
+                                {format(new Date(absence.date), 'dd/MM/yyyy', { locale: fr })}
+                              </span>
+                              {absence.justifie ? (
+                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  Justifié
+                                </Badge>
+                              ) : absence.justification_statut === 'en_attente' ? (
+                                <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                                  Justification en attente
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                                  <XCircle className="h-3 w-3 mr-1" />
+                                  Non justifié
+                                </Badge>
+                              )}
+                            </div>
 
-                                return whatsappNumbers.map((contact, idx) => (
-                                  <div key={idx} className="flex flex-col items-end">
-                                    <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
-                                    <WhatsAppButton
-                                      phoneNumber={contact.number}
-                                      variant="outline"
-                                      size="sm"
-                                      showText={false}
-                                    />
-                                  </div>
-                                ));
-                              })()}
-
-                              {/* Bouton Justifier : desactive et renomme si une justification est deja en attente */}
+                            <div className="flex flex-wrap items-center gap-2">
                               {!absence.justifie && (
                                 absence.justification_statut === 'en_attente' ? (
                                   <Button
@@ -370,7 +390,6 @@ export default function ProfPresencesPage() {
                                 )
                               )}
 
-                              {/* Correction de l'absence */}
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="outline" size="sm" disabled={actionEnCours}>
@@ -390,7 +409,6 @@ export default function ProfPresencesPage() {
                                 </DropdownMenuContent>
                               </DropdownMenu>
 
-                              {/* Annulation de l'absence */}
                               <Button
                                 variant="destructive"
                                 size="sm"
@@ -401,17 +419,17 @@ export default function ProfPresencesPage() {
                                 Annuler
                               </Button>
                             </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                          </div>
+                        ))}
+                      </BlocDepliable>
+                    );
+                  })
+                )}
               </div>
 
               {/* Total */}
               <p className="text-sm text-muted-foreground">
-                {filteredAbsences.length} résultat{filteredAbsences.length > 1 ? 's' : ''} sur {absences.length} absence{absences.length > 1 ? 's' : ''}
+                {absencesParEleve.length} élève{absencesParEleve.length > 1 ? 's' : ''} · {filteredAbsences.length} absence{filteredAbsences.length > 1 ? 's' : ''} sur {absences.length}
               </p>
             </div>
           )}
