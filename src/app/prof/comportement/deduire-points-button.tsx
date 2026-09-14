@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { creerDeduction, getMotifsComportement, getSoldeEleve, type MotifComportement } from '@/lib/actions/comportement';
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
@@ -39,6 +40,7 @@ export default function DeduirePointsButton() {
   const [pointsDeduits, setPointsDeduits] = useState<string>('');
   const [remarque, setRemarque] = useState('');
   const [punition, setPunition] = useState(''); // Punition optionnelle
+  const [punitionAFaire, setPunitionAFaire] = useState(false); // Punition suivie, a valider une fois faite
   const [error, setError] = useState<string | null>(null);
 
   // Data
@@ -179,6 +181,7 @@ export default function DeduirePointsButton() {
         pointsDeduits: parseInt(pointsDeduits),
         remarque: remarque.trim() || undefined,
         punition: punition.trim() || undefined,
+        creerPunition: punitionAFaire,
       });
 
       if (!result.success) {
@@ -201,6 +204,7 @@ export default function DeduirePointsButton() {
     setPointsDeduits('');
     setRemarque('');
     setPunition('');
+    setPunitionAFaire(false);
     setError(null);
     setSoldeActuel(null);
   };
@@ -444,7 +448,13 @@ export default function DeduirePointsButton() {
               id="punition"
               placeholder="Ex: Copier 10 fois la règle du silence en classe..."
               value={punition}
-              onChange={(e) => setPunition(e.target.value)}
+              onChange={(e) => {
+                // Un texte dans "Punition" est une punition a faire : on coche pour le prof
+                if (e.target.value.trim() && !punition.trim()) {
+                  setPunitionAFaire(true);
+                }
+                setPunition(e.target.value);
+              }}
               rows={2}
               disabled={isPending}
             />
@@ -452,6 +462,27 @@ export default function DeduirePointsButton() {
               Si vous définissez une punition, elle sera affichée aux parents
             </p>
           </div>
+
+          {/* Punition a suivre */}
+          {(punition.trim() || remarque.trim()) && (
+            <div className="flex items-start gap-2 rounded-md border border-orange-200 bg-orange-50 p-3">
+              <Checkbox
+                id="punition-a-faire"
+                checked={punitionAFaire}
+                onCheckedChange={(checked) => setPunitionAFaire(checked === true)}
+                disabled={isPending}
+              />
+              <div>
+                <Label htmlFor="punition-a-faire" className="cursor-pointer">
+                  Punition à faire (à valider une fois effectuée)
+                </Label>
+                <p className="text-xs text-gray-600 mt-1">
+                  Suivra : « {(punition.trim() || remarque.trim()).slice(0, 80)}
+                  {(punition.trim() || remarque.trim()).length > 80 ? '…' : ''} »
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Erreur */}
           {error && (

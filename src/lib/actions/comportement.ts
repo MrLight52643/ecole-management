@@ -78,12 +78,19 @@ export type PunitionAvecDetails = {
   date_punition: string;
   date_execution: string | null;
   note_execution: string | null;
+  recitation_id?: string | null;
+  deduction_id?: string | null;
+  motif_deduction?: string | null;
 };
 
 export type PunitionClasse = PunitionAvecDetails & {
   recitation_id: string | null;
+  deduction_id: string | null;
+  professeur_id: string | null;
   eleve: { prenom: string; nom: string } | null;
   classe: { nom: string } | null;
+  deduction: { motif: string; points_deduits: number } | null;
+  professeur: { prenom: string; nom: string } | null;
 };
 
 // =====================================================
@@ -164,7 +171,11 @@ export async function getPunitionsEleve(
   options: { limit?: number } = {}
 ): Promise<ActionResult<PunitionAvecDetails[]>> {
   try {
-    let sql = `SELECT * FROM punitions WHERE eleve_id = $1 ORDER BY date_punition DESC`;
+    let sql = `SELECT p.*, d.motif as motif_deduction
+       FROM punitions p
+       LEFT JOIN deductions_points d ON d.id = p.deduction_id
+       WHERE p.eleve_id = $1
+       ORDER BY p.date_punition DESC`;
     const params: unknown[] = [eleveId];
 
     if (options.limit) {
@@ -228,7 +239,10 @@ async function verifierAccesPunition(punitionId: string): Promise<{ erreur: stri
 /**
  * Récupérer les punitions des élèves des classes du professeur (toutes pour un admin)
  */
-export async function getPunitionsClassesProfesseur(): Promise<ActionResult<PunitionClasse[]>> {
+export async function getPunitionsClassesProfesseur(): Promise<ActionResult<{
+  punitions: PunitionClasse[];
+  monProfesseurId: string | null;
+}>> {
   try {
     const role = await getCurrentUserRole();
 
@@ -237,26 +251,38 @@ export async function getPunitionsClassesProfesseur(): Promise<ActionResult<Puni
     }
 
     const organisationId = await requireOrganisationId();
+    const account = await getCurrentAccount();
+    const monProfesseurId = account?.professeur_id || null;
 
     let sql = `
       SELECT p.*,
         json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
-        CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END as classe
+        CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END as classe,
+        CASE WHEN d.id IS NOT NULL
+             THEN json_build_object('motif', d.motif, 'points_deduits', d.points_deduits)
+             ELSE NULL
+        END as deduction,
+        COALESCE(d.professeur_id, r.professeur_id) as professeur_id,
+        CASE WHEN prof.id IS NOT NULL
+             THEN json_build_object('prenom', prof.prenom, 'nom', prof.nom)
+             ELSE NULL
+        END as professeur
       FROM punitions p
       LEFT JOIN eleves e ON e.id = p.eleve_id
       LEFT JOIN classes c ON c.id = e.classe_id
+      LEFT JOIN deductions_points d ON d.id = p.deduction_id
+      LEFT JOIN recitations_coran r ON r.id = p.recitation_id
+      LEFT JOIN professeurs prof ON prof.id = COALESCE(d.professeur_id, r.professeur_id)
       WHERE p.organisation_id = $1
     `;
     const params: unknown[] = [organisationId];
 
     if (role === 'professeur') {
-      const account = await getCurrentAccount();
-
-      if (!account || !account.professeur_id) {
+      if (!monProfesseurId) {
         return { success: false, error: 'Professeur non trouvé' };
       }
 
-      params.push(account.professeur_id);
+      params.push(monProfesseurId);
       sql += ` AND e.classe_id IN (
         SELECT classe_id FROM affectations_profs_classes
         WHERE professeur_id = $${params.length} AND actif = true
@@ -267,7 +293,7 @@ export async function getPunitionsClassesProfesseur(): Promise<ActionResult<Puni
 
     const punitions = await query<PunitionClasse>(sql, params);
 
-    return { success: true, data: punitions || [] };
+    return { success: true, data: { punitions: punitions || [], monProfesseurId } };
   } catch (error) {
     return {
       success: false,
@@ -436,6 +462,7 @@ export async function creerDeduction(data: {
   pointsDeduits: number;
   remarque?: string;
   punition?: string;        // Punition optionnelle définie par le prof/admin
+  creerPunition?: boolean;  // Suivre la punition : elle devra être validée une fois effectuée
 }): Promise<ActionResult<void>> {
   try {
     const role = await getCurrentUserRole();
@@ -452,9 +479,10 @@ export async function creerDeduction(data: {
     const organisationId = await getCurrentUserOrganisationId();
 
     // Créer la déduction
-    await execute(
+    const deduction = await queryOne<{ id: string }>(
       `INSERT INTO deductions_points (eleve_id, professeur_id, classe_id, motif_id, motif, points_deduits, remarque, punition, date_deduction, organisation_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id`,
       [
         data.eleveId,
         account.professeur_id || null,
@@ -468,6 +496,18 @@ export async function creerDeduction(data: {
         organisationId || null,
       ]
     );
+
+    // Punition a faire : suivie dans le systeme de punitions, validee une fois effectuee
+    const descriptionPunition = data.punition?.trim() || data.remarque?.trim();
+
+    if (data.creerPunition && descriptionPunition && deduction) {
+      await execute(
+        `INSERT INTO punitions (
+          eleve_id, deduction_id, type_punition, seuil_atteint, description, statut, date_punition, organisation_id
+        ) VALUES ($1, $2, 'petite', 0, $3, 'en_attente', CURRENT_DATE, $4)`,
+        [data.eleveId, deduction.id, descriptionPunition, organisationId || null]
+      );
+    }
 
     // Envoyer notification push aux parents
     logger.log('📤 [creerDeduction] Préparation notification pour élève:', data.eleveId);

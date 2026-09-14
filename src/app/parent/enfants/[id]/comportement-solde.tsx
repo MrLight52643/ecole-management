@@ -225,6 +225,8 @@ export default function ComportementSolde({ eleveId }: Props) {
                   <p className="text-xs text-gray-600 mt-1">
                     {punition.seuil_atteint > 0
                       ? `Seuil atteint : ${punition.seuil_atteint} points`
+                      : punition.motif_deduction
+                      ? `Suite à : ${punition.motif_deduction}`
                       : 'Suite à une récitation à refaire'}
                   </p>
                   {punition.date_execution && (

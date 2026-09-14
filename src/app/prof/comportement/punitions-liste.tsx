@@ -53,6 +53,8 @@ export default function PunitionsListe() {
   const [punitions, setPunitions] = useState<PunitionClasse[]>([]);
   const [loading, setLoading] = useState(true);
   const [statutFilter, setStatutFilter] = useState('en_attente');
+  const [auteurFilter, setAuteurFilter] = useState('tous');
+  const [monProfesseurId, setMonProfesseurId] = useState<string | null>(null);
 
   const [punitionActive, setPunitionActive] = useState<PunitionClasse | null>(null);
   const [modifierOpen, setModifierOpen] = useState(false);
@@ -66,8 +68,9 @@ export default function PunitionsListe() {
     setLoading(true);
     const result = await getPunitionsClassesProfesseur();
 
-    if (result.success) {
-      setPunitions(result.data || []);
+    if (result.success && result.data) {
+      setPunitions(result.data.punitions);
+      setMonProfesseurId(result.data.monProfesseurId);
     } else {
       toast({ title: 'Erreur', description: result.error, variant: 'destructive' });
     }
@@ -79,9 +82,11 @@ export default function PunitionsListe() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filtrees = punitions.filter(
-    (p) => statutFilter === 'toutes' || p.statut === statutFilter
-  );
+  const filtrees = punitions.filter((p) => {
+    const matchStatut = statutFilter === 'toutes' || p.statut === statutFilter;
+    const matchAuteur = auteurFilter === 'tous' || p.professeur_id === monProfesseurId;
+    return matchStatut && matchAuteur;
+  });
 
   const nomEleve = (punition: PunitionClasse) =>
     `${punition.eleve?.prenom || ''} ${punition.eleve?.nom || ''}`.trim();
@@ -159,19 +164,33 @@ export default function PunitionsListe() {
 
   return (
     <div className="space-y-4">
-      {/* Filtre par statut */}
-      <Select value={statutFilter} onValueChange={setStatutFilter}>
-        <SelectTrigger className="w-full sm:w-[220px]">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {STATUTS.map((statut) => (
-            <SelectItem key={statut.value} value={statut.value}>
-              {statut.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {/* Filtres */}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Select value={statutFilter} onValueChange={setStatutFilter}>
+          <SelectTrigger className="w-full sm:w-[220px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUTS.map((statut) => (
+              <SelectItem key={statut.value} value={statut.value}>
+                {statut.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {monProfesseurId && (
+          <Select value={auteurFilter} onValueChange={setAuteurFilter}>
+            <SelectTrigger className="w-full sm:w-[220px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tous">Tous les professeurs</SelectItem>
+              <SelectItem value="moi">Données par moi</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </div>
 
       {/* Liste */}
       {filtrees.length === 0 ? (
@@ -203,14 +222,28 @@ export default function PunitionsListe() {
                       En attente
                     </Badge>
                   )}
-                  {punition.recitation_id && (
+                  {punition.recitation_id ? (
                     <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                       Récitation à refaire
                     </Badge>
-                  )}
+                  ) : punition.seuil_atteint > 0 ? (
+                    <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                      Seuil atteint : {punition.seuil_atteint} points
+                    </Badge>
+                  ) : punition.deduction_id ? (
+                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                      Retrait de points
+                    </Badge>
+                  ) : null}
                 </div>
                 <p className="text-sm text-gray-700 dark:text-gray-300">{punition.description}</p>
+                {punition.deduction && (
+                  <p className="text-xs text-gray-600">
+                    Suite à : {punition.deduction.motif} (−{punition.deduction.points_deduits} points)
+                  </p>
+                )}
                 <p className="text-xs text-gray-500">
+                  {punition.professeur && `Par ${punition.professeur.prenom} ${punition.professeur.nom} · `}
                   Donnée le {format(new Date(punition.date_punition), 'dd/MM/yyyy', { locale: fr })}
                   {punition.date_execution &&
                     ` · effectuée le ${format(new Date(punition.date_execution), 'dd/MM/yyyy', { locale: fr })}`}
