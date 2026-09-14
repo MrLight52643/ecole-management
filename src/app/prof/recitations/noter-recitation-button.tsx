@@ -742,6 +742,7 @@ export default function NoterRecitationButton({
                     id="devoir-verset-debut"
                     type="number"
                     min="1"
+                    max={devoirSourateDebutNumero ? getNombreVersets(parseInt(devoirSourateDebutNumero)) : undefined}
                     value={devoirVersetDebut}
                     onChange={(e) => {
                       setDevoirTouche(true);
@@ -750,6 +751,12 @@ export default function NoterRecitationButton({
                     disabled={isPending}
                     placeholder="1"
                   />
+                  {devoirSourateDebutNumero && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Dans {SOURATES.find(s => s.numero === parseInt(devoirSourateDebutNumero))?.nom_francais} (
+                      {getNombreVersets(parseInt(devoirSourateDebutNumero))} versets)
+                    </p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="devoir-verset-fin" className="text-xs">Verset fin</Label>
@@ -757,11 +764,18 @@ export default function NoterRecitationButton({
                     id="devoir-verset-fin"
                     type="number"
                     min="1"
+                    max={devoirSourateFinNumero ? getNombreVersets(parseInt(devoirSourateFinNumero)) : undefined}
                     value={devoirVersetFin}
                     onChange={(e) => setDevoirVersetFin(e.target.value)}
                     disabled={isPending}
-                    placeholder="Jusqu'où ?"
+                    placeholder={devoirSourateFinNumero ? getNombreVersets(parseInt(devoirSourateFinNumero)).toString() : "Jusqu'où ?"}
                   />
+                  {devoirSourateFinNumero && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Dans {SOURATES.find(s => s.numero === parseInt(devoirSourateFinNumero))?.nom_francais} (
+                      {getNombreVersets(parseInt(devoirSourateFinNumero))} versets)
+                    </p>
+                  )}
                 </div>
               </div>
 
