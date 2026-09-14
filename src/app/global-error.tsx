@@ -13,6 +13,18 @@ export default function GlobalError({
   useEffect(() => {
     // Log l'erreur pour le debug (optionnel)
     console.error('Global error:', error);
+    fetch('/api/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        boundary: 'global',
+        message: error.message,
+        digest: error.digest,
+        stack: error.stack,
+        url: window.location.pathname + window.location.search,
+      }),
+    }).catch(() => {});
   }, [error]);
 
   // Détecter si c'est une erreur de connexion

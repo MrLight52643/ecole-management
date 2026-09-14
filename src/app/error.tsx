@@ -12,6 +12,18 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error('Page error:', error);
+    fetch('/api/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        boundary: 'page',
+        message: error.message,
+        digest: error.digest,
+        stack: error.stack,
+        url: window.location.pathname + window.location.search,
+      }),
+    }).catch(() => {});
   }, [error]);
 
   // Détecter si c'est une erreur de connexion
