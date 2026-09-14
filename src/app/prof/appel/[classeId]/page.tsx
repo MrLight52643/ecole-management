@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getMesClasses, getElevesClasse, getPresencesDuJour } from '@/lib/actions/professeur';
+import { getMesClasses, getElevesClasse, getPresencesDuJour, getAbsencesPrevuesValideesDuJour } from '@/lib/actions/professeur';
 import { fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import AppelInterface from './appel-interface';
 import { HeureArriveeInput } from './heure-arrivee-input';
@@ -43,6 +43,13 @@ export default async function AppelClassePage({
     presencesExistantes.filter((p) => p.statut === 'absent' && p.justifie).map((p) => p.eleve_id)
   );
 
+  // Élèves masqués par défaut : déjà marqués présents, ou absence prévue validée
+  const absencesPrevuesResult = await getAbsencesPrevuesValideesDuJour(classeId);
+  const elevesMasquesInitiaux = new Set([
+    ...presencesExistantes.filter((p) => p.statut === 'present').map((p) => p.eleve_id),
+    ...(absencesPrevuesResult.data || []),
+  ]);
+
   return (
     <div className="space-y-6">
       {/* Saisie heure d'arrivée */}
@@ -59,6 +66,7 @@ export default async function AppelClassePage({
         eleves={eleves}
         presencesInitiales={presencesMap}
         justificationsInitiales={justificationsSet}
+        elevesMasquesInitiaux={elevesMasquesInitiaux}
       />
     </div>
   );

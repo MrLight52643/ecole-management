@@ -142,6 +142,32 @@ export async function getPresencesDuJour(classeId: string): Promise<ActionResult
   }
 }
 
+/**
+ * Récupère les élèves dont l'absence prévue a été validée pour aujourd'hui
+ */
+export async function getAbsencesPrevuesValideesDuJour(classeId: string): Promise<ActionResult<string[]>> {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+
+    const absences = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM absences_prevues
+       WHERE classe_id = $1 AND date = $2 AND statut = 'valide'`,
+      [classeId, today]
+    );
+
+    return {
+      success: true,
+      data: (absences || []).map((a) => a.eleve_id),
+    };
+
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des absences prévues',
+    };
+  }
+}
+
 const MOTIF_JUSTIFICATION_PROF = 'Justifié par le professeur';
 
 /**

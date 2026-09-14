@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { marquerPresences } from '@/lib/actions/professeur';
 import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer } from 'lucide-react';
 import type { Tables } from '@/types/database.types';
@@ -25,6 +26,7 @@ interface AppelInterfaceProps {
   eleves: Eleve[];
   presencesInitiales: Map<string, 'present' | 'absent' | 'retard'>;
   justificationsInitiales: Set<string>;
+  elevesMasquesInitiaux: Set<string>;
 }
 
 export default function AppelInterface({
@@ -32,6 +34,7 @@ export default function AppelInterface({
   eleves,
   presencesInitiales,
   justificationsInitiales,
+  elevesMasquesInitiaux,
 }: AppelInterfaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -42,6 +45,12 @@ export default function AppelInterface({
   const [justifies, setJustifies] = useState<Set<string>>(new Set(justificationsInitiales));
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [afficherTous, setAfficherTous] = useState(false);
+
+  // Élèves déjà traités (présents enregistrés, absences prévues validées) masqués par défaut
+  const elevesAffiches = afficherTous
+    ? eleves
+    : eleves.filter((eleve) => !elevesMasquesInitiaux.has(eleve.id));
 
   // Calculer les statistiques
   const stats = {
@@ -173,6 +182,21 @@ export default function AppelInterface({
               <div className="text-xs text-gray-600">Restants</div>
             </div>
           </div>
+
+          {/* Afficher les élèves déjà traités */}
+          {elevesMasquesInitiaux.size > 0 && (
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <Switch
+                id="afficher-tous"
+                checked={afficherTous}
+                onCheckedChange={setAfficherTous}
+              />
+              <Label htmlFor="afficher-tous" className="text-sm cursor-pointer">
+                Afficher tous les élèves ({elevesMasquesInitiaux.size} masqué
+                {elevesMasquesInitiaux.size > 1 ? 's' : ''})
+              </Label>
+            </div>
+          )}
         </div>
       </div>
 
@@ -203,8 +227,17 @@ export default function AppelInterface({
               <p className="text-gray-500">Aucun élève dans cette classe</p>
             </CardContent>
           </Card>
+        ) : elevesAffiches.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-gray-500">Tous les élèves ont déjà été traités</p>
+              <p className="text-sm text-gray-400 mt-1">
+                Activez « Afficher tous les élèves » pour modifier l'appel
+              </p>
+            </CardContent>
+          </Card>
         ) : (
-          eleves.map((eleve) => {
+          elevesAffiches.map((eleve) => {
             const statut = presences.get(eleve.id);
 
             return (
