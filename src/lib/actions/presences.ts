@@ -3,6 +3,7 @@
 import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -250,6 +251,108 @@ export async function justifierAbsence(
   } catch (error) {
     logger.error('Erreur justifierAbsence:', error);
     return { success: false, error: 'Impossible de justifier l\'absence' };
+  }
+}
+
+/**
+ * Vérifie que l'utilisateur peut agir sur une présence
+ * Un professeur ne peut agir que sur les classes qui lui sont affectées
+ */
+async function verifierAccesPresence(presenceId: string): Promise<{ erreur: string } | { classeId: string }> {
+  const role = await getCurrentUserRole();
+
+  if (role !== 'professeur' && role !== 'admin') {
+    return { erreur: 'Accès réservé aux professeurs et administrateurs' };
+  }
+
+  const presence = await queryOne<{ classe_id: string }>(
+    'SELECT classe_id FROM presences WHERE id = $1',
+    [presenceId]
+  );
+
+  if (!presence) {
+    return { erreur: 'Présence introuvable' };
+  }
+
+  if (role === 'professeur') {
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { erreur: 'Professeur non trouvé' };
+    }
+
+    const affectation = await queryOne<{ id: string }>(
+      `SELECT id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+      [account.professeur_id, presence.classe_id]
+    );
+
+    if (!affectation) {
+      return { erreur: 'Accès refusé' };
+    }
+  }
+
+  return { classeId: presence.classe_id };
+}
+
+/**
+ * Modifie le statut d'une présence déjà enregistrée (correction d'un appel passé)
+ */
+export async function modifierStatutPresence(
+  presenceId: string,
+  statut: 'present' | 'absent' | 'retard',
+  dureeRetard?: number
+): Promise<ActionResult> {
+  try {
+    const acces = await verifierAccesPresence(presenceId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    const resteAbsent = statut === 'absent';
+
+    await execute(
+      `UPDATE presences SET
+        statut = $1,
+        duree_retard = $2,
+        justifie = CASE WHEN $3 THEN justifie ELSE false END,
+        motif_justification = CASE WHEN $3 THEN motif_justification ELSE NULL END,
+        date_justification = CASE WHEN $3 THEN date_justification ELSE NULL END,
+        updated_at = NOW()
+       WHERE id = $4`,
+      [statut, statut === 'retard' ? dureeRetard || null : null, resteAbsent, presenceId]
+    );
+
+    revalidatePath('/prof/presences');
+    revalidatePath('/admin/presences');
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur modifierStatutPresence:', error);
+    return { success: false, error: 'Impossible de modifier la présence' };
+  }
+}
+
+/**
+ * Supprime définitivement une présence (annulation d'une absence saisie par erreur)
+ * La justification éventuellement liée est supprimée en cascade
+ */
+export async function supprimerPresence(presenceId: string): Promise<ActionResult> {
+  try {
+    const acces = await verifierAccesPresence(presenceId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await execute('DELETE FROM presences WHERE id = $1', [presenceId]);
+
+    revalidatePath('/prof/presences');
+    revalidatePath('/admin/presences');
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur supprimerPresence:', error);
+    return { success: false, error: 'Impossible de supprimer la présence' };
   }
 }
 

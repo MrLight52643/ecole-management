@@ -7,11 +7,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import { ClipboardCheck, XCircle, CheckCircle2, AlertCircle, Send, Search } from 'lucide-react';
+import { ClipboardCheck, XCircle, CheckCircle2, AlertCircle, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
 import { getToutesAbsencesProfesseur, soumettreJustification } from '@/lib/actions/justifications';
+import { modifierStatutPresence, supprimerPresence } from '@/lib/actions/presences';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
@@ -50,6 +66,14 @@ export default function ProfPresencesPage() {
   const [motifJustification, setMotifJustification] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Correction / annulation d'une absence
+  const [retardDialogOpen, setRetardDialogOpen] = useState(false);
+  const [absenceACorriger, setAbsenceACorriger] = useState<AbsenceAvecDetails | null>(null);
+  const [dureeRetard, setDureeRetard] = useState('');
+  const [supprimerDialogOpen, setSupprimerDialogOpen] = useState(false);
+  const [absenceASupprimer, setAbsenceASupprimer] = useState<AbsenceAvecDetails | null>(null);
+  const [actionEnCours, setActionEnCours] = useState(false);
+
   const chargerDonnees = async () => {
     setLoading(true);
     try {
@@ -68,6 +92,71 @@ export default function ProfPresencesPage() {
   useEffect(() => {
     chargerDonnees();
   }, []);
+
+  const nomEleve = (absence: AbsenceAvecDetails) =>
+    `${absence.eleve?.prenom || ''} ${absence.eleve?.nom || ''}`.trim();
+
+  const handleMarquerPresent = async (absence: AbsenceAvecDetails) => {
+    setActionEnCours(true);
+    const result = await modifierStatutPresence(absence.id, 'present');
+
+    if (result.success) {
+      toast.success(`${nomEleve(absence)} est maintenant marqué présent`);
+      chargerDonnees();
+    } else {
+      toast.error(result.error || 'Impossible de modifier la présence');
+    }
+    setActionEnCours(false);
+  };
+
+  const handleOuvrirRetard = (absence: AbsenceAvecDetails) => {
+    setAbsenceACorriger(absence);
+    setDureeRetard('');
+    setRetardDialogOpen(true);
+  };
+
+  const confirmerRetard = async () => {
+    if (!absenceACorriger) return;
+
+    setActionEnCours(true);
+    const duree = parseInt(dureeRetard);
+    const result = await modifierStatutPresence(
+      absenceACorriger.id,
+      'retard',
+      duree > 0 ? duree : undefined
+    );
+
+    if (result.success) {
+      toast.success(`${nomEleve(absenceACorriger)} est maintenant marqué en retard`);
+      chargerDonnees();
+      setRetardDialogOpen(false);
+    } else {
+      toast.error(result.error || 'Impossible de modifier la présence');
+    }
+    setActionEnCours(false);
+  };
+
+  const handleOuvrirSuppression = (absence: AbsenceAvecDetails) => {
+    setAbsenceASupprimer(absence);
+    setSupprimerDialogOpen(true);
+  };
+
+  const confirmerSuppression = async () => {
+    if (!absenceASupprimer) return;
+
+    setActionEnCours(true);
+    const result = await supprimerPresence(absenceASupprimer.id);
+
+    if (result.success) {
+      toast.success(`L'absence de ${nomEleve(absenceASupprimer)} a été annulée`);
+      chargerDonnees();
+      setSupprimerDialogOpen(false);
+    } else {
+      toast.error(result.error || 'Impossible d\'annuler l\'absence');
+    }
+    setActionEnCours(false);
+    setAbsenceASupprimer(null);
+  };
 
   const handleJustifier = (absence: AbsenceAvecDetails) => {
     setSelectedAbsence(absence);
@@ -280,6 +369,37 @@ export default function ProfPresencesPage() {
                                   </Button>
                                 )
                               )}
+
+                              {/* Correction de l'absence */}
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="outline" size="sm" disabled={actionEnCours}>
+                                    <Pencil className="h-4 w-4 mr-2" />
+                                    Corriger
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => handleMarquerPresent(absence)}>
+                                    <CheckCircle2 className="h-4 w-4 mr-2 text-green-600" />
+                                    Marquer présent
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleOuvrirRetard(absence)}>
+                                    <Clock className="h-4 w-4 mr-2 text-orange-600" />
+                                    Marquer en retard
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+
+                              {/* Annulation de l'absence */}
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => handleOuvrirSuppression(absence)}
+                                disabled={actionEnCours}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Annuler
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -344,6 +464,74 @@ export default function ProfPresencesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Dialog durée du retard */}
+      <Dialog open={retardDialogOpen} onOpenChange={setRetardDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Marquer en retard</DialogTitle>
+            <DialogDescription>
+              {absenceACorriger && nomEleve(absenceACorriger)} — indiquez la durée du retard (facultatif).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Label htmlFor="duree-retard">Durée du retard (minutes)</Label>
+            <Input
+              id="duree-retard"
+              type="number"
+              min="1"
+              max="120"
+              placeholder="Ex: 10"
+              value={dureeRetard}
+              onChange={(e) => setDureeRetard(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRetardDialogOpen(false)} disabled={actionEnCours}>
+              Annuler
+            </Button>
+            <Button
+              onClick={confirmerRetard}
+              disabled={actionEnCours}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {actionEnCours ? 'Enregistrement...' : 'Confirmer le retard'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation d'annulation de l'absence */}
+      <AlertDialog open={supprimerDialogOpen} onOpenChange={setSupprimerDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600">Annuler cette absence ?</AlertDialogTitle>
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <p className="font-semibold text-gray-900">
+                L&apos;absence de {absenceASupprimer && nomEleve(absenceASupprimer)} du{' '}
+                {absenceASupprimer && format(new Date(absenceASupprimer.date), 'dd/MM/yyyy', { locale: fr })} sera
+                définitivement supprimée.
+              </p>
+              <p>
+                Plus aucune trace de cette absence ne restera, y compris pour l&apos;administration. La justification
+                éventuellement liée sera également supprimée.
+              </p>
+            </div>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={actionEnCours}>Retour</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmerSuppression}
+              disabled={actionEnCours}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {actionEnCours ? 'Suppression...' : 'Oui, annuler l\'absence'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
