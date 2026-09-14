@@ -20,6 +20,7 @@ import {
   BookOpen,
   CheckSquare,
   CalendarX,
+  VideoCamera,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +37,7 @@ export const profNavItems: NavItem[] = [
   { href: '/prof/recitations', label: 'Récitations', icon: BookOpenText },
   { href: '/prof/comportement', label: 'Comportement', icon: Medal },
   { href: '/prof/devoirs', label: 'Devoirs', icon: BookOpen },
+  { href: '/prof/reunions', label: 'Réunions', icon: VideoCamera },
   { href: '/prof/presences', label: 'Présences', icon: ClipboardText },
   { href: '/prof/absences-prevues', label: 'Absences annoncées', icon: CalendarX },
   { href: '/prof/parametres', label: 'Paramètres', icon: GearSix },

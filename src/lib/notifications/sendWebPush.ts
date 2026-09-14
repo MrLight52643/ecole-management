@@ -11,7 +11,7 @@ export type PushNotificationPayload = {
   icon?: string;
   badge?: string;
   data?: {
-    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir';
+    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion';
     eleveId?: string;
     url?: string;
     [key: string]: any;

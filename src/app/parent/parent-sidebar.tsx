@@ -19,6 +19,7 @@ import {
   CaretLeft,
   CaretRight,
   CalendarX,
+  VideoCamera,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { parentNavItems } from './parent-nav-items';
@@ -28,6 +29,7 @@ const iconByHref: Record<string, React.ElementType> = {
   '/parent/enfants': Users,
   '/parent/recitations': BookOpenText,
   '/parent/devoirs': BookOpen,
+  '/parent/reunions': VideoCamera,
   '/parent/justifications': FileText,
   '/parent/absences': CalendarX,
   '/parent/parametres': GearSix,
