@@ -100,6 +100,12 @@ export default function NoterRecitationButton({
   const [devoirDatePrevue, setDevoirDatePrevue] = useState(dansSeptJours());
   const [devoirTouche, setDevoirTouche] = useState(false);
 
+  // Punition saisie quand la recitation est a refaire
+  const [punitionType, setPunitionType] = useState<'petite' | 'grosse'>('petite');
+  const [punitionDescription, setPunitionDescription] = useState('');
+
+  const aRefaire = note === 'a_refaire';
+
   // Propose par défaut la suite juste après le dernier verset récité, tant que le prof n'a pas modifié le devoir lui-même
   useEffect(() => {
     if (devoirTouche || !sourateFinNumero || !versetFin) return;
@@ -292,9 +298,10 @@ export default function NoterRecitationButton({
     }
 
     // Devoir pour la semaine prochaine : optionnel, la plage principale n'est retenue que si "Verset fin" est renseigné
+    // Aucun nouveau devoir tant que la recitation est a refaire
     const devoirPlages: PlageSourate[] = [];
 
-    if (devoirVersetFin.trim()) {
+    if (!aRefaire && devoirVersetFin.trim()) {
       if (!devoirSourateDebutNumero || !devoirSourateFinNumero || !devoirVersetDebut || !devoirDatePrevue) {
         setError('Complétez tous les champs du devoir, ou laissez "Verset fin" du devoir vide pour ne pas en donner');
         return;
@@ -388,6 +395,10 @@ export default function NoterRecitationButton({
         note,
         remarque: remarque.trim() || undefined,
         devoirId: devoirActif?.id,
+        punition:
+          aRefaire && punitionDescription.trim()
+            ? { type: punitionType, description: punitionDescription.trim() }
+            : undefined,
       });
 
       if (!result.success) {
@@ -445,6 +456,8 @@ export default function NoterRecitationButton({
     setDevoirSouratesSupp([]);
     setDevoirDatePrevue(dansSeptJours());
     setDevoirTouche(false);
+    setPunitionType('petite');
+    setPunitionDescription('');
   };
 
   return (
@@ -665,7 +678,7 @@ export default function NoterRecitationButton({
           )}
 
           {/* Devoir pour la semaine prochaine : reprend juste après le dernier verset récité, modifiable */}
-          {versetFin && (
+          {versetFin && !aRefaire && (
             <div className="border-t pt-4">
               <Label className="text-purple-900">Devoir pour la semaine prochaine (optionnel)</Label>
               <p className="text-xs text-gray-500 mb-2">
@@ -861,6 +874,47 @@ export default function NoterRecitationButton({
                     {n.label}
                   </Button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Punition : uniquement quand la récitation est à refaire */}
+          {versetFin && aRefaire && (
+            <div className="border border-red-200 bg-red-50 rounded-md p-3 space-y-3">
+              <div>
+                <Label className="text-red-900">Punition (optionnel)</Label>
+                <p className="text-xs text-red-700">
+                  Visible par les parents. Laissez vide pour ne pas donner de punition.
+                </p>
+              </div>
+
+              <div>
+                <Label htmlFor="punition-type" className="text-xs">Type</Label>
+                <Select
+                  value={punitionType}
+                  onValueChange={(value) => setPunitionType(value as 'petite' | 'grosse')}
+                  disabled={isPending}
+                >
+                  <SelectTrigger id="punition-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="petite">Petite punition</SelectItem>
+                    <SelectItem value="grosse">Grosse punition</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="punition-description" className="text-xs">Punition à faire</Label>
+                <Textarea
+                  id="punition-description"
+                  placeholder="Ex: Recopier 10 fois la sourate et la réciter la semaine prochaine"
+                  value={punitionDescription}
+                  onChange={(e) => setPunitionDescription(e.target.value)}
+                  rows={3}
+                  disabled={isPending}
+                />
               </div>
             </div>
           )}

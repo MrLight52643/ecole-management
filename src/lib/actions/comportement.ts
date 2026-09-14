@@ -80,6 +80,12 @@ export type PunitionAvecDetails = {
   note_execution: string | null;
 };
 
+export type PunitionClasse = PunitionAvecDetails & {
+  recitation_id: string | null;
+  eleve: { prenom: string; nom: string } | null;
+  classe: { nom: string } | null;
+};
+
 // =====================================================
 // Récupération de données
 // =====================================================
@@ -173,6 +179,188 @@ export async function getPunitionsEleve(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des punitions',
+    };
+  }
+}
+
+/**
+ * Vérifie que l'utilisateur peut agir sur une punition
+ * Un professeur ne peut agir que sur les élèves de ses classes affectées
+ */
+async function verifierAccesPunition(punitionId: string): Promise<{ erreur: string } | { ok: true }> {
+  const role = await getCurrentUserRole();
+
+  if (role !== 'professeur' && role !== 'admin') {
+    return { erreur: 'Accès réservé aux professeurs et administrateurs' };
+  }
+
+  const punition = await queryOne<{ eleve_id: string }>(
+    'SELECT eleve_id FROM punitions WHERE id = $1',
+    [punitionId]
+  );
+
+  if (!punition) {
+    return { erreur: 'Punition introuvable' };
+  }
+
+  if (role === 'professeur') {
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { erreur: 'Professeur non trouvé' };
+    }
+
+    const acces = await queryOne<{ id: string }>(
+      `SELECT e.id FROM eleves e
+       JOIN affectations_profs_classes apc ON apc.classe_id = e.classe_id
+       WHERE e.id = $1 AND apc.professeur_id = $2 AND apc.actif = true`,
+      [punition.eleve_id, account.professeur_id]
+    );
+
+    if (!acces) {
+      return { erreur: 'Accès refusé' };
+    }
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Récupérer les punitions des élèves des classes du professeur (toutes pour un admin)
+ */
+export async function getPunitionsClassesProfesseur(): Promise<ActionResult<PunitionClasse[]>> {
+  try {
+    const role = await getCurrentUserRole();
+
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs et administrateurs' };
+    }
+
+    const organisationId = await requireOrganisationId();
+
+    let sql = `
+      SELECT p.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END as classe
+      FROM punitions p
+      LEFT JOIN eleves e ON e.id = p.eleve_id
+      LEFT JOIN classes c ON c.id = e.classe_id
+      WHERE p.organisation_id = $1
+    `;
+    const params: unknown[] = [organisationId];
+
+    if (role === 'professeur') {
+      const account = await getCurrentAccount();
+
+      if (!account || !account.professeur_id) {
+        return { success: false, error: 'Professeur non trouvé' };
+      }
+
+      params.push(account.professeur_id);
+      sql += ` AND e.classe_id IN (
+        SELECT classe_id FROM affectations_profs_classes
+        WHERE professeur_id = $${params.length} AND actif = true
+      )`;
+    }
+
+    sql += ` ORDER BY p.statut ASC, p.date_punition DESC`;
+
+    const punitions = await query<PunitionClasse>(sql, params);
+
+    return { success: true, data: punitions || [] };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des punitions',
+    };
+  }
+}
+
+/**
+ * Modifier une punition (type et description)
+ */
+export async function modifierPunition(
+  punitionId: string,
+  data: { type_punition: 'petite' | 'grosse'; description: string }
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesPunition(punitionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    if (!data.description.trim()) {
+      return { success: false, error: 'La description est obligatoire' };
+    }
+
+    await execute(
+      `UPDATE punitions SET type_punition = $1, description = $2, updated_at = now() WHERE id = $3`,
+      [data.type_punition, data.description.trim(), punitionId]
+    );
+
+    revalidatePath('/prof/comportement');
+    revalidatePath('/admin/comportements');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la modification de la punition',
+    };
+  }
+}
+
+/**
+ * Supprimer une punition
+ */
+export async function supprimerPunition(punitionId: string): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesPunition(punitionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await execute('DELETE FROM punitions WHERE id = $1', [punitionId]);
+
+    revalidatePath('/prof/comportement');
+    revalidatePath('/admin/comportements');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression de la punition',
+    };
+  }
+}
+
+/**
+ * Valider une punition : elle a ete effectuee par l'eleve
+ */
+export async function validerPunition(
+  punitionId: string,
+  noteExecution?: string
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesPunition(punitionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await execute(
+      `UPDATE punitions SET statut = 'effectuee', date_execution = CURRENT_DATE, note_execution = $1, updated_at = now()
+       WHERE id = $2`,
+      [noteExecution?.trim() || null, punitionId]
+    );
+
+    revalidatePath('/prof/comportement');
+    revalidatePath('/admin/comportements');
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la validation de la punition',
     };
   }
 }

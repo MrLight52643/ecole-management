@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import DeduirePointsButton from './deduire-points-button';
 import SoldesClasseListe from './soldes-classe-liste';
 import ComportementStats from './comportement-stats';
+import PunitionsListe from './punitions-liste';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function ComportementPage() {
   return (
@@ -65,20 +67,49 @@ export default function ComportementPage() {
         <ComportementStats />
       </Suspense>
 
-      {/* Liste des soldes élèves */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Soldes points comportement</CardTitle>
-          <CardDescription>
-            Vue d&apos;ensemble des points de vos élèves (démarre à 100 points)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<div>Chargement...</div>}>
-            <SoldesClasseListe />
-          </Suspense>
-        </CardContent>
-      </Card>
+      {/* Soldes et punitions */}
+      <Tabs defaultValue="soldes" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="soldes" className="flex items-center gap-2">
+            <TrendingDown className="h-4 w-4" />
+            Soldes des élèves
+          </TabsTrigger>
+          <TabsTrigger value="punitions" className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Punitions
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="soldes">
+          <Card>
+            <CardHeader>
+              <CardTitle>Soldes points comportement</CardTitle>
+              <CardDescription>
+                Vue d&apos;ensemble des points de vos élèves (démarre à 100 points)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Suspense fallback={<div>Chargement...</div>}>
+                <SoldesClasseListe />
+              </Suspense>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="punitions">
+          <Card>
+            <CardHeader>
+              <CardTitle>Punitions</CardTitle>
+              <CardDescription>
+                Punitions de vos élèves : modifiez-les, supprimez-les ou validez-les une fois effectuées
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PunitionsListe />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* Info système */}
       <Card className="bg-blue-50 border-blue-200">

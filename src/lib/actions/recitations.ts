@@ -93,6 +93,7 @@ export async function creerRecitation(data: {
   note: NoteRecitation;
   remarque?: string;
   devoirId?: string;
+  punition?: { type: 'petite' | 'grosse'; description: string };
 }): Promise<ActionResult<Recitation>> {
   try {
     logger.log('🚀 [creerRecitation] Début création récitation:', data);
@@ -224,6 +225,22 @@ export async function creerRecitation(data: {
 
     if (!recitation) {
       throw new Error('Échec de la création de la récitation');
+    }
+
+    // Punition saisie par le prof quand la recitation est a refaire
+    if (data.note === 'a_refaire' && data.punition?.description.trim()) {
+      await execute(
+        `INSERT INTO punitions (
+          eleve_id, recitation_id, type_punition, seuil_atteint, description, statut, date_punition, organisation_id
+        ) VALUES ($1, $2, $3, 0, $4, 'en_attente', CURRENT_DATE, $5)`,
+        [
+          data.eleveId,
+          recitation.id,
+          data.punition.type,
+          data.punition.description.trim(),
+          organisationId || null,
+        ]
+      );
     }
 
     // Marquer le devoir comme honoré
