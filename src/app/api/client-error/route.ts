@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     `[CLIENT-ERROR] boundary=${trim(body.boundary, 20)} url=${trim(body.url, 200)}` +
       ` digest=${trim(body.digest, 40)} message=${trim(body.message, 300)}` +
       ` ua=${trim(request.headers.get('user-agent'), 200)}` +
-      ` stack=${trim(body.stack, 600).replace(/\s+/g, ' ')}`
+      ` stack=${trim(body.stack, 2500).replace(/\s+/g, ' ')}`
   );
 
   return new NextResponse(null, { status: 204 });

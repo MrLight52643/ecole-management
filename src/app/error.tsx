@@ -26,6 +26,42 @@ export default function Error({
     }).catch(() => {});
   }, [error]);
 
+  // Bundle périmé : après un redéploiement, un onglet resté ouvert rend un
+  // composant introuvable (React #130) ou ne charge plus son chunk. Recharger
+  // avec des caches vides répare, là où l'écran d'erreur laisse l'utilisateur bloqué.
+  const isStaleBundleError =
+    error.message?.includes('Minified React error #130') ||
+    error.name === 'ChunkLoadError' ||
+    error.message?.toLowerCase().includes('loading chunk') ||
+    error.message?.toLowerCase().includes('dynamically imported module');
+
+  useEffect(() => {
+    if (!isStaleBundleError) return;
+
+    // Un rechargement qui échoue ne doit pas boucler : une seule tentative par minute
+    let lastAttempt = 0;
+    try {
+      lastAttempt = Number(sessionStorage.getItem('stale-bundle-reload')) || 0;
+    } catch {
+      // sessionStorage indisponible (navigation privée), on tente quand même
+    }
+    if (Date.now() - lastAttempt < 60_000) return;
+
+    try {
+      sessionStorage.setItem('stale-bundle-reload', String(Date.now()));
+    } catch {
+      // Sans garde-fou persistant, on tente le rechargement une seule fois de toute façon
+    }
+
+    (async () => {
+      if ('caches' in window) {
+        const keys = await caches.keys().catch(() => [] as string[]);
+        await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
+      }
+      window.location.reload();
+    })();
+  }, [isStaleBundleError]);
+
   // Détecter si c'est une erreur de connexion
   const isNetworkError =
     error.message?.toLowerCase().includes('network') ||
