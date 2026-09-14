@@ -1695,6 +1695,82 @@ export async function getAllRecitationsForParent(): Promise<ActionResult<{
   }
 }
 
+/**
+ * Récupérer les devoirs de récitation des enfants d'un parent
+ * (tous les devoirs à faire + les devoirs honorés des 30 derniers jours)
+ */
+export async function getDevoirsRecitationForParent(): Promise<ActionResult<{
+  devoirs: DevoirRecitationAvecDetails[];
+  enfants: { id: string; nom: string; prenom: string; classe?: { nom: string } }[];
+}>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    // Récupérer les enfants du parent
+    const liaisons = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND actif = true`,
+      [account.id]
+    );
+
+    if (liaisons.length === 0) {
+      return {
+        success: true,
+        data: { devoirs: [], enfants: [] },
+      };
+    }
+
+    const eleveIds = liaisons.map(l => l.eleve_id);
+    const placeholders = eleveIds.map((_, i) => `$${i + 1}`).join(', ');
+
+    // Récupérer les infos des enfants
+    const enfants = await query<{ id: string; nom: string; prenom: string; classe: { nom: string } | null }>(
+      `SELECT e.id, e.nom, e.prenom, json_build_object('nom', c.nom) as classe
+       FROM eleves e
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE e.id IN (${placeholders})`,
+      eleveIds
+    );
+
+    // Devoirs à faire + devoirs honorés des 30 derniers jours
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const devoirs = await query<DevoirRecitationAvecDetails>(
+      `SELECT d.*,
+        json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
+        json_build_object('nom', c.nom) as classe
+       FROM recitations_devoirs d
+       LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes c ON c.id = d.classe_id
+       WHERE d.eleve_id IN (${placeholders})
+         AND (d.statut = 'a_faire' OR d.date_prevue >= $${eleveIds.length + 1})
+       ORDER BY d.statut ASC, d.date_prevue ASC`,
+      [...eleveIds, thirtyDaysAgo.toISOString().split('T')[0]]
+    );
+
+    return {
+      success: true,
+      data: {
+        devoirs: devoirs || [],
+        enfants: enfants as any,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des devoirs',
+    };
+  }
+}
+
 // =====================================================
 // UTILITAIRES
 // =====================================================
