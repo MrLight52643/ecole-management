@@ -1,13 +1,16 @@
 import { getElevesArchives } from '@/lib/actions/eleves-archives';
 import { getElevesDesactives } from '@/lib/actions/eleves';
 import { getProfsDesactives } from '@/lib/actions/professeurs-admin';
-import { Archive, Calendar, Users } from 'lucide-react';
+import { getTousLesGroupes } from '@/lib/actions/groupes';
+import { Archive, BookOpen, Calendar, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { ElevesDesactivesSection } from './eleves-desactives-section';
 import { ProfsDesactivesSection } from './profs-desactives-section';
+import { GroupesArchivesSection } from './groupes-archives-section';
+import { SupprimerEleveArchiveButton } from './supprimer-eleve-archive-button';
 import { AdminStatCard } from '../admin-ui';
 
 export default async function ArchivesPage() {
@@ -19,6 +22,9 @@ export default async function ArchivesPage() {
 
   const resultProfsDesactives = await getProfsDesactives();
   const profsDesactives = resultProfsDesactives.success ? resultProfsDesactives.data || [] : [];
+
+  const resultGroupesArchives = await getTousLesGroupes({ actif: false });
+  const groupesArchives = resultGroupesArchives.success ? resultGroupesArchives.data || [] : [];
 
   // Grouper par année scolaire
   const archivesParAnnee = elevesArchives.reduce((acc, eleve) => {
@@ -36,8 +42,9 @@ export default async function ArchivesPage() {
     <div className="space-y-6">
 
       {/* Stats globales */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         <AdminStatCard label="Total élèves archivés" value={elevesArchives.length} icon={Users}    iconColor="text-orange-500" iconBg="bg-orange-50" />
+        <AdminStatCard label="Groupes archivés"      value={groupesArchives.length} icon={BookOpen} iconColor="text-amber-500"  iconBg="bg-amber-50" />
         <AdminStatCard label="Années scolaires"      value={anneesTriees.length}   icon={Calendar} iconColor="text-blue-500"   iconBg="bg-blue-50"  />
         <AdminStatCard label="Dernière archive"      value={anneesTriees[0] || '—'} icon={Archive} iconColor="text-purple-500" iconBg="bg-purple-50" />
       </div>
@@ -47,6 +54,9 @@ export default async function ArchivesPage() {
 
       {/* Section Professeurs désactivés */}
       <ProfsDesactivesSection profsDesactives={profsDesactives} />
+
+      {/* Section Groupes archivés */}
+      <GroupesArchivesSection groupesArchives={groupesArchives} />
 
       {/* Archives par année */}
       {anneesTriees.length === 0 ? (
@@ -125,12 +135,18 @@ export default async function ArchivesPage() {
                         </div>
                       </div>
 
-                      {/* Bouton détails */}
-                      <Link href={`/admin/archives/${eleve.id}`}>
-                        <Button variant="outline" size="sm">
-                          Voir détails
-                        </Button>
-                      </Link>
+                      {/* Actions */}
+                      <div className="flex items-center gap-2">
+                        <Link href={`/admin/archives/${eleve.id}`}>
+                          <Button variant="outline" size="sm">
+                            Voir détails
+                          </Button>
+                        </Link>
+                        <SupprimerEleveArchiveButton
+                          eleveId={eleve.id}
+                          eleveNom={`${eleve.prenom} ${eleve.nom}`}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -65,7 +65,8 @@ export async function getMesClasses(): Promise<ActionResult<Classe[]>> {
       `SELECT c.*
        FROM classes c
        INNER JOIN affectations_profs_classes apc ON apc.classe_id = c.id
-       WHERE apc.professeur_id = $1 AND apc.actif = true AND apc.date_fin IS NULL`,
+       WHERE apc.professeur_id = $1 AND apc.actif = true AND apc.date_fin IS NULL
+         AND c.actif = true`,
       [account.professeur_id]
     );
 

@@ -431,6 +431,42 @@ export async function supprimerGroupe(groupeId: string): Promise<ActionResult<vo
 }
 
 /**
+ * Réactive un groupe archivé (le remet en actif)
+ */
+export async function reactiverGroupe(groupeId: string): Promise<ActionResult<void>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const groupe = await queryOne<{ actif: boolean }>(
+      'SELECT actif FROM classes WHERE id = $1 AND organisation_id = $2',
+      [groupeId, organisationId]
+    );
+
+    if (!groupe) {
+      return { success: false, error: 'Groupe non trouvé' };
+    }
+
+    await execute('UPDATE classes SET actif = true WHERE id = $1 AND organisation_id = $2', [groupeId, organisationId]);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la réactivation du groupe',
+    };
+  }
+}
+
+/**
  * Récupère les statistiques globales des groupes
  */
 export async function getStatsGroupes(): Promise<ActionResult<{
