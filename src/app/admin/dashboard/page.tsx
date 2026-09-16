@@ -1,4 +1,3 @@
-import dynamicImport from 'next/dynamic';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getDashboardStats, getPresencesEvolution, getAbsencesParClasse, getRepartitionFormules, getAlertes, getClassesForFilter, getFileDattente } from '@/lib/actions/dashboard';
@@ -6,6 +5,7 @@ import { AlertesSection } from './alertes-section';
 import { CircularProgress } from './circular-progress';
 import { DashboardClient } from './dashboard-client';
 import { SectionRepliable } from './section-repliable';
+import { RepartitionFormulesChart } from './repartition-formules-chart';
 import {
   Users,
   Student,
@@ -21,11 +21,6 @@ import {
   CaretRight,
 } from '@phosphor-icons/react/dist/ssr';
 import { logger } from '@/lib/utils/logger';
-
-// Dynamic imports pour les charts (recharts est lourd ~100KB)
-const RepartitionFormulesChart = dynamicImport(() => import('./repartition-formules-chart').then(mod => ({ default: mod.RepartitionFormulesChart })), {
-  loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement du graphique...</div>,
-});
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -125,7 +120,7 @@ export default async function DashboardPage() {
               {classesSansAppel.map((classe) => (
                 <Link
                   key={classe.id}
-                  href="/admin/presences"
+                  href={`/admin/groupes/${classe.id}`}
                   className="flex items-center gap-3 rounded-lg bg-white dark:bg-gray-900 border border-amber-100 dark:border-amber-900/40 px-3 py-2.5 hover:border-amber-300 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
