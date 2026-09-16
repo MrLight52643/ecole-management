@@ -25,6 +25,7 @@ import {
   Archive,
   BellRinging,
   CalendarX,
+  GearSix,
   SignOut,
   CaretLeft,
   CaretRight,
@@ -56,6 +57,7 @@ export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): Na
     { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
     { href: '/admin/archives', label: 'Archives', icon: Archive },
     { href: '/admin/notifications', label: 'Notifications', icon: BellRinging },
+    { href: '/admin/parametres', label: 'Paramètres', icon: GearSix },
   ];
 }
 

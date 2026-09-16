@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { getOrganisationsDisponibles, switchOrganisation } from '@/lib/actions/organisation-switcher'
+import { switchOrganisation } from '@/lib/actions/organisation-switcher'
 import type { OrganisationOption } from '@/lib/constants/super-admin'
 import {
   DropdownMenu,
@@ -16,21 +16,21 @@ import { Button } from '@/components/ui/button'
 import { Buildings, ArrowsClockwise } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
-export default function OrganisationSwitcher() {
+type OrganisationSwitcherProps = {
+  organisations: OrganisationOption[]
+  organisationActive: string | null
+}
+
+export default function OrganisationSwitcher({
+  organisations,
+  organisationActive: organisationActiveInitiale,
+}: OrganisationSwitcherProps) {
   const router = useRouter()
-  const [organisations, setOrganisations] = useState<OrganisationOption[]>([])
-  const [organisationActive, setOrganisationActive] = useState<string | null>(null)
+  const [organisationActive, setOrganisationActive] = useState(organisationActiveInitiale)
   const [switching, setSwitching] = useState(false)
   const [isRefreshing, startRefresh] = useTransition()
 
   const loading = switching || isRefreshing
-
-  useEffect(() => {
-    getOrganisationsDisponibles().then((result) => {
-      setOrganisations(result.organisations)
-      setOrganisationActive(result.organisationActive)
-    })
-  }, [])
 
   const handleSwitch = async (organisationId: string) => {
     if (organisationId === organisationActive) {

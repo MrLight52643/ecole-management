@@ -10,6 +10,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
 import OrganisationSwitcher from '@/components/organisation-switcher';
+import type { OrganisationOption } from '@/lib/constants/super-admin';
 import { logout } from '@/lib/auth/actions';
 import { getAdminNavItems } from './admin-sidebar';
 import type { User } from 'next-auth';
@@ -18,9 +19,11 @@ interface AdminMobileHeaderProps {
   user: User;
   organisationType: 'coran' | 'arabe' | null;
   profileHref?: string;
+  organisations: OrganisationOption[];
+  organisationActive: string | null;
 }
 
-export function AdminMobileHeader({ user, organisationType, profileHref }: AdminMobileHeaderProps) {
+export function AdminMobileHeader({ user, organisationType, profileHref, organisations, organisationActive }: AdminMobileHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -42,7 +45,7 @@ export function AdminMobileHeader({ user, organisationType, profileHref }: Admin
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />
-            <OrganisationSwitcher />
+            <OrganisationSwitcher organisations={organisations} organisationActive={organisationActive} />
             <PushNotificationSetup />
             <ThemeToggle />
           </div>

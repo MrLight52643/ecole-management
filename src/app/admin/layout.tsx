@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser, requireRole, getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType, getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getOrganisationsDisponibles } from '@/lib/actions/organisation-switcher';
 import { AdminSidebar } from './admin-sidebar';
 import { getAdminNavLinks } from './admin-nav-items';
 import { AdminMobileHeader } from './admin-mobile-header';
@@ -21,13 +22,15 @@ export default async function AdminLayout({
   const organisationType = await getCurrentUserOrganisationType();
   const organisationId = await getCurrentUserOrganisationId();
   const account = await getCurrentAccount();
+  // Resolu cote serveur : evite un aller-retour et le decalage du topbar au montage
+  const { organisations } = await getOrganisationsDisponibles();
 
   return (
     <div className="flex h-screen bg-[#f5f6fa] dark:bg-gray-950">
       <AdminSidebar user={user} organisationType={organisationType} />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <AdminMobileHeader user={user} organisationType={organisationType} profileHref={account ? `/admin/parametres/comptes/${account.id}` : undefined} />
-        <AppTopbar navItems={getAdminNavLinks(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" avatarGradientClass="from-green-500 to-green-700" profileHref={account ? `/admin/parametres/comptes/${account.id}` : undefined} />
+        <AdminMobileHeader user={user} organisationType={organisationType} profileHref={account ? `/admin/parametres/comptes/${account.id}` : undefined} organisations={organisations} organisationActive={organisationId ?? null} />
+        <AppTopbar navItems={getAdminNavLinks(organisationType)} userInitial={user.email?.charAt(0).toUpperCase()} userEmail={user.email ?? undefined} settingsHref="/admin/parametres" dashboardHref="/admin/dashboard" avatarGradientClass="from-green-500 to-green-700" profileHref={account ? `/admin/parametres/comptes/${account.id}` : undefined} organisations={organisations} organisationActive={organisationId ?? null} />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           {/* key sur la filiere active : quand le super-admin bascule, tout le sous-arbre
               est remonte, sinon les composants qui chargent leurs donnees en useEffect
