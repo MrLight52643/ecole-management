@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
+import { horaireDuJour, nomJour } from '@/lib/helpers/horaires-classe';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -29,6 +30,17 @@ export type SessionCours = {
   statut: 'en_cours' | 'termine' | 'annule';
   created_at: string;
   updated_at: string;
+};
+
+export type CoursDuJour = {
+  classe: {
+    id: string;
+    nom: string;
+    horaire_debut: string | null;
+    horaire_fin: string | null;
+  };
+  sessionEnCours: SessionCours | null;
+  sessionTerminee: SessionCours | null;
 };
 
 export type StatsSessionsProfesseur = {
@@ -60,8 +72,12 @@ export async function demarrerSession(
     }
 
     // Récupérer les horaires de la classe
-    const classeData = await queryOne<{ horaire_debut: string | null; horaire_fin: string | null }>(
-      'SELECT horaire_debut, horaire_fin FROM classes WHERE id = $1',
+    const classeData = await queryOne<{
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      horaires_par_jour: unknown;
+    }>(
+      'SELECT horaire_debut, horaire_fin, horaires_par_jour FROM classes WHERE id = $1',
       [classeId]
     );
 
@@ -69,11 +85,14 @@ export async function demarrerSession(
       return { success: false, error: 'Classe non trouvée' };
     }
 
-    if (!classeData.horaire_debut || !classeData.horaire_fin) {
+    const maintenant = new Date();
+    const horaires = horaireDuJour(classeData, nomJour(maintenant));
+
+    if (!horaires.debut || !horaires.fin) {
       return { success: false, error: 'Horaires de la classe non définis' };
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = maintenant.toISOString().split('T')[0];
 
     // Vérifier si une session existe déjà aujourd'hui
     const existingSession = await queryOne<{ id: string }>(
@@ -94,7 +113,7 @@ export async function demarrerSession(
       `INSERT INTO sessions_cours (professeur_id, classe_id, date, heure_arrivee, heure_prevue_debut, heure_prevue_fin, statut, organisation_id)
        VALUES ($1, $2, $3, $4, $5, $6, 'en_cours', $7)
        RETURNING *`,
-      [account.professeur_id, classeId, today, heureArrivee, classeData.horaire_debut, classeData.horaire_fin, organisationId]
+      [account.professeur_id, classeId, today, heureArrivee, horaires.debut, horaires.fin, organisationId]
     );
 
     if (!session) {
@@ -481,7 +500,7 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
 /**
  * Récupérer les cours du jour pour le professeur avec leurs sessions
  */
-export async function getCoursAujourdhui(): Promise<ActionResult<unknown[]>> {
+export async function getCoursAujourdhui(): Promise<ActionResult<CoursDuJour[]>> {
   try {
     const account = await getCurrentAccount();
 
@@ -490,21 +509,22 @@ export async function getCoursAujourdhui(): Promise<ActionResult<unknown[]>> {
     }
 
     const today = new Date();
-    const joursSemaine = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-    const jourAujourdhui = joursSemaine[today.getDay()];
+    const jourAujourdhui = nomJour(today);
     const todayStr = today.toISOString().split('T')[0];
 
-    // Récupérer les classes du professeur qui ont cours aujourd'hui
+    // Les classes du professeur passent par la table d'affectations, comme partout ailleurs
     const classes = await query<{
       id: string;
       nom: string;
       horaire_debut: string | null;
       horaire_fin: string | null;
-      jours_semaine: string[] | null;
+      horaires_par_jour: unknown;
     }>(
-      `SELECT id, nom, horaire_debut, horaire_fin, jours_semaine
-       FROM classes
-       WHERE professeur_id = $1 AND actif = true AND jours_semaine @> ARRAY[$2]::text[]`,
+      `SELECT c.id, c.nom, c.horaire_debut, c.horaire_fin, c.horaires_par_jour
+       FROM affectations_profs_classes apc
+       JOIN classes c ON c.id = apc.classe_id
+       WHERE apc.professeur_id = $1 AND apc.actif = true
+         AND c.actif = true AND c.jours_semaine @> ARRAY[$2]::text[]`,
       [account.professeur_id, jourAujourdhui]
     );
 
@@ -523,9 +543,15 @@ export async function getCoursAujourdhui(): Promise<ActionResult<unknown[]>> {
 
         const sessionEnCours = sessionData?.statut === 'en_cours' ? sessionData : null;
         const sessionTerminee = sessionData?.statut === 'termine' ? sessionData : null;
+        const horaires = horaireDuJour(classe, jourAujourdhui);
 
         return {
-          classe,
+          classe: {
+            id: classe.id,
+            nom: classe.nom,
+            horaire_debut: horaires.debut,
+            horaire_fin: horaires.fin,
+          },
           sessionEnCours,
           sessionTerminee,
         };

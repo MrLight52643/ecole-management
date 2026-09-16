@@ -8,6 +8,7 @@ import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscript
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 import { requireOrganisationId } from '@/lib/helpers/organisation';
+import { horaireDuJour } from '@/lib/helpers/horaires-classe';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -902,25 +903,13 @@ export async function getPlanningSemaine(): Promise<ActionResult<{
 
       joursClasse.forEach((jour: string) => {
         if (planningParJour[jour]) {
-          let horaire_debut = aff.horaire_debut;
-          let horaire_fin = aff.horaire_fin;
-
-          if (aff.horaires_par_jour) {
-            const horairesJour = typeof aff.horaires_par_jour === 'string'
-              ? JSON.parse(aff.horaires_par_jour)
-              : aff.horaires_par_jour;
-
-            if (horairesJour[jour]) {
-              horaire_debut = horairesJour[jour].debut || horaire_debut;
-              horaire_fin = horairesJour[jour].fin || horaire_fin;
-            }
-          }
+          const horaires = horaireDuJour(aff, jour);
 
           planningParJour[jour].push({
             id: aff.classe_id,
             nom: aff.classe_nom,
-            horaire_debut,
-            horaire_fin,
+            horaire_debut: horaires.debut,
+            horaire_fin: horaires.fin,
           });
         }
       });

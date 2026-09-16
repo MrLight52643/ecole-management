@@ -10,7 +10,6 @@ import {
 } from '@/lib/actions/professeur';
 import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
-import { CoursNotification } from './cours-notification';
 import { ElevesRisque } from './eleves-risque';
 import { PlanningSemaine } from './planning-semaine';
 import { RecapHebdo } from './recap-hebdo';
@@ -38,8 +37,6 @@ export default async function ProfDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Notification cours proche */}
-      <CoursNotification coursAujourdhui={coursAujourdhui} />
 
       {/* En-tête */}
       <div>
