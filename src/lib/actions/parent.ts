@@ -756,6 +756,7 @@ export async function getMesJustifications(): Promise<ActionResult<Justification
        JOIN presences p ON p.id = j.presence_id
        LEFT JOIN classes c ON c.id = p.classe_id
        JOIN eleves e ON e.id = j.eleve_id
+       JOIN parent_eleves pe ON pe.eleve_id = j.eleve_id AND pe.parent_account_id = $1 AND pe.actif = true
        WHERE j.parent_account_id = $1
        ORDER BY j.date_demande DESC`,
       [account.id]
@@ -875,6 +876,17 @@ export async function modifierJustification(
       return { success: false, error: 'Accès refusé' };
     }
 
+    // Un compte multi-roles depose ses justifications de prof sous le meme
+    // account.id : verifier que l'eleve est bien un enfant du parent.
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, justification.eleve_id]
+    );
+
+    if (!liaison) {
+      return { success: false, error: 'Accès refusé' };
+    }
+
     if (justification.statut !== 'en_attente') {
       return { success: false, error: 'Seules les justifications en attente peuvent être modifiées' };
     }
@@ -943,6 +955,17 @@ export async function supprimerJustification(justificationId: string): Promise<A
     }
 
     if (justification.parent_account_id !== account.id) {
+      return { success: false, error: 'Accès refusé' };
+    }
+
+    // Un compte multi-roles depose ses justifications de prof sous le meme
+    // account.id : verifier que l'eleve est bien un enfant du parent.
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, justification.eleve_id]
+    );
+
+    if (!liaison) {
       return { success: false, error: 'Accès refusé' };
     }
 
