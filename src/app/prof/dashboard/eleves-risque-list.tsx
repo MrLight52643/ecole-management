@@ -19,7 +19,7 @@ type EleveARisque = {
 const NB_VISIBLES = 5;
 
 export default function ElevesRisqueList({ eleves }: { eleves: EleveARisque[] }) {
-  const [ouvert, setOuvert] = useState(true);
+  const [ouvert, setOuvert] = useState(false);
   const [toutAfficher, setToutAfficher] = useState(false);
 
   const elevesAffiches = toutAfficher ? eleves : eleves.slice(0, NB_VISIBLES);
