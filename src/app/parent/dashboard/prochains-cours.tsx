@@ -1,7 +1,7 @@
 import { getProchainsCours } from '@/lib/actions/parent';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, CalendarDays, Users } from 'lucide-react';
+import { Clock, CalendarDays, Users, CalendarPlus } from 'lucide-react';
 
 export default async function ProchainsCours() {
   const result = await getProchainsCours();
@@ -64,6 +64,16 @@ export default async function ProchainsCours() {
             </div>
           </div>
         ))}
+
+        {/* Le planning entre dans l'agenda du telephone : plus besoin de revenir le lire */}
+        <a
+          href="/api/calendrier/cours"
+          download="cours.ics"
+          className="flex items-center justify-center gap-2 pt-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+        >
+          <CalendarPlus className="h-4 w-4" />
+          Ajouter à mon calendrier
+        </a>
       </CardContent>
     </Card>
   );

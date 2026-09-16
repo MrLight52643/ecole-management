@@ -380,3 +380,31 @@ export function demandeJustificatifTemplate(params: {
     content,
   });
 }
+
+export function rappelNotificationTemplate(params: {
+  titre: string;
+  corps: string;
+  url: string;
+}): string {
+  const content = `
+    <p>السلام عليكم ورحمة الله وبركاته,</p>
+
+    <div class="warning">
+      <h3>${params.titre}</h3>
+      <p>${params.corps}</p>
+    </div>
+
+    <p>Cette information vous a déjà été envoyée sur l'application et n'a pas été consultée.</p>
+
+    <p style="text-align: center;">
+      <a href="${params.url}" class="button">Ouvrir mon espace parent</a>
+    </p>
+
+    <p>Activez les notifications depuis l'application pour être prévenu immédiatement.</p>
+  `;
+
+  return baseTemplate({
+    title: 'Rappel',
+    content,
+  });
+}

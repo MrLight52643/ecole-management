@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { query, execute } from '@/lib/db';
+import { query, queryOne, execute } from '@/lib/db';
 import { getUserSubscriptions } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscription } from '@/lib/notifications/sendWebPush';
+import { sendEmail } from '@/lib/email/send-email';
+import { rappelNotificationTemplate } from '@/lib/email/templates';
 import { logger } from '@/lib/utils/logger';
 
 /**
@@ -12,6 +14,15 @@ import { logger } from '@/lib/utils/logger';
  * Appelee une fois par jour par le service cron (docker-compose).
  */
 const JOURS_RAPPELS = [1, 3, 5, 7];
+
+/**
+ * Un seul email par notification non lue, pour ne pas transformer la relance en spam :
+ * - parent sans appareil actif : des le premier rappel, sinon il ne recoit jamais rien
+ * - parent equipe : au deuxieme rappel, quand le push a manifestement ete ignore
+ */
+function doitEnvoyerEmail(rappelsEnvoyes: number, pushRecu: boolean): boolean {
+  return rappelsEnvoyes === (pushRecu ? 1 : 0);
+}
 
 export async function GET(request: Request) {
   try {
@@ -47,9 +58,11 @@ export async function GET(request: Request) {
     logger.log(`🔔 [Rappels] ${notifications.length} notification(s) à relancer`);
 
     let sent = 0;
+    let emailsEnvoyes = 0;
 
     for (const notif of notifications) {
       const subscriptions = await getUserSubscriptions(notif.user_id);
+      let pushRecu = false;
 
       for (const subscription of subscriptions) {
         const envoye = await sendPushToSubscription(subscription, {
@@ -64,7 +77,33 @@ export async function GET(request: Request) {
           },
         });
 
-        if (envoye) sent++;
+        if (envoye) {
+          sent++;
+          pushRecu = true;
+        }
+      }
+
+      // Repli email : le push seul laisse sans nouvelle les parents non equipes
+      if (doitEnvoyerEmail(notif.rappels_envoyes, pushRecu)) {
+        const destinataire = await queryOne<{ email: string }>(
+          'SELECT email FROM users WHERE id = $1',
+          [notif.user_id]
+        );
+
+        if (destinataire?.email) {
+          const baseUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+          const resultatEmail = await sendEmail({
+            to: destinataire.email,
+            subject: `Rappel : ${notif.titre}`,
+            html: rappelNotificationTemplate({
+              titre: notif.titre,
+              corps: notif.corps,
+              url: `${baseUrl}${notif.url}`,
+            }),
+          });
+
+          if (resultatEmail.success) emailsEnvoyes++;
+        }
       }
 
       // Compter le rappel meme sans appareil actif : evite de reessayer sans fin
@@ -80,6 +119,7 @@ export async function GET(request: Request) {
       success: true,
       notifications: notifications.length,
       pushEnvoyes: sent,
+      emailsEnvoyes,
     });
   } catch (error) {
     logger.error('❌ [Rappels] Exception:', error);

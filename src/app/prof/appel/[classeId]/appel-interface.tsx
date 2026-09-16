@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,14 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { marquerPresences } from '@/lib/actions/professeur';
-import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer, CheckCheck, WifiOff } from 'lucide-react';
+import {
+  dateAppel,
+  ecrireBrouillon,
+  effacerBrouillon,
+  lireBrouillon,
+  ajouterEnFileAttente,
+} from '@/lib/utils/appel-offline';
 import type { Tables } from '@/types/database.types';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -46,6 +53,31 @@ export default function AppelInterface({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [afficherTous, setAfficherTous] = useState(false);
+  const [enAttenteReseau, setEnAttenteReseau] = useState(false);
+  const [brouillonCharge, setBrouillonCharge] = useState(false);
+
+  // Restauration du brouillon : la saisie survit a un onglet ferme ou un ecran verrouille
+  useEffect(() => {
+    const brouillon = lireBrouillon(classe.id);
+    if (brouillon) {
+      setPresences(new Map(brouillon.presences));
+      setDureesRetard(new Map(brouillon.dureesRetard));
+      setJustifies(new Set(brouillon.justifies));
+    }
+    setBrouillonCharge(true);
+  }, [classe.id]);
+
+  // Sauvegarde locale a chaque geste, tant que l'appel n'est pas parti
+  useEffect(() => {
+    if (!brouillonCharge || success) return;
+    ecrireBrouillon(classe.id, {
+      presences: Array.from(presences.entries()).filter(
+        (entree): entree is [string, 'present' | 'absent' | 'retard'] => entree[1] !== null
+      ),
+      dureesRetard: Array.from(dureesRetard.entries()),
+      justifies: Array.from(justifies),
+    });
+  }, [presences, dureesRetard, justifies, brouillonCharge, success, classe.id]);
 
   // Élèves déjà traités (présents enregistrés, absences prévues validées) masqués par défaut
   const elevesAffiches = afficherTous
@@ -81,6 +113,19 @@ export default function AppelInterface({
     }
   };
 
+  // Le cas courant : tout le monde est la, seules les exceptions se pointent a la main
+  const handleTousPresents = () => {
+    setPresences((prev) => {
+      const newMap = new Map(prev);
+      for (const eleve of eleves) {
+        if (!newMap.get(eleve.id)) {
+          newMap.set(eleve.id, 'present');
+        }
+      }
+      return newMap;
+    });
+  };
+
   const handleJustifieChange = (eleveId: string, checked: boolean) => {
     setJustifies((prev) => {
       const newSet = new Set(prev);
@@ -112,15 +157,39 @@ export default function AppelInterface({
           justifie: statut === 'absent' ? justifies.has(eleveId) : undefined,
         }));
 
-      const result = await marquerPresences(classe.id, presencesArray);
-
-      if (result.success) {
+      // Reseau coupe en pleine salle : l'appel est garde et reparti des le retour du reseau
+      const mettreEnAttente = () => {
+        ajouterEnFileAttente({
+          classeId: classe.id,
+          classeNom: classe.nom,
+          date: dateAppel(),
+          presences: presencesArray,
+          creeA: Date.now(),
+        });
+        effacerBrouillon(classe.id);
+        setEnAttenteReseau(true);
         setSuccess(true);
-        setTimeout(() => {
-          router.push('/prof/dashboard');
-        }, 1500);
-      } else {
-        setError(result.error || 'Erreur lors de la sauvegarde');
+      };
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        mettreEnAttente();
+        return;
+      }
+
+      try {
+        const result = await marquerPresences(classe.id, presencesArray);
+
+        if (result.success) {
+          effacerBrouillon(classe.id);
+          setSuccess(true);
+          setTimeout(() => {
+            router.push('/prof/dashboard');
+          }, 1500);
+        } else {
+          setError(result.error || 'Erreur lors de la sauvegarde');
+        }
+      } catch {
+        mettreEnAttente();
       }
     });
   };
@@ -183,6 +252,19 @@ export default function AppelInterface({
             </div>
           </div>
 
+          {/* Le cas courant : tout le monde est là, seules les exceptions se pointent à la main */}
+          {stats.nonMarques > 0 && (
+            <Button
+              variant="outline"
+              className="mt-3 w-full h-11 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-800 dark:text-green-400"
+              onClick={handleTousPresents}
+              disabled={isPending}
+            >
+              <CheckCheck className="h-4 w-4 mr-2" />
+              Tous présents ({stats.nonMarques})
+            </Button>
+          )}
+
           {/* Afficher les élèves déjà traités */}
           {elevesMasquesInitiaux.size > 0 && (
             <div className="mt-3 flex items-center justify-center gap-2">
@@ -209,12 +291,29 @@ export default function AppelInterface({
         </Card>
       )}
 
-      {success && (
+      {success && !enAttenteReseau && (
         <Card className="border-green-200 bg-green-50">
           <CardContent className="py-3">
             <p className="text-green-800 text-sm font-medium">
               ✓ Présences enregistrées avec succès !
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {enAttenteReseau && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardContent className="py-3 flex items-start gap-2">
+            <WifiOff className="h-4 w-4 text-amber-700 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="text-amber-900 text-sm font-medium">
+                Appel conservé sur l&apos;appareil
+              </p>
+              <p className="text-amber-800 text-xs mt-0.5">
+                Le réseau est coupé. L&apos;appel partira automatiquement dès le retour de la
+                connexion. Gardez l&apos;application ouverte.
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -474,6 +573,8 @@ export default function AppelInterface({
             >
               {isPending ? (
                 'Enregistrement...'
+              ) : enAttenteReseau ? (
+                <>En attente de réseau</>
               ) : success ? (
                 <>✓ Enregistré</>
               ) : (

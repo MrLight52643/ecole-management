@@ -4,6 +4,7 @@ import { profNavLinks } from './prof-nav-items';
 import { ProfMobileHeader } from './prof-mobile-header';
 import { ProfTabs } from './prof-tabs';
 import { AppTopbar } from '@/components/app-topbar';
+import { AppelSync } from '@/components/presences/appel-sync';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ export default async function ProfLayout({
         <ProfMobileHeader />
         <AppTopbar navItems={profNavLinks} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/prof/parametres" dashboardHref="/prof/dashboard" avatarGradientClass="from-green-500 to-green-700" />
         <ProfTabs />
+        <AppelSync />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">
             {children}

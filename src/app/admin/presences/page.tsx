@@ -3,6 +3,8 @@ import { getPresencesByDate } from '@/lib/actions/presences';
 import { getToutesAbsencesProfesseur } from '@/lib/actions/justifications';
 import { PresencesTable } from './presences-table';
 import { ExportPresencesButton } from './export-presences-button';
+import { ExportPeriodeButton } from './export-periode-button';
+import { getClassesActives } from '@/lib/actions/groupes';
 import { DateNavigation } from './date-navigation';
 import { format } from 'date-fns';
 import { Users, CheckCircle, XCircle, Clock } from 'lucide-react';
@@ -26,6 +28,9 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
   const absencesResult = await getToutesAbsencesProfesseur();
   const toutesAbsences = absencesResult.success ? absencesResult.data || [] : [];
 
+  const classesResult = await getClassesActives();
+  const classes = classesResult.data || [];
+
   // Calculer les statistiques
   const presents = presences.filter((p) => p.statut === 'present').length;
   const absents = presences.filter((p) => p.statut === 'absent').length;
@@ -39,10 +44,13 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <DateNavigation currentDate={selectedDate} />
-        <ExportPresencesButton
-          presences={presences}
-          fileName={`presences_${selectedDate}.xlsx`}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportPresencesButton
+            presences={presences}
+            fileName={`presences_${selectedDate}.xlsx`}
+          />
+          <ExportPeriodeButton classes={classes} />
+        </div>
       </div>
 
       {/* Statistiques du jour */}

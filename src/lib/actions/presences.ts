@@ -372,3 +372,45 @@ export async function getPresencesEleve(eleveId: string): Promise<ActionResult<P
     return { success: false, error: 'Impossible de récupérer l\'historique' };
   }
 }
+
+/**
+ * Presences sur une periode, pour l'export de fin de trimestre.
+ * Une seule requete jointe : la periode peut couvrir plusieurs milliers de lignes.
+ */
+export async function getPresencesPeriode(
+  dateDebut: string,
+  dateFin: string,
+  classeId?: string
+): Promise<ActionResult<Presence[]>> {
+  try {
+    const conditions = ['p.date BETWEEN $1 AND $2', 'p.organisation_id = $3'];
+    const params: unknown[] = [dateDebut, dateFin, await requireOrganisationId()];
+
+    if (classeId) {
+      params.push(classeId);
+      conditions.push(`p.classe_id = $${params.length}`);
+    }
+
+    const presences = await query<Presence>(
+      `SELECT p.id, p.eleve_id, p.classe_id, p.professeur_id, p.date, p.statut,
+              p.justifie, p.motif_justification, p.notes, p.created_at, p.updated_at,
+              json_build_object(
+                'id', e.id,
+                'nom', e.nom,
+                'prenom', e.prenom,
+                'classe', CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END
+              ) as eleve
+       FROM presences p
+       JOIN eleves e ON e.id = p.eleve_id
+       LEFT JOIN classes c ON c.id = e.classe_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY p.date ASC, e.nom ASC, e.prenom ASC`,
+      params
+    );
+
+    return { success: true, data: presences };
+  } catch (error) {
+    logger.error('Erreur getPresencesPeriode:', error);
+    return { success: false, error: 'Impossible de récupérer les présences de la période' };
+  }
+}
