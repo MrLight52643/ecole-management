@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { getOrganisationsDisponibles, switchOrganisation } from '@/lib/actions/organisation-switcher'
 import type { OrganisationOption } from '@/lib/constants/super-admin'
 import {
@@ -16,9 +17,13 @@ import { Buildings, ArrowsClockwise } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 export default function OrganisationSwitcher() {
+  const router = useRouter()
   const [organisations, setOrganisations] = useState<OrganisationOption[]>([])
   const [organisationActive, setOrganisationActive] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [isRefreshing, startRefresh] = useTransition()
+
+  const loading = switching || isRefreshing
 
   useEffect(() => {
     getOrganisationsDisponibles().then((result) => {
@@ -32,15 +37,23 @@ export default function OrganisationSwitcher() {
       return
     }
 
-    setLoading(true)
+    const organisationPrecedente = organisationActive
+
+    setSwitching(true)
+    // Libellé mis à jour tout de suite : le rafraîchissement qui suit prend ~1 s
+    setOrganisationActive(organisationId)
+
     const result = await switchOrganisation(organisationId)
+    setSwitching(false)
 
     if (result.success) {
-      // Hard reload : toutes les données serveur sont cloisonnées sur la filière active
-      window.location.reload()
+      // Rafraîchissement RSC plutôt que rechargement complet : le bundle n'est pas
+      // re-parsé. Les pages admin qui chargent leurs données côté client sont
+      // remontées via une key sur la filière active.
+      startRefresh(() => router.refresh())
     } else {
+      setOrganisationActive(organisationPrecedente)
       toast.error(result.error || 'Erreur lors du changement de filière')
-      setLoading(false)
     }
   }
 
