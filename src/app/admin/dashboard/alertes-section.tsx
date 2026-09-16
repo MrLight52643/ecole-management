@@ -1,6 +1,7 @@
 'use client';
 
-import { Warning, WarningCircle, Info } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { Warning, WarningCircle, Info, CaretDown } from '@phosphor-icons/react';
 import Link from 'next/link';
 import type { Alerte } from '@/lib/actions/dashboard';
 
@@ -9,6 +10,8 @@ interface AlertesSectionProps {
 }
 
 export function AlertesSection({ alertes }: AlertesSectionProps) {
+  const [deplie, setDeplie] = useState(false);
+
   if (alertes.length === 0) {
     return (
       <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-4">
@@ -22,11 +25,22 @@ export function AlertesSection({ alertes }: AlertesSectionProps) {
 
   return (
     <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10 p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <WarningCircle className="h-5 w-5 text-red-600 dark:text-red-400" weight="duotone" />
-        <h3 className="text-sm font-semibold text-red-800 dark:text-red-300">Alertes</h3>
-      </div>
-      <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => setDeplie(!deplie)}
+        aria-expanded={deplie}
+        className="flex items-center gap-2 w-full text-left cursor-pointer"
+      >
+        <WarningCircle className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0" weight="duotone" />
+        <h3 className="text-sm font-semibold text-red-800 dark:text-red-300">
+          Alertes ({alertes.length})
+        </h3>
+        <CaretDown
+          className={`h-4 w-4 text-red-600 dark:text-red-400 ml-auto transition-transform ${deplie ? 'rotate-180' : ''}`}
+          weight="bold"
+        />
+      </button>
+      <div className={`space-y-2 mt-3 ${deplie ? '' : 'hidden'}`}>
         {alertes.map((alerte) => {
           const styles =
             alerte.severite === 'haute'
