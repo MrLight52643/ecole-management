@@ -4,6 +4,7 @@ import { query, queryOne } from '@/lib/db';
 import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
+import { nomJour } from '@/lib/helpers/horaires-classe';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -582,5 +583,90 @@ export async function getAbsencesDetailClasse(classeId: string, filters?: Dashbo
   } catch (error) {
     logger.error('Erreur getAbsencesDetailClasse:', error);
     return { success: false, error: 'Erreur récupération détails' };
+  }
+}
+
+export type ClasseSansAppel = {
+  id: string;
+  nom: string;
+  professeurs: string | null;
+};
+
+export type FileDattente = {
+  inscriptions: number;
+  justificatifs: number;
+  absencesPrevenues: number;
+  elevesSansClasse: number;
+  classesSansAppel: ClasseSansAppel[];
+};
+
+/**
+ * Ce qui reste a traiter aujourd'hui. Chaque compteur pointe vers la page
+ * qui permet d'agir : le dashboard sert de file d'attente, pas de rapport.
+ */
+export async function getFileDattente(): Promise<ActionResult<FileDattente>> {
+  try {
+    const organisationId = await getCurrentUserOrganisationId();
+
+    if (!organisationId) {
+      return { success: false, error: 'Organisation non trouvée' };
+    }
+
+    const aujourdhui = format(new Date(), 'yyyy-MM-dd');
+    const jour = nomJour(new Date());
+
+    const [inscriptions, justificatifs, absencesPrevenues, elevesSansClasse, classesSansAppel] =
+      await Promise.all([
+        queryOne<{ count: string }>(
+          `SELECT COUNT(*)::text as count FROM inscriptions
+           WHERE organisation_id = $1 AND statut IN ('en_attente', 'contacte', 'rdv_fixe')`,
+          [organisationId]
+        ),
+        queryOne<{ count: string }>(
+          `SELECT COUNT(*)::text as count FROM justifications
+           WHERE organisation_id = $1 AND statut = 'en_attente'`,
+          [organisationId]
+        ),
+        queryOne<{ count: string }>(
+          `SELECT COUNT(*)::text as count FROM absences_prevues
+           WHERE organisation_id = $1 AND statut = 'en_attente'`,
+          [organisationId]
+        ),
+        queryOne<{ count: string }>(
+          `SELECT COUNT(*)::text as count FROM eleves
+           WHERE organisation_id = $1 AND actif = true AND classe_id IS NULL`,
+          [organisationId]
+        ),
+        query<ClasseSansAppel>(
+          `SELECT c.id, c.nom,
+                  NULLIF(string_agg(DISTINCT p.prenom || ' ' || p.nom, ', '), '') as professeurs
+           FROM classes c
+           LEFT JOIN affectations_profs_classes apc ON apc.classe_id = c.id AND apc.actif = true
+           LEFT JOIN professeurs p ON p.id = apc.professeur_id AND p.actif = true
+           WHERE c.actif = true
+             AND c.organisation_id = $1
+             AND c.jours_semaine @> ARRAY[$2]::text[]
+             AND NOT EXISTS (
+               SELECT 1 FROM presences pr WHERE pr.classe_id = c.id AND pr.date = $3
+             )
+           GROUP BY c.id, c.nom
+           ORDER BY c.nom`,
+          [organisationId, jour, aujourdhui]
+        ),
+      ]);
+
+    return {
+      success: true,
+      data: {
+        inscriptions: parseInt(inscriptions?.count || '0'),
+        justificatifs: parseInt(justificatifs?.count || '0'),
+        absencesPrevenues: parseInt(absencesPrevenues?.count || '0'),
+        elevesSansClasse: parseInt(elevesSansClasse?.count || '0'),
+        classesSansAppel,
+      },
+    };
+  } catch (error) {
+    logger.error('❌ Erreur getFileDattente:', error);
+    return { success: false, error: "Impossible de récupérer la file d'attente" };
   }
 }
