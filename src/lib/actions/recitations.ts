@@ -7,6 +7,7 @@ import { getCurrentUserOrganisationId, getCurrentUserOrganisationType, requireOr
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -1279,7 +1280,7 @@ export async function creerEvaluationArabe(data: {
         data.classeId,
         data.appreciation,
         data.commentaire || '',
-        data.dateEvaluation || new Date().toISOString().split('T')[0],
+        data.dateEvaluation || dateLocale(),
         organisationId!,
       ]
     );
@@ -1694,7 +1695,7 @@ export async function getAllRecitationsForParent(): Promise<ActionResult<{
        LEFT JOIN classes c ON c.id = r.classe_id
        WHERE r.eleve_id IN (${placeholders}) AND r.date_recitation >= $${eleveIds.length + 1}
        ORDER BY r.date_recitation DESC`,
-      [...eleveIds, thirtyDaysAgo.toISOString().split('T')[0]]
+      [...eleveIds, dateLocale(thirtyDaysAgo)]
     );
 
     return {
@@ -1770,7 +1771,7 @@ export async function getDevoirsRecitationForParent(): Promise<ActionResult<{
        WHERE d.eleve_id IN (${placeholders})
          AND (d.statut = 'a_faire' OR d.date_prevue >= $${eleveIds.length + 1})
        ORDER BY d.statut ASC, d.date_prevue ASC`,
-      [...eleveIds, thirtyDaysAgo.toISOString().split('T')[0]]
+      [...eleveIds, dateLocale(thirtyDaysAgo)]
     );
 
     return {

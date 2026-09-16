@@ -7,6 +7,7 @@ import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types'
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { getClasseIdsDuProfesseur } from '@/lib/helpers/auth-professeur';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -1046,7 +1047,7 @@ export async function getEvolutionPresenceEleve(eleveId: string): Promise<Action
       `SELECT date, statut FROM presences
        WHERE eleve_id = $1 AND date >= $2
        ORDER BY date ASC`,
-      [eleveId, sixMonthsAgo.toISOString().split('T')[0]]
+      [eleveId, dateLocale(sixMonthsAgo)]
     );
 
     // Grouper par mois

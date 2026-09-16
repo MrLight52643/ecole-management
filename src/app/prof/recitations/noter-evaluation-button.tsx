@@ -25,6 +25,7 @@ import { creerEvaluationArabe } from '@/lib/actions/evaluations-arabe';
 import { APPRECIATIONS } from '@/lib/constants/evaluations-arabe';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { dateLocale } from '@/lib/utils/dates';
 
 interface NoterEvaluationButtonProps {
   classes: Array<{
@@ -47,7 +48,7 @@ export default function NoterEvaluationButton({ classes, professeurId }: NoterEv
   const [formData, setFormData] = useState({
     classe_id: '',
     eleve_id: '',
-    date_evaluation: new Date().toISOString().split('T')[0],
+    date_evaluation: dateLocale(),
     appreciation: '' as typeof APPRECIATIONS[number],
     commentaire: '',
   });
@@ -77,7 +78,7 @@ export default function NoterEvaluationButton({ classes, professeurId }: NoterEv
         setFormData({
           classe_id: '',
           eleve_id: '',
-          date_evaluation: new Date().toISOString().split('T')[0],
+          date_evaluation: dateLocale(),
           appreciation: '' as typeof APPRECIATIONS[number],
           commentaire: '',
         });

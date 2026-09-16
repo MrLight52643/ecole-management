@@ -24,6 +24,7 @@ import { CalendarRange, Loader2 } from 'lucide-react';
 import { getPresencesPeriode } from '@/lib/actions/presences';
 import { exportPresencesExcel } from '@/lib/utils/excel-export';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 const TOUTES_LES_CLASSES = 'toutes';
 
@@ -35,7 +36,7 @@ export function ExportPeriodeButton({ classes }: ExportPeriodeButtonProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const aujourdhui = new Date().toISOString().split('T')[0];
+  const aujourdhui = dateLocale();
   const [dateDebut, setDateDebut] = useState(aujourdhui.slice(0, 8) + '01');
   const [dateFin, setDateFin] = useState(aujourdhui);
   const [classeId, setClasseId] = useState(TOUTES_LES_CLASSES);

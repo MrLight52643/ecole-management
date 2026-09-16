@@ -11,6 +11,7 @@ import {
   FERMETURE_AUTO_MIN,
   OUVERTURE_POINTAGE_MIN,
 } from '@/lib/constants/sessions-cours';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -109,7 +110,7 @@ export async function demarrerSession(
       };
     }
 
-    const today = maintenant.toISOString().split('T')[0];
+    const today = dateLocale(maintenant);
 
     // Vérifier si une session existe déjà aujourd'hui
     const existingSession = await queryOne<{ id: string }>(
@@ -215,7 +216,7 @@ export async function getSessionEnCours(classeId: string): Promise<ActionResult<
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     const session = await queryOne<SessionCours>(
       `SELECT * FROM sessions_cours
@@ -476,7 +477,7 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
       return { success: false, error: 'Professeur non trouvé' };
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
     const now = new Date();
     const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
 
@@ -547,7 +548,7 @@ export async function getCoursAujourdhui(): Promise<ActionResult<CoursDuJour[]>>
 
     const today = new Date();
     const jourAujourdhui = nomJour(today);
-    const todayStr = today.toISOString().split('T')[0];
+    const todayStr = dateLocale(today);
 
     // Les classes du professeur passent par la table d'affectations, comme partout ailleurs
     const classes = await query<{

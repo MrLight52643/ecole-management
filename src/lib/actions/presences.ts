@@ -7,6 +7,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -112,7 +113,7 @@ export async function getPresencesByDate(date: string): Promise<ActionResult<Pre
  * Récupère toutes les présences du jour
  */
 export async function getPresencesToday(): Promise<ActionResult<Presence[]>> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = dateLocale();
   return getPresencesByDate(today);
 }
 
@@ -126,7 +127,7 @@ export async function marquerPresence(
   date?: string
 ): Promise<ActionResult> {
   try {
-    const datePresence = date || new Date().toISOString().split('T')[0];
+    const datePresence = date || dateLocale();
 
     // Vérifier si une présence existe déjà
     const existing = await queryOne<{ id: string }>(

@@ -7,6 +7,7 @@ import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpe
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -492,7 +493,7 @@ export async function creerDeduction(data: {
         data.pointsDeduits,
         data.remarque || null,
         data.punition || null,
-        new Date().toISOString().split('T')[0],
+        dateLocale(),
         organisationId || null,
       ]
     );
@@ -983,7 +984,7 @@ export async function ajusterPointsAdmin(data: {
         motifComplet,
         pointsDeduits,
         data.remarque || null,
-        new Date().toISOString().split('T')[0],
+        dateLocale(),
         organisationId || null,
       ]
     );

@@ -9,6 +9,7 @@ import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 import { requireOrganisationId } from '@/lib/helpers/organisation';
 import { horaireDuJour, nomJour } from '@/lib/helpers/horaires-classe';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -123,7 +124,7 @@ export async function getElevesClasse(classeId: string): Promise<ActionResult<El
  */
 export async function getPresencesDuJour(classeId: string): Promise<ActionResult<Presence[]>> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     const presences = await query<Presence>(
       `SELECT * FROM presences
@@ -149,7 +150,7 @@ export async function getPresencesDuJour(classeId: string): Promise<ActionResult
  */
 export async function getAbsencesPrevuesValideesDuJour(classeId: string): Promise<ActionResult<string[]>> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     const absences = await query<{ eleve_id: string }>(
       `SELECT eleve_id FROM absences_prevues
@@ -190,7 +191,7 @@ export async function marquerPresences(
     }
 
     const professeurId = account.professeur_id;
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     // Vérifier les présences existantes
     const existingPresences = await query<{ id: string; eleve_id: string; statut: string; justifie: boolean | null }>(
@@ -353,7 +354,7 @@ export async function modifierPresence(
   nouveauStatut: 'present' | 'absent' | 'retard'
 ): Promise<ActionResult> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     // Vérifier que la présence existe et est du jour
     const presence = await queryOne<{ id: string; date: string; eleve_id: string }>(
@@ -448,7 +449,7 @@ export async function getStatistiquesProfesseur(): Promise<ActionResult<{
     }
 
     const professeurId = account.professeur_id;
-    const today = new Date().toISOString().split('T')[0];
+    const today = dateLocale();
 
     // Récupérer les classes
     const affectations = await query<{ classe_id: string }>(
@@ -761,8 +762,8 @@ export async function getElevesARisque(): Promise<ActionResult<{
 
     // Dates du mois en cours
     const now = new Date();
-    const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-    const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+    const debutMois = dateLocale(new Date(now.getFullYear(), now.getMonth(), 1));
+    const finMois = dateLocale(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
     // Récupérer les présences du mois
     const placeholders = classeIds.map((_, i) => `$${i + 3}`).join(', ');
@@ -972,8 +973,8 @@ export async function getRecapHebdo(): Promise<ActionResult<{
     const finSemaine = new Date(debutSemaine);
     finSemaine.setDate(debutSemaine.getDate() + 6);
 
-    const dateDebut = debutSemaine.toISOString().split('T')[0];
-    const dateFin = finSemaine.toISOString().split('T')[0];
+    const dateDebut = dateLocale(debutSemaine);
+    const dateFin = dateLocale(finSemaine);
 
     // Récupérer les classes du professeur
     const affectations = await query<{ classe_id: string }>(
@@ -1092,7 +1093,7 @@ export async function getAFaireAujourdhui(): Promise<ActionResult<{
     const professeurId = account.professeur_id;
     const aujourdhui = new Date();
     const jour = nomJour(aujourdhui);
-    const dateStr = aujourdhui.toISOString().split('T')[0];
+    const dateStr = dateLocale(aujourdhui);
 
     const classes = await query<{
       id: string;

@@ -32,6 +32,7 @@ import { Mail, Phone, Search, Download, MoreHorizontal, Eye, Pencil, Archive, Ro
 import type { ProfesseurAvecStats } from '@/lib/actions/professeurs-admin';
 import { deleteProfesseur, reactiverProfesseur } from '@/lib/actions/professeurs-admin';
 import { toast } from 'sonner';
+import { dateLocale } from '@/lib/utils/dates';
 
 interface ProfesseursTableProps {
   professeurs: ProfesseurAvecStats[];
@@ -93,7 +94,7 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
     const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `professeurs_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `professeurs_${dateLocale()}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
     toast.success(`${filteredProfesseurs.length} professeur(s) exporté(s)`);

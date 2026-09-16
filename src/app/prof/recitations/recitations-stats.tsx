@@ -1,6 +1,7 @@
 import { getCurrentAccount } from '@/lib/auth/actions';
 import { query, queryOne } from '@/lib/db';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { dateLocale } from '@/lib/utils/dates';
 
 export default async function RecitationsStats() {
   const account = await getCurrentAccount();
@@ -9,17 +10,17 @@ export default async function RecitationsStats() {
   }
 
   // Date d'aujourd'hui
-  const today = new Date().toISOString().split('T')[0];
+  const today = dateLocale();
 
   // Il y a 7 jours
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
-  const weekAgoStr = weekAgo.toISOString().split('T')[0];
+  const weekAgoStr = dateLocale(weekAgo);
 
   // Il y a 30 jours
   const monthAgo = new Date();
   monthAgo.setDate(monthAgo.getDate() - 30);
-  const monthAgoStr = monthAgo.toISOString().split('T')[0];
+  const monthAgoStr = dateLocale(monthAgo);
 
   // Récupérer les classes du professeur
   const classes = await query<{ classe_id: string }>(

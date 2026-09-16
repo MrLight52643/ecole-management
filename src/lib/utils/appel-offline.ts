@@ -1,3 +1,5 @@
+import { dateLocale } from '@/lib/utils/dates';
+
 export type PresenceSaisie = {
   eleveId: string;
   statut: 'present' | 'absent' | 'retard';
@@ -24,8 +26,9 @@ const PREFIXE_BROUILLON = 'appel-brouillon:';
 const CLE_FILE_ATTENTE = 'appel-file-attente';
 
 // Meme calcul que marquerPresences cote serveur : la cle doit designer la meme journee
+// (heure locale, sinon la saisie d'apres minuit serait rattachee a la veille)
 export function dateAppel(): string {
-  return new Date().toISOString().split('T')[0];
+  return dateLocale();
 }
 
 function lireStorage<T>(cle: string): T | null {

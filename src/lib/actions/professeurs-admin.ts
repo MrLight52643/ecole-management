@@ -6,6 +6,7 @@ import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpe
 import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -458,7 +459,7 @@ export async function ajouterAffectationProfesseur(
     await execute(
       `INSERT INTO affectations_profs_classes (professeur_id, classe_id, date_debut, actif, organisation_id)
        VALUES ($1, $2, $3, true, $4)`,
-      [professeurId, classeId, dateDebut || new Date().toISOString().split('T')[0], organisationId]
+      [professeurId, classeId, dateDebut || dateLocale(), organisationId]
     );
 
     revalidatePath(`/admin/professeurs/${professeurId}`);
@@ -512,7 +513,7 @@ export async function terminerAffectationProfesseur(
       `UPDATE affectations_profs_classes
        SET date_fin = $1, actif = false
        WHERE id = $2`,
-      [dateFin || new Date().toISOString().split('T')[0], affectationId]
+      [dateFin || dateLocale(), affectationId]
     );
 
     revalidatePath(`/admin/professeurs/${affectation.professeur_id}`);
@@ -955,7 +956,7 @@ export async function getCalendrierActivite(professeurId: string): Promise<Actio
       `SELECT date FROM sessions_cours
        WHERE professeur_id = $1 AND date >= $2
        ORDER BY date ASC`,
-      [professeurId, sixMonthsAgo.toISOString().split('T')[0]]
+      [professeurId, dateLocale(sixMonthsAgo)]
     );
 
     // Grouper par date
@@ -1021,14 +1022,14 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
 
     const sessions = await query<{ professeur_id: string }>(
       `SELECT professeur_id FROM sessions_cours WHERE date >= $1`,
-      [thirtyDaysAgo.toISOString().split('T')[0]]
+      [dateLocale(thirtyDaysAgo)]
     );
 
     // Récupérer les présences par professeur (30 derniers jours)
     const presences = await query<{ professeur_id: string; statut: string }>(
       `SELECT professeur_id, statut FROM presences
        WHERE date >= $1 AND professeur_id IS NOT NULL`,
-      [thirtyDaysAgo.toISOString().split('T')[0]]
+      [dateLocale(thirtyDaysAgo)]
     );
 
     // Grouper les classes par professeur

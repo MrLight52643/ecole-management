@@ -43,6 +43,7 @@ import { archiveMultipleEleves, archiverEleve, desarchiverEleve } from '@/lib/ac
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import NoterRecitationButton from '@/app/prof/recitations/noter-recitation-button';
+import { dateLocale } from '@/lib/utils/dates';
 
 type Eleve = Tables<'eleves'>;
 
@@ -176,7 +177,7 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
     const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `eleves_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `eleves_${dateLocale()}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
     toast.success(`${filteredEleves.length} élève(s) exporté(s)`);

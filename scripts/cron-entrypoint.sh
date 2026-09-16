@@ -6,7 +6,8 @@
 # ==============================================
 set -e
 
-apk add --no-cache curl > /dev/null
+# tzdata : sans ce paquet TZ est ignoree et crond declenche les taches en UTC
+apk add --no-cache curl tzdata > /dev/null
 
 # crond n'herite pas de l'environnement du conteneur
 echo "CRON_SECRET='${CRON_SECRET}'" > /etc/environment

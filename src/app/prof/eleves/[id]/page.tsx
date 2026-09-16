@@ -8,6 +8,7 @@ import { query } from '@/lib/db';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './photo-lightbox';
+import { dateLocale } from '@/lib/utils/dates';
 
 export default async function ProfEleveDetailPage({
   params,
@@ -57,7 +58,7 @@ export default async function ProfEleveDetailPage({
      FROM presences
      WHERE eleve_id = $1 AND date >= $2
      ORDER BY date DESC`,
-    [eleveId, thirtyDaysAgo.toISOString().split('T')[0]]
+    [eleveId, dateLocale(thirtyDaysAgo)]
   );
 
   // Calculer statistiques

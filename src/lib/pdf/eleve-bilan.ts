@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { dateLocale } from '@/lib/utils/dates';
 
 type EleveData = {
   prenom: string;
@@ -561,7 +562,7 @@ export async function genererBilanElevePDF(
   }
 
   // Télécharger
-  const fileName = `bulletin_${eleve.prenom}_${eleve.nom}_${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `bulletin_${eleve.prenom}_${eleve.nom}_${dateLocale()}.pdf`;
   doc.save(fileName);
 }
 

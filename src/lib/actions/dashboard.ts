@@ -5,6 +5,7 @@ import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
 import { startOfMonth, endOfMonth, subDays, format } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { nomJour } from '@/lib/helpers/horaires-classe';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -78,7 +79,7 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
       return { success: false, error: 'Organisation non trouvée' };
     }
 
-    const aujourdhui = new Date().toISOString().split('T')[0];
+    const aujourdhui = dateLocale();
 
     // Requêtes parallèles
     const [totalEleves, totalClasses, totalProfesseurs, inscriptionsEnAttente, presencesData] = await Promise.all([

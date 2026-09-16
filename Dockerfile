@@ -61,8 +61,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-# Installer wget pour le healthcheck
-RUN apk add --no-cache wget
+# Installer wget pour le healthcheck, tzdata pour que TZ soit prise en compte
+# (node:alpine n'embarque aucun fuseau : sans ce paquet, TZ est ignoree et tout reste en UTC)
+RUN apk add --no-cache wget tzdata
+
+ENV TZ=Europe/Paris
 
 # Copier les fichiers publics
 COPY --from=builder /app/public ./public

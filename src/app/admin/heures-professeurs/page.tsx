@@ -5,6 +5,7 @@ import { SessionsTable } from './sessions-table';
 import { StatsProfesseurs } from './stats-professeurs';
 import { Clock, TrendingUp, AlertTriangle, CheckCircle } from 'lucide-react';
 import { AdminStatCard } from '../admin-ui';
+import { dateLocale } from '@/lib/utils/dates';
 
 export default async function HeuresProfesseursPage() {
   // Récupérer les 30 derniers jours
@@ -13,7 +14,7 @@ export default async function HeuresProfesseursPage() {
   const dateFin = new Date();
 
   const [sessionsResult, professeursResult] = await Promise.all([
-    getToutesSessions(dateDebut.toISOString().split('T')[0], dateFin.toISOString().split('T')[0]),
+    getToutesSessions(dateLocale(dateDebut), dateLocale(dateFin)),
     getProfesseurs(),
   ]);
 
@@ -66,8 +67,8 @@ export default async function HeuresProfesseursPage() {
         <CardContent>
           <StatsProfesseurs
             professeurs={professeurs}
-            dateDebut={dateDebut.toISOString().split('T')[0]}
-            dateFin={dateFin.toISOString().split('T')[0]}
+            dateDebut={dateLocale(dateDebut)}
+            dateFin={dateLocale(dateFin)}
           />
         </CardContent>
       </Card>

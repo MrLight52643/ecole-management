@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { dateLocale } from '@/lib/utils/dates';
 
 type PresenceCalendrier = {
   date: string;
@@ -103,7 +104,7 @@ export default function CalendrierPresences({ presencesInitiales }: Props) {
   const aujourd_hui = new Date();
   const estAujourdHui = (jour: number | null, date?: string) => {
     if (!jour) return false;
-    return date === aujourd_hui.toISOString().split('T')[0];
+    return date === dateLocale(aujourd_hui);
   };
 
   return (

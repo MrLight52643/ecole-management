@@ -26,6 +26,7 @@ import { EvolutionPresenceChart } from './evolution-presence-chart';
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/lib/utils/dates';
 
 export default async function EleveDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,7 +62,7 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
      FROM presences
      WHERE eleve_id = $1 AND date >= $2
      ORDER BY date DESC`,
-    [id, thirtyDaysAgo.toISOString().split('T')[0]]
+    [id, dateLocale(thirtyDaysAgo)]
   );
 
   // Calculer statistiques

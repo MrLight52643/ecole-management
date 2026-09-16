@@ -11,6 +11,7 @@ import { Users, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { AdminStatCard } from '../admin-ui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AbsencesParEleve } from './absences-par-eleve';
+import { dateLocale } from '@/lib/utils/dates';
 
 interface PresencesPageProps {
   searchParams: Promise<{ date?: string }>;
@@ -18,7 +19,7 @@ interface PresencesPageProps {
 
 export default async function PresencesPage({ searchParams }: PresencesPageProps) {
   const params = await searchParams;
-  const today = new Date().toISOString().split('T')[0];
+  const today = dateLocale();
   const selectedDate = params.date || today;
   const isToday = selectedDate === today;
 

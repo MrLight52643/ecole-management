@@ -12,6 +12,7 @@ import { Edit2 } from 'lucide-react';
 import { EleveStatutToggle } from './eleve-statut-toggle';
 import { ElevePriseEnChargeToggle } from './eleve-prise-en-charge-toggle';
 import { EleveAutorisationSortieToggle } from './eleve-autorisation-sortie-toggle';
+import { dateLocale } from '@/lib/utils/dates';
 
 type Eleve = Tables<'eleves'>;
 
@@ -63,7 +64,7 @@ export function EleveInscriptionSection({ eleve }: EleveInscriptionSectionProps)
 
   const formatDateForInput = (date: string | Date) => {
     if (date instanceof Date) {
-      return date.toISOString().split('T')[0];
+      return dateLocale(date);
     }
     return String(date).split('T')[0];
   };

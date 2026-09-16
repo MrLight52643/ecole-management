@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Tables } from '@/types/database.types';
 import { useState } from 'react';
 import { Edit2 } from 'lucide-react';
+import { dateLocale } from '@/lib/utils/dates';
 
 type Eleve = Tables<'eleves'>;
 
@@ -50,7 +51,7 @@ export function EleveIdentiteSection({ eleve }: EleveIdentiteSectionProps) {
 
   const formatDateForInput = (date: string | Date) => {
     if (date instanceof Date) {
-      return date.toISOString().split('T')[0];
+      return dateLocale(date);
     }
     return String(date).split('T')[0];
   };

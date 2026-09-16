@@ -9,6 +9,7 @@ import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { deleteFileByUrl } from '@/lib/storage/local';
 import type { Tables } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -266,8 +267,8 @@ export async function getMesEnfantsAvecStatsMensuelles(): Promise<ActionResult<E
 
     // Dates du mois en cours
     const now = new Date();
-    const debutMois = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-    const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+    const debutMois = dateLocale(new Date(now.getFullYear(), now.getMonth(), 1));
+    const finMois = dateLocale(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
     // Récupérer les enfants
     const enfants = await query<{
@@ -444,8 +445,8 @@ export async function getPresencesMoisCalendrier(mois?: number, annee?: number):
     const now = new Date();
     const moisCible = mois ?? now.getMonth();
     const anneeCible = annee ?? now.getFullYear();
-    const debutMois = new Date(anneeCible, moisCible, 1).toISOString().split('T')[0];
-    const finMois = new Date(anneeCible, moisCible + 1, 0).toISOString().split('T')[0];
+    const debutMois = dateLocale(new Date(anneeCible, moisCible, 1));
+    const finMois = dateLocale(new Date(anneeCible, moisCible + 1, 0));
 
     // Récupérer les IDs des enfants
     const liaisons = await query<{ eleve_id: string }>(
@@ -1262,7 +1263,7 @@ export async function getProchainsCours(): Promise<ActionResult<ProchainCours[]>
 
           const dateJour = new Date(aujourd_hui);
           dateJour.setDate(aujourd_hui.getDate() + i);
-          const dateKey = dateJour.toISOString().split('T')[0];
+          const dateKey = dateLocale(dateJour);
           const key = `${dateKey}-${enfant.classe_nom}`;
 
           if (!coursParJour.has(key)) {
@@ -1343,7 +1344,7 @@ export async function getNotificationsRecentes(): Promise<ActionResult<{
     // Date limite : 48 heures
     const dateLimite = new Date();
     dateLimite.setHours(dateLimite.getHours() - 48);
-    const dateStr = dateLimite.toISOString().split('T')[0];
+    const dateStr = dateLocale(dateLimite);
 
     // Requêtes parallèles
     const [absences, recitations, deductions] = await Promise.all([

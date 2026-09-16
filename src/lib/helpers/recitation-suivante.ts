@@ -1,5 +1,6 @@
 import { SOURATES } from '@/lib/data/sourates';
 import type { PlageSourate } from '@/lib/actions/recitations';
+import { dateLocale } from '@/lib/utils/dates';
 
 /**
  * Propose la suite juste après le dernier verset récité, sur la même longueur
@@ -61,5 +62,5 @@ export function resumePlage(plage: PlageSourate): string {
 export function dansSeptJours(): string {
   const date = new Date();
   date.setDate(date.getDate() + 7);
-  return date.toISOString().split('T')[0];
+  return dateLocale(date);
 }

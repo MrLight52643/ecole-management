@@ -27,6 +27,7 @@ import { ReglementInterieur } from '@/components/reglement-interieur';
 import { Checkbox } from '@/components/ui/checkbox';
 import { getClassesByFormule } from '@/lib/actions/eleves';
 import { toast } from 'sonner';
+import { dateLocale } from '@/lib/utils/dates';
 
 const BLUE = '#3b82f6';
 const STEP_LABEL_ACTIVE = { fontSize: 11.5, fontWeight: 700, color: BLUE, lineHeight: 1.3 };
@@ -546,7 +547,7 @@ export function InscriptionWizardShared({
                   type="date"
                   {...register('date_naissance')}
                   min="2000-01-01"
-                  max={new Date().toISOString().split('T')[0]}
+                  max={dateLocale()}
                   className="cursor-pointer"
                 />
                 <p className="text-xs text-muted-foreground">Cliquez pour ouvrir le calendrier</p>

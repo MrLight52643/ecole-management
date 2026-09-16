@@ -25,6 +25,7 @@ import {
 import { getClassesByFormule } from '@/lib/actions/eleves';
 import { toast } from 'sonner';
 import { logger } from '@/lib/utils/logger';
+import { dateLocale } from '@/lib/utils/dates';
 
 const BLUE = '#3b82f6';
 
@@ -413,7 +414,7 @@ export function InscriptionWizardAdulte() {
                     type="date"
                     {...register('date_naissance')}
                     min="1920-01-01"
-                    max={new Date().toISOString().split('T')[0]}
+                    max={dateLocale()}
                     className="cursor-pointer"
                   />
                   <p className="text-xs text-muted-foreground">Cliquez pour ouvrir le calendrier</p>

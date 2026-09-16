@@ -35,6 +35,9 @@ services:
 
       NODE_ENV: production
 
+      # Fuseau de l'ecole : les horaires de cours sont saisis en heure locale
+      TZ: Europe/Paris
+
       # NextAuth
       AUTH_TRUST_HOST: "true"
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
@@ -128,6 +131,8 @@ services:
     restart: unless-stopped
     environment:
       CRON_SECRET: ${CRON_SECRET:-}
+      # Les taches sont prevues a 8h de l'ecole, pas a 8h UTC
+      TZ: Europe/Paris
     volumes:
       - ./scripts/cron-entrypoint.sh:/cron-entrypoint.sh:ro
     depends_on:

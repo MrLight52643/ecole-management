@@ -27,13 +27,14 @@ import { creerDevoirsRecitationClasse, getDevoirsRecitationClasse, type PlageSou
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { useRouter } from 'next/navigation';
+import { dateLocale } from '@/lib/utils/dates';
 
 type SourateSupplementaire = { sourateNumero: string; versetDebut: string; versetFin: string };
 
 function dansSeptJours(): string {
   const d = new Date();
   d.setDate(d.getDate() + 7);
-  return d.toISOString().split('T')[0];
+  return dateLocale(d);
 }
 
 export default function DevoirClasseButton() {

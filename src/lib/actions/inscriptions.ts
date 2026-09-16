@@ -18,6 +18,7 @@ import { generateAvatarUrl } from '@/lib/utils/avatar';
 import { isRateLimited, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/security/rate-limit';
 import { lireCodeValideDepuisCookie, consommerCode, effacerCodeCookie } from '@/lib/helpers/code-activation';
 import { getCurrentUserRole } from '@/lib/auth/actions';
+import { dateLocale } from '@/lib/utils/dates';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -425,7 +426,7 @@ export async function validerInscription(
       assurance_url: inscriptionData.assurance_url, // Obligatoire, validé avant
       organisation_id: orgId || undefined,
       actif: true,
-      date_inscription: new Date().toISOString().split('T')[0],
+      date_inscription: dateLocale(),
     };
 
     logger.log('📝 Données élève à créer - classe_id:', eleveData.classe_id);
