@@ -57,7 +57,7 @@ export default function OrganisationSwitcher() {
         <Button
           variant="ghost"
           size="sm"
-          className="h-9 w-9 p-0"
+          className="h-9 gap-2 px-2"
           disabled={loading}
           title={nomActif ? `Filière : ${nomActif}` : 'Changer de filière'}
         >
@@ -66,6 +66,9 @@ export default function OrganisationSwitcher() {
           ) : (
             <Buildings className="h-4 w-4" weight="bold" />
           )}
+          <span className="text-sm font-medium truncate max-w-[130px]">
+            {nomActif ?? 'Changer de filière'}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
