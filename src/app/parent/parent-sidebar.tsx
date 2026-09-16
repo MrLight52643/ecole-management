@@ -11,27 +11,23 @@ import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
   ChartBar,
   Users,
-  BookOpen,
   BookOpenText,
   FileText,
   GearSix,
   SignOut,
   CaretLeft,
   CaretRight,
-  CalendarX,
   VideoCamera,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
-import { parentNavItems } from './parent-nav-items';
+import { parentNavItems, type ParentNavItem } from './parent-nav-items';
 
 const iconByHref: Record<string, React.ElementType> = {
   '/parent/dashboard': ChartBar,
   '/parent/enfants': Users,
   '/parent/recitations': BookOpenText,
-  '/parent/devoirs': BookOpen,
   '/parent/reunions': VideoCamera,
   '/parent/justifications': FileText,
-  '/parent/absences': CalendarX,
   '/parent/parametres': GearSix,
 };
 
@@ -49,9 +45,11 @@ export default function ParentSidebar() {
     });
   };
 
-  const isActive = (href: string) => {
-    if (href === '/parent/dashboard') return pathname === href;
-    return pathname.startsWith(href);
+  const isActive = (item: ParentNavItem) => {
+    if (item.href === '/parent/dashboard') return pathname === item.href;
+    return (item.match ?? [item.href]).some(
+      (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`)
+    );
   };
 
   return (
@@ -107,7 +105,7 @@ export default function ParentSidebar() {
           )}
           {parentNavItems.map((item) => {
             const Icon = iconByHref[item.href];
-            const active = isActive(item.href);
+            const active = isActive(item);
             return (
               <Link
                 key={item.href}

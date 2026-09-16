@@ -1,15 +1,48 @@
 export interface ParentNavItem {
   href: string;
   label: string;
+  match?: string[];
 }
 
 export const parentNavItems: ParentNavItem[] = [
-  { href: '/parent/dashboard', label: 'Dashboard' },
-  { href: '/parent/enfants', label: 'Mes enfants' },
-  { href: '/parent/recitations', label: 'Récitations' },
-  { href: '/parent/devoirs', label: 'Devoirs' },
+  { href: '/parent/dashboard', label: 'Accueil' },
+  {
+    href: '/parent/enfants',
+    label: 'Mes enfants',
+    match: ['/parent/enfants', '/parent/prises-en-charge'],
+  },
+  {
+    href: '/parent/recitations',
+    label: 'Suivi',
+    match: ['/parent/recitations', '/parent/devoirs'],
+  },
+  {
+    href: '/parent/justifications',
+    label: 'Absences',
+    match: ['/parent/justifications', '/parent/absences'],
+  },
   { href: '/parent/reunions', label: 'Réunions' },
-  { href: '/parent/justifications', label: 'Justifications' },
-  { href: '/parent/absences', label: 'Absences annoncées' },
   { href: '/parent/parametres', label: 'Paramètres' },
+];
+
+export interface ParentTab {
+  href: string;
+  label: string;
+}
+
+// Onglets d'un groupe. Le groupe actif est resolu par egalite stricte du
+// pathname : la fiche d'un enfant (/parent/enfants/[id]) s'affiche sans onglets.
+export const parentTabGroups: ParentTab[][] = [
+  [
+    { href: '/parent/enfants', label: 'Enfants' },
+    { href: '/parent/prises-en-charge', label: 'Prises en charge' },
+  ],
+  [
+    { href: '/parent/recitations', label: 'Récitations' },
+    { href: '/parent/devoirs', label: 'Devoirs' },
+  ],
+  [
+    { href: '/parent/justifications', label: 'Justifier une absence' },
+    { href: '/parent/absences', label: "Prévenir d'une absence" },
+  ],
 ];

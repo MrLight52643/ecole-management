@@ -7,11 +7,9 @@ import {
   SignOut,
   ChartBar,
   Users,
-  BookOpen,
   BookOpenText,
   FileText,
   GearSix,
-  CalendarX,
   VideoCamera,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
@@ -26,10 +24,8 @@ const iconByHref: Record<string, React.ElementType> = {
   '/parent/dashboard': ChartBar,
   '/parent/enfants': Users,
   '/parent/recitations': BookOpenText,
-  '/parent/devoirs': BookOpen,
   '/parent/reunions': VideoCamera,
   '/parent/justifications': FileText,
-  '/parent/absences': CalendarX,
   '/parent/parametres': GearSix,
 };
 

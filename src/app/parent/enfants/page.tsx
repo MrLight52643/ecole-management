@@ -51,13 +51,9 @@ export default async function MesEnfantsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Mes enfants</h1>
-        <p className="text-gray-600 mt-2">
-          Vous avez {enfants.length} enfant{enfants.length > 1 ? 's' : ''} inscrit{enfants.length > 1 ? 's' : ''}
-        </p>
-      </div>
+      <p className="text-gray-600">
+        Vous avez {enfants.length} enfant{enfants.length > 1 ? 's' : ''} inscrit{enfants.length > 1 ? 's' : ''}
+      </p>
 
       {/* Liste des enfants */}
       {enfants.length === 0 ? (
