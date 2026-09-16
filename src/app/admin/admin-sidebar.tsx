@@ -12,19 +12,9 @@ import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
   ChartBar,
   Users,
-  Student,
-  UsersThree,
   ClipboardText,
-  Clock,
   FileText,
-  Handshake,
-  ChatCircleText,
-  Medal,
   BookOpenText,
-  Books,
-  Archive,
-  BellRinging,
-  CalendarX,
   GearSix,
   SignOut,
   CaretLeft,
@@ -32,42 +22,26 @@ import {
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { getAdminNavLinks, type AdminNavLink } from './admin-nav-items';
 
-export interface NavItem {
-  href: string;
-  label: string;
+export interface NavItem extends AdminNavLink {
   icon: React.ElementType;
 }
 
-export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): NavItem[] {
-  const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
-  return [
-    { href: '/admin/dashboard', label: 'Tableau de bord', icon: ChartBar },
-    { href: '/admin/eleves', label: 'Élèves', icon: Users },
-    { href: '/admin/professeurs', label: 'Professeurs', icon: Student },
-    { href: '/admin/groupes', label: groupesLabel, icon: UsersThree },
-    { href: '/admin/presences', label: 'Présences', icon: ClipboardText },
-    { href: '/admin/heures-professeurs', label: 'Heures Prof', icon: Clock },
-    { href: '/admin/inscriptions', label: 'Inscriptions', icon: FileText },
-    { href: '/admin/prises-en-charge', label: 'Prises en charge', icon: Handshake },
-    { href: '/admin/justifications', label: 'Justifications', icon: ChatCircleText },
-    { href: '/admin/absences-prevues', label: 'Absences annoncées', icon: CalendarX },
-    { href: '/admin/comportements', label: 'Comportement', icon: Medal },
-    { href: '/admin/recitations', label: 'Récitations', icon: BookOpenText },
-    { href: '/admin/devoirs', label: 'Devoirs', icon: Books },
-    { href: '/admin/archives', label: 'Archives', icon: Archive },
-    { href: '/admin/notifications', label: 'Notifications', icon: BellRinging },
-    { href: '/admin/parametres', label: 'Paramètres', icon: GearSix },
-  ];
+const ICONES: Record<string, React.ElementType> = {
+  '/admin/dashboard': ChartBar,
+  '/admin/presences': ClipboardText,
+  '/admin/eleves': Users,
+  '/admin/groupes': BookOpenText,
+  '/admin/inscriptions': FileText,
+  '/admin/parametres': GearSix,
+};
+
+export function getAdminNavItems(): NavItem[] {
+  return getAdminNavLinks().map((lien) => ({ ...lien, icon: ICONES[lien.href] }));
 }
 
-export function AdminSidebar({
-  user,
-  organisationType,
-}: {
-  user: User;
-  organisationType: 'coran' | 'arabe' | null;
-}) {
+export function AdminSidebar({ user }: { user: User }) {
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -78,7 +52,10 @@ export function AdminSidebar({
     });
   };
 
-  const isActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`);
+  const isActive = (item: NavItem) =>
+    (item.match ?? [item.href]).some(
+      (prefixe) => pathname === prefixe || pathname?.startsWith(`${prefixe}/`)
+    );
 
   return (
     <div
@@ -126,9 +103,9 @@ export function AdminSidebar({
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-1 min-h-0">
         <div className="px-2 space-y-0.5">
-          {getAdminNavItems(organisationType).map((item) => {
+          {getAdminNavItems().map((item) => {
             const Icon = item.icon;
-            const active = isActive(item.href);
+            const active = isActive(item);
             return (
               <Link
                 key={item.href}

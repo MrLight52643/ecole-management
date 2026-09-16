@@ -13,17 +13,17 @@ import OrganisationSwitcher from '@/components/organisation-switcher';
 import type { OrganisationOption } from '@/lib/constants/super-admin';
 import { logout } from '@/lib/auth/actions';
 import { getAdminNavItems } from './admin-sidebar';
+import { BoutonPalette } from '@/components/command-palette';
 import type { User } from 'next-auth';
 
 interface AdminMobileHeaderProps {
   user: User;
-  organisationType: 'coran' | 'arabe' | null;
   profileHref?: string;
   organisations: OrganisationOption[];
   organisationActive: string | null;
 }
 
-export function AdminMobileHeader({ user, organisationType, profileHref, organisations, organisationActive }: AdminMobileHeaderProps) {
+export function AdminMobileHeader({ user, profileHref, organisations, organisationActive }: AdminMobileHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -33,7 +33,7 @@ export function AdminMobileHeader({ user, organisationType, profileHref, organis
     });
   };
 
-  const navItems = getAdminNavItems(organisationType);
+  const navItems = getAdminNavItems();
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">
@@ -88,6 +88,7 @@ export function AdminMobileHeader({ user, organisationType, profileHref, organis
       </Link>
 
       <div className="flex items-center gap-1">
+        <BoutonPalette />
         <ThemeToggle />
       </div>
     </header>

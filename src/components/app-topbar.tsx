@@ -18,6 +18,7 @@ interface AppTopbarProps {
   profileHref?: string;
   organisations?: OrganisationOption[];
   organisationActive?: string | null;
+  actions?: React.ReactNode;
 }
 
 export function AppTopbar({
@@ -30,6 +31,7 @@ export function AppTopbar({
   profileHref,
   organisations = [],
   organisationActive = null,
+  actions,
 }: AppTopbarProps) {
   const pathname = usePathname();
 
@@ -54,6 +56,7 @@ export function AppTopbar({
     <div className="hidden md:flex items-center justify-between h-[58px] px-7 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
       <h1 className="text-[22px] font-bold text-gray-900 dark:text-white">{title}</h1>
       <div className="flex items-center gap-3">
+        {actions}
         <RoleSwitcher compact />
         <OrganisationSwitcher organisations={organisations} organisationActive={organisationActive} />
         <PushNotificationSetup />
