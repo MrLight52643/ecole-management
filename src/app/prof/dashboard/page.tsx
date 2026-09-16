@@ -1,238 +1,88 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   getProfesseurActuel,
-  getMesClasses,
   getStatistiquesProfesseur,
-  getHistoriqueAppels,
+  getPlanningSemaine,
 } from '@/lib/actions/professeur';
-import { Users, BookOpen, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getCoursAujourdhui, fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { CoursDuJour } from './cours-du-jour';
+import { AFaireAujourdhui } from './a-faire-aujourdhui';
 import { ElevesRisque } from './eleves-risque';
-import { PlanningSemaine } from './planning-semaine';
-import { RecapHebdo } from './recap-hebdo';
+import { CetteSemaine } from './cette-semaine';
 
 // Revalidation automatique toutes les 15 secondes (dashboard professeur)
 export const revalidate = 15;
+
+const JOURS_ORDRE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 export default async function ProfDashboardPage() {
   // Fermer automatiquement les sessions dépassées
   await fermerSessionsAutomatiquement();
 
-  const [professeurResult, classesResult, statsResult, historiqueResult, coursResult] = await Promise.all([
+  const [professeurResult, statsResult, coursResult, orgType] = await Promise.all([
     getProfesseurActuel(),
-    getMesClasses(),
     getStatistiquesProfesseur(),
-    getHistoriqueAppels(5),
     getCoursAujourdhui(),
+    getCurrentUserOrganisationType(),
   ]);
 
   const professeur = professeurResult.data;
-  const classes = classesResult.data || [];
   const stats = statsResult.data;
-  const historique = historiqueResult.data || [];
   const coursAujourdhui = coursResult.data || [];
+  const isCoran = orgType !== 'arabe';
+
+  // Les jours sans cours, on oriente vers le prochain de la semaine
+  let prochainCours: {
+    jourNom: string;
+    nom: string;
+    horaire_debut: string | null;
+    horaire_fin: string | null;
+  } | null = null;
+
+  if (coursAujourdhui.length === 0) {
+    const planning = (await getPlanningSemaine()).data || [];
+    const jourIndex = new Date().getDay();
+    const positionAujourdhui = jourIndex === 0 ? 6 : jourIndex - 1;
+
+    for (let decalage = 1; decalage <= 7 && !prochainCours; decalage++) {
+      const jour = JOURS_ORDRE[(positionAujourdhui + decalage) % 7];
+      const entree = planning.find((p) => p.jour === jour && p.classes.length > 0);
+      if (entree) {
+        prochainCours = {
+          jourNom: entree.jourNom,
+          nom: entree.classes[0].nom,
+          horaire_debut: entree.classes[0].horaire_debut,
+          horaire_fin: entree.classes[0].horaire_fin,
+        };
+      }
+    }
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <p className="text-sm text-gray-600 dark:text-gray-400">Bonjour {professeur?.prenom}</p>
 
-      {/* En-tête */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          Bienvenue, {professeur?.prenom} {professeur?.nom}
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 dark:text-gray-400 mt-1">
-          Voici un aperçu de vos classes et de votre activité
-        </p>
-      </div>
+      <CoursDuJour cours={coursAujourdhui} prochainCours={prochainCours} isCoran={isCoran} />
 
-      {/* Élèves à risque */}
+      <AFaireAujourdhui />
+
       <ElevesRisque />
 
-      {/* Statistiques */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              Mes Classes
-            </CardTitle>
-            <BookOpen className="h-4 w-4 text-gray-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.nombreClasses || 0}</div>
-          </CardContent>
-        </Card>
+      <CetteSemaine />
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              Total Élèves
-            </CardTitle>
-            <Users className="h-4 w-4 text-gray-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.nombreElevesTotal || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              Présents Aujourd'hui
-            </CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {stats?.presencesAujourdhui.presents || 0}
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              sur {stats?.presencesAujourdhui.total || 0} enregistrés
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              Absents + Retards
-            </CardTitle>
-            <XCircle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {(stats?.presencesAujourdhui.absents || 0) + (stats?.presencesAujourdhui.retards || 0)}
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {stats?.presencesAujourdhui.absents || 0} absents,{' '}
-              {stats?.presencesAujourdhui.retards || 0} retards
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Mes Classes */}
+      {/* Les chiffres ferment l'écran : ils informent, ils n'appellent aucune action */}
       <Card>
-        <CardHeader>
-          <CardTitle>Mes Classes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {classes.length === 0 ? (
-            <p className="text-gray-500 dark:text-gray-400 text-center py-8">
-              Aucune classe affectée
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {classes.map((classe) => (
-                <Card key={classe.id}>
-                  <CardHeader>
-                    <CardTitle className="text-lg">{classe.nom}</CardTitle>
-                    {classe.description && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400">{classe.description}</p>
-                    )}
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {/* Niveau */}
-                    {classe.niveau && (
-                      <div className="flex items-center text-sm">
-                        <span className="text-gray-600 dark:text-gray-400 w-20">Niveau:</span>
-                        <Badge variant="secondary">{classe.niveau}</Badge>
-                      </div>
-                    )}
-
-                    {/* Horaires */}
-                    {classe.horaire_debut && classe.horaire_fin && (
-                      <div className="flex items-center text-sm">
-                        <span className="text-gray-600 dark:text-gray-400 w-20">Horaires:</span>
-                        <span className="font-medium">
-                          {classe.horaire_debut} - {classe.horaire_fin}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Jours */}
-                    {classe.jours_semaine && classe.jours_semaine.length > 0 && (
-                      <div className="flex items-start text-sm">
-                        <span className="text-gray-600 dark:text-gray-400 w-20">Jours:</span>
-                        <div className="flex flex-wrap gap-1">
-                          {classe.jours_semaine.map((jour: string) => (
-                            <Badge key={jour} variant="outline" className="text-xs">
-                              {jour}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Bouton Appel */}
-                    <Link href={`/prof/appel/${classe.id}`} className="block mt-4">
-                      <Button className="w-full" size="sm">
-                        Faire l'appel
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Planning et Récap côte à côte */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <PlanningSemaine />
-        <RecapHebdo />
-      </div>
-
-      {/* Historique Récent */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Historique Récent</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {historique.length === 0 ? (
-            <p className="text-gray-500 dark:text-gray-400 text-center py-8">
-              Aucun appel enregistré récemment
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {historique.map((item, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between p-4 border border-[#e5e7eb] rounded-lg hover:bg-[#f9fafb] transition-colors"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{item.classe?.nom}</span>
-                      <Badge variant="outline" className="text-xs">
-                        {new Date(item.date).toLocaleDateString('fr-FR', {
-                          weekday: 'short',
-                          day: 'numeric',
-                          month: 'short',
-                        })}
-                      </Badge>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm">
-                    <div className="flex items-center gap-1 text-green-600">
-                      <CheckCircle className="h-4 w-4" />
-                      <span className="font-medium">{item.nombrePresents}</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-red-600">
-                      <XCircle className="h-4 w-4" />
-                      <span className="font-medium">{item.nombreAbsents}</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-orange-600">
-                      <Clock className="h-4 w-4" />
-                      <span className="font-medium">{item.nombreRetards}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <CardContent className="py-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+          <span>
+            {stats?.nombreClasses || 0} classe{(stats?.nombreClasses || 0) > 1 ? 's' : ''}
+          </span>
+          <span>{stats?.nombreElevesTotal || 0} élèves</span>
+          <span className="text-green-600">
+            {stats?.presencesAujourdhui.presents || 0} présents aujourd&apos;hui
+          </span>
+          <span className="text-red-600">{stats?.presencesAujourdhui.absents || 0} absents</span>
+          <span className="text-orange-600">{stats?.presencesAujourdhui.retards || 0} retards</span>
         </CardContent>
       </Card>
     </div>

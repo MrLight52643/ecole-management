@@ -8,7 +8,7 @@ import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscript
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 import { requireOrganisationId } from '@/lib/helpers/organisation';
-import { horaireDuJour } from '@/lib/helpers/horaires-classe';
+import { horaireDuJour, nomJour } from '@/lib/helpers/horaires-classe';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -1062,6 +1062,93 @@ export async function getRecapHebdo(): Promise<ActionResult<{
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur récupération récap hebdo',
+    };
+  }
+}
+
+/**
+ * Ce qu'il reste a faire au professeur aujourd'hui : l'appel de chaque cours
+ * du jour, les recitations non notees et les absences a justifier.
+ */
+export async function getAFaireAujourdhui(): Promise<ActionResult<{
+  cours: {
+    classeId: string;
+    classeNom: string;
+    horaireDebut: string | null;
+    horaireFin: string | null;
+    appelFait: boolean;
+    elevesTotal: number;
+    recitationsNotees: number;
+  }[];
+  absencesAJustifier: number;
+}>> {
+  try {
+    const account = await getCurrentAccount();
+
+    if (!account || !account.professeur_id) {
+      return { success: false, error: 'Professeur non trouvé' };
+    }
+
+    const professeurId = account.professeur_id;
+    const aujourdhui = new Date();
+    const jour = nomJour(aujourdhui);
+    const dateStr = aujourdhui.toISOString().split('T')[0];
+
+    const classes = await query<{
+      id: string;
+      nom: string;
+      horaire_debut: string | null;
+      horaire_fin: string | null;
+      horaires_par_jour: unknown;
+      eleves_total: string;
+      presences_saisies: string;
+      recitations_notees: string;
+    }>(
+      `SELECT c.id, c.nom, c.horaire_debut, c.horaire_fin, c.horaires_par_jour,
+              (SELECT count(*) FROM eleves e WHERE e.classe_id = c.id AND e.actif = true) AS eleves_total,
+              (SELECT count(*) FROM presences p WHERE p.classe_id = c.id AND p.date = $3) AS presences_saisies,
+              (SELECT count(*) FROM recitations_coran r
+                WHERE r.classe_id = c.id AND r.date_recitation = $3) AS recitations_notees
+       FROM affectations_profs_classes apc
+       JOIN classes c ON c.id = apc.classe_id
+       WHERE apc.professeur_id = $1 AND apc.actif = true
+         AND c.actif = true AND c.jours_semaine @> ARRAY[$2]::text[]
+       ORDER BY c.nom`,
+      [professeurId, jour, dateStr]
+    );
+
+    const absences = await queryOne<{ total: string }>(
+      `SELECT count(*) AS total
+       FROM presences p
+       JOIN affectations_profs_classes apc ON apc.classe_id = p.classe_id
+       WHERE apc.professeur_id = $1 AND apc.actif = true
+         AND p.statut = 'absent' AND p.justifie = false`,
+      [professeurId]
+    );
+
+    return {
+      success: true,
+      data: {
+        cours: (classes || []).map((classe) => {
+          const horaires = horaireDuJour(classe, jour);
+          return {
+            classeId: classe.id,
+            classeNom: classe.nom,
+            horaireDebut: horaires.debut,
+            horaireFin: horaires.fin,
+            appelFait: parseInt(classe.presences_saisies) > 0,
+            elevesTotal: parseInt(classe.eleves_total),
+            recitationsNotees: parseInt(classe.recitations_notees),
+          };
+        }),
+        absencesAJustifier: parseInt(absences?.total || '0'),
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getAFaireAujourdhui:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
     };
   }
 }
