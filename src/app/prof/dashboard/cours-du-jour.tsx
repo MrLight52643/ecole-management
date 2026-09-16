@@ -10,6 +10,12 @@ import { Badge } from '@/components/ui/badge';
 import { Clock, DoorOpen, DoorClosed, CheckCircle, BookOpenText, ClipboardCheck } from 'lucide-react';
 import { logger } from '@/lib/utils/logger';
 import type { CoursDuJour as Cours } from '@/lib/actions/sessions-cours';
+import {
+  enMinutes,
+  FERMETURE_ANTICIPEE_MIN,
+  OUVERTURE_POINTAGE_MIN,
+  TOLERANCE_RETARD_MIN,
+} from '@/lib/constants/sessions-cours';
 
 type ProchainCours = {
   jourNom: string;
@@ -18,9 +24,11 @@ type ProchainCours = {
   horaire_fin: string | null;
 };
 
-function minutesDepuisMinuit(heure: string): number {
-  const [h, m] = heure.split(':').map(Number);
-  return h * 60 + m;
+function formatHeure(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+    .toString()
+    .padStart(2, '0');
+  return `${h}:${(minutes % 60).toString().padStart(2, '0')}`;
 }
 
 export function CoursDuJour({
@@ -81,9 +89,10 @@ export function CoursDuJour({
       'Impossible de terminer la session'
     );
 
+  const minutesActuelles = maintenant.getHours() * 60 + maintenant.getMinutes();
+
   const tempsEcoule = (heureArrivee: string) => {
-    const diff =
-      maintenant.getHours() * 60 + maintenant.getMinutes() - minutesDepuisMinuit(heureArrivee);
+    const diff = minutesActuelles - enMinutes(heureArrivee);
     return `${Math.floor(diff / 60)}h ${(diff % 60).toString().padStart(2, '0')}min`;
   };
 
@@ -195,25 +204,40 @@ export function CoursDuJour({
 
                 {actions}
 
-                <Button
-                  onClick={() => quitter(sessionEnCours.id)}
-                  disabled={enCours}
-                  variant="destructive"
-                  className="w-full mt-2"
-                >
-                  <DoorClosed className="h-4 w-4 mr-2" />
-                  Quitter le cours
-                </Button>
+                {(() => {
+                  const ouvertureSortie =
+                    enMinutes(sessionEnCours.heure_prevue_fin) - FERMETURE_ANTICIPEE_MIN;
+                  const peutQuitter = minutesActuelles >= ouvertureSortie;
+
+                  return (
+                    <>
+                      <Button
+                        onClick={() => quitter(sessionEnCours.id)}
+                        disabled={enCours || !peutQuitter}
+                        variant="destructive"
+                        className="w-full mt-2"
+                      >
+                        <DoorClosed className="h-4 w-4 mr-2" />
+                        Quitter le cours
+                      </Button>
+                      {!peutQuitter && (
+                        <p className="text-xs text-gray-500 text-center mt-1.5">
+                          Clôture possible à partir de {formatHeure(ouvertureSortie)}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
           );
         }
 
         // Cours à venir ou démarré sans que le prof ait pointé
-        const minutesAvant = classe.horaire_debut
-          ? minutesDepuisMinuit(classe.horaire_debut) -
-            (maintenant.getHours() * 60 + maintenant.getMinutes())
-          : null;
+        const debut = classe.horaire_debut ? enMinutes(classe.horaire_debut) : null;
+        const minutesAvant = debut !== null ? debut - minutesActuelles : null;
+        const ouverturePointage = debut !== null ? debut - OUVERTURE_POINTAGE_MIN : null;
+        const peutEntrer = ouverturePointage === null || minutesActuelles >= ouverturePointage;
 
         return (
           <Card key={classe.id} className="border-blue-200">
@@ -228,22 +252,34 @@ export function CoursDuJour({
 
               {minutesAvant !== null && (
                 <p
-                  className={`text-sm mt-2 ${minutesAvant > 0 ? 'text-blue-700 dark:text-blue-400' : 'text-orange-700 dark:text-orange-400'}`}
+                  className={`text-sm mt-2 ${
+                    minutesAvant > -TOLERANCE_RETARD_MIN
+                      ? 'text-blue-700 dark:text-blue-400'
+                      : 'text-orange-700 dark:text-orange-400'
+                  }`}
                 >
                   {minutesAvant > 0
                     ? `Démarre dans ${minutesAvant} min`
-                    : `Commencé il y a ${Math.abs(minutesAvant)} min`}
+                    : minutesAvant >= -TOLERANCE_RETARD_MIN
+                      ? `Commencé il y a ${Math.abs(minutesAvant)} min — encore à l'heure`
+                      : `Commencé il y a ${Math.abs(minutesAvant)} min`}
                 </p>
               )}
 
               <Button
                 onClick={() => demarrer(classe.id)}
-                disabled={enCours}
+                disabled={enCours || !peutEntrer}
                 className="w-full mt-3"
               >
                 <DoorOpen className="h-4 w-4 mr-2" />
                 Entrer en cours
               </Button>
+
+              {!peutEntrer && ouverturePointage !== null && (
+                <p className="text-xs text-gray-500 text-center mt-1.5">
+                  Pointage possible à partir de {formatHeure(ouverturePointage)}
+                </p>
+              )}
 
               {actions}
             </CardContent>

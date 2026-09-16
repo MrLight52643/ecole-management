@@ -5,6 +5,12 @@ import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
 import { horaireDuJour, nomJour } from '@/lib/helpers/horaires-classe';
+import {
+  enMinutes,
+  FERMETURE_ANTICIPEE_MIN,
+  FERMETURE_AUTO_MIN,
+  OUVERTURE_POINTAGE_MIN,
+} from '@/lib/constants/sessions-cours';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -92,6 +98,17 @@ export async function demarrerSession(
       return { success: false, error: 'Horaires de la classe non définis' };
     }
 
+    // Le pointage n'ouvre que 15 minutes avant le debut du cours
+    const ouverture = enMinutes(horaires.debut) - OUVERTURE_POINTAGE_MIN;
+    if (enMinutes(heureArrivee) < ouverture) {
+      const h = Math.floor(ouverture / 60).toString().padStart(2, '0');
+      const m = (ouverture % 60).toString().padStart(2, '0');
+      return {
+        success: false,
+        error: `Vous pourrez entrer en cours à partir de ${h}:${m}`,
+      };
+    }
+
     const today = maintenant.toISOString().split('T')[0];
 
     // Vérifier si une session existe déjà aujourd'hui
@@ -143,6 +160,26 @@ export async function terminerSession(
   heureDepart: string // Format: "HH:MM"
 ): Promise<ActionResult<SessionCours>> {
   try {
+    const prevue = await queryOne<{ heure_prevue_fin: string }>(
+      'SELECT heure_prevue_fin FROM sessions_cours WHERE id = $1',
+      [sessionId]
+    );
+
+    if (!prevue) {
+      return { success: false, error: 'Session non trouvée' };
+    }
+
+    // On ne peut pas cloturer plus de 15 minutes avant la fin prevue
+    const ouverture = enMinutes(prevue.heure_prevue_fin) - FERMETURE_ANTICIPEE_MIN;
+    if (enMinutes(heureDepart) < ouverture) {
+      const h = Math.floor(ouverture / 60).toString().padStart(2, '0');
+      const m = (ouverture % 60).toString().padStart(2, '0');
+      return {
+        success: false,
+        error: `Vous pourrez quitter le cours à partir de ${h}:${m}`,
+      };
+    }
+
     const session = await queryOne<SessionCours>(
       `UPDATE sessions_cours SET heure_depart = $1, statut = 'termine' WHERE id = $2 RETURNING *`,
       [heureDepart, sessionId]
@@ -460,12 +497,12 @@ export async function fermerSessionsAutomatiquement(): Promise<ActionResult<numb
 
     let sessionsFermees = 0;
 
-    // Pour chaque session en cours, vérifier si l'heure de fin est dépassée
+    // Pour chaque session en cours, vérifier si le délai de grâce est dépassé
     for (const sess of sessionsEnCours) {
       const heureFin = sess.heure_prevue_fin;
 
-      // Comparer les heures (format HH:MM)
-      if (currentTime >= heureFin) {
+      // Le professeur a 5 minutes après la fin prévue pour clôturer lui-même
+      if (enMinutes(currentTime) >= enMinutes(heureFin) + FERMETURE_AUTO_MIN) {
         // Fermer la session automatiquement à l'heure de fin prévue
         const newNotes = sess.notes
           ? `${sess.notes}\n\n⚠️ Session fermée automatiquement à l'heure de fin prévue.`
