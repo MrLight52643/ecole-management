@@ -9,6 +9,7 @@ import { MobileNav } from '@/components/mobile-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
+import OrganisationSwitcher from '@/components/organisation-switcher';
 import { logout } from '@/lib/auth/actions';
 import { getAdminNavItems } from './admin-sidebar';
 import type { User } from 'next-auth';
@@ -41,6 +42,7 @@ export function AdminMobileHeader({ user, organisationType, profileHref }: Admin
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />
+            <OrganisationSwitcher />
             <PushNotificationSetup />
             <ThemeToggle />
           </div>

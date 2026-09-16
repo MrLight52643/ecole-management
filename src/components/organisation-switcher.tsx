@@ -1,0 +1,92 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { getOrganisationsDisponibles, switchOrganisation } from '@/lib/actions/organisation-switcher'
+import type { OrganisationOption } from '@/lib/constants/super-admin'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import { Buildings, ArrowsClockwise } from '@phosphor-icons/react'
+import { toast } from 'sonner'
+
+export default function OrganisationSwitcher() {
+  const [organisations, setOrganisations] = useState<OrganisationOption[]>([])
+  const [organisationActive, setOrganisationActive] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    getOrganisationsDisponibles().then((result) => {
+      setOrganisations(result.organisations)
+      setOrganisationActive(result.organisationActive)
+    })
+  }, [])
+
+  const handleSwitch = async (organisationId: string) => {
+    if (organisationId === organisationActive) {
+      return
+    }
+
+    setLoading(true)
+    const result = await switchOrganisation(organisationId)
+
+    if (result.success) {
+      // Hard reload : toutes les données serveur sont cloisonnées sur la filière active
+      window.location.reload()
+    } else {
+      toast.error(result.error || 'Erreur lors du changement de filière')
+      setLoading(false)
+    }
+  }
+
+  // Sélecteur réservé au super-admin : la liste est vide pour tout autre compte
+  if (organisations.length <= 1) {
+    return null
+  }
+
+  const nomActif = organisations.find((o) => o.id === organisationActive)?.nom
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 w-9 p-0"
+          disabled={loading}
+          title={nomActif ? `Filière : ${nomActif}` : 'Changer de filière'}
+        >
+          {loading ? (
+            <ArrowsClockwise className="h-4 w-4 animate-spin" />
+          ) : (
+            <Buildings className="h-4 w-4" weight="bold" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>Changer de filière</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {organisations.map((organisation) => (
+          <DropdownMenuItem
+            key={organisation.id}
+            onClick={() => handleSwitch(organisation.id)}
+            disabled={organisation.id === organisationActive || loading}
+            className="cursor-pointer"
+          >
+            <span className="flex items-center gap-2 w-full">
+              <span>{organisation.nom}</span>
+              {organisation.id === organisationActive && (
+                <span className="ml-auto text-xs text-green-600">● Actif</span>
+              )}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

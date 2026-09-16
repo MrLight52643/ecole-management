@@ -1,8 +1,47 @@
 'use server'
 
 import { cache } from 'react'
+import { cookies } from 'next/headers'
 import { auth } from '@/lib/auth/auth'
 import { queryOne } from '@/lib/db'
+import { SUPER_ADMIN_EMAIL, ORG_ACTIVE_COOKIE, UUID_REGEX } from '@/lib/constants/super-admin'
+
+/**
+ * Vérifie si l'utilisateur connecté est le super-admin (compte unique).
+ *
+ * Le privilège est limité à l'interface admin : sur ses rôles prof / parent,
+ * le compte reste cloisonné sur l'organisation à laquelle il est rattaché.
+ */
+export const isSuperAdmin = cache(async (): Promise<boolean> => {
+  const session = await auth()
+  const email = session?.user?.email
+
+  return (
+    !!email &&
+    email.toLowerCase() === SUPER_ADMIN_EMAIL &&
+    session?.user?.role === 'admin'
+  )
+})
+
+/**
+ * Organisation choisie par le super-admin via le sélecteur.
+ * Retourne null si aucun choix valide : l'appelant retombe sur l'organisation du compte.
+ */
+const getOrganisationChoisie = cache(async (): Promise<string | null> => {
+  const cookieStore = await cookies()
+  const orgId = cookieStore.get(ORG_ACTIVE_COOKIE)?.value
+
+  if (!orgId || !UUID_REGEX.test(orgId)) {
+    return null
+  }
+
+  const org = await queryOne<{ id: string }>(
+    'SELECT id FROM organisations WHERE id = $1',
+    [orgId]
+  )
+
+  return org?.id ?? null
+})
 
 /**
  * Récupère l'organisation_id de l'utilisateur connecté
@@ -14,6 +53,14 @@ export const getCurrentUserOrganisationId = cache(async (): Promise<string | nul
 
   if (!session?.user?.id) {
     return undefined
+  }
+
+  // Le super-admin n'est pas cloisonné sur son organisation : il choisit la filière active
+  if (await isSuperAdmin()) {
+    const organisationChoisie = await getOrganisationChoisie()
+    if (organisationChoisie) {
+      return organisationChoisie
+    }
   }
 
   const accountData = await queryOne<{ organisation_id: string | null }>(
@@ -75,18 +122,7 @@ export const isAdmin = cache(async (): Promise<boolean> => {
  * ⚡ Optimisé avec React cache() : 1 exécution par requête HTTP
  */
 export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 'arabe' | null> => {
-  const session = await auth()
-
-  if (!session?.user?.id) {
-    return null
-  }
-
-  const accountData = await queryOne<{ organisation_id: string | null }>(
-    'SELECT organisation_id FROM professeur_accounts WHERE user_id = $1',
-    [session.user.id]
-  )
-
-  const orgId = accountData?.organisation_id ?? null
+  const orgId = await getCurrentUserOrganisationId()
 
   if (!orgId) {
     return null
