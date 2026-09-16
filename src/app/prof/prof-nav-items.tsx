@@ -1,17 +1,51 @@
 export interface ProfNavLink {
   href: string;
   label: string;
+  match?: string[];
 }
 
 export const profNavLinks: ProfNavLink[] = [
-  { href: '/prof/dashboard', label: 'Dashboard' },
-  { href: '/prof/appel', label: "Faire l'appel" },
-  { href: '/prof/eleves', label: 'Mes élèves' },
-  { href: '/prof/recitations', label: 'Récitations' },
-  { href: '/prof/comportement', label: 'Comportement' },
-  { href: '/prof/devoirs', label: 'Devoirs' },
+  { href: '/prof/dashboard', label: "Aujourd'hui" },
+  {
+    href: '/prof/appel',
+    label: 'Présences',
+    match: ['/prof/appel', '/prof/presences', '/prof/absences-prevues'],
+  },
+  {
+    href: '/prof/recitations',
+    label: 'Suivi',
+    match: ['/prof/recitations', '/prof/devoirs'],
+  },
+  {
+    href: '/prof/eleves',
+    label: 'Mes élèves',
+    match: ['/prof/eleves', '/prof/comportement'],
+  },
   { href: '/prof/reunions', label: 'Réunions' },
-  { href: '/prof/presences', label: 'Présences' },
-  { href: '/prof/absences-prevues', label: 'Absences annoncées' },
   { href: '/prof/parametres', label: 'Paramètres' },
+];
+
+export interface ProfTab {
+  href: string;
+  label: string;
+}
+
+// Onglets d'un groupe de navigation. Le groupe actif est resolu par egalite stricte
+// du pathname : les ecrans de saisie (/prof/appel/[classeId], /prof/recitations/seance/...,
+// /prof/eleves/[id]) n'appartiennent a aucun groupe et s'affichent donc sans onglets.
+export const profTabGroups: ProfTab[][] = [
+  [
+    { href: '/prof/appel', label: "Faire l'appel" },
+    { href: '/prof/presences', label: 'Historique' },
+    { href: '/prof/absences-prevues', label: 'Annoncées' },
+  ],
+  [
+    { href: '/prof/recitations', label: 'À noter' },
+    { href: '/prof/devoirs', label: 'Devoirs donnés' },
+    { href: '/prof/recitations/historique', label: 'Historique' },
+  ],
+  [
+    { href: '/prof/eleves', label: 'Élèves' },
+    { href: '/prof/comportement', label: 'Points & punitions' },
+  ],
 ];

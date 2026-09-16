@@ -9,17 +9,13 @@ import RoleSwitcher from '@/components/role-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
   ChartBar,
-  ClipboardText,
   Users,
   BookOpenText,
-  Medal,
   GearSix,
   SignOut,
   CaretLeft,
   CaretRight,
-  BookOpen,
   CheckSquare,
-  CalendarX,
   VideoCamera,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
@@ -28,18 +24,30 @@ export interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  match?: string[];
 }
 
 export const profNavItems: NavItem[] = [
-  { href: '/prof/dashboard', label: 'Dashboard', icon: ChartBar },
-  { href: '/prof/appel', label: "Faire l'appel", icon: CheckSquare },
-  { href: '/prof/eleves', label: 'Mes élèves', icon: Users },
-  { href: '/prof/recitations', label: 'Récitations', icon: BookOpenText },
-  { href: '/prof/comportement', label: 'Comportement', icon: Medal },
-  { href: '/prof/devoirs', label: 'Devoirs', icon: BookOpen },
+  { href: '/prof/dashboard', label: "Aujourd'hui", icon: ChartBar },
+  {
+    href: '/prof/appel',
+    label: 'Présences',
+    icon: CheckSquare,
+    match: ['/prof/appel', '/prof/presences', '/prof/absences-prevues'],
+  },
+  {
+    href: '/prof/recitations',
+    label: 'Suivi',
+    icon: BookOpenText,
+    match: ['/prof/recitations', '/prof/devoirs'],
+  },
+  {
+    href: '/prof/eleves',
+    label: 'Mes élèves',
+    icon: Users,
+    match: ['/prof/eleves', '/prof/comportement'],
+  },
   { href: '/prof/reunions', label: 'Réunions', icon: VideoCamera },
-  { href: '/prof/presences', label: 'Présences', icon: ClipboardText },
-  { href: '/prof/absences-prevues', label: 'Absences annoncées', icon: CalendarX },
   { href: '/prof/parametres', label: 'Paramètres', icon: GearSix },
 ];
 
@@ -57,9 +65,11 @@ export default function ProfSidebar() {
     });
   };
 
-  const isActive = (href: string) => {
-    if (href === '/prof/dashboard') return pathname === href;
-    return pathname.startsWith(href);
+  const isActive = (item: NavItem) => {
+    if (item.href === '/prof/dashboard') return pathname === item.href;
+    return (item.match ?? [item.href]).some(
+      (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`)
+    );
   };
 
   return (
@@ -115,7 +125,7 @@ export default function ProfSidebar() {
           )}
           {profNavItems.map((item) => {
             const Icon = item.icon;
-            const active = isActive(item.href);
+            const active = isActive(item);
             return (
               <Link
                 key={item.href}

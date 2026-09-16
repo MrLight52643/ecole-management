@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { ClipboardCheck, XCircle, CheckCircle2, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
+import { XCircle, CheckCircle2, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
 import { getToutesAbsencesProfesseur, soumettreJustification } from '@/lib/actions/justifications';
 import { modifierStatutPresence, supprimerPresence } from '@/lib/actions/presences';
 import { format } from 'date-fns';
@@ -229,14 +229,7 @@ export default function ProfPresencesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-          <ClipboardCheck className="h-8 w-8 text-blue-600" />
-          Présences et Absences
-        </h1>
-        <p className="text-gray-600 mt-1">Gérer les absences de vos élèves et les justifier</p>
-      </div>
+      <p className="text-gray-600">Gérer les absences de vos élèves et les justifier</p>
 
       {/* Statistiques */}
       <div className="grid gap-4 md:grid-cols-2">

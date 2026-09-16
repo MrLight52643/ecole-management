@@ -16,7 +16,7 @@ import { DevoirStatutsVus } from '@/components/devoirs/devoir-statuts-vus';
 import { getDevoirs } from '@/lib/actions/devoirs';
 import { getElevesForDevoirs } from '@/lib/actions/eleves';
 import { getClassesActives } from '@/lib/actions/groupes';
-import { Plus, BookOpen } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export default function ProfDevoirsPage() {
   const [devoirs, setDevoirs] = useState<any[]>([]);
@@ -74,15 +74,9 @@ export default function ProfDevoirsPage() {
     <div className="container mx-auto py-8 px-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <BookOpen className="h-8 w-8" />
-            Mes devoirs
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Gérer vos devoirs et suivre leur lecture
-          </p>
-        </div>
+        <p className="text-muted-foreground">
+          Gérer vos devoirs et suivre leur lecture
+        </p>
         <Button onClick={() => setShowCreateDialog(true)}>
           <Plus className="h-4 w-4 mr-2" />
           Nouveau devoir

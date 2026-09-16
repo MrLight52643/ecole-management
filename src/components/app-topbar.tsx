@@ -6,15 +6,18 @@ import { PushNotificationSetup } from '@/components/push-notification-setup';
 import { AccountSheet } from '@/components/account-sheet';
 import RoleSwitcher from '@/components/role-switcher';
 import OrganisationSwitcher from '@/components/organisation-switcher';
+import type { OrganisationOption } from '@/lib/constants/super-admin';
 
 interface AppTopbarProps {
-  navItems: { href: string; label: string }[];
+  navItems: { href: string; label: string; match?: string[] }[];
   userInitial?: string;
   userEmail?: string;
   settingsHref?: string;
   dashboardHref?: string;
   avatarGradientClass?: string;
   profileHref?: string;
+  organisations?: OrganisationOption[];
+  organisationActive?: string | null;
 }
 
 export function AppTopbar({
@@ -25,12 +28,15 @@ export function AppTopbar({
   dashboardHref,
   avatarGradientClass = 'from-amber-400 to-red-500',
   profileHref,
+  organisations = [],
+  organisationActive = null,
 }: AppTopbarProps) {
   const pathname = usePathname();
 
-  const match = [...navItems]
-    .sort((a, b) => b.href.length - a.href.length)
-    .find(item => pathname === item.href || pathname.startsWith(item.href + '/'));
+  const match = navItems
+    .flatMap(item => (item.match ?? [item.href]).map(prefixe => ({ prefixe, label: item.label })))
+    .sort((a, b) => b.prefixe.length - a.prefixe.length)
+    .find(item => pathname === item.prefixe || pathname.startsWith(item.prefixe + '/'));
 
   const title = match?.label ?? 'Tableau de Bord';
 
@@ -49,7 +55,7 @@ export function AppTopbar({
       <h1 className="text-[22px] font-bold text-gray-900 dark:text-white">{title}</h1>
       <div className="flex items-center gap-3">
         <RoleSwitcher compact />
-        <OrganisationSwitcher />
+        <OrganisationSwitcher organisations={organisations} organisationActive={organisationActive} />
         <PushNotificationSetup />
         {dashboardHref && settingsHref ? (
           <AccountSheet

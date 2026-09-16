@@ -24,12 +24,9 @@ export default async function AbsencesPrevuesProfPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Absences annoncées</h1>
-        <p className="text-gray-600 mt-1">
-          Demandes des parents pour les élèves de vos classes
-        </p>
-      </div>
+      <p className="text-gray-600">
+        Demandes des parents pour les élèves de vos classes
+      </p>
 
       <AbsencesPrevuesTable absences={result.data || []} />
     </div>

@@ -18,6 +18,7 @@ export interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  match?: string[];
 }
 
 interface MobileNavProps {
@@ -31,8 +32,10 @@ export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileN
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
-  const isActive = (href: string) => {
-    return pathname === href || pathname?.startsWith(`${href}/`);
+  const isActive = (item: NavItem) => {
+    return (item.match ?? [item.href]).some(
+      (prefixe) => pathname === prefixe || pathname?.startsWith(`${prefixe}/`)
+    );
   };
 
   return (
@@ -55,7 +58,7 @@ export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileN
           <div className="space-y-1 px-3">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = isActive(item.href);
+              const active = isActive(item);
 
               return (
                 <Link

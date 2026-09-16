@@ -14,13 +14,9 @@ export default async function AppelPage() {
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Faire l'appel</h1>
-        <p className="text-gray-600 mt-1">
-          Sélectionnez une classe pour commencer l'appel
-        </p>
-      </div>
+      <p className="text-gray-600">
+        Sélectionnez une classe pour commencer l'appel
+      </p>
 
       {/* Date du jour */}
       <Card className="bg-blue-50 border-blue-200">

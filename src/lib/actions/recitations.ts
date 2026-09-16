@@ -1969,3 +1969,153 @@ export async function supprimerToutesRecitationsParDate(date: string): Promise<A
     };
   }
 }
+
+// =====================================================
+// SÉANCE DE RÉCITATION (carrousel : une classe, tous les élèves)
+// =====================================================
+
+export type EleveSeance = {
+  id: string;
+  prenom: string;
+  nom: string;
+  presence_statut: 'present' | 'absent' | 'retard' | null;
+  devoir: DevoirRecitation | null;
+  progression: DerniereProgression | null;
+  recitation_du_jour: { id: string; note: NoteRecitation } | null;
+};
+
+export type SeanceRecitation = {
+  classe: { id: string; nom: string };
+  eleves: EleveSeance[];
+};
+
+/**
+ * Tout ce qu'il faut pour noter une classe entière en une seule requête :
+ * devoir attendu, dernière progression, présence du jour et récitation déjà saisie.
+ */
+export async function getSeanceRecitation(
+  classeId: string
+): Promise<ActionResult<SeanceRecitation>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur' && role !== 'admin') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    if (role === 'professeur') {
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT id FROM affectations_profs_classes
+         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+        [account.professeur_id, classeId]
+      );
+
+      if (!affectation) {
+        return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
+      }
+    }
+
+    const classe = await queryOne<{ id: string; nom: string }>(
+      'SELECT id, nom FROM classes WHERE id = $1',
+      [classeId]
+    );
+
+    if (!classe) {
+      return { success: false, error: 'Classe introuvable' };
+    }
+
+    const lignes = await query<{
+      id: string;
+      prenom: string;
+      nom: string;
+      presence_statut: 'present' | 'absent' | 'retard' | null;
+      devoir_id: string | null;
+      devoir_sourate_debut_numero: number | null;
+      devoir_sourate_debut_nom: string | null;
+      devoir_sourate_fin_numero: number | null;
+      devoir_sourate_fin_nom: string | null;
+      devoir_verset_debut: number | null;
+      devoir_verset_fin: number | null;
+      progression_sourate_fin_numero: number | null;
+      progression_sourate_fin_nom: string | null;
+      progression_dernier_verset_fin: number | null;
+      recitation_id: string | null;
+      recitation_note: NoteRecitation | null;
+    }>(
+      `SELECT e.id, e.prenom, e.nom,
+              p.statut AS presence_statut,
+              d.id AS devoir_id,
+              d.sourate_debut_numero AS devoir_sourate_debut_numero,
+              d.sourate_debut_nom AS devoir_sourate_debut_nom,
+              d.sourate_fin_numero AS devoir_sourate_fin_numero,
+              d.sourate_fin_nom AS devoir_sourate_fin_nom,
+              d.verset_debut AS devoir_verset_debut,
+              d.verset_fin AS devoir_verset_fin,
+              g.sourate_fin_numero AS progression_sourate_fin_numero,
+              g.sourate_fin_nom AS progression_sourate_fin_nom,
+              g.dernier_verset_fin AS progression_dernier_verset_fin,
+              r.id AS recitation_id,
+              r.note AS recitation_note
+       FROM eleves e
+       LEFT JOIN LATERAL (
+         SELECT * FROM recitations_devoirs
+         WHERE eleve_id = e.id AND statut = 'a_faire'
+         ORDER BY date_prevue ASC
+         LIMIT 1
+       ) d ON true
+       LEFT JOIN LATERAL (
+         SELECT * FROM recitations_coran
+         WHERE eleve_id = e.id AND date_recitation = CURRENT_DATE
+         ORDER BY created_at DESC
+         LIMIT 1
+       ) r ON true
+       LEFT JOIN LATERAL get_derniere_progression_eleve(e.id) g ON true
+       LEFT JOIN presences p ON p.eleve_id = e.id AND p.date = CURRENT_DATE AND p.classe_id = $1
+       WHERE e.classe_id = $1 AND e.actif = true
+       ORDER BY e.prenom`,
+      [classeId]
+    );
+
+    const eleves: EleveSeance[] = (lignes || []).map((ligne) => ({
+      id: ligne.id,
+      prenom: ligne.prenom,
+      nom: ligne.nom,
+      presence_statut: ligne.presence_statut,
+      devoir: ligne.devoir_id
+        ? ({
+            id: ligne.devoir_id,
+            sourate_debut_numero: ligne.devoir_sourate_debut_numero!,
+            sourate_debut_nom: ligne.devoir_sourate_debut_nom!,
+            sourate_fin_numero: ligne.devoir_sourate_fin_numero!,
+            sourate_fin_nom: ligne.devoir_sourate_fin_nom!,
+            verset_debut: ligne.devoir_verset_debut!,
+            verset_fin: ligne.devoir_verset_fin!,
+          } as DevoirRecitation)
+        : null,
+      progression: ligne.progression_sourate_fin_numero
+        ? {
+            sourate_debut_numero: ligne.progression_sourate_fin_numero,
+            sourate_debut_nom: ligne.progression_sourate_fin_nom!,
+            sourate_fin_numero: ligne.progression_sourate_fin_numero,
+            sourate_fin_nom: ligne.progression_sourate_fin_nom!,
+            dernier_verset_fin: ligne.progression_dernier_verset_fin!,
+          }
+        : null,
+      recitation_du_jour: ligne.recitation_id
+        ? { id: ligne.recitation_id, note: ligne.recitation_note! }
+        : null,
+    }));
+
+    return { success: true, data: { classe, eleves } };
+  } catch (error) {
+    logger.error('❌ [getSeanceRecitation] Erreur:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors du chargement de la séance',
+    };
+  }
+}

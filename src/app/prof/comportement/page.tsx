@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Shield, TrendingDown, AlertTriangle } from 'lucide-react';
+import { TrendingDown, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import DeduirePointsButton from './deduire-points-button';
 import SoldesClasseListe from './soldes-classe-liste';
@@ -13,11 +13,7 @@ export default function ComportementPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex-1">
-          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
-            <Shield className="h-6 w-6 md:h-8 md:w-8" />
-            Comportement & Discipline
-          </h1>
-          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-2">
+          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400">
             Gérez les points de comportement et les punitions de vos élèves
           </p>
         </div>

@@ -53,13 +53,9 @@ export default async function ProfElevesPage() {
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Mes Élèves</h1>
-        <p className="text-gray-600 mt-1">
-          {totalEleves} élève{totalEleves > 1 ? 's' : ''} dans {mesClasses.length} classe{mesClasses.length > 1 ? 's' : ''}
-        </p>
-      </div>
+      <p className="text-gray-600">
+        {totalEleves} élève{totalEleves > 1 ? 's' : ''} dans {mesClasses.length} classe{mesClasses.length > 1 ? 's' : ''}
+      </p>
 
       {/* Liste par classe */}
       {classesAvecEleves.length === 0 ? (
