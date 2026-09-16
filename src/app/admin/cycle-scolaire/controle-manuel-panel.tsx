@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
@@ -24,6 +24,22 @@ export function ControleManuelPanel({ periodeInscriptionActive }: ControleManuel
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [isActive, setIsActive] = useState(periodeInscriptionActive)
+
+  useEffect(() => setIsActive(periodeInscriptionActive), [periodeInscriptionActive])
+
+  // Deux admins peuvent piloter la periode en meme temps : on relit l'etat
+  // serveur au retour sur l'onglet plutot que de faire confiance a la copie locale.
+  useEffect(() => {
+    const resynchroniser = () => {
+      if (document.visibilityState === 'visible') router.refresh()
+    }
+    document.addEventListener('visibilitychange', resynchroniser)
+    window.addEventListener('focus', resynchroniser)
+    return () => {
+      document.removeEventListener('visibilitychange', resynchroniser)
+      window.removeEventListener('focus', resynchroniser)
+    }
+  }, [router])
 
   const handleTogglePeriode = async () => {
     setLoading(true)

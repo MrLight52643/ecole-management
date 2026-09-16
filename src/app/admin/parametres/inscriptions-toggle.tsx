@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { toggleInscriptionsOuvertes } from '@/lib/actions/archive';
@@ -27,6 +27,22 @@ export function InscriptionsToggle({ initialValue }: Props) {
   const [checked, setChecked] = useState(initialValue);
   const [showDialog, setShowDialog] = useState(false);
   const [pendingValue, setPendingValue] = useState<boolean | null>(null);
+
+  useEffect(() => setChecked(initialValue), [initialValue]);
+
+  // Deux admins peuvent piloter la periode en meme temps : on relit l'etat
+  // serveur au retour sur l'onglet plutot que de faire confiance a la copie locale.
+  useEffect(() => {
+    const resynchroniser = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    document.addEventListener('visibilitychange', resynchroniser);
+    window.addEventListener('focus', resynchroniser);
+    return () => {
+      document.removeEventListener('visibilitychange', resynchroniser);
+      window.removeEventListener('focus', resynchroniser);
+    };
+  }, [router]);
 
   const handleToggle = async (value: boolean) => {
     // Si on OUVRE les inscriptions, demander confirmation

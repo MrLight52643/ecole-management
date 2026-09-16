@@ -137,6 +137,8 @@ export async function toggleInscriptionsOuvertes(
     }
 
     revalidatePath('/admin/parametres');
+    revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/');
     revalidatePath('/inscription');
 
     return {

@@ -146,7 +146,10 @@ export async function archiverElevesNonReinscrits(): Promise<ActionResult<{
     );
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
 
     // La fonction retourne un tableau, extraire le premier résultat
     const result = data?.[0] || { nb_archivages: 0, eleves_archives: null };
@@ -179,7 +182,10 @@ export async function reinitialiserReinscriptions(): Promise<ActionResult<number
     );
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
 
     return {
       success: true,
@@ -217,7 +223,10 @@ export async function reactiverAncienEleve(
     }
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
     revalidatePath(`/admin/eleves/${eleveId}`);
 
     return { success: true };
@@ -357,11 +366,14 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
     const currentValue = currentParam?.valeur === 'true';
     const newValue = !currentValue;
 
-    // Mettre à jour
+    // Mettre à jour les deux sources : parametres_systeme pilote l'affichage
+    // admin, organisations.inscriptions_ouvertes pilote les pages publiques.
     await execute(
       `UPDATE parametres_systeme SET valeur = $1, updated_at = $2 WHERE cle = 'periode_inscription_active'`,
       [newValue ? 'true' : 'false', new Date().toISOString()]
     );
+
+    await execute('UPDATE organisations SET inscriptions_ouvertes = $1', [newValue]);
 
     // Enregistrer dans l'historique
     const session = await auth();
@@ -374,7 +386,10 @@ export async function togglePeriodeInscription(): Promise<ActionResult<boolean>>
     }
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
 
     return { success: true, data: newValue };
   } catch (error) {
@@ -415,7 +430,10 @@ export async function toggleReinscriptionEleve(
     }
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
     revalidatePath(`/admin/eleves/${eleveId}`);
 
     return { success: true };
@@ -460,7 +478,10 @@ export async function archiverEleveManuel(
     }
 
     revalidatePath('/admin/cycle-scolaire');
+    revalidatePath('/admin/parametres');
     revalidatePath('/admin/eleves');
+    revalidatePath('/');
+    revalidatePath('/inscription');
     revalidatePath(`/admin/eleves/${eleveId}`);
 
     return { success: true };

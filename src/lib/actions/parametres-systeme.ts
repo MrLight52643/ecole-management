@@ -66,36 +66,6 @@ export async function isInscriptionsActives(): Promise<boolean> {
 }
 
 /**
- * Mettre à jour le statut des inscriptions (ADMIN uniquement)
- */
-export async function toggleInscriptions(actif: boolean): Promise<ActionResult<void>> {
-  try {
-    const role = await getCurrentUserRole();
-    if (role !== 'admin') {
-      return { success: false, error: 'Accès réservé aux administrateurs' };
-    }
-
-    await execute(
-      `UPDATE parametres_systeme
-       SET valeur = $1, updated_at = $2
-       WHERE cle = 'periode_inscription_active'`,
-      [actif ? 'true' : 'false', new Date().toISOString()]
-    );
-
-    // Revalider toutes les pages qui peuvent afficher le bouton d'inscription
-    revalidatePath('/');
-    revalidatePath('/inscription');
-
-    return { success: true };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la mise à jour',
-    };
-  }
-}
-
-/**
  * Récupérer tous les paramètres système (ADMIN uniquement)
  */
 export async function getAllParametres(): Promise<ActionResult<ParametreSysteme[]>> {
