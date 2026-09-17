@@ -4,6 +4,7 @@ import "./globals.css";
 import { ToastProvider } from "@/components/toast-provider";
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { PWAUpdateNotification } from "@/components/pwa-update-notification";
+import { PushForegroundBanner } from "@/components/push-foreground-banner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
 
@@ -49,6 +50,7 @@ export default function RootLayout({
           >
             {children}
             <ToastProvider />
+            <PushForegroundBanner />
             <PWAInstallPrompt />
             <PWAUpdateNotification />
           </ThemeProvider>

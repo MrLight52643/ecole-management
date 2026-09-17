@@ -25,8 +25,19 @@ self.addEventListener('push', (event) => {
       requireInteraction: false,
     };
 
+    // Android masque sa banniere pour l'app au premier plan : on relaie le push
+    // aux onglets ouverts pour qu'ils dessinent leur propre bandeau.
     event.waitUntil(
-      self.registration.showNotification(title || 'Mosquée Omar', options)
+      Promise.all([
+        self.registration.showNotification(title || 'Mosquée Omar', options),
+        self.clients
+          .matchAll({ type: 'window', includeUncontrolled: true })
+          .then((clientList) => {
+            for (const client of clientList) {
+              client.postMessage({ type: 'PUSH_RECU', payload });
+            }
+          }),
+      ])
     );
   } catch (error) {
     console.error('[SW] Erreur parsing:', error);
