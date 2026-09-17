@@ -1,15 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { marquerDevoirVu } from '@/lib/actions/devoirs';
 import { DEVOIR_STATUTS, type DevoirStatut } from '@/lib/validations/devoir';
-import { useToast } from '@/hooks/use-toast';
-import { Calendar, Users, User, Check, Eye } from 'lucide-react';
+import { useDevoirsAutoVus } from '@/hooks/use-devoirs-auto-vus';
+import { Calendar, Users, User, Check } from 'lucide-react';
 
 const STATUT_BADGE_CLASSES: Record<DevoirStatut, string> = {
   fait: 'bg-green-100 text-green-700 border-green-300',
@@ -20,42 +18,12 @@ const STATUT_BADGE_CLASSES: Record<DevoirStatut, string> = {
 interface DevoirsParentListProps {
   devoirs: any[];
   mesEnfants: any[]; // Liste des enfants du parent connecté
-  onRefresh?: () => void;
 }
 
 export function DevoirsParentList({
   devoirs,
   mesEnfants,
-  onRefresh,
 }: DevoirsParentListProps) {
-  const { toast } = useToast();
-  const [markingVu, setMarkingVu] = useState<string | null>(null);
-
-  const handleMarquerVu = async (devoirId: string, eleveId: string) => {
-    setMarkingVu(devoirId);
-
-    const result = await marquerDevoirVu({
-      devoir_id: devoirId,
-      eleve_id: eleveId,
-    });
-
-    if (result.success) {
-      toast({
-        title: 'Devoir marqué comme vu',
-        description: 'Le statut a été mis à jour',
-      });
-      onRefresh?.();
-    } else {
-      toast({
-        title: 'Erreur',
-        description: result.error || 'Impossible de marquer comme vu',
-        variant: 'destructive',
-      });
-    }
-
-    setMarkingVu(null);
-  };
-
   // Validation du prof pour cet enfant
   const getValidation = (devoir: any, eleveId: string) =>
     devoir.devoirs_validations?.find((v: any) => v.eleve_id === eleveId);
@@ -84,6 +52,20 @@ export function DevoirsParentList({
       devoirs: devoirsEnfant,
     };
   });
+
+  // Consulter la liste vaut accuse de lecture : le prof voit le devoir comme vu
+  const pairesAMarquer = useMemo(
+    () =>
+      devoirsParEnfant.flatMap(({ enfant, devoirs: devoirsEnfant }) =>
+        devoirsEnfant
+          .filter((devoir) => !isDevoirVu(devoir, enfant.id))
+          .map((devoir) => ({ devoir_id: devoir.id, eleve_id: enfant.id }))
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [devoirs, mesEnfants]
+  );
+
+  useDevoirsAutoVus(pairesAMarquer);
 
   if (mesEnfants.length === 0) {
     return (
@@ -188,18 +170,6 @@ export function DevoirsParentList({
                           </div>
                         </div>
 
-                        {/* Bouton marquer comme vu */}
-                        {!estVu && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleMarquerVu(devoir.id, enfant.id)}
-                            disabled={markingVu === devoir.id}
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            {markingVu === devoir.id ? 'En cours...' : 'Marquer vu'}
-                          </Button>
-                        )}
                       </div>
                     </CardHeader>
 

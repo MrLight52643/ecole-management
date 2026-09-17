@@ -53,14 +53,16 @@ export const devoirSchema = z.object({
 export type DevoirFormData = z.infer<typeof devoirSchema>;
 
 /**
- * Schéma pour marquer un devoir comme vu
+ * Schéma pour marquer des devoirs comme vus (consultation par le parent)
  */
-export const marquerDevoirVuSchema = z.object({
-  devoir_id: z.string().uuid(),
-  eleve_id: z.string().uuid(),
-});
+export const marquerDevoirsVusSchema = z.array(
+  z.object({
+    devoir_id: z.string().uuid(),
+    eleve_id: z.string().uuid(),
+  })
+).max(200);
 
-export type MarquerDevoirVuData = z.infer<typeof marquerDevoirVuSchema>;
+export type MarquerDevoirsVusData = z.infer<typeof marquerDevoirsVusSchema>;
 
 /**
  * Statuts de validation d'un devoir par le professeur

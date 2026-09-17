@@ -3,8 +3,8 @@
 import { auth } from '@/lib/auth/auth';
 import { query, queryOne, execute } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
-import type { DevoirFormData, MarquerDevoirVuData, ValiderDevoirData } from '@/lib/validations/devoir';
-import { devoirSchema, marquerDevoirVuSchema, validerDevoirSchema, DEVOIR_STATUTS } from '@/lib/validations/devoir';
+import type { DevoirFormData, MarquerDevoirsVusData, ValiderDevoirData } from '@/lib/validations/devoir';
+import { devoirSchema, marquerDevoirsVusSchema, validerDevoirSchema, DEVOIR_STATUTS } from '@/lib/validations/devoir';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -416,12 +416,16 @@ export async function getDevoirsForParent(): Promise<ActionResult<any[]>> {
 }
 
 /**
- * Marquer un devoir comme vu par un parent pour un élève
+ * Marquer des devoirs comme vus par un parent : appele des que le parent
+ * affiche les devoirs (accueil ou onglet Devoirs), sans action de sa part.
  */
-export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<ActionResult> {
+export async function marquerDevoirsVus(data: MarquerDevoirsVusData): Promise<ActionResult> {
   try {
-    // Validation
-    const validated = marquerDevoirVuSchema.parse(data);
+    const validated = marquerDevoirsVusSchema.parse(data);
+
+    if (validated.length === 0) {
+      return { success: true };
+    }
 
     const session = await auth();
     if (!session?.user?.id) {
@@ -440,29 +444,36 @@ export async function marquerDevoirVu(data: MarquerDevoirVuData): Promise<Action
       return { success: false, error: 'Compte parent introuvable' };
     }
 
-    // Vérifier que le parent est bien lié à cet élève
-    const parentEleve = await queryOne<{ id: string }>(
-      'SELECT id FROM parent_eleves WHERE eleve_id = $1 AND parent_account_id = $2',
-      [validated.eleve_id, parentAccount.id]
+    // Ne garder que les eleves reellement rattaches au parent
+    const eleveIds = [...new Set(validated.map((v) => v.eleve_id))];
+    const enfants = await query<{ eleve_id: string }>(
+      `SELECT eleve_id FROM parent_eleves
+       WHERE parent_account_id = $1 AND eleve_id = ANY($2::uuid[])`,
+      [parentAccount.id, eleveIds]
     );
 
-    if (!parentEleve) {
-      return { success: false, error: 'Vous n\'êtes pas autorisé à voir ce devoir' };
+    const eleveIdsAutorises = new Set(enfants.map((e) => e.eleve_id));
+    const aInserer = validated.filter((v) => eleveIdsAutorises.has(v.eleve_id));
+
+    if (aInserer.length === 0) {
+      return { success: false, error: 'Vous n\'êtes pas autorisé à voir ces devoirs' };
     }
 
-    // Insérer ou ignorer si déjà vu (upsert)
+    // Insérer ou ignorer les devoirs déjà vus (upsert)
     await execute(
       `INSERT INTO devoirs_vus (devoir_id, eleve_id, parent_user_id)
-       VALUES ($1, $2, $3)
+       SELECT devoir_id, eleve_id, $3
+       FROM UNNEST($1::uuid[], $2::uuid[]) AS t(devoir_id, eleve_id)
        ON CONFLICT (devoir_id, eleve_id, parent_user_id) DO NOTHING`,
-      [validated.devoir_id, validated.eleve_id, session.user.id]
+      [aInserer.map((v) => v.devoir_id), aInserer.map((v) => v.eleve_id), session.user.id]
     );
 
     revalidatePath('/parent/devoirs');
+    revalidatePath('/parent/dashboard');
 
     return { success: true };
   } catch (error: unknown) {
-    logger.error('Erreur marquerDevoirVu:', error);
+    logger.error('Erreur marquerDevoirsVus:', error);
     return { success: false, error: error instanceof Error ? error.message : 'Erreur inconnue' };
   }
 }

@@ -1,4 +1,5 @@
-import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getAbsencesNonJustifieesDetails, getPresencesMoisCalendrier } from '@/lib/actions/parent';
+import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getAbsencesNonJustifieesDetails, getPresencesMoisCalendrier, getMesEnfants } from '@/lib/actions/parent';
+import { getDevoirsForParent } from '@/lib/actions/devoirs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -9,16 +10,19 @@ import JustificationsRecentes from './justifications-recentes';
 import CalendrierPresences from './calendrier-presences';
 import AbsencesParEnfant from './absences-par-enfant';
 import ProchainsCours from './prochains-cours';
+import DevoirsRecents from './devoirs-recents';
 
 // Revalidation automatique toutes les 20 secondes (dashboard parent)
 export const revalidate = 20;
 
 export default async function ParentDashboardPage() {
-  const [result, absencesResult, absencesDetailsResult, calendrierResult] = await Promise.all([
+  const [result, absencesResult, absencesDetailsResult, calendrierResult, devoirsResult, enfantsResult] = await Promise.all([
     getMesEnfantsAvecStatsMensuelles(),
     getAbsencesNonJustifiees(),
     getAbsencesNonJustifieesDetails(),
     getPresencesMoisCalendrier(),
+    getDevoirsForParent(),
+    getMesEnfants(),
   ]);
 
   if (!result.success || !result.data) {
@@ -69,6 +73,12 @@ export default async function ParentDashboardPage() {
 
       {/* Prochains cours */}
       <ProchainsCours />
+
+      {/* Devoirs : les afficher ici vaut accuse de lecture pour le prof */}
+      <DevoirsRecents
+        devoirs={devoirsResult.success ? devoirsResult.data || [] : []}
+        enfants={enfantsResult.success ? enfantsResult.data || [] : []}
+      />
 
       {/* Justifications récentes et Calendrier côte à côte sur desktop */}
       <div className="grid gap-4 md:grid-cols-2">
