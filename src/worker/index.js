@@ -19,7 +19,8 @@ self.addEventListener('push', (event) => {
       icon: icon || '/icon-192x192.png',
       badge: badge || '/icon-192x192.png',
       vibrate: [200, 100, 200],
-      tag: data?.type || 'default',
+      tag: data?.notificationId || data?.type || 'default',
+      renotify: true,
       data: data || {},
       requireInteraction: false,
     };
@@ -43,6 +44,18 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const data = event.notification.data || {};
+
+  // Sans ce signalement, les relances J+1/J+3/J+5/J+7 partent malgre la lecture
+  if (data.notificationId) {
+    event.waitUntil(
+      fetch('/api/notifications/clic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: data.notificationId }),
+      }).catch((error) => console.error('[SW] Erreur signalement clic:', error))
+    );
+  }
+
   let targetUrl = '/';
 
   if (data.url) {

@@ -88,7 +88,7 @@ async function envoyerPush(
 
 /**
  * URL ouverte au clic sur la notification.
- * Reproduit la logique de public/sw-push-handler.js
+ * Reproduit la logique de src/worker/index.js
  */
 function resolveNotificationUrl(data: PushNotificationPayload['data']): string {
   if (!data) return '/';
