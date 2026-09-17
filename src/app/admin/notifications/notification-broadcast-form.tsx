@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { Send, MessageSquare, Bell, Copy, Check, Users, FileText, Target } from 'lucide-react';
 import { getClassesActives } from '@/lib/actions/groupes';
@@ -188,193 +189,184 @@ export function NotificationBroadcastForm() {
 
   return (
     <div className="space-y-6">
-      {/* Message */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Bell className="h-4 w-4" />
-            Message
+            Nouveau message
           </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Envoyé en notification push aux parents, et ouvre WhatsApp pour chaque contact.
+            Les inscriptions n&apos;ont pas de compte parent : elles sont jointes par WhatsApp seulement.
+          </p>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="titre">Titre (optionnel)</Label>
-            <Input
-              id="titre"
-              placeholder="Message de l'école"
-              value={titre}
-              onChange={(e) => { setTitre(e.target.value); setPreview(null); }}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="message">Message *</Label>
-            <Textarea
-              id="message"
-              placeholder="Écrivez votre message ici..."
-              rows={5}
-              value={message}
-              onChange={(e) => { setMessage(e.target.value); setPreview(null); }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Filtres */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Élèves */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              Élèves
-              <span className="text-xs font-normal text-muted-foreground ml-1">Push + WhatsApp</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">Statut</Label>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="eleves-actifs"
-                  checked={filters.inclure_eleves_actifs}
-                  onCheckedChange={(v) => {
-                    setFilters((f) => ({ ...f, inclure_eleves_actifs: !!v }));
-                    setPreview(null);
-                  }}
-                />
-                <Label htmlFor="eleves-actifs">Actifs</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="eleves-anciens"
-                  checked={filters.inclure_eleves_anciens}
-                  onCheckedChange={(v) => {
-                    setFilters((f) => ({ ...f, inclure_eleves_anciens: !!v }));
-                    setPreview(null);
-                  }}
-                />
-                <Label htmlFor="eleves-anciens">Anciens élèves</Label>
-              </div>
+        <CardContent className="space-y-6">
+          {/* Contenu */}
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <Label htmlFor="titre">Titre (optionnel)</Label>
+              <Input
+                id="titre"
+                placeholder="Message de l'école"
+                value={titre}
+                onChange={(e) => { setTitre(e.target.value); setPreview(null); }}
+              />
             </div>
-
-            <div className="space-y-2">
-              <Label className="text-sm text-muted-foreground">Groupe</Label>
-              <div className="flex flex-col gap-1">
-                {(['tous', 'avec_groupe', 'sans_groupe'] as const).map((val) => {
-                  const labels = { tous: 'Tous', avec_groupe: 'Dans un groupe', sans_groupe: 'Sans groupe' };
-                  return (
-                    <label key={val} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="filtre_groupe"
-                        value={val}
-                        checked={filters.filtre_groupe === val}
-                        onChange={() => {
-                          setFilters((f) => ({ ...f, filtre_groupe: val }));
-                          setPreview(null);
-                        }}
-                        className="accent-primary"
-                      />
-                      <span className="text-sm">{labels[val]}</span>
-                    </label>
-                  );
-                })}
-              </div>
+            <div className="space-y-1">
+              <Label htmlFor="message">Message *</Label>
+              <Textarea
+                id="message"
+                placeholder="Écrivez votre message ici..."
+                rows={5}
+                value={message}
+                onChange={(e) => { setMessage(e.target.value); setPreview(null); }}
+              />
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* Inscriptions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Inscriptions
-              <span className="text-xs font-normal text-muted-foreground ml-1">WhatsApp uniquement</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {INSCRIPTION_STATUTS.map((s) => (
-              <div key={s.value} className="flex items-center gap-2">
-                <Checkbox
-                  id={`insc-${s.value}`}
-                  checked={filters.inclure_inscriptions.includes(s.value)}
-                  onCheckedChange={() => toggleInscriptionStatut(s.value)}
-                />
-                <Label htmlFor={`insc-${s.value}`}>{s.label}</Label>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+          <Separator />
 
-      {/* Ciblage precis */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Target className="h-4 w-4" />
-            Ciblage précis
-            <span className="text-xs font-normal text-muted-foreground ml-1">Optionnel</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">
-              Groupes {filters.classe_ids.length > 0 && `(${filters.classe_ids.length} sélectionné(s))`}
-            </Label>
-            <div className="max-h-56 overflow-y-auto space-y-2 rounded-md border p-3">
-              {classes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun groupe actif</p>
-              ) : (
-                classes.map((classe) => (
-                  <div key={classe.id} className="flex items-center gap-2">
+          {/* Destinataires */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold">Destinataires</h3>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Users className="h-4 w-4" />
+                    Élèves
+                  </Label>
+                  <div className="flex items-center gap-2">
                     <Checkbox
-                      id={`classe-${classe.id}`}
-                      checked={filters.classe_ids.includes(classe.id)}
-                      onCheckedChange={() => toggleClasse(classe.id)}
+                      id="eleves-actifs"
+                      checked={filters.inclure_eleves_actifs}
+                      onCheckedChange={(v) => {
+                        setFilters((f) => ({ ...f, inclure_eleves_actifs: !!v }));
+                        setPreview(null);
+                      }}
                     />
-                    <Label htmlFor={`classe-${classe.id}`}>{classe.nom}</Label>
+                    <Label htmlFor="eleves-actifs">Actifs</Label>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">
-              Élèves {filters.eleve_ids.length > 0 && `(${filters.eleve_ids.length} sélectionné(s))`}
-            </Label>
-            <Input
-              placeholder="Rechercher un élève..."
-              value={rechercheEleve}
-              onChange={(e) => setRechercheEleve(e.target.value)}
-            />
-            <div className="max-h-48 overflow-y-auto space-y-2 rounded-md border p-3">
-              {elevesFiltres.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucun élève</p>
-              ) : (
-                elevesFiltres.map((eleve) => (
-                  <div key={eleve.id} className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Checkbox
-                      id={`eleve-${eleve.id}`}
-                      checked={filters.eleve_ids.includes(eleve.id)}
-                      onCheckedChange={() => toggleEleve(eleve.id)}
+                      id="eleves-anciens"
+                      checked={filters.inclure_eleves_anciens}
+                      onCheckedChange={(v) => {
+                        setFilters((f) => ({ ...f, inclure_eleves_anciens: !!v }));
+                        setPreview(null);
+                      }}
                     />
-                    <Label htmlFor={`eleve-${eleve.id}`} className="font-normal">
-                      {eleve.prenom} {eleve.nom}
-                      {eleve.classe_nom && (
-                        <span className="text-muted-foreground"> — {eleve.classe_nom}</span>
-                      )}
-                    </Label>
+                    <Label htmlFor="eleves-anciens">Anciens élèves</Label>
                   </div>
-                ))
-              )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm text-muted-foreground">Appartenance à un groupe</Label>
+                  <div className="flex flex-col gap-1">
+                    {(['tous', 'avec_groupe', 'sans_groupe'] as const).map((val) => {
+                      const labels = { tous: 'Tous', avec_groupe: 'Dans un groupe', sans_groupe: 'Sans groupe' };
+                      return (
+                        <label key={val} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="filtre_groupe"
+                            value={val}
+                            checked={filters.filtre_groupe === val}
+                            onChange={() => {
+                              setFilters((f) => ({ ...f, filtre_groupe: val }));
+                              setPreview(null);
+                            }}
+                            className="accent-primary"
+                          />
+                          <span className="text-sm">{labels[val]}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <FileText className="h-4 w-4" />
+                  Inscriptions
+                </Label>
+                {INSCRIPTION_STATUTS.map((s) => (
+                  <div key={s.value} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`insc-${s.value}`}
+                      checked={filters.inclure_inscriptions.includes(s.value)}
+                      onCheckedChange={() => toggleInscriptionStatut(s.value)}
+                    />
+                    <Label htmlFor={`insc-${s.value}`}>{s.label}</Label>
+                  </div>
+                ))}
+              </div>
             </div>
-            {filters.eleve_ids.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Une sélection nominative remplace les filtres Statut, Groupe et Groupes ci-dessus.
-              </p>
-            )}
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Target className="h-4 w-4" />
+                  Groupes {filters.classe_ids.length > 0 && `(${filters.classe_ids.length} sélectionné(s))`}
+                </Label>
+                <div className="max-h-48 overflow-y-auto space-y-2 rounded-md border p-3">
+                  {classes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Aucun groupe actif</p>
+                  ) : (
+                    classes.map((classe) => (
+                      <div key={classe.id} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`classe-${classe.id}`}
+                          checked={filters.classe_ids.includes(classe.id)}
+                          onCheckedChange={() => toggleClasse(classe.id)}
+                        />
+                        <Label htmlFor={`classe-${classe.id}`}>{classe.nom}</Label>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Target className="h-4 w-4" />
+                  Élèves précis {filters.eleve_ids.length > 0 && `(${filters.eleve_ids.length} sélectionné(s))`}
+                </Label>
+                <Input
+                  placeholder="Rechercher un élève..."
+                  value={rechercheEleve}
+                  onChange={(e) => setRechercheEleve(e.target.value)}
+                />
+                <div className="max-h-40 overflow-y-auto space-y-2 rounded-md border p-3">
+                  {elevesFiltres.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Aucun élève</p>
+                  ) : (
+                    elevesFiltres.map((eleve) => (
+                      <div key={eleve.id} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`eleve-${eleve.id}`}
+                          checked={filters.eleve_ids.includes(eleve.id)}
+                          onCheckedChange={() => toggleEleve(eleve.id)}
+                        />
+                        <Label htmlFor={`eleve-${eleve.id}`} className="font-normal">
+                          {eleve.prenom} {eleve.nom}
+                          {eleve.classe_nom && (
+                            <span className="text-muted-foreground"> — {eleve.classe_nom}</span>
+                          )}
+                        </Label>
+                      </div>
+                    ))
+                  )}
+                </div>
+                {filters.eleve_ids.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Une sélection nominative remplace les filtres Élèves, Appartenance et Groupes.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
