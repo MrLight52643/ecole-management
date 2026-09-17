@@ -17,8 +17,13 @@ export const revalidate = 15;
 const JOURS_ORDRE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 export default async function ProfDashboardPage() {
-  // Fermer automatiquement les sessions dépassées
+  // Fermer automatiquement les sessions dépassées. Reste en premier : getCoursAujourdhui
+  // lit ces sessions, les paralléliser afficherait un cours déjà clôturé comme en cours.
   await fermerSessionsAutomatiquement();
+
+  // Le planning ne sert que les jours sans cours, mais l'attendre plus bas ajoutait
+  // une vague de latence : on le lance ici et on ne l'attend que si besoin.
+  const planningPromise = getPlanningSemaine();
 
   const [professeurResult, statsResult, coursResult, orgType] = await Promise.all([
     getProfesseurActuel(),
@@ -41,7 +46,7 @@ export default async function ProfDashboardPage() {
   } | null = null;
 
   if (coursAujourdhui.length === 0) {
-    const planning = (await getPlanningSemaine()).data || [];
+    const planning = (await planningPromise).data || [];
     const jourIndex = new Date().getDay();
     const positionAujourdhui = jourIndex === 0 ? 6 : jourIndex - 1;
 
