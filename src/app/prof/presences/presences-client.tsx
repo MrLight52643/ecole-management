@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { BlocDepliable } from '@/components/presences/bloc-depliable';
+import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 import { logger } from '@/lib/utils/logger';
 
 type AbsenceAvecDetails = {
@@ -291,6 +292,14 @@ export default function PresencesClient({
                 />
               </div>
 
+              {/* Sauter a un eleve sans parcourir toute la liste */}
+              <NavigateurEleves
+                entrees={absencesParEleve.map((groupe) => ({
+                  id: groupe.eleveId,
+                  label: `${groupe.eleve?.prenom || ''} ${groupe.eleve?.nom || ''}`.trim(),
+                }))}
+              />
+
               {/* Blocs par eleve */}
               <div className="space-y-3">
                 {absencesParEleve.length === 0 ? (
@@ -307,115 +316,116 @@ export default function PresencesClient({
                     }
 
                     return (
-                      <BlocDepliable
-                        key={groupe.eleveId}
-                        titre={`${groupe.eleve?.prenom || ''} ${groupe.eleve?.nom || ''}`.trim()}
-                        sousTitre={groupe.classe?.nom || 'Classe inconnue'}
-                        badges={
-                          <>
-                            <Badge variant="outline">
-                              {groupe.absences.length} absence{groupe.absences.length > 1 ? 's' : ''}
-                            </Badge>
-                            {nonJustifieesEleve > 0 && (
-                              <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                                {nonJustifieesEleve} non justifiée{nonJustifieesEleve > 1 ? 's' : ''}
+                      <div key={groupe.eleveId} data-eleve-id={groupe.eleveId}>
+                        <BlocDepliable
+                          titre={`${groupe.eleve?.prenom || ''} ${groupe.eleve?.nom || ''}`.trim()}
+                          sousTitre={groupe.classe?.nom || 'Classe inconnue'}
+                          badges={
+                            <>
+                              <Badge variant="outline">
+                                {groupe.absences.length} absence{groupe.absences.length > 1 ? 's' : ''}
                               </Badge>
-                            )}
-                          </>
-                        }
-                        actions={whatsappNumbers.map((contact, idx) => (
-                          <div key={idx} className="flex flex-col items-center">
-                            <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
-                            <WhatsAppButton
-                              phoneNumber={contact.number}
-                              variant="outline"
-                              size="sm"
-                              showText={false}
-                            />
-                          </div>
-                        ))}
-                      >
-                        {groupe.absences.map((absence) => (
-                          <div
-                            key={absence.id}
-                            className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="text-sm font-medium">
-                                {format(new Date(absence.date), 'dd/MM/yyyy', { locale: fr })}
-                              </span>
-                              {absence.justifie ? (
-                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                                  Justifié
-                                </Badge>
-                              ) : absence.justification_statut === 'en_attente' ? (
-                                <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                                  Justification en attente
-                                </Badge>
-                              ) : (
+                              {nonJustifieesEleve > 0 && (
                                 <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                                  <XCircle className="h-3 w-3 mr-1" />
-                                  Non justifié
+                                  {nonJustifieesEleve} non justifiée{nonJustifieesEleve > 1 ? 's' : ''}
                                 </Badge>
                               )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                              {!absence.justifie && (
-                                absence.justification_statut === 'en_attente' ? (
-                                  <Button
-                                    disabled
-                                    size="sm"
-                                    className="bg-orange-100 text-orange-700 hover:bg-orange-100 cursor-not-allowed"
-                                  >
-                                    <Send className="h-4 w-4 mr-2" />
-                                    Justification en attente
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    onClick={() => handleJustifier(absence)}
-                                    size="sm"
-                                    className="bg-blue-600 hover:bg-blue-700"
-                                  >
-                                    <Send className="h-4 w-4 mr-2" />
-                                    Justifier
-                                  </Button>
-                                )
-                              )}
-
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="outline" size="sm" disabled={actionEnCours}>
-                                    <Pencil className="h-4 w-4 mr-2" />
-                                    Corriger
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => handleMarquerPresent(absence)}>
-                                    <CheckCircle2 className="h-4 w-4 mr-2 text-green-600" />
-                                    Marquer présent
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleOuvrirRetard(absence)}>
-                                    <Clock className="h-4 w-4 mr-2 text-orange-600" />
-                                    Marquer en retard
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-
-                              <Button
-                                variant="destructive"
+                            </>
+                          }
+                          actions={whatsappNumbers.map((contact, idx) => (
+                            <div key={idx} className="flex flex-col items-center">
+                              <span className="text-xs text-gray-500 font-medium">{contact.label}</span>
+                              <WhatsAppButton
+                                phoneNumber={contact.number}
+                                variant="outline"
                                 size="sm"
-                                onClick={() => handleOuvrirSuppression(absence)}
-                                disabled={actionEnCours}
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Annuler
-                              </Button>
+                                showText={false}
+                              />
                             </div>
-                          </div>
-                        ))}
-                      </BlocDepliable>
+                          ))}
+                        >
+                          {groupe.absences.map((absence) => (
+                            <div
+                              key={absence.id}
+                              className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="text-sm font-medium">
+                                  {format(new Date(absence.date), 'dd/MM/yyyy', { locale: fr })}
+                                </span>
+                                {absence.justifie ? (
+                                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                                    Justifié
+                                  </Badge>
+                                ) : absence.justification_statut === 'en_attente' ? (
+                                  <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                                    Justification en attente
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                                    <XCircle className="h-3 w-3 mr-1" />
+                                    Non justifié
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {!absence.justifie && (
+                                  absence.justification_statut === 'en_attente' ? (
+                                    <Button
+                                      disabled
+                                      size="sm"
+                                      className="bg-orange-100 text-orange-700 hover:bg-orange-100 cursor-not-allowed"
+                                    >
+                                      <Send className="h-4 w-4 mr-2" />
+                                      Justification en attente
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      onClick={() => handleJustifier(absence)}
+                                      size="sm"
+                                      className="bg-blue-600 hover:bg-blue-700"
+                                    >
+                                      <Send className="h-4 w-4 mr-2" />
+                                      Justifier
+                                    </Button>
+                                  )
+                                )}
+
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" size="sm" disabled={actionEnCours}>
+                                      <Pencil className="h-4 w-4 mr-2" />
+                                      Corriger
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => handleMarquerPresent(absence)}>
+                                      <CheckCircle2 className="h-4 w-4 mr-2 text-green-600" />
+                                      Marquer présent
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleOuvrirRetard(absence)}>
+                                      <Clock className="h-4 w-4 mr-2 text-orange-600" />
+                                      Marquer en retard
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => handleOuvrirSuppression(absence)}
+                                  disabled={actionEnCours}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Annuler
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </BlocDepliable>
+                      </div>
                     );
                   })
                 )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Fragment, useMemo, useState, useTransition } from 'react';
 import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { BookOpen, Calendar, User, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import { BookOpen, Calendar, User, Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ import { getRecitationsClasse, type RecitationAvecDetails } from '@/lib/actions/
 import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
 import RecitationActions from './recitation-actions';
+import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 
 type Props = {
   classes: ClasseProfesseur[];
@@ -45,12 +46,26 @@ const NOTE_CONFIG: Record<string, { label: string; color: string }> = {
   excellent: { label: 'Excellent', color: 'bg-green-100 text-green-800 border-green-300' },
 };
 
+// Cle de regroupement par journee, calculee en heure locale comme l'affichage
+const jour = (valeur: string) => {
+  const d = new Date(valeur);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const libelleJour = (valeur: string) =>
+  new Date(valeur).toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
 // Type pour grouper les récitations par élève
 type RecitationsGroupees = {
   eleveId: string;
   eleveNom: string;
   elevePrenom: string;
-  derniereRecitation: RecitationAvecDetails;
+  recitationAffichee: RecitationAvecDetails;
   toutesRecitations: RecitationAvecDetails[];
   nombreRecitations: number;
 };
@@ -61,6 +76,8 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
   const [classeId, setClasseId] = useUrlFilter('classe', classes[0]?.id ?? '', 0);
   const [recitations, setRecitations] = useState(initialRecitations);
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  // '' = derniere recitation de chaque eleve (comportement par defaut)
+  const [dateFiltre, setDateFiltre] = useUrlFilter('date', '', 0);
   const [expandedEleves, setExpandedEleves] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -76,6 +93,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
   const handleClasseChange = async (value: string) => {
     setClasseId(value);
     setSearchQuery(''); // Reset search when changing class
+    setDateFiltre(''); // Les dates de seance changent d'une classe a l'autre
     setExpandedEleves(new Set()); // Reset expanded state
 
     startTransition(async () => {
@@ -118,6 +136,25 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
     setRemarqueDialogOpen(true);
   };
 
+  // Dates de séance disponibles, de la plus récente à la plus ancienne
+  const datesDisponibles = useMemo(() => {
+    const parJour = new Map<string, { valeur: string; nombre: number }>();
+
+    recitations.forEach((recitation) => {
+      const cle = jour(recitation.date_recitation);
+      const existant = parJour.get(cle);
+      if (existant) {
+        existant.nombre += 1;
+      } else {
+        parJour.set(cle, { valeur: recitation.date_recitation, nombre: 1 });
+      }
+    });
+
+    return [...parJour.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([cle, { valeur, nombre }]) => ({ cle, valeur, nombre }));
+  }, [recitations]);
+
   // Filtrer les récitations selon la recherche
   const filteredRecitations = recitations.filter((recitation) => {
     if (!searchQuery) return true;
@@ -150,11 +187,19 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
       new Date(b.date_recitation).getTime() - new Date(a.date_recitation).getTime()
     );
 
+    // Date choisie : on montre la récitation de ce jour-là, sinon la plus récente
+    const affichee = dateFiltre
+      ? sorted.find((r) => jour(r.date_recitation) === dateFiltre)
+      : sorted[0];
+
+    // Cet élève n'a rien récité le jour demandé : il sort de la liste
+    if (!affichee) return;
+
     recitationsGroupees.push({
       eleveId,
       eleveNom: sorted[0].eleve?.nom || '',
       elevePrenom: sorted[0].eleve?.prenom || '',
-      derniereRecitation: sorted[0],
+      recitationAffichee: affichee,
       toutesRecitations: sorted,
       nombreRecitations: sorted.length,
     });
@@ -164,6 +209,24 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
   recitationsGroupees.sort((a, b) =>
     `${a.elevePrenom} ${a.eleveNom}`.localeCompare(`${b.elevePrenom} ${b.eleveNom}`)
   );
+
+  // Une date choisie n'affiche qu'une recitation par eleve
+  const nombreRecitationsAffichees = dateFiltre
+    ? recitationsGroupees.length
+    : filteredRecitations.length;
+
+  const indexDateCourante = datesDisponibles.findIndex((d) => d.cle === dateFiltre);
+  // Sans date choisie, les fleches partent de la seance la plus recente
+  const departDate = indexDateCourante === -1 ? 0 : indexDateCourante;
+
+  // Les dates sont triees du plus recent au plus ancien : +1 recule dans le temps
+  const allerDate = (pas: number) => {
+    const cible = datesDisponibles[departDate + pas];
+    if (cible) {
+      setDateFiltre(cible.cle);
+      setExpandedEleves(new Set());
+    }
+  };
 
   if (recitations.length === 0) {
     return (
@@ -228,6 +291,53 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
           </div>
         )}
 
+        {/* Date de seance : revoir la liste des eleves d'un jour passe */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+          <label htmlFor="date-select" className="text-sm font-medium">
+            Date :
+          </label>
+          <Select
+            value={datesDisponibles.some((date) => date.cle === dateFiltre) ? dateFiltre : 'derniere'}
+            onValueChange={(value) => {
+              setDateFiltre(value === 'derniere' ? '' : value);
+              setExpandedEleves(new Set());
+            }}
+            disabled={isPending}
+          >
+            <SelectTrigger id="date-select" className="w-full sm:w-[250px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="derniere">Dernière récitation</SelectItem>
+              {datesDisponibles.map((date) => (
+                <SelectItem key={date.cle} value={date.cle}>
+                  {libelleJour(date.valeur)} ({date.nombre})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => allerDate(1)}
+              disabled={isPending || departDate + 1 >= datesDisponibles.length}
+              title="Séance plus ancienne"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => allerDate(-1)}
+              disabled={isPending || !dateFiltre || departDate - 1 < 0}
+              title="Séance plus récente"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
         {/* Barre de recherche */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="relative flex-1">
@@ -241,7 +351,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
             />
           </div>
           <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
-            {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({filteredRecitations.length} récitation{filteredRecitations.length > 1 ? 's' : ''})
+            {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({nombreRecitationsAffichees} récitation{nombreRecitationsAffichees > 1 ? 's' : ''})
           </div>
           {searchQuery && (
             <Button
@@ -256,6 +366,14 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
         </div>
       </div>
 
+      {/* Sauter a un eleve sans parcourir toute la liste */}
+      <NavigateurEleves
+        entrees={recitationsGroupees.map((groupe) => ({
+          id: groupe.eleveId,
+          label: `${groupe.elevePrenom} ${groupe.eleveNom}`,
+        }))}
+      />
+
       {/* Tableau */}
       <div className="rounded-xl border border-border overflow-hidden bg-card">
         <Table>
@@ -267,27 +385,27 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
               <TableHead className="hidden sm:table-cell">Versets</TableHead>
               <TableHead className="min-w-[100px]">Note</TableHead>
               <TableHead className="min-w-[80px]">Remarque</TableHead>
-              <TableHead className="w-[90px] text-right sticky right-0 bg-[#fafafa] shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">Actions</TableHead>
+              <TableHead className="w-[90px] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {recitationsGroupees.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  {searchQuery ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
+                  {searchQuery || dateFiltre ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
                 </TableCell>
               </TableRow>
             ) : (
               recitationsGroupees.map((groupe) => {
                 const isExpanded = expandedEleves.has(groupe.eleveId);
-                const recitation = groupe.derniereRecitation;
+                const recitation = groupe.recitationAffichee;
                 const noteConfig = NOTE_CONFIG[recitation.note];
 
                 return (
-                  <>
-                    {/* Ligne principale - Dernière récitation */}
+                  <Fragment key={groupe.eleveId}>
+                    {/* Ligne principale - Récitation de la date affichée */}
                     <TableRow
-                      key={groupe.eleveId}
+                      data-eleve-id={groupe.eleveId}
                       className="cursor-pointer hover:bg-gray-50"
                       onClick={() => toggleEleve(groupe.eleveId)}
                     >
@@ -383,13 +501,16 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           <p className="text-xs md:text-sm text-gray-600">-</p>
                         )}
                       </TableCell>
-                      <TableCell className="text-right sticky right-0 bg-card shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
+                      <TableCell className="text-right">
                         <RecitationActions recitation={recitation} onDone={rechargerRecitations} />
                       </TableCell>
                     </TableRow>
 
                     {/* Lignes expandées - Historique */}
-                    {isExpanded && groupe.toutesRecitations.slice(1).map((rec, index) => {
+                    {isExpanded && groupe.toutesRecitations
+                      .map((rec, index) => ({ rec, rang: groupe.nombreRecitations - index }))
+                      .filter(({ rec }) => rec.id !== recitation.id)
+                      .map(({ rec, rang }) => {
                       const recNoteConfig = NOTE_CONFIG[rec.note];
                       return (
                         <TableRow
@@ -408,7 +529,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2 pl-8 text-sm text-gray-500">
-                              <span>↳ Récitation #{groupe.nombreRecitations - index}</span>
+                              <span>↳ Récitation #{rang}</span>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -465,13 +586,13 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                               <p className="text-xs md:text-sm text-gray-600">-</p>
                             )}
                           </TableCell>
-                          <TableCell className="text-right sticky right-0 bg-[#fafafa] shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]">
+                          <TableCell className="text-right">
                             <RecitationActions recitation={rec} onDone={rechargerRecitations} />
                           </TableCell>
                         </TableRow>
                       );
                     })}
-                  </>
+                  </Fragment>
                 );
               })
             )}
