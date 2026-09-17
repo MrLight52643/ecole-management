@@ -4,7 +4,6 @@ import { useState, useCallback, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFiltersComponent } from './dashboard-filters';
 import { ComparatifPeriode } from './comparatif-periode';
-import { AbsencesDrilldownChart } from './absences-drilldown-chart';
 import {
   getPresencesEvolutionFiltered,
   getAbsencesParClasseFiltered,
@@ -21,6 +20,12 @@ import dynamic from 'next/dynamic';
 
 const PresencesEvolutionChart = dynamic(
   () => import('./presences-evolution-chart').then((mod) => ({ default: mod.PresencesEvolutionChart })),
+  { loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement...</div> }
+);
+
+// Meme raison que ci-dessus : recharts ne doit pas peser sur le chargement du dashboard
+const AbsencesDrilldownChart = dynamic(
+  () => import('./absences-drilldown-chart').then((mod) => ({ default: mod.AbsencesDrilldownChart })),
   { loading: () => <div className="h-80 flex items-center justify-center text-muted-foreground">Chargement...</div> }
 );
 

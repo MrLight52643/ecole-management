@@ -22,7 +22,13 @@ import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { ExportPdfButton } from './export-pdf-button';
 import HistoriquePresences from './historique-presences';
-import { EvolutionPresenceChart } from './evolution-presence-chart';
+import dynamic from 'next/dynamic';
+
+// recharts ne doit pas peser sur le chargement de la fiche eleve
+const EvolutionPresenceChart = dynamic(
+  () => import('./evolution-presence-chart').then((mod) => ({ default: mod.EvolutionPresenceChart })),
+  { loading: () => <div className="h-64 flex items-center justify-center text-muted-foreground">Chargement...</div> }
+);
 import { TrendingUp, CheckCircle, XCircle, Clock, Calendar, User, Archive, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';

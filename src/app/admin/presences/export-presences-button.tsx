@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
-import { exportPresencesExcel } from '@/lib/utils/excel-export';
 import { logger } from '@/lib/utils/logger';
 
 type Presence = {
@@ -30,10 +29,12 @@ interface ExportPresencesButtonProps {
 export function ExportPresencesButton({ presences, fileName }: ExportPresencesButtonProps) {
   const [loading, setLoading] = useState(false);
 
-  const handleExport = () => {
+  const handleExport = async () => {
     setLoading(true);
 
     try {
+      // xlsx pese lourd et ne sert qu'a l'export : charge au clic
+      const { exportPresencesExcel } = await import('@/lib/utils/excel-export');
       exportPresencesExcel(presences, { fileName });
     } catch (error) {
       logger.error('Erreur export:', error);

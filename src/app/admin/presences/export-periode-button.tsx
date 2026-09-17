@@ -22,7 +22,6 @@ import {
 } from '@/components/ui/select';
 import { CalendarRange, Loader2 } from 'lucide-react';
 import { getPresencesPeriode } from '@/lib/actions/presences';
-import { exportPresencesExcel } from '@/lib/utils/excel-export';
 import { logger } from '@/lib/utils/logger';
 import { dateLocale } from '@/lib/utils/dates';
 
@@ -72,6 +71,8 @@ export function ExportPeriodeButton({ classes }: ExportPeriodeButtonProps) {
           ? ''
           : `_${classes.find((c) => c.id === classeId)?.nom.replace(/\s+/g, '-') ?? ''}`;
 
+      // xlsx pese lourd et ne sert qu'a l'export : charge au clic
+      const { exportPresencesExcel } = await import('@/lib/utils/excel-export');
       exportPresencesExcel(result.data, {
         fileName: `presences_${dateDebut}_${dateFin}${suffixe}.xlsx`,
         dateDebut,

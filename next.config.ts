@@ -120,6 +120,8 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: [
       'lucide-react',
+      // Importe par app-topbar, donc present dans tous les layouts
+      '@phosphor-icons/react',
       '@radix-ui/react-icons',
       'recharts',
       'date-fns',

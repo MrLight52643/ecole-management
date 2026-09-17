@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
-import { exportJustificationsExcel } from '@/lib/utils/excel-export';
 import { logger } from '@/lib/utils/logger';
 
 type JustificationAvecDetails = {
@@ -23,10 +22,12 @@ interface ExportJustificationsButtonProps {
 export function ExportJustificationsButton({ justifications, fileName }: ExportJustificationsButtonProps) {
   const [loading, setLoading] = useState(false);
 
-  const handleExport = () => {
+  const handleExport = async () => {
     setLoading(true);
 
     try {
+      // xlsx pese lourd et ne sert qu'a l'export : charge au clic
+      const { exportJustificationsExcel } = await import('@/lib/utils/excel-export');
       exportJustificationsExcel(justifications, { fileName });
     } catch (error) {
       logger.error('Erreur export:', error);

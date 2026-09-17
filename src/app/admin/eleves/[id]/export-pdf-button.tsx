@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FileDown, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { genererBilanElevePDF } from '@/lib/pdf/eleve-bilan';
 import { getDataForPdfExport } from '@/lib/actions/eleves';
 import { logger } from '@/lib/utils/logger';
 
@@ -84,6 +83,8 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
       };
 
       // Générer le PDF
+      // jspdf pese lourd et ne sert qu'ici : charge au clic, pas au chargement de la page
+      const { genererBilanElevePDF } = await import('@/lib/pdf/eleve-bilan');
       await genererBilanElevePDF(eleve, presenceStats, comportement, recitations, donneesSupplementaires);
 
       toast({
