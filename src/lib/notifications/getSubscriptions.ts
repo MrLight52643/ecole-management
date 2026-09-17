@@ -119,3 +119,53 @@ export async function getAdminSubscriptionsForOrganisation(organisationId: strin
     return [];
   }
 }
+
+export type ParentCible = {
+  user_id: string;
+  nom: string | null;
+  prenom: string | null;
+  eleve_id: string;
+  eleve_nom: string;
+  eleve_prenom: string;
+};
+
+/**
+ * Parents rattachés aux élèves ciblés, avec leur identité.
+ * Une ligne par couple (parent, élève) : l'appelant dédoublonne les user_id.
+ */
+export async function getParentsDesEleves(eleveIds: string[]): Promise<ParentCible[]> {
+  if (eleveIds.length === 0) return [];
+
+  try {
+    return await query<ParentCible>(
+      `SELECT pa.user_id, pa.nom, pa.prenom,
+              pe.eleve_id, e.nom AS eleve_nom, e.prenom AS eleve_prenom
+       FROM parent_eleves pe
+       JOIN professeur_accounts pa ON pa.id = pe.parent_account_id
+       JOIN eleves e ON e.id = pe.eleve_id
+       WHERE pe.eleve_id = ANY($1::uuid[]) AND pe.actif = true`,
+      [eleveIds]
+    );
+  } catch (error) {
+    logger.error('❌ [getParentsDesEleves] Exception:', error);
+    return [];
+  }
+}
+
+/**
+ * Subscriptions actives de plusieurs utilisateurs, en une requête
+ */
+export async function getSubscriptionsForUsers(userIds: string[]): Promise<NotificationSubscription[]> {
+  if (userIds.length === 0) return [];
+
+  try {
+    return await query<NotificationSubscription>(
+      `SELECT * FROM notification_subscriptions
+       WHERE user_id = ANY($1::uuid[]) AND actif = true`,
+      [userIds]
+    );
+  } catch (error) {
+    logger.error('❌ [getSubscriptionsForUsers] Exception:', error);
+    return [];
+  }
+}

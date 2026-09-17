@@ -1,4 +1,4 @@
-import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getAbsencesNonJustifieesDetails, getPresencesMoisCalendrier, getMesEnfants } from '@/lib/actions/parent';
+import { getMesEnfantsAvecStatsMensuelles, getAbsencesNonJustifiees, getAbsencesNonJustifieesDetails, getPresencesMoisCalendrier, getMesEnfants, getMessagesEcole } from '@/lib/actions/parent';
 import { getDevoirsForParent } from '@/lib/actions/devoirs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AlertCircle, Users, AlertTriangle } from 'lucide-react';
 import EnfantCard from './enfant-card';
 import ParentNotifications from './parent-notifications';
+import MessagesEcole from './messages-ecole';
 import JustificationsRecentes from './justifications-recentes';
 import CalendrierPresences from './calendrier-presences';
 import AbsencesParEnfant from './absences-par-enfant';
@@ -16,13 +17,14 @@ import DevoirsRecents from './devoirs-recents';
 export const revalidate = 20;
 
 export default async function ParentDashboardPage() {
-  const [result, absencesResult, absencesDetailsResult, calendrierResult, devoirsResult, enfantsResult] = await Promise.all([
+  const [result, absencesResult, absencesDetailsResult, calendrierResult, devoirsResult, enfantsResult, messagesResult] = await Promise.all([
     getMesEnfantsAvecStatsMensuelles(),
     getAbsencesNonJustifiees(),
     getAbsencesNonJustifieesDetails(),
     getPresencesMoisCalendrier(),
     getDevoirsForParent(),
     getMesEnfants(),
+    getMessagesEcole(),
   ]);
 
   if (!result.success || !result.data) {
@@ -49,6 +51,9 @@ export default async function ParentDashboardPage() {
     <>
       <ParentNotifications />
       <div className="space-y-6">
+        {/* Messages de l'ecole : le push a pu etre manque, pas le message */}
+        <MessagesEcole messages={messagesResult.data || []} />
+
         {/* Absences a justifier : un seul bloc, avec le detail par enfant et l'action */}
       {absencesNonJustifiees > 0 && (
         <Card className="border-orange-200 bg-orange-50">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,7 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
-import { Send, MessageSquare, Bell, Copy, Check, Users, FileText } from 'lucide-react';
+import { Send, MessageSquare, Bell, Copy, Check, Users, FileText, Target } from 'lucide-react';
+import { getClassesActives } from '@/lib/actions/groupes';
+import { getElevesForDevoirs } from '@/lib/actions/eleves';
 import type { ContactWhatsApp } from '@/app/api/notifications/broadcast/route';
 
 type Filters = {
@@ -17,7 +19,12 @@ type Filters = {
   inclure_eleves_anciens: boolean;
   filtre_groupe: 'tous' | 'avec_groupe' | 'sans_groupe';
   inclure_inscriptions: string[];
+  classe_ids: string[];
+  eleve_ids: string[];
 };
+
+type Classe = { id: string; nom: string };
+type EleveCible = { id: string; nom: string; prenom: string; classe_id: string | null; classe_nom: string | null };
 
 const INSCRIPTION_STATUTS = [
   { value: 'en_attente', label: 'En attente' },
@@ -37,7 +44,12 @@ type SendResult = {
 };
 
 type PreviewResult = {
-  stats: { eleves_cibles: number; contacts_whatsapp: number };
+  stats: {
+    eleves_cibles: number;
+    contacts_whatsapp: number;
+    parents_joignables: number;
+    parents_sans_appareil: number;
+  };
 };
 
 export function NotificationBroadcastForm() {
@@ -48,7 +60,13 @@ export function NotificationBroadcastForm() {
     inclure_eleves_anciens: false,
     filtre_groupe: 'tous',
     inclure_inscriptions: [],
+    classe_ids: [],
+    eleve_ids: [],
   });
+
+  const [classes, setClasses] = useState<Classe[]>([]);
+  const [eleves, setEleves] = useState<EleveCible[]>([]);
+  const [rechercheEleve, setRechercheEleve] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -57,6 +75,41 @@ export function NotificationBroadcastForm() {
   const [error, setError] = useState<string | null>(null);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [messageCopied, setMessageCopied] = useState(false);
+
+  useEffect(() => {
+    Promise.all([getClassesActives(), getElevesForDevoirs()]).then(([classesResult, elevesResult]) => {
+      if (classesResult.success) setClasses(classesResult.data || []);
+      if (elevesResult.success) setEleves(elevesResult.data || []);
+    });
+  }, []);
+
+  const elevesFiltres = useMemo(() => {
+    const recherche = rechercheEleve.trim().toLowerCase();
+    if (!recherche) return eleves;
+    return eleves.filter((e) =>
+      `${e.prenom} ${e.nom} ${e.classe_nom || ''}`.toLowerCase().includes(recherche)
+    );
+  }, [eleves, rechercheEleve]);
+
+  function toggleClasse(classeId: string) {
+    setFilters((f) => ({
+      ...f,
+      classe_ids: f.classe_ids.includes(classeId)
+        ? f.classe_ids.filter((id) => id !== classeId)
+        : [...f.classe_ids, classeId],
+    }));
+    setPreview(null);
+  }
+
+  function toggleEleve(eleveId: string) {
+    setFilters((f) => ({
+      ...f,
+      eleve_ids: f.eleve_ids.includes(eleveId)
+        ? f.eleve_ids.filter((id) => id !== eleveId)
+        : [...f.eleve_ids, eleveId],
+    }));
+    setPreview(null);
+  }
 
   function toggleInscriptionStatut(statut: string) {
     setFilters((f) => ({
@@ -125,7 +178,12 @@ export function NotificationBroadcastForm() {
     setTimeout(() => setMessageCopied(false), 2000);
   }
 
-  const hasTarget = filters.inclure_eleves_actifs || filters.inclure_eleves_anciens || filters.inclure_inscriptions.length > 0;
+  const hasTarget =
+    filters.inclure_eleves_actifs ||
+    filters.inclure_eleves_anciens ||
+    filters.inclure_inscriptions.length > 0 ||
+    filters.classe_ids.length > 0 ||
+    filters.eleve_ids.length > 0;
   const allContacts = result ? [...result.whatsapp.contacts_eleves, ...result.whatsapp.contacts_inscriptions] : [];
 
   return (
@@ -250,6 +308,77 @@ export function NotificationBroadcastForm() {
         </Card>
       </div>
 
+      {/* Ciblage precis */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Target className="h-4 w-4" />
+            Ciblage précis
+            <span className="text-xs font-normal text-muted-foreground ml-1">Optionnel</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-6 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label className="text-sm text-muted-foreground">
+              Groupes {filters.classe_ids.length > 0 && `(${filters.classe_ids.length} sélectionné(s))`}
+            </Label>
+            <div className="max-h-56 overflow-y-auto space-y-2 rounded-md border p-3">
+              {classes.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aucun groupe actif</p>
+              ) : (
+                classes.map((classe) => (
+                  <div key={classe.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`classe-${classe.id}`}
+                      checked={filters.classe_ids.includes(classe.id)}
+                      onCheckedChange={() => toggleClasse(classe.id)}
+                    />
+                    <Label htmlFor={`classe-${classe.id}`}>{classe.nom}</Label>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-sm text-muted-foreground">
+              Élèves {filters.eleve_ids.length > 0 && `(${filters.eleve_ids.length} sélectionné(s))`}
+            </Label>
+            <Input
+              placeholder="Rechercher un élève..."
+              value={rechercheEleve}
+              onChange={(e) => setRechercheEleve(e.target.value)}
+            />
+            <div className="max-h-48 overflow-y-auto space-y-2 rounded-md border p-3">
+              {elevesFiltres.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aucun élève</p>
+              ) : (
+                elevesFiltres.map((eleve) => (
+                  <div key={eleve.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`eleve-${eleve.id}`}
+                      checked={filters.eleve_ids.includes(eleve.id)}
+                      onCheckedChange={() => toggleEleve(eleve.id)}
+                    />
+                    <Label htmlFor={`eleve-${eleve.id}`} className="font-normal">
+                      {eleve.prenom} {eleve.nom}
+                      {eleve.classe_nom && (
+                        <span className="text-muted-foreground"> — {eleve.classe_nom}</span>
+                      )}
+                    </Label>
+                  </div>
+                ))
+              )}
+            </div>
+            {filters.eleve_ids.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Une sélection nominative remplace les filtres Statut, Groupe et Groupes ci-dessus.
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Erreur */}
       {error && (
         <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
@@ -260,7 +389,9 @@ export function NotificationBroadcastForm() {
       {/* Preview */}
       {preview && (
         <div className="rounded-md bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-800">
-          <strong>{preview.stats.eleves_cibles}</strong> élève(s) ciblé(s) pour push —{' '}
+          <strong>{preview.stats.eleves_cibles}</strong> élève(s) ciblé(s) —{' '}
+          <strong>{preview.stats.parents_joignables}</strong> parent(s) joignable(s) par push,{' '}
+          <strong>{preview.stats.parents_sans_appareil}</strong> sans appareil —{' '}
           <strong>{preview.stats.contacts_whatsapp}</strong> numéro(s) WhatsApp disponibles
         </div>
       )}

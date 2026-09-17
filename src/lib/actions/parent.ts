@@ -1517,3 +1517,68 @@ export async function updateEnfantAssurance(
     };
   }
 }
+
+export type MessageEcole = {
+  id: string;
+  titre: string;
+  corps: string;
+  created_at: string;
+  lu: boolean;
+};
+
+/**
+ * Messages diffusés par l'école (campagnes de notifications).
+ * Affichés dans le dashboard : le push peut avoir été manqué, pas le message.
+ */
+export async function getMessagesEcole(): Promise<ActionResult<MessageEcole[]>> {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const messages = await query<MessageEcole>(
+      `SELECT id, titre, corps, created_at, (clique_at IS NOT NULL) AS lu
+       FROM notifications_envoyees
+       WHERE user_id = $1 AND campagne_id IS NOT NULL
+       ORDER BY created_at DESC
+       LIMIT 20`,
+      [session.user.id]
+    );
+
+    return { success: true, data: messages };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des messages',
+    };
+  }
+}
+
+/**
+ * Marque un message de l'école comme lu
+ */
+export async function marquerMessageEcoleLu(messageId: string): Promise<ActionResult> {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    await execute(
+      `UPDATE notifications_envoyees SET clique_at = now()
+       WHERE id = $1 AND user_id = $2 AND clique_at IS NULL`,
+      [messageId, session.user.id]
+    );
+
+    revalidatePath('/parent/dashboard');
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors du marquage du message',
+    };
+  }
+}

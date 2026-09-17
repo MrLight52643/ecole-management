@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/auth';
 import { query, queryOne } from '@/lib/db';
-import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
-import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
-import type { NotificationSubscription } from '@/lib/notifications/getSubscriptions';
+import { getParentsDesEleves, getSubscriptionsForUsers } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions, enregistrerDestinatairesInjoignables } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
 type BroadcastFilters = {
@@ -11,6 +10,8 @@ type BroadcastFilters = {
   inclure_eleves_anciens: boolean;
   filtre_groupe: 'tous' | 'avec_groupe' | 'sans_groupe';
   inclure_inscriptions: string[];
+  classe_ids: string[];
+  eleve_ids: string[];
 };
 
 export type ContactWhatsApp = {
@@ -63,7 +64,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Message requis' }, { status: 400 });
     }
 
-    const cibleEleves = filters.inclure_eleves_actifs || filters.inclure_eleves_anciens;
+    const classeIdsChoisis = filters.classe_ids || [];
+    const eleveIdsChoisis = filters.eleve_ids || [];
+
+    const cibleEleves =
+      filters.inclure_eleves_actifs ||
+      filters.inclure_eleves_anciens ||
+      classeIdsChoisis.length > 0 ||
+      eleveIdsChoisis.length > 0;
     const cibleInscriptions = filters.inclure_inscriptions.length > 0;
 
     if (!cibleEleves && !cibleInscriptions) {
@@ -81,25 +89,38 @@ export async function POST(request: NextRequest) {
       const params: unknown[] = [organisationId];
       let idx = 2;
 
-      if (filters.inclure_eleves_actifs && !filters.inclure_eleves_anciens) {
-        // Élèves actifs : actif = true ET statut_eleve = 'actif'
-        conditions.push('e.actif = true');
-        conditions.push(`e.statut_eleve = $${idx}`);
-        params.push('actif');
+      if (eleveIdsChoisis.length > 0) {
+        // Selection nominative : elle prime sur les filtres de masse
+        conditions.push(`e.id = ANY($${idx}::uuid[])`);
+        params.push(eleveIdsChoisis);
         idx++;
-      } else if (filters.inclure_eleves_anciens && !filters.inclure_eleves_actifs) {
-        // Anciens élèves : actif = false (archivés) ET statut_eleve = 'ancien_eleve'
-        conditions.push('e.actif = false');
-        conditions.push(`e.statut_eleve = $${idx}`);
-        params.push('ancien_eleve');
-        idx++;
-      }
-      // Les deux cochés : pas de filtre sur actif ni statut_eleve → tous
+      } else {
+        if (filters.inclure_eleves_actifs && !filters.inclure_eleves_anciens) {
+          // Élèves actifs : actif = true ET statut_eleve = 'actif'
+          conditions.push('e.actif = true');
+          conditions.push(`e.statut_eleve = $${idx}`);
+          params.push('actif');
+          idx++;
+        } else if (filters.inclure_eleves_anciens && !filters.inclure_eleves_actifs) {
+          // Anciens élèves : actif = false (archivés) ET statut_eleve = 'ancien_eleve'
+          conditions.push('e.actif = false');
+          conditions.push(`e.statut_eleve = $${idx}`);
+          params.push('ancien_eleve');
+          idx++;
+        }
+        // Les deux cochés : pas de filtre sur actif ni statut_eleve → tous
 
-      if (filters.filtre_groupe === 'avec_groupe') {
-        conditions.push('e.classe_id IS NOT NULL');
-      } else if (filters.filtre_groupe === 'sans_groupe') {
-        conditions.push('e.classe_id IS NULL');
+        if (classeIdsChoisis.length > 0) {
+          conditions.push(`e.classe_id = ANY($${idx}::uuid[])`);
+          params.push(classeIdsChoisis);
+          idx++;
+        }
+
+        if (filters.filtre_groupe === 'avec_groupe') {
+          conditions.push('e.classe_id IS NOT NULL');
+        } else if (filters.filtre_groupe === 'sans_groupe') {
+          conditions.push('e.classe_id IS NULL');
+        }
       }
 
       const eleves = await query<{
@@ -163,6 +184,13 @@ export async function POST(request: NextRequest) {
     // =====================================================
     const allContacts = [...eleveContacts, ...inscriptionContacts];
 
+    // Parents rattaches aux eleves cibles, et ceux qu'aucun appareil ne peut joindre
+    const parents = await getParentsDesEleves(eleveIds);
+    const parentUserIds = [...new Set(parents.map((p) => p.user_id))];
+    const subscriptions = await getSubscriptionsForUsers(parentUserIds);
+    const usersAvecAppareil = new Set(subscriptions.map((sub) => sub.user_id));
+    const usersSansAppareil = parentUserIds.filter((id) => !usersAvecAppareil.has(id));
+
     if (preview) {
       return NextResponse.json({
         success: true,
@@ -170,6 +198,8 @@ export async function POST(request: NextRequest) {
         stats: {
           eleves_cibles: eleveIds.length,
           contacts_whatsapp: allContacts.length,
+          parents_joignables: usersAvecAppareil.size,
+          parents_sans_appareil: usersSansAppareil.length,
         },
       });
     }
@@ -179,30 +209,34 @@ export async function POST(request: NextRequest) {
     // =====================================================
     let pushSent = 0;
     let pushFailed = 0;
+    let campagneId: string | null = null;
 
-    if (eleveIds.length > 0) {
-      const allSubscriptions: NotificationSubscription[] = [];
-      const seenEndpoints = new Set<string>();
+    if (parentUserIds.length > 0) {
+      const payload = {
+        title: titre?.trim() || "Message de l'école",
+        body: message,
+        icon: '/icon-192x192.png',
+        data: { type: 'message' as const, url: '/parent/dashboard' },
+      };
 
-      for (const eleveId of eleveIds) {
-        const subs = await getParentSubscriptionsForEleve(eleveId);
-        for (const sub of subs) {
-          if (!seenEndpoints.has(sub.endpoint)) {
-            seenEndpoints.add(sub.endpoint);
-            allSubscriptions.push(sub);
-          }
-        }
-      }
+      const campagne = await queryOne<{ id: string }>(
+        `INSERT INTO notifications_campagnes (organisation_id, titre, corps, url, cible, cree_par)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [organisationId, payload.title, message, '/parent/dashboard', JSON.stringify(filters), session.user.id]
+      );
+      campagneId = campagne?.id || null;
 
-      if (allSubscriptions.length > 0) {
-        const result = await sendPushToSubscriptions(allSubscriptions, {
-          title: titre || "Message de l'école",
-          body: message,
-          icon: '/icon-192x192.png',
-          data: { type: 'inscription', url: '/parent/dashboard' } as any,
-        }, { tracer: false }); // Message de masse : pas de relance
+      if (subscriptions.length > 0) {
+        const result = await sendPushToSubscriptions(subscriptions, payload, {
+          campagneId: campagneId || undefined,
+        });
         pushSent = result.sent;
         pushFailed = result.failed;
+      }
+
+      if (campagneId) {
+        await enregistrerDestinatairesInjoignables(campagneId, payload, usersSansAppareil);
       }
     }
 
@@ -210,6 +244,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      campagneId,
       push: { sent: pushSent, failed: pushFailed },
       whatsapp: {
         contacts_eleves: eleveContacts,

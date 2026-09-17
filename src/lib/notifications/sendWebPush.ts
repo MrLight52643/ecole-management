@@ -11,7 +11,7 @@ export type PushNotificationPayload = {
   icon?: string;
   badge?: string;
   data?: {
-    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion';
+    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion' | 'message';
     eleveId?: string;
     url?: string;
     [key: string]: any;
@@ -25,11 +25,23 @@ export async function sendPushToSubscription(
   subscription: NotificationSubscription,
   payload: PushNotificationPayload
 ): Promise<boolean> {
+  const { ok } = await envoyerPush(subscription, payload);
+  return ok;
+}
+
+/**
+ * Meme envoi, mais avec le motif de l'echec : le suivi des campagnes
+ * doit pouvoir afficher pourquoi un parent n'a pas recu sa notification.
+ */
+async function envoyerPush(
+  subscription: NotificationSubscription,
+  payload: PushNotificationPayload
+): Promise<{ ok: boolean; erreur?: string }> {
   try {
     // Valider config VAPID
     if (!validateVapidConfig()) {
       logger.error('❌ [sendPush] VAPID non configuré - vérifier les variables d\'environnement');
-      return false;
+      return { ok: false, erreur: 'VAPID non configuré' };
     }
 
     // Configurer VAPID
@@ -59,18 +71,18 @@ export async function sendPushToSubscription(
     await webpush.sendNotification(pushSubscription, JSON.stringify(finalPayload));
 
     logger.log(`✅ [sendPush] Notification envoyée: ${subscription.endpoint.substring(0, 50)}...`);
-    return true;
+    return { ok: true };
   } catch (error: any) {
     // Gérer les erreurs spécifiques - désactiver les subscriptions irrécupérables
     const code = error.statusCode;
     if (code === 410 || code === 404 || code === 403 || code === 400) {
       logger.warn(`⚠️ [sendPush] Subscription invalide (${code}), désactivation: ${subscription.endpoint.substring(0, 50)}...`);
       await markSubscriptionInactive(subscription.id);
-      return false;
+      return { ok: false, erreur: `Abonnement invalide (${code})` };
     }
 
     logger.error(`❌ [sendPush] Erreur envoi (${code}):`, error.message || error);
-    return false;
+    return { ok: false, erreur: error.message || `Erreur ${code}` };
   }
 }
 
@@ -96,16 +108,18 @@ function resolveNotificationUrl(data: PushNotificationPayload['data']): string {
  */
 async function enregistrerNotification(
   userId: string,
-  payload: PushNotificationPayload
+  payload: PushNotificationPayload,
+  campagneId?: string
 ): Promise<string | null> {
   if (!payload.data) return null;
 
   try {
     const { queryOne } = await import('@/lib/db');
 
+    // statut 'echec' a l'insertion : bascule sur 'envoye' une fois un appareil servi
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id, campagne_id, statut)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'echec')
        RETURNING id`,
       [
         userId,
@@ -114,6 +128,7 @@ async function enregistrerNotification(
         payload.body,
         resolveNotificationUrl(payload.data),
         payload.data.eleveId || null,
+        campagneId || null,
       ]
     );
 
@@ -121,6 +136,58 @@ async function enregistrerNotification(
   } catch (error) {
     logger.error('❌ [enregistrerNotification] Exception:', error);
     return null;
+  }
+}
+
+/**
+ * Fige le resultat de l'envoi sur la ligne d'historique
+ */
+async function marquerResultat(
+  notificationId: string,
+  reussi: boolean,
+  erreur?: string
+): Promise<void> {
+  try {
+    const { execute } = await import('@/lib/db');
+
+    await execute(
+      'UPDATE notifications_envoyees SET statut = $2, erreur = $3 WHERE id = $1',
+      [notificationId, reussi ? 'envoye' : 'echec', reussi ? null : erreur || null]
+    );
+  } catch (error) {
+    logger.error('❌ [marquerResultat] Exception:', error);
+  }
+}
+
+/**
+ * Trace les parents ciblés qui n'ont aucun appareil abonné.
+ * Sans cette ligne ils disparaitraient du suivi alors qu'ils n'ont rien recu.
+ */
+export async function enregistrerDestinatairesInjoignables(
+  campagneId: string,
+  payload: PushNotificationPayload,
+  userIds: string[]
+): Promise<void> {
+  if (userIds.length === 0) return;
+
+  try {
+    const { execute } = await import('@/lib/db');
+
+    await execute(
+      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, campagne_id, statut, erreur)
+       SELECT user_id, $2, $3, $4, $5, $6, 'sans_appareil', 'Aucun appareil abonné'
+       FROM unnest($1::uuid[]) AS user_id`,
+      [
+        userIds,
+        payload.data?.type || 'message',
+        payload.title,
+        payload.body,
+        resolveNotificationUrl(payload.data),
+        campagneId,
+      ]
+    );
+  } catch (error) {
+    logger.error('❌ [enregistrerInjoignables] Exception:', error);
   }
 }
 
@@ -133,7 +200,7 @@ async function enregistrerNotification(
 export async function sendPushToSubscriptions(
   subscriptions: NotificationSubscription[],
   payload: PushNotificationPayload,
-  options?: { tracer?: boolean }
+  options?: { tracer?: boolean; campagneId?: string }
 ): Promise<{ sent: number; failed: number }> {
   if (subscriptions.length === 0) {
     logger.log('ℹ️ [sendPushToMultiple] Aucune subscription à notifier');
@@ -148,22 +215,31 @@ export async function sendPushToSubscriptions(
     parUser.set(sub.user_id, subs);
   }
 
-  const envois: Promise<boolean>[] = [];
+  const parDestinataire = await Promise.all(
+    Array.from(parUser, async ([userId, subs]) => {
+      const notificationId =
+        options?.tracer === false
+          ? null
+          : await enregistrerNotification(userId, payload, options?.campagneId);
 
-  for (const [userId, subs] of parUser) {
-    const notificationId =
-      options?.tracer === false ? null : await enregistrerNotification(userId, payload);
+      const payloadUser = notificationId
+        ? { ...payload, data: { ...payload.data!, notificationId } }
+        : payload;
 
-    const payloadUser = notificationId
-      ? { ...payload, data: { ...payload.data!, notificationId } }
-      : payload;
+      const envois = await Promise.all(subs.map((sub) => envoyerPush(sub, payloadUser)));
 
-    envois.push(...subs.map((sub) => sendPushToSubscription(sub, payloadUser)));
-  }
+      if (notificationId) {
+        const reussi = envois.some((e) => e.ok);
+        await marquerResultat(notificationId, reussi, envois.find((e) => e.erreur)?.erreur);
+      }
 
-  const results = await Promise.allSettled(envois);
+      return envois;
+    })
+  );
 
-  const sent = results.filter((r) => r.status === 'fulfilled' && r.value === true).length;
+  const results = parDestinataire.flat();
+
+  const sent = results.filter((r) => r.ok).length;
   const failed = results.length - sent;
 
   logger.log(`📊 [sendPushToMultiple] Résultat: ${sent} envoyées, ${failed} échouées`);
