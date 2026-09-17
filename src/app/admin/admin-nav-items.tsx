@@ -41,7 +41,7 @@ export function getAdminNavLinks(): AdminNavLink[] {
     {
       href: '/admin/parametres',
       label: 'Réglages',
-      match: ['/admin/parametres', '/admin/notifications', '/admin/archives', '/admin/fix-profs'],
+      match: ['/admin/parametres', '/admin/notifications', '/admin/archives'],
     },
   ];
 }
@@ -78,7 +78,6 @@ export function getAdminTabGroups(organisationType: 'coran' | 'arabe' | null): A
       { href: '/admin/parametres', label: 'Paramètres' },
       { href: '/admin/notifications', label: 'Diffusion' },
       { href: '/admin/archives', label: 'Archives' },
-      { href: '/admin/fix-profs', label: 'Maintenance' },
     ],
   ];
 }
