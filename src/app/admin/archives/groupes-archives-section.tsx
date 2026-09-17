@@ -120,9 +120,9 @@ export function GroupesArchivesSection({ groupesArchives }: GroupesArchivesSecti
           return (
             <div
               key={groupe.id}
-              className="flex items-center justify-between p-6 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-gray-900 dark:text-white">{groupe.nom}</p>
                   {groupe.niveau && (
@@ -153,7 +153,7 @@ export function GroupesArchivesSection({ groupesArchives }: GroupesArchivesSecti
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <Button
                   variant="default"
                   size="sm"
