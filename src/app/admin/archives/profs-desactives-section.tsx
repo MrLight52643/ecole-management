@@ -126,9 +126,9 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
           return (
             <div
               key={prof.id}
-              className="flex items-center justify-between p-6 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 min-w-0">
                 {/* Avatar */}
                 <div className="relative h-12 w-12 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 ring-2 ring-red-200 dark:ring-red-800 flex items-center justify-center">
                   <div className="text-gray-400 dark:text-gray-500 font-semibold">
@@ -137,7 +137,7 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
                 </div>
 
                 {/* Infos */}
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-gray-900 dark:text-white">
                       {prenomNom}
@@ -146,8 +146,8 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
                       Inactif
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
-                    <span>{prof.email}</span>
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
+                    <span className="break-all">{prof.email}</span>
                     {prof.telephone && (
                       <span className="text-blue-600 dark:text-blue-400">
                         Tél: {prof.telephone}
@@ -158,7 +158,7 @@ export function ProfsDesactivesSection({ profsDesactives }: ProfsDesactivesSecti
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Link href={`/admin/professeurs/${prof.id}`}>
                   <Button variant="outline" size="sm">
                     <Eye className="h-4 w-4 mr-1" />
