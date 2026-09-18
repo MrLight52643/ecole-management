@@ -1541,7 +1541,7 @@ export async function getMessagesEcole(): Promise<ActionResult<MessageEcole[]>> 
     const messages = await query<MessageEcole>(
       `SELECT id, titre, corps, created_at, (clique_at IS NOT NULL) AS lu
        FROM notifications_envoyees
-       WHERE user_id = $1 AND campagne_id IS NOT NULL
+       WHERE user_id = $1 AND campagne_id IS NOT NULL AND masque_at IS NULL
        ORDER BY created_at DESC
        LIMIT 20`,
       [session.user.id]
@@ -1579,6 +1579,34 @@ export async function marquerMessageEcoleLu(messageId: string): Promise<ActionRe
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors du marquage du message',
+    };
+  }
+}
+
+/**
+ * Retire un message de l'école du tableau de bord du parent.
+ * Masqué et non supprimé : l'admin garde l'historique de la campagne.
+ */
+export async function supprimerMessageEcole(messageId: string): Promise<ActionResult> {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    await execute(
+      `UPDATE notifications_envoyees SET masque_at = now()
+       WHERE id = $1 AND user_id = $2 AND campagne_id IS NOT NULL`,
+      [messageId, session.user.id]
+    );
+
+    revalidatePath('/parent/dashboard');
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression du message',
     };
   }
 }
