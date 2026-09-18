@@ -463,6 +463,7 @@ export type Database = {
           autorisation_sortie: boolean | null
           besoin_prise_en_charge: boolean
           classe_id: string | null
+          classe_id_precedente: string | null
           code_postal: string | null
           comportement_dernier_reset_mois: string | null
           created_at: string | null
@@ -470,6 +471,7 @@ export type Database = {
           date_inscription: string | null
           date_naissance: string
           email_tuteur: string | null
+          en_attente_reinscription: boolean
           formule_inscription: string
           handicap: string | null
           id: string
@@ -505,6 +507,7 @@ export type Database = {
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
           classe_id?: string | null
+          classe_id_precedente?: string | null
           code_postal?: string | null
           comportement_dernier_reset_mois?: string | null
           created_at?: string | null
@@ -512,6 +515,7 @@ export type Database = {
           date_inscription?: string | null
           date_naissance: string
           email_tuteur?: string | null
+          en_attente_reinscription?: boolean
           formule_inscription: string
           handicap?: string | null
           id?: string
@@ -547,6 +551,7 @@ export type Database = {
           autorisation_sortie?: boolean | null
           besoin_prise_en_charge?: boolean
           classe_id?: string | null
+          classe_id_precedente?: string | null
           code_postal?: string | null
           comportement_dernier_reset_mois?: string | null
           created_at?: string | null
@@ -554,6 +559,7 @@ export type Database = {
           date_inscription?: string | null
           date_naissance?: string
           email_tuteur?: string | null
+          en_attente_reinscription?: boolean
           formule_inscription?: string
           handicap?: string | null
           id?: string

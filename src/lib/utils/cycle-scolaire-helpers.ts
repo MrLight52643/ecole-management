@@ -20,3 +20,14 @@ export function isFinCycle(): boolean {
   const month = now.getMonth() + 1;
   return month === 8; // Août
 }
+
+/**
+ * Annee scolaire en cours (ex: "2024-2025")
+ * Septembre-decembre : annee/annee+1, janvier-aout : annee-1/annee
+ */
+export function getAnneeScolaireCourante(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  return month >= 9 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+}

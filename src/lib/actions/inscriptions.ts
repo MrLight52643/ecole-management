@@ -19,6 +19,7 @@ import { isRateLimited, getClientIpFromHeaders, RATE_LIMITS } from '@/lib/securi
 import { lireCodeValideDepuisCookie, consommerCode, effacerCodeCookie } from '@/lib/helpers/code-activation';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { dateLocale } from '@/lib/utils/dates';
+import { reinscrireEleve } from '@/lib/actions/cycle-scolaire';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -359,6 +360,32 @@ export async function validerInscription(
     }
 
     const inscription = await queryOne<Inscription>(sql, params);
+
+    // 1 bis. Demande issue du bouton "Nouvelle année" : l'élève existe déjà,
+    // on le restaure au lieu d'en créer un doublon
+    const eleveLieId = (inscription as Inscription | null)?.eleve_id;
+    if (eleveLieId) {
+      const eleveEnAttente = await queryOne<{ id: string }>(
+        `SELECT id FROM eleves WHERE id = $1 AND en_attente_reinscription = true`,
+        [eleveLieId]
+      );
+
+      if (eleveEnAttente) {
+        const reinscription = await reinscrireEleve(eleveLieId);
+        if (!reinscription.success) {
+          return { success: false, error: reinscription.error };
+        }
+
+        const eleveRestaure = await queryOne<Tables<'eleves'>>(
+          `SELECT * FROM eleves WHERE id = $1`,
+          [eleveLieId]
+        );
+
+        revalidatePath('/admin/inscriptions');
+
+        return { success: true, data: eleveRestaure as Tables<'eleves'> };
+      }
+    }
 
     // 2. Vérifier que tous les champs obligatoires sont remplis
     const inscriptionData = inscription as any;

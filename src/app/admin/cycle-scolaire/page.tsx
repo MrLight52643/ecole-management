@@ -2,28 +2,32 @@ import {
   getStatsCycleScolaire,
   getElevesAReincrire,
   getAnciensEleves,
+  getElevesEnAttenteReinscription,
   getParametresSysteme,
 } from '@/lib/actions/cycle-scolaire';
 import { isPeriodeReinscription, isFinCycle } from '@/lib/utils/cycle-scolaire-helpers';
 import { ElevesReincriptionTable } from './eleves-reinscription-table';
 import { AnciensElevesTable } from './anciens-eleves-table';
+import { ElevesEnAttenteTable } from './eleves-en-attente-table';
 import { ActionsCycleScolaire } from './actions-cycle-scolaire';
 import { ControleManuelPanel } from './controle-manuel-panel';
-import { Calendar, Users, UserCheck, UserX, AlertCircle, TrendingUp } from 'lucide-react';
+import { Calendar, Users, UserCheck, UserX, AlertCircle, TrendingUp, Clock } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default async function CycleScolairePage() {
-  const [statsResult, elevesResult, anciensResult, parametresResult] = await Promise.all([
+  const [statsResult, elevesResult, anciensResult, enAttenteResult, parametresResult] = await Promise.all([
     getStatsCycleScolaire(),
     getElevesAReincrire(),
     getAnciensEleves(),
+    getElevesEnAttenteReinscription(),
     getParametresSysteme(),
   ]);
 
   const stats = statsResult.success ? statsResult.data : null;
   const eleves = elevesResult.success ? elevesResult.data || [] : [];
   const anciens = anciensResult.success ? anciensResult.data || [] : [];
+  const enAttente = enAttenteResult.success ? enAttenteResult.data || [] : [];
   const parametres = parametresResult.success ? parametresResult.data || [] : [];
 
   // Récupérer le statut de la période d'inscription
@@ -62,7 +66,7 @@ export default async function CycleScolairePage() {
 
       {/* Statistiques */}
       {stats && (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-6">
           <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
             <div className="flex items-center justify-between">
               <Users className="h-8 w-8 text-blue-600" />
@@ -93,6 +97,16 @@ export default async function CycleScolairePage() {
             </div>
           </div>
 
+          <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+            <div className="flex items-center justify-between">
+              <Clock className="h-8 w-8 text-red-600" />
+              <div className="text-right">
+                <p className="text-2xl font-bold text-red-900">{stats.en_attente_reinscription}</p>
+                <p className="text-xs text-red-700">En attente réinsc.</p>
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-lg border border-purple-200 bg-purple-50 p-4">
             <div className="flex items-center justify-between">
               <TrendingUp className="h-8 w-8 text-purple-600" />
@@ -119,6 +133,7 @@ export default async function CycleScolairePage() {
       <ActionsCycleScolaire
         periodeReinscription={periodeReinscription}
         finCycle={finCycle}
+        nbElevesActifs={stats?.total_actifs ?? 0}
       />
 
       {/* Tabs: Élèves actifs / Anciens élèves */}
@@ -126,6 +141,9 @@ export default async function CycleScolairePage() {
         <TabsList>
           <TabsTrigger value="actifs">
             Élèves actifs ({eleves.length})
+          </TabsTrigger>
+          <TabsTrigger value="en-attente">
+            En attente de réinscription ({enAttente.length})
           </TabsTrigger>
           <TabsTrigger value="anciens">
             Anciens élèves ({anciens.length})
@@ -140,6 +158,16 @@ export default async function CycleScolairePage() {
             </p>
           </div>
           <ElevesReincriptionTable eleves={eleves} periodeReinscription={periodeReinscription} />
+        </TabsContent>
+
+        <TabsContent value="en-attente" className="space-y-4">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">En attente de réinscription</h2>
+            <p className="text-sm text-gray-600">
+              Élèves archivés par la nouvelle année. Réinscrivez-les pour les remettre dans leur groupe d&apos;origine.
+            </p>
+          </div>
+          <ElevesEnAttenteTable eleves={enAttente} />
         </TabsContent>
 
         <TabsContent value="anciens" className="space-y-4">
