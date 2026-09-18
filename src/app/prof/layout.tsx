@@ -1,4 +1,5 @@
 import { requireRole, getCurrentUser } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import ProfSidebar from './prof-sidebar';
 import { profNavLinks } from './prof-nav-items';
 import { ProfMobileHeader } from './prof-mobile-header';
@@ -16,6 +17,7 @@ export default async function ProfLayout({
 }) {
   await requireRole(['professeur']);
   const user = await getCurrentUser();
+  const organisationType = await getCurrentUserOrganisationType();
   const userInitial = user?.email?.charAt(0).toUpperCase();
 
   return (
@@ -24,7 +26,7 @@ export default async function ProfLayout({
       <div className="flex-1 flex flex-col overflow-hidden">
         <ProfMobileHeader />
         <AppTopbar navItems={profNavLinks} userInitial={userInitial} userEmail={user?.email ?? undefined} settingsHref="/prof/parametres" dashboardHref="/prof/dashboard" avatarGradientClass="from-green-500 to-green-700" />
-        <ProfTabs />
+        <ProfTabs organisationType={organisationType} />
         <AppelSync />
         <main className="flex-1 overflow-y-auto bg-[#f5f6fa] dark:bg-gray-950">
           <div className="container mx-auto py-4 md:py-6 px-4 max-w-7xl">

@@ -9,7 +9,7 @@ export const profNavLinks: ProfNavLink[] = [
   {
     href: '/prof/appel',
     label: 'Présences',
-    match: ['/prof/appel', '/prof/presences', '/prof/absences-prevues'],
+    match: ['/prof/appel', '/prof/presences', '/prof/absences-prevues', '/prof/justifications'],
   },
   {
     href: '/prof/recitations',
@@ -28,6 +28,8 @@ export const profNavLinks: ProfNavLink[] = [
 export interface ProfTab {
   href: string;
   label: string;
+  // Onglet reserve a la filiere Coran : cote Arabe la validation reste a l'admin
+  coranOnly?: boolean;
 }
 
 // Onglets d'un groupe de navigation. Le groupe actif est resolu par egalite stricte
@@ -38,6 +40,7 @@ export const profTabGroups: ProfTab[][] = [
     { href: '/prof/appel', label: "Faire l'appel" },
     { href: '/prof/presences', label: 'Historique' },
     { href: '/prof/absences-prevues', label: 'Annoncées' },
+    { href: '/prof/justifications', label: 'Justifications', coranOnly: true },
   ],
   [
     { href: '/prof/recitations', label: 'À noter' },

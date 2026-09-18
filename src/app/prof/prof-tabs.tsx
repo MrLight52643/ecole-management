@@ -5,12 +5,14 @@ import { usePathname } from 'next/navigation';
 import { profTabGroups } from './prof-nav-items';
 import { cn } from '@/lib/utils';
 
-export function ProfTabs() {
+export function ProfTabs({ organisationType }: { organisationType: 'coran' | 'arabe' | null }) {
   const pathname = usePathname();
 
-  const tabs = profTabGroups.find((groupe) => groupe.some((tab) => tab.href === pathname));
+  const groupe = profTabGroups.find((tabs) => tabs.some((tab) => tab.href === pathname));
 
-  if (!tabs) return null;
+  if (!groupe) return null;
+
+  const tabs = groupe.filter((tab) => !tab.coranOnly || organisationType === 'coran');
 
   return (
     <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 flex-shrink-0">

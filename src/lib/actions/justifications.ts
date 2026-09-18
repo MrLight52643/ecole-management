@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole, getCurrentUserOrganisationId } from '@/lib/auth/actions';
-import { requireOrganisationId } from '@/lib/helpers/organisation';
+import { requireOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
@@ -51,6 +51,11 @@ type JustificationAvecDetails = {
     prenom_tuteur?: string;
     telephone_tuteur?: string;
   } | null;
+  valideur: {
+    nom: string | null;
+    prenom: string | null;
+    role: string | null;
+  } | null;
 };
 
 // =====================================================
@@ -95,11 +100,16 @@ export async function getToutesJustifications(
           'nom_tuteur', e.nom_tuteur,
           'prenom_tuteur', e.prenom_tuteur,
           'telephone_tuteur', e.telephone_tuteur
-        ) as eleve
+        ) as eleve,
+        CASE WHEN va.id IS NOT NULL
+             THEN json_build_object('nom', va.nom, 'prenom', va.prenom, 'role', va.role)
+             ELSE NULL
+        END as valideur
       FROM justifications j
       LEFT JOIN presences p ON p.id = j.presence_id
       LEFT JOIN classes c ON c.id = p.classe_id
       LEFT JOIN eleves e ON e.id = j.eleve_id
+      LEFT JOIN professeur_accounts va ON va.id = j.valideur_id
       WHERE 1=1
     `;
 
@@ -134,6 +144,83 @@ export async function getToutesJustifications(
       success: true,
       data: data || [],
     };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la récupération des justifications',
+    };
+  }
+}
+
+/**
+ * Récupère les justifications des classes du professeur connecté (filière Coran).
+ * La décision finale lui appartient : il ne voit que ses propres classes.
+ */
+export async function getJustificationsProf(
+  filters?: { statut?: 'en_attente' | 'valide' | 'refuse' | 'tous' }
+): Promise<ActionResult<JustificationAvecDetails[]>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const organisationType = await getCurrentUserOrganisationType();
+    if (organisationType !== 'coran') {
+      return { success: false, error: 'La validation des justifications est réservée à l\'administration' };
+    }
+
+    const account = await getCurrentAccount();
+    if (!account?.professeur_id) {
+      return { success: false, error: 'Aucun professeur associé à ce compte' };
+    }
+
+    let sql = `
+      SELECT
+        j.id, j.presence_id, j.parent_account_id, j.eleve_id, j.motif,
+        j.pieces_jointes, j.statut, j.date_demande, j.date_traitement,
+        j.valideur_id, j.note_valideur, j.raison_refus, j.created_at, j.updated_at,
+        json_build_object(
+          'id', p.id,
+          'date', p.date,
+          'statut', p.statut,
+          'classe_id', p.classe_id,
+          'classe', CASE WHEN c.id IS NOT NULL THEN json_build_object('nom', c.nom) ELSE NULL END
+        ) as presence,
+        json_build_object(
+          'prenom', e.prenom,
+          'nom', e.nom,
+          'classe_id', e.classe_id,
+          'nom_tuteur', e.nom_tuteur,
+          'prenom_tuteur', e.prenom_tuteur,
+          'telephone_tuteur', e.telephone_tuteur
+        ) as eleve,
+        CASE WHEN va.id IS NOT NULL
+             THEN json_build_object('nom', va.nom, 'prenom', va.prenom, 'role', va.role)
+             ELSE NULL
+        END as valideur
+      FROM justifications j
+      JOIN presences p ON p.id = j.presence_id
+      JOIN affectations_profs_classes a
+        ON a.classe_id = p.classe_id AND a.actif = true AND a.date_fin IS NULL
+      LEFT JOIN classes c ON c.id = p.classe_id
+      LEFT JOIN eleves e ON e.id = j.eleve_id
+      LEFT JOIN professeur_accounts va ON va.id = j.valideur_id
+      WHERE a.professeur_id = $1
+    `;
+
+    const params: unknown[] = [account.professeur_id];
+
+    if (filters?.statut && filters.statut !== 'tous') {
+      params.push(filters.statut);
+      sql += ` AND j.statut = $${params.length}`;
+    }
+
+    sql += ' ORDER BY j.date_demande DESC';
+
+    const data = await query<JustificationAvecDetails>(sql, params);
+
+    return { success: true, data: data || [] };
   } catch (error) {
     return {
       success: false,
@@ -444,6 +531,7 @@ export async function soumettreJustification(data: {
     }
 
     revalidatePath('/admin/justifications');
+    revalidatePath('/prof/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
 
@@ -467,21 +555,60 @@ export async function soumettreJustification(data: {
  * Valide une justification d'absence
  * Met à jour automatiquement presences.justifie = true
  */
+type DroitDecision =
+  | { ok: true; accountId: string; peutReviser: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Qui tranche une justification :
+ * - admin : toujours, et peut revenir sur une décision déjà prise
+ * - professeur : filière Coran uniquement, et seulement sur ses classes (décision finale)
+ */
+async function verifierDroitDecision(presenceId: string): Promise<DroitDecision> {
+  const account = await getCurrentAccount();
+  if (!account) {
+    return { ok: false, error: 'Non authentifié' };
+  }
+
+  const role = await getCurrentUserRole();
+
+  if (role === 'admin') {
+    return { ok: true, accountId: account.id, peutReviser: true };
+  }
+
+  if (role !== 'professeur') {
+    return { ok: false, error: 'Accès réservé aux administrateurs et professeurs' };
+  }
+
+  const organisationType = await getCurrentUserOrganisationType();
+  if (organisationType !== 'coran') {
+    return { ok: false, error: 'La validation des justifications est réservée à l\'administration' };
+  }
+
+  if (!account.professeur_id) {
+    return { ok: false, error: 'Aucun professeur associé à ce compte' };
+  }
+
+  const affectation = await queryOne<{ id: string }>(
+    `SELECT a.id
+     FROM presences p
+     JOIN affectations_profs_classes a ON a.classe_id = p.classe_id
+     WHERE p.id = $1 AND a.professeur_id = $2 AND a.actif = true AND a.date_fin IS NULL`,
+    [presenceId, account.professeur_id]
+  );
+
+  if (!affectation) {
+    return { ok: false, error: 'Cette absence ne concerne pas l\'une de vos classes' };
+  }
+
+  return { ok: true, accountId: account.id, peutReviser: false };
+}
+
 export async function validerJustification(
   justificationId: string,
   noteValideur?: string
 ): Promise<ActionResult<Justification>> {
   try {
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
-    }
-
-    const role = await getCurrentUserRole();
-    if (role !== 'admin' && role !== 'professeur') {
-      return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
-    }
-
     // Récupérer la justification
     const justification = await queryOne<{ presence_id: string; statut: string }>(
       'SELECT presence_id, statut FROM justifications WHERE id = $1',
@@ -492,7 +619,16 @@ export async function validerJustification(
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    if (justification.statut !== 'en_attente') {
+    const droit = await verifierDroitDecision(justification.presence_id);
+    if (!droit.ok) {
+      return { success: false, error: droit.error };
+    }
+
+    if (justification.statut === 'valide') {
+      return { success: false, error: 'Cette justification est déjà validée' };
+    }
+
+    if (justification.statut !== 'en_attente' && !droit.peutReviser) {
       return { success: false, error: 'Cette justification a déjà été traitée' };
     }
 
@@ -502,7 +638,7 @@ export async function validerJustification(
        SET statut = 'valide', date_traitement = NOW(), valideur_id = $1, note_valideur = $2, raison_refus = NULL
        WHERE id = $3
        RETURNING *`,
-      [account.id, noteValideur || null, justificationId]
+      [droit.accountId, noteValideur || null, justificationId]
     );
 
     // Update presence.justifie = true
@@ -555,6 +691,7 @@ export async function validerJustification(
     }
 
     revalidatePath('/admin/justifications');
+    revalidatePath('/prof/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
     revalidatePath('/admin/presences');
@@ -583,17 +720,6 @@ export async function refuserJustification(
       return { success: false, error: 'La raison du refus est obligatoire' };
     }
 
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
-    }
-
-    const role = await getCurrentUserRole();
-    if (role !== 'admin' && role !== 'professeur') {
-      return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
-    }
-
-    // Vérifier que la justification est en attente
     const justification = await queryOne<{ statut: string; presence_id: string }>(
       'SELECT statut, presence_id FROM justifications WHERE id = $1',
       [justificationId]
@@ -603,7 +729,16 @@ export async function refuserJustification(
       return { success: false, error: 'Justification non trouvée' };
     }
 
-    if (justification.statut !== 'en_attente') {
+    const droit = await verifierDroitDecision(justification.presence_id);
+    if (!droit.ok) {
+      return { success: false, error: droit.error };
+    }
+
+    if (justification.statut === 'refuse') {
+      return { success: false, error: 'Cette justification est déjà refusée' };
+    }
+
+    if (justification.statut !== 'en_attente' && !droit.peutReviser) {
       return { success: false, error: 'Cette justification a déjà été traitée' };
     }
 
@@ -613,7 +748,13 @@ export async function refuserJustification(
        SET statut = 'refuse', date_traitement = NOW(), valideur_id = $1, raison_refus = $2, note_valideur = NULL
        WHERE id = $3
        RETURNING *`,
-      [account.id, raisonRefus, justificationId]
+      [droit.accountId, raisonRefus, justificationId]
+    );
+
+    // L'absence redevient non justifiée (cas d'une validation annulée par l'admin)
+    await execute(
+      'UPDATE presences SET justifie = false WHERE id = $1',
+      [justification.presence_id]
     );
 
     // Envoyer notification push au parent
@@ -660,6 +801,7 @@ export async function refuserJustification(
     }
 
     revalidatePath('/admin/justifications');
+    revalidatePath('/prof/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
 

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertCircle, CheckCircle, Clock, XCircle, Info } from 'lucide-react';
 import { getToutesJustifications, getStatsJustifications } from '@/lib/actions/justifications';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { JustificationsTable } from './justifications-table';
 import { ExportJustificationsButton } from './export-justifications-button';
 import { SupprimerHistoriqueButton } from './supprimer-historique-button';
@@ -21,6 +22,10 @@ export default async function JustificationsPage() {
   // Récupérer toutes les justifications
   const justificationsResult = await getToutesJustifications();
   const justifications = justificationsResult.success ? justificationsResult.data! : [];
+
+  // Cote Coran la decision appartient aux professeurs : l'admin consulte et corrige
+  const organisationType = await getCurrentUserOrganisationType();
+  const validationParProf = organisationType === 'coran';
 
   return (
     <div className="space-y-6">
@@ -52,7 +57,9 @@ export default async function JustificationsPage() {
               </CardTitle>
             </div>
             <CardDescription className="text-orange-700">
-              Ces demandes nécessitent votre validation ou refus
+              {validationParProf
+                ? 'Les professeurs traitent ces demandes. Vous pouvez trancher ou corriger une décision si nécessaire.'
+                : 'Ces demandes nécessitent votre validation ou refus'}
             </CardDescription>
           </CardHeader>
         </Card>

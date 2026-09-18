@@ -64,6 +64,7 @@ type JustificationAvecDetails = {
   } | null;
   eleve: { prenom: string; nom: string; classe_id: string | null } | null;
   parent?: { nom: string; prenom: string } | null;
+  valideur?: { nom: string | null; prenom: string | null; role: string | null } | null;
 };
 
 interface JustificationsTableProps {
@@ -181,6 +182,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
               <TableHead>Date absence</TableHead>
               <TableHead>Classe</TableHead>
               <TableHead>Statut</TableHead>
+              <TableHead>Décidé par</TableHead>
               <TableHead>Date demande</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -188,7 +190,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
           <TableBody>
             {filteredJustifications.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground">
+                <TableCell colSpan={8} className="text-center text-muted-foreground">
                   Aucune justification trouvée
                 </TableCell>
               </TableRow>
@@ -212,6 +214,12 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                   <TableCell>
                     {getStatutBadge(justification.statut)}
                   </TableCell>
+                  <TableCell className="text-sm">
+                    {justification.valideur
+                      ? `${justification.valideur.prenom || ''} ${justification.valideur.nom || ''}`.trim() ||
+                        (justification.valideur.role === 'professeur' ? 'Professeur' : 'Administration')
+                      : '-'}
+                  </TableCell>
                   <TableCell>
                     {justification.date_demande
                       ? format(new Date(justification.date_demande), 'dd/MM/yyyy HH:mm', { locale: fr })
@@ -227,28 +235,29 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                         <Eye className="h-4 w-4 mr-1" />
                         Voir
                       </Button>
-                      {justification.statut === 'en_attente' ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-green-600 hover:bg-green-50"
-                            onClick={() => handleAction(justification, 'valider')}
-                          >
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                            Valider
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-red-600 hover:bg-red-50"
-                            onClick={() => handleAction(justification, 'refuser')}
-                          >
-                            <XCircle className="h-4 w-4 mr-1" />
-                            Refuser
-                          </Button>
-                        </>
-                      ) : (
+                      {justification.statut !== 'valide' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-green-600 hover:bg-green-50"
+                          onClick={() => handleAction(justification, 'valider')}
+                        >
+                          <CheckCircle className="h-4 w-4 mr-1" />
+                          Valider
+                        </Button>
+                      )}
+                      {justification.statut !== 'refuse' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => handleAction(justification, 'refuser')}
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Refuser
+                        </Button>
+                      )}
+                      {justification.statut !== 'en_attente' && (
                         <Button
                           variant="ghost"
                           size="sm"
