@@ -64,7 +64,7 @@ async function envoyerPush(
     const finalPayload: PushNotificationPayload = {
       ...payload,
       icon: payload.icon || '/icon-192x192.png',
-      badge: payload.badge || '/icon-192x192.png',
+      badge: payload.badge || '/badge-96x96.png',
     };
 
     // Envoyer la notification

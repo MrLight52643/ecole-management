@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
     const options = {
       body: body || '',
       icon: icon || '/icon-192x192.png',
-      badge: badge || '/icon-192x192.png',
+      badge: badge || '/badge-96x96.png',
       vibrate: [200, 100, 200],
       tag: data?.notificationId || data?.type || 'default',
       renotify: true,

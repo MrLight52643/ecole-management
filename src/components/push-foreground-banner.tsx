@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, X } from 'lucide-react';
+import Image from 'next/image';
+import { X } from 'lucide-react';
 
 type PushPayload = {
   title?: string;
@@ -79,9 +80,13 @@ export function PushForegroundBanner() {
             onClick={() => ouvrir(bandeau)}
             className="flex flex-1 items-start gap-3 text-left min-w-0"
           >
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <Bell className="h-4 w-4 text-primary" />
-            </span>
+            <Image
+              src="/icon-192x192.png"
+              alt=""
+              width={32}
+              height={32}
+              className="mt-0.5 h-8 w-8 shrink-0 rounded-lg object-cover"
+            />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">
                 {bandeau.title || 'Mosquée Omar'}
