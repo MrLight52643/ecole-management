@@ -23,7 +23,13 @@ import {
   type AbsencePrevueAvecDetails,
 } from '@/lib/actions/absences-prevues';
 
-export default function AbsencesPrevuesTable({ absences }: { absences: AbsencePrevueAvecDetails[] }) {
+export default function AbsencesPrevuesTable({
+  absences,
+  peutDecider = true,
+}: {
+  absences: AbsencePrevueAvecDetails[];
+  peutDecider?: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [demandeRefus, setDemandeRefus] = useState<AbsencePrevueAvecDetails | null>(null);
   const [raisonRefus, setRaisonRefus] = useState('');
@@ -107,6 +113,10 @@ export default function AbsencesPrevuesTable({ absences }: { absences: AbsencePr
             Refuser
           </Button>
         </div>
+      ) : absence.statut === 'en_attente' ? (
+        <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 self-start">
+          En attente
+        </Badge>
       ) : (
         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 self-start">
           Validée
@@ -129,7 +139,7 @@ export default function AbsencesPrevuesTable({ absences }: { absences: AbsencePr
           {enAttente.length === 0 ? (
             <p className="text-sm text-gray-600 py-4">Aucune demande en attente</p>
           ) : (
-            enAttente.map((absence) => ligne(absence, true))
+            enAttente.map((absence) => ligne(absence, peutDecider))
           )}
         </CardContent>
       </Card>

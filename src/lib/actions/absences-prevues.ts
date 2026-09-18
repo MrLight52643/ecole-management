@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { requireOrganisationId } from '@/lib/helpers/organisation';
+import { requireOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
@@ -453,6 +453,12 @@ async function getDemandeTraitable(id: string) {
   }
 
   if (role === 'professeur') {
+    // Cote Arabe la decision reste a l'admin, comme pour les justifications
+    const organisationType = await getCurrentUserOrganisationType();
+    if (organisationType !== 'coran') {
+      return { erreur: 'La validation des absences prévues est réservée à l\'administration' as const };
+    }
+
     if (!account.professeur_id) {
       return { erreur: 'Professeur non trouvé' as const };
     }

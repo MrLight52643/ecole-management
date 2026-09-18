@@ -1,10 +1,14 @@
 import { getAbsencesPrevues } from '@/lib/actions/absences-prevues';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import AbsencesPrevuesTable from '@/components/absences-prevues/absences-prevues-table';
 import { Card, CardContent } from '@/components/ui/card';
 import { AlertCircle } from 'lucide-react';
 
 export default async function AbsencesPrevuesProfPage() {
-  const result = await getAbsencesPrevues();
+  const [result, organisationType] = await Promise.all([
+    getAbsencesPrevues(),
+    getCurrentUserOrganisationType(),
+  ]);
 
   if (!result.success) {
     return (
@@ -25,10 +29,15 @@ export default async function AbsencesPrevuesProfPage() {
   return (
     <div className="space-y-6">
       <p className="text-gray-600">
-        Demandes des parents pour les élèves de vos classes
+        {organisationType === 'coran'
+          ? 'Demandes des parents pour les élèves de vos classes'
+          : 'Demandes des parents pour les élèves de vos classes. La validation est faite par l\'administration.'}
       </p>
 
-      <AbsencesPrevuesTable absences={result.data || []} />
+      <AbsencesPrevuesTable
+        absences={result.data || []}
+        peutDecider={organisationType === 'coran'}
+      />
     </div>
   );
 }
