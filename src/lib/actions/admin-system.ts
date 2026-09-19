@@ -237,11 +237,7 @@ export async function changeUserRole(
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    // Récupérer le compte actuel de l'admin
-    const adminAccount = await queryOne<{ id: string; organisation_id: string | null }>(
-      `SELECT id, organisation_id FROM professeur_accounts WHERE user_id = $1`,
-      [currentAccount.id]
-    )
+    const adminAccount = currentAccount
 
     // Empêcher de modifier son propre compte
     if (accountId === adminAccount?.id) {
@@ -335,11 +331,7 @@ export async function toggleAccountStatus(
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    // Récupérer le compte actuel de l'admin
-    const adminAccount = await queryOne<{ id: string; organisation_id: string | null }>(
-      `SELECT id, organisation_id FROM professeur_accounts WHERE user_id = $1`,
-      [currentAccount.id]
-    )
+    const adminAccount = currentAccount
 
     // Empêcher de désactiver son propre compte
     if (accountId === adminAccount?.id && !actif) {
