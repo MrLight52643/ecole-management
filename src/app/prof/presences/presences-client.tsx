@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { XCircle, CheckCircle2, Send, Search, Pencil, Trash2, Clock } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { XCircle, CheckCircle2, Send, Search, Pencil, Trash2, Clock, CalendarDays } from 'lucide-react';
 import { getToutesAbsencesProfesseur, soumettreJustification } from '@/lib/actions/justifications';
 import { modifierStatutPresence, supprimerPresence } from '@/lib/actions/presences';
 import { format } from 'date-fns';
@@ -67,6 +68,7 @@ export default function PresencesClient({
   const [absences, setAbsences] = useState<AbsenceAvecDetails[]>(absencesInitiales);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  const [jour, setJour] = useUrlFilter('jour', 'tous');
 
   // Dialog state
   const [justifierDialogOpen, setJustifierDialogOpen] = useState(false);
@@ -201,8 +203,20 @@ export default function PresencesClient({
     }
   };
 
+  // Jours de cours ayant au moins une absence, du plus recent au plus ancien
+  const jours = Object.entries(
+    absences.reduce((acc, absence) => {
+      acc[absence.date] = (acc[absence.date] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>)
+  ).sort(([a], [b]) => b.localeCompare(a));
+
+  // Un jour choisi qui n'a plus d'absence (toutes corrigees) retombe sur tous les jours
+  const jourActif = jours.some(([date]) => date === jour) ? jour : 'tous';
+  const absencesDuJour = jourActif === 'tous' ? absences : absences.filter((a) => a.date === jourActif);
+
   // Filtrer les absences selon la recherche
-  const filteredAbsences = absences.filter((absence) => {
+  const filteredAbsences = absencesDuJour.filter((absence) => {
     const nomComplet = `${absence.eleve?.prenom || ''} ${absence.eleve?.nom || ''}`.toLowerCase();
     const classe = absence.classe?.nom?.toLowerCase() || '';
     return (
@@ -232,9 +246,9 @@ export default function PresencesClient({
     )
   );
 
-  // Statistiques
-  const total = absences.length;
-  const nonJustifiees = absences.filter((a) => !a.justifie).length;
+  // Statistiques (du jour choisi)
+  const total = absencesDuJour.length;
+  const nonJustifiees = absencesDuJour.filter((a) => !a.justifie).length;
 
   return (
     <div className="space-y-6">
@@ -288,6 +302,25 @@ export default function PresencesClient({
             </div>
           ) : (
             <div className="space-y-4">
+              {/* Choix du jour : n'afficher que les absences d'une seance */}
+              <Select value={jourActif} onValueChange={setJour}>
+                <SelectTrigger className="w-full sm:w-80">
+                  <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous les jours ({absences.length})</SelectItem>
+                  {jours.map(([date, nombre]) => {
+                    const libelle = format(new Date(`${date}T00:00:00`), 'EEEE d MMMM yyyy', { locale: fr });
+                    return (
+                      <SelectItem key={date} value={date}>
+                        {libelle.charAt(0).toUpperCase() + libelle.slice(1)} ({nombre})
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+
               {/* Barre de recherche */}
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
