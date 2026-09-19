@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { requireOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
-import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
+import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation, getSubscriptionsForUsers } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
@@ -242,14 +242,46 @@ export async function declarerAbsencePrevue(data: {
       [data.eleve_id, enfant.classe_id, account.id, enfant.organisation_id, data.date, motif]
     );
 
-    if (enfant.organisation_id) {
-      try {
-        const adminSubscriptions = await getAdminSubscriptionsForOrganisation(enfant.organisation_id);
+    // Le contenu de la demande est dans la notification : pas besoin d'ouvrir l'app pour le lire
+    const jour = dateSeance.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const titre = `Absence annoncée – ${enfant.prenom} ${enfant.nom}`;
+    const corps = `${jour.charAt(0).toUpperCase()}${jour.slice(1)} · Motif : ${motif}`;
+
+    try {
+      const profs = await query<{ user_id: string }>(
+        `SELECT DISTINCT pa.user_id
+         FROM affectations_profs_classes apc
+         JOIN professeur_accounts pa ON pa.professeur_id = apc.professeur_id
+         WHERE apc.classe_id = $1 AND apc.actif = true AND apc.date_fin IS NULL AND pa.actif = true`,
+        [enfant.classe_id]
+      );
+      const profUserIds = profs.map((p) => p.user_id);
+      const profSubscriptions = await getSubscriptionsForUsers(profUserIds);
+
+      if (profSubscriptions.length > 0) {
+        await sendPushToSubscriptions(profSubscriptions, {
+          title: titre,
+          body: corps,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'absence',
+            eleveId: data.eleve_id,
+            url: '/prof/absences-prevues',
+          },
+        }).catch((error) => {
+          logger.error('❌ [declarerAbsencePrevue] Erreur envoi notification prof:', error);
+        });
+      }
+
+      if (enfant.organisation_id) {
+        // Un admin qui est aussi prof de la classe a deja recu la notification prof
+        const adminSubscriptions = (await getAdminSubscriptionsForOrganisation(enfant.organisation_id))
+          .filter((s) => !profUserIds.includes(s.user_id));
 
         if (adminSubscriptions.length > 0) {
           await sendPushToSubscriptions(adminSubscriptions, {
-            title: 'Absence annoncée',
-            body: `${enfant.prenom} ${enfant.nom} - ${new Date(`${data.date}T00:00:00`).toLocaleDateString('fr-FR')}`,
+            title: titre,
+            body: corps,
             icon: '/icon-192x192.png',
             data: {
               type: 'absence',
@@ -260,9 +292,9 @@ export async function declarerAbsencePrevue(data: {
             logger.error('❌ [declarerAbsencePrevue] Erreur envoi notification admin:', error);
           });
         }
-      } catch (notifError) {
-        logger.error('❌ [declarerAbsencePrevue] Erreur notification:', notifError);
       }
+    } catch (notifError) {
+      logger.error('❌ [declarerAbsencePrevue] Erreur notification:', notifError);
     }
 
     revalidatePath('/parent/absences');

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { logout } from '@/lib/auth/actions';
 import RoleSwitcher from '@/components/role-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PushNotificationSetup } from '@/components/push-notification-setup';
 import {
   ChartBar,
   Users,
@@ -173,6 +174,7 @@ export default function ProfSidebar() {
 
         <div className={cn('px-3 py-3 border-t border-gray-200 dark:border-gray-800 flex gap-2', isCollapsed && 'justify-center')}>
           <RoleSwitcher compact />
+          <PushNotificationSetup />
           <ThemeToggle />
         </div>
 

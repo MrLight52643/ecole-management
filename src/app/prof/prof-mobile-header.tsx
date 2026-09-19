@@ -7,6 +7,7 @@ import { SignOut } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
 import { logout } from '@/lib/auth/actions';
 import { profNavItems } from './prof-sidebar';
@@ -33,6 +34,7 @@ export function ProfMobileHeader() {
 
           <div className="flex items-center gap-2 pt-2">
             <RoleSwitcher compact />
+            <PushNotificationSetup />
             <ThemeToggle />
           </div>
 
