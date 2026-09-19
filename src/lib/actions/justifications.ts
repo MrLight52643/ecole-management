@@ -441,6 +441,7 @@ export async function soumettreJustification(data: {
   eleve_id: string;
   motif: string;
   pieces_jointes?: string[];
+  validerDirectement?: boolean;
 }): Promise<ActionResult<Justification>> {
   try {
     const account = await getCurrentAccount();
@@ -486,16 +487,38 @@ export async function soumettreJustification(data: {
       }
     }
 
+    // Le prof Coran peut trancher lui-même : la justification est créée déjà validée
+    if (data.validerDirectement) {
+      if (role !== 'professeur') {
+        return { success: false, error: 'Validation directe réservée aux professeurs' };
+      }
+      const droit = await verifierDroitDecision(data.presence_id);
+      if (!droit.ok) {
+        return { success: false, error: droit.error };
+      }
+    }
+
     // Créer la justification
     const justification = await queryOne<Justification>(
-      `INSERT INTO justifications (presence_id, parent_account_id, eleve_id, motif, pieces_jointes, statut, organisation_id)
-       VALUES ($1, $2, $3, $4, $5, 'en_attente', $6)
-       RETURNING *`,
+      data.validerDirectement
+        ? `INSERT INTO justifications (presence_id, parent_account_id, eleve_id, motif, pieces_jointes, statut, organisation_id, date_traitement, valideur_id)
+           VALUES ($1, $2, $3, $4, $5, 'valide', $6, NOW(), $2)
+           RETURNING *`
+        : `INSERT INTO justifications (presence_id, parent_account_id, eleve_id, motif, pieces_jointes, statut, organisation_id)
+           VALUES ($1, $2, $3, $4, $5, 'en_attente', $6)
+           RETURNING *`,
       [data.presence_id, account.id, data.eleve_id, data.motif, data.pieces_jointes || null, presence.organisation_id]
     );
 
+    if (data.validerDirectement) {
+      await execute(
+        'UPDATE presences SET justifie = true WHERE id = $1',
+        [data.presence_id]
+      );
+    }
+
     // Envoyer notification push aux admins
-    if (presence.organisation_id) {
+    if (presence.organisation_id && !data.validerDirectement) {
       try {
         const eleve = await queryOne<{ nom: string; prenom: string }>(
           'SELECT nom, prenom FROM eleves WHERE id = $1',
@@ -534,6 +557,7 @@ export async function soumettreJustification(data: {
     revalidatePath('/prof/justifications');
     revalidatePath('/prof/presences');
     revalidatePath('/parent/justifications');
+    revalidatePath('/admin/presences');
 
     return {
       success: true,

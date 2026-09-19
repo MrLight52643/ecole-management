@@ -58,8 +58,10 @@ type AbsenceAvecDetails = {
 
 export default function PresencesClient({
   absencesInitiales,
+  peutValider,
 }: {
   absencesInitiales: AbsenceAvecDetails[];
+  peutValider: boolean;
 }) {
   // Les absences arrivent avec le HTML : pas d'ecran d'attente au premier rendu
   const [absences, setAbsences] = useState<AbsenceAvecDetails[]>(absencesInitiales);
@@ -166,7 +168,7 @@ export default function PresencesClient({
     setJustifierDialogOpen(true);
   };
 
-  const confirmerJustification = async () => {
+  const confirmerJustification = async (validerDirectement: boolean) => {
     if (!selectedAbsence || !motifJustification.trim()) {
       toast.error('Le motif est obligatoire');
       return;
@@ -178,10 +180,15 @@ export default function PresencesClient({
         presence_id: selectedAbsence.id,
         eleve_id: selectedAbsence.eleve_id,
         motif: motifJustification,
+        validerDirectement,
       });
 
       if (result.success) {
-        toast.success('Justification soumise avec succès. En attente de validation par l\'admin.');
+        toast.success(
+          validerDirectement
+            ? 'Absence justifiée et validée définitivement.'
+            : 'Justification soumise avec succès. En attente de validation par l\'admin.'
+        );
         chargerDonnees();
         setJustifierDialogOpen(false);
       } else {
@@ -467,7 +474,9 @@ export default function PresencesClient({
                 required
               />
               <p className="text-xs text-gray-500 mt-1">
-                Cette justification sera soumise à l'administrateur pour validation
+                {peutValider
+                  ? 'Validez directement (décision définitive) ou soumettez à l\'administrateur'
+                  : 'Cette justification sera soumise à l\'administrateur pour validation'}
               </p>
             </div>
           </div>
@@ -477,12 +486,22 @@ export default function PresencesClient({
               Annuler
             </Button>
             <Button
-              onClick={confirmerJustification}
+              onClick={() => confirmerJustification(false)}
               disabled={submitting || !motifJustification.trim()}
               className="bg-blue-600 hover:bg-blue-700"
             >
               {submitting ? 'Envoi...' : 'Soumettre la justification'}
             </Button>
+            {peutValider && (
+              <Button
+                onClick={() => confirmerJustification(true)}
+                disabled={submitting || !motifJustification.trim()}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Justifier et valider
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
