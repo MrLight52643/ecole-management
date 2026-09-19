@@ -34,6 +34,8 @@ interface AppelInterfaceProps {
   presencesInitiales: Map<string, 'present' | 'absent' | 'retard'>;
   justificationsInitiales: Set<string>;
   elevesMasquesInitiaux: Set<string>;
+  // Lance depuis "Commencer la seance" : enchainer sur la seance de recitation apres validation
+  suiteRecitation?: boolean;
 }
 
 export default function AppelInterface({
@@ -42,6 +44,7 @@ export default function AppelInterface({
   presencesInitiales,
   justificationsInitiales,
   elevesMasquesInitiaux,
+  suiteRecitation,
 }: AppelInterfaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -183,7 +186,7 @@ export default function AppelInterface({
           effacerBrouillon(classe.id);
           setSuccess(true);
           setTimeout(() => {
-            router.push('/prof/dashboard');
+            router.push(suiteRecitation ? `/prof/recitations/seance/${classe.id}` : '/prof/dashboard');
           }, 1500);
         } else {
           setError(result.error || 'Erreur lors de la sauvegarde');

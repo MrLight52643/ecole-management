@@ -4,10 +4,13 @@ import AppelInterface from './appel-interface';
 
 export default async function AppelClassePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ classeId: string }>;
+  searchParams: Promise<{ suite?: string }>;
 }) {
   const { classeId } = await params;
+  const { suite } = await searchParams;
 
   // Récupérer les classes du professeur pour vérifier l'accès
   const classesResult = await getMesClasses();
@@ -54,6 +57,7 @@ export default async function AppelClassePage({
         presencesInitiales={presencesMap}
         justificationsInitiales={justificationsSet}
         elevesMasquesInitiaux={elevesMasquesInitiaux}
+        suiteRecitation={suite === 'recitation'}
       />
     </div>
   );
