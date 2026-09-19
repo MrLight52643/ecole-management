@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/toast-provider";
+import { Toaster } from "sonner";
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 import { PWAUpdateNotification } from "@/components/pwa-update-notification";
 import { PushForegroundBanner } from "@/components/push-foreground-banner";
@@ -50,6 +51,7 @@ export default function RootLayout({
           >
             {children}
             <ToastProvider />
+            <Toaster position="top-center" richColors closeButton />
             <PushForegroundBanner />
             <PWAInstallPrompt />
             <PWAUpdateNotification />
