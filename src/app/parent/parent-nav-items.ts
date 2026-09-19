@@ -21,6 +21,7 @@ export const parentNavItems: ParentNavItem[] = [
     label: 'Absences',
     match: ['/parent/justifications', '/parent/absences'],
   },
+  { href: '/parent/messages', label: 'Messages' },
   { href: '/parent/reunions', label: 'Réunions' },
   { href: '/parent/parametres', label: 'Paramètres' },
 ];

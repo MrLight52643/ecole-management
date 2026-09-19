@@ -11,6 +11,7 @@ import {
   FileText,
   GearSix,
   VideoCamera,
+  ChatCircleDots,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
@@ -24,6 +25,7 @@ const iconByHref: Record<string, React.ElementType> = {
   '/parent/dashboard': ChartBar,
   '/parent/enfants': Users,
   '/parent/recitations': BookOpenText,
+  '/parent/messages': ChatCircleDots,
   '/parent/reunions': VideoCamera,
   '/parent/justifications': FileText,
   '/parent/parametres': GearSix,

@@ -18,6 +18,7 @@ import {
   CaretLeft,
   CaretRight,
   VideoCamera,
+  ChatCircleDots,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { parentNavItems, type ParentNavItem } from './parent-nav-items';
@@ -26,6 +27,7 @@ const iconByHref: Record<string, React.ElementType> = {
   '/parent/dashboard': ChartBar,
   '/parent/enfants': Users,
   '/parent/recitations': BookOpenText,
+  '/parent/messages': ChatCircleDots,
   '/parent/reunions': VideoCamera,
   '/parent/justifications': FileText,
   '/parent/parametres': GearSix,

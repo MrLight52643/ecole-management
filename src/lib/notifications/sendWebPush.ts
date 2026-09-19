@@ -10,6 +10,8 @@ export type PushNotificationPayload = {
   body: string;
   icon?: string;
   badge?: string;
+  // La notification reste affichee jusqu'a ce que l'utilisateur la touche
+  requireInteraction?: boolean;
   data?: {
     type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion' | 'message';
     eleveId?: string;

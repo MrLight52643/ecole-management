@@ -18,6 +18,7 @@ import {
   CaretRight,
   CheckSquare,
   VideoCamera,
+  ChatCircleDots,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
@@ -48,6 +49,7 @@ export const profNavItems: NavItem[] = [
     icon: Users,
     match: ['/prof/eleves', '/prof/comportement'],
   },
+  { href: '/prof/messages', label: 'Messages', icon: ChatCircleDots },
   { href: '/prof/reunions', label: 'Réunions', icon: VideoCamera },
   { href: '/prof/parametres', label: 'Paramètres', icon: GearSix },
 ];

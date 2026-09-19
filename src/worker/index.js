@@ -12,17 +12,17 @@ self.addEventListener('push', (event) => {
     const payload = event.data.json();
     console.log('[SW] Payload:', payload);
 
-    const { title, body, icon, badge, data } = payload;
+    const { title, body, icon, badge, data, requireInteraction } = payload;
 
     const options = {
       body: body || '',
       icon: icon || '/icon-192x192.png',
       badge: badge || '/badge-96x96.png',
       vibrate: [200, 100, 200],
-      tag: data?.notificationId || data?.type || 'default',
+      tag: data?.tag || data?.notificationId || data?.type || 'default',
       renotify: true,
       data: data || {},
-      requireInteraction: false,
+      requireInteraction: requireInteraction === true,
     };
 
     // Android masque sa banniere pour l'app au premier plan : on relaie le push

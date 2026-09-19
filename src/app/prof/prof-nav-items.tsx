@@ -21,6 +21,7 @@ export const profNavLinks: ProfNavLink[] = [
     label: 'Mes élèves',
     match: ['/prof/eleves', '/prof/comportement'],
   },
+  { href: '/prof/messages', label: 'Messages' },
   { href: '/prof/reunions', label: 'Réunions' },
   { href: '/prof/parametres', label: 'Paramètres' },
 ];
