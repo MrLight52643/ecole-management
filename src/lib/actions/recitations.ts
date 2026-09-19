@@ -168,11 +168,11 @@ export async function creerRecitation(data: {
       return { success: false, error: 'La sourate de fin doit être >= à la sourate de début' };
     }
 
-    if (data.versetDebut < 1) {
+    if (data.versetDebut < 0) {
       return { success: false, error: 'Verset de début invalide' };
     }
 
-    if (data.versetFin < 1) {
+    if (data.versetFin < 0) {
       return { success: false, error: 'Verset de fin invalide' };
     }
 
@@ -565,7 +565,7 @@ function validerPlages(plages: PlageSourate[]): string | null {
       return 'La sourate de fin doit être >= à la sourate de début';
     }
 
-    if (plage.versetDebut < 1 || plage.versetFin < 1) {
+    if (plage.versetDebut < 0 || plage.versetFin < 0) {
       return 'Versets invalides';
     }
 

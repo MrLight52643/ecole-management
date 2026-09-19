@@ -446,7 +446,7 @@ export default function DevoirClasseButton() {
                 <Input
                   id="devoir-classe-verset-debut"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateDebutNumero))}
                   value={versetDebut}
                   onChange={(e) => setVersetDebut(e.target.value)}
@@ -460,7 +460,7 @@ export default function DevoirClasseButton() {
                 <Input
                   id="devoir-classe-verset-fin"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateFinNumero))}
                   value={versetFin}
                   onChange={(e) => setVersetFin(e.target.value)}
@@ -522,7 +522,7 @@ export default function DevoirClasseButton() {
                     </div>
                     <Input
                       type="number"
-                      min="1"
+                      min="0"
                       max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
                       value={ligne.versetDebut}
                       onChange={(e) => majSourate(index, { versetDebut: e.target.value })}
@@ -532,7 +532,7 @@ export default function DevoirClasseButton() {
                     />
                     <Input
                       type="number"
-                      min="1"
+                      min="0"
                       max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
                       value={ligne.versetFin}
                       onChange={(e) => majSourate(index, { versetFin: e.target.value })}

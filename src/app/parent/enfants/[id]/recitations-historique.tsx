@@ -130,8 +130,8 @@ export default function RecitationsHistorique({ eleveId }: Props) {
                               <p className="text-sm text-gray-600 mt-1">
                                 Versets {recitation.verset_debut} à {recitation.verset_fin}
                                 <span className="text-gray-400 ml-2">
-                                  ({recitation.verset_fin - recitation.verset_debut + 1} verset
-                                  {recitation.verset_fin - recitation.verset_debut > 0 ? 's' : ''})
+                                  ({Math.max(0, recitation.verset_fin - Math.max(recitation.verset_debut, 1) + 1)} verset
+                                  {Math.max(0, recitation.verset_fin - Math.max(recitation.verset_debut, 1) + 1) > 1 ? 's' : ''})
                                 </span>
                               </p>
                             </>

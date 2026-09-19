@@ -578,7 +578,7 @@ export default function AdminRecitationsPage() {
                         <Label>Verset début *</Label>
                         <Input
                           type="number"
-                          min="1"
+                          min="0"
                           value={formCoran.versetDebut}
                           onChange={(e) => setFormCoran({ ...formCoran, versetDebut: e.target.value })}
                           required
@@ -588,7 +588,7 @@ export default function AdminRecitationsPage() {
                         <Label>Verset fin *</Label>
                         <Input
                           type="number"
-                          min="1"
+                          min="0"
                           value={formCoran.versetFin}
                           onChange={(e) => setFormCoran({ ...formCoran, versetFin: e.target.value })}
                           required

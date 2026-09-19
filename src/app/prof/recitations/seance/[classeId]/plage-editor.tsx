@@ -138,7 +138,7 @@ export default function PlageEditor({
           <Label className="text-xs text-gray-500">Du verset</Label>
           <Stepper
             valeur={courante.versetDebut}
-            min={1}
+            min={0}
             max={nombreVersets(courante.sourateDebutNumero)}
             onChange={(valeur) => maj({ versetDebut: valeur })}
           />
@@ -148,7 +148,7 @@ export default function PlageEditor({
           <Label className="text-xs text-gray-500">Au verset</Label>
           <Stepper
             valeur={courante.versetFin}
-            min={1}
+            min={0}
             max={nombreVersets(courante.sourateFinNumero)}
             onChange={(valeur) => maj({ versetFin: valeur })}
           />

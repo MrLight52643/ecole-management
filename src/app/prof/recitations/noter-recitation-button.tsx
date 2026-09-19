@@ -256,7 +256,7 @@ export default function NoterRecitationButton({
     const sDebutNum = parseInt(sourateDebutNumero);
     const sFinNum = parseInt(sourateFinNumero);
 
-    if (vDebut < 1 || vFin < 1) {
+    if (vDebut < 0 || vFin < 0) {
       setError('Versets invalides');
       return;
     }
@@ -644,7 +644,7 @@ export default function NoterRecitationButton({
                 <Input
                   id="verset-debut"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateDebutNumero))}
                   value={versetDebut}
                   onChange={(e) => setVersetDebut(e.target.value)}
@@ -662,7 +662,7 @@ export default function NoterRecitationButton({
                 <Input
                   id="verset-fin"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateFinNumero))}
                   value={versetFin}
                   onChange={(e) => setVersetFin(e.target.value)}
@@ -742,7 +742,7 @@ export default function NoterRecitationButton({
                   <Input
                     id="devoir-verset-debut"
                     type="number"
-                    min="1"
+                    min="0"
                     max={devoirSourateDebutNumero ? getNombreVersets(parseInt(devoirSourateDebutNumero)) : undefined}
                     value={devoirVersetDebut}
                     onChange={(e) => {
@@ -764,7 +764,7 @@ export default function NoterRecitationButton({
                   <Input
                     id="devoir-verset-fin"
                     type="number"
-                    min="1"
+                    min="0"
                     max={devoirSourateFinNumero ? getNombreVersets(parseInt(devoirSourateFinNumero)) : undefined}
                     value={devoirVersetFin}
                     onChange={(e) => setDevoirVersetFin(e.target.value)}
@@ -826,7 +826,7 @@ export default function NoterRecitationButton({
                         </div>
                         <Input
                           type="number"
-                          min="1"
+                          min="0"
                           max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
                           value={ligne.versetDebut}
                           onChange={(e) => majDevoirSourate(index, { versetDebut: e.target.value })}
@@ -836,7 +836,7 @@ export default function NoterRecitationButton({
                         />
                         <Input
                           type="number"
-                          min="1"
+                          min="0"
                           max={ligne.sourateNumero ? getNombreVersets(parseInt(ligne.sourateNumero)) : undefined}
                           value={ligne.versetFin}
                           onChange={(e) => majDevoirSourate(index, { versetFin: e.target.value })}

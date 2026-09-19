@@ -205,7 +205,7 @@ export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
                 <Input
                   id="devoir-verset-debut"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateDebutNumero))}
                   value={versetDebut}
                   onChange={(e) => setVersetDebut(e.target.value)}
@@ -218,7 +218,7 @@ export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
                 <Input
                   id="devoir-verset-fin"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateFinNumero))}
                   value={versetFin}
                   onChange={(e) => setVersetFin(e.target.value)}

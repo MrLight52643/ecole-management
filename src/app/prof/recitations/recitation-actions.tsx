@@ -102,7 +102,7 @@ export default function RecitationActions({ recitation, onDone }: Props) {
     const sDebutNum = parseInt(sourateDebutNumero);
     const sFinNum = parseInt(sourateFinNumero);
 
-    if (vDebut < 1 || vFin < 1) {
+    if (vDebut < 0 || vFin < 0) {
       setError('Versets invalides');
       return;
     }
@@ -265,7 +265,7 @@ export default function RecitationActions({ recitation, onDone }: Props) {
                 <Input
                   id="edit-verset-debut"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateDebutNumero))}
                   value={versetDebut}
                   onChange={(e) => setVersetDebut(e.target.value)}
@@ -282,7 +282,7 @@ export default function RecitationActions({ recitation, onDone }: Props) {
                 <Input
                   id="edit-verset-fin"
                   type="number"
-                  min="1"
+                  min="0"
                   max={getNombreVersets(parseInt(sourateFinNumero))}
                   value={versetFin}
                   onChange={(e) => setVersetFin(e.target.value)}

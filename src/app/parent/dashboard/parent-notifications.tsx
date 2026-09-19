@@ -85,7 +85,7 @@ export default function ParentNotifications() {
       // Support ancien format (sourate/juzz/hizb) et nouveau format (sourate_debut_nom)
       let parts = '';
       if (recitation.sourate_debut_nom) {
-        parts = `${recitation.sourate_debut_nom} (v.${recitation.verset_debut || 1}-${recitation.verset_fin || 1})`;
+        parts = `${recitation.sourate_debut_nom} (v.${recitation.verset_debut ?? 1}-${recitation.verset_fin ?? 1})`;
       } else {
         const souratePart = recitation.sourate ? `Sourate ${recitation.sourate}` : '';
         const juzzPart = recitation.juzz ? `Juzz ${recitation.juzz}` : '';
