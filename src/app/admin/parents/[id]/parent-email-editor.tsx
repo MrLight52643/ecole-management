@@ -23,6 +23,7 @@ import { Mail, Loader2, AlertTriangle } from 'lucide-react'
 interface ParentEmailEditorProps {
   parentId: string
   currentEmail: string
+  baseUrlApresFusion?: string
 }
 
 interface Conflit {
@@ -31,7 +32,11 @@ interface Conflit {
   nombreEnfants: number
 }
 
-export function ParentEmailEditor({ parentId, currentEmail }: ParentEmailEditorProps) {
+export function ParentEmailEditor({
+  parentId,
+  currentEmail,
+  baseUrlApresFusion = '/admin/parents',
+}: ParentEmailEditorProps) {
   const router = useRouter()
   const [newEmail, setNewEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -83,7 +88,7 @@ export function ParentEmailEditor({ parentId, currentEmail }: ParentEmailEditorP
       toast.success(
         `Comptes fusionnés : ${result.enfantsTransferes ?? 0} enfant(s) transféré(s) vers ${conflit.email}`
       )
-      router.push(`/admin/parents/${conflit.parentAccountId}`)
+      router.push(`${baseUrlApresFusion}/${conflit.parentAccountId}`)
     } else {
       toast.error(result.error || 'Erreur lors de la fusion')
       setFusionEnCours(false)

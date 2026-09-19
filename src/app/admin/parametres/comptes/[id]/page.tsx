@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { ResetPasswordSection } from './reset-password-section'
 import { EditEmailSection } from './edit-email-section'
+import { ParentEmailEditor } from '@/app/admin/parents/[id]/parent-email-editor'
 
 export default async function CompteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -135,12 +136,27 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
 
-        {/* Modification email */}
-        <EditEmailSection
-          userId={account.user_id}
-          currentEmail={account.auth_email || undefined}
-          userName={account.professeur ? `${account.professeur.prenom} ${account.professeur.nom}` : undefined}
-        />
+        {/* Modification email : un compte parent passe par l'editeur parent, qui propose la fusion en cas de conflit */}
+        {account.roles?.includes('parent') ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Modifier l&apos;email de connexion</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ParentEmailEditor
+                parentId={account.id}
+                currentEmail={account.auth_email || ''}
+                baseUrlApresFusion="/admin/parametres/comptes"
+              />
+            </CardContent>
+          </Card>
+        ) : (
+          <EditEmailSection
+            userId={account.user_id}
+            currentEmail={account.auth_email || undefined}
+            userName={account.professeur ? `${account.professeur.prenom} ${account.professeur.nom}` : undefined}
+          />
+        )}
 
         {/* Réinitialisation mot de passe */}
         <ResetPasswordSection
