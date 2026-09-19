@@ -515,6 +515,35 @@ export async function soumettreJustification(data: {
         'UPDATE presences SET justifie = true WHERE id = $1',
         [data.presence_id]
       );
+
+      // Envoyer notification push au parent
+      try {
+        const eleve = await queryOne<{ nom: string; prenom: string }>(
+          'SELECT nom, prenom FROM eleves WHERE id = $1',
+          [presence.eleve_id]
+        );
+
+        if (eleve) {
+          const subscriptions = await getParentSubscriptionsForEleve(presence.eleve_id);
+
+          if (subscriptions.length > 0) {
+            await sendPushToSubscriptions(subscriptions, {
+              title: `${eleve.prenom} ${eleve.nom}`,
+              body: `Justification d'absence validée ✅`,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'absence',
+                eleveId: presence.eleve_id,
+                url: `/parent/enfants/${presence.eleve_id}`,
+              },
+            }).catch((error) => {
+              logger.error('❌ [soumettreJustification] Erreur envoi notification parent:', error);
+            });
+          }
+        }
+      } catch (notifError) {
+        logger.error('❌ [soumettreJustification] Erreur notification parent:', notifError);
+      }
     }
 
     // Envoyer notification push aux admins
