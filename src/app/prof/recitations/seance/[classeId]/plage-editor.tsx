@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
@@ -80,9 +79,6 @@ export default function PlageEditor({
   onChange: (plage: PlageSourate) => void;
 }) {
   const courante = plage ?? PLAGE_VIDE;
-  const [multiSourates, setMultiSourates] = useState(
-    Boolean(plage && plage.sourateDebutNumero !== plage.sourateFinNumero)
-  );
 
   const maj = (modif: Partial<PlageSourate>) => {
     const fusion = { ...courante, ...modif };
@@ -96,33 +92,32 @@ export default function PlageEditor({
     });
   };
 
+  // La sourate de fin suit la sourate de debut tant que la plage tient sur une seule sourate
   const majSourateDebut = (valeur: string) => {
     const numero = parseInt(valeur);
-    maj(
-      multiSourates
-        ? { sourateDebutNumero: numero }
-        : { sourateDebutNumero: numero, sourateFinNumero: numero }
-    );
+    const finSuit =
+      !courante.sourateFinNumero ||
+      courante.sourateFinNumero === courante.sourateDebutNumero ||
+      courante.sourateFinNumero < numero;
+    maj(finSuit ? { sourateDebutNumero: numero, sourateFinNumero: numero } : { sourateDebutNumero: numero });
   };
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label className="text-xs text-gray-500">
-          {multiSourates ? 'Sourate de début' : 'Sourate'}
-        </Label>
-        <Combobox
-          options={OPTIONS_SOURATES}
-          value={courante.sourateDebutNumero ? courante.sourateDebutNumero.toString() : undefined}
-          onValueChange={majSourateDebut}
-          placeholder="Choisir une sourate"
-          searchPlaceholder="Rechercher une sourate..."
-        />
-      </div>
-
-      {multiSourates && (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label className="text-xs text-gray-500">Sourate de fin</Label>
+          <Label className="text-xs text-gray-500">De la sourate</Label>
+          <Combobox
+            options={OPTIONS_SOURATES}
+            value={courante.sourateDebutNumero ? courante.sourateDebutNumero.toString() : undefined}
+            onValueChange={majSourateDebut}
+            placeholder="Choisir une sourate"
+            searchPlaceholder="Rechercher une sourate..."
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-gray-500">À la sourate</Label>
           <Combobox
             options={OPTIONS_SOURATES}
             value={courante.sourateFinNumero ? courante.sourateFinNumero.toString() : undefined}
@@ -131,11 +126,13 @@ export default function PlageEditor({
             searchPlaceholder="Rechercher une sourate..."
           />
         </div>
-      )}
+      </div>
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="space-y-1.5">
-          <Label className="text-xs text-gray-500">Du verset</Label>
+          <Label className="text-xs text-gray-500">
+            Du verset{courante.sourateDebutNom ? ` (${courante.sourateDebutNom})` : ''}
+          </Label>
           <Stepper
             valeur={courante.versetDebut}
             min={0}
@@ -145,7 +142,9 @@ export default function PlageEditor({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-gray-500">Au verset</Label>
+          <Label className="text-xs text-gray-500">
+            Au verset{courante.sourateFinNom ? ` (${courante.sourateFinNom})` : ''}
+          </Label>
           <Stepper
             valeur={courante.versetFin}
             min={0}
@@ -164,20 +163,6 @@ export default function PlageEditor({
           Jusqu&apos;à la fin
         </Button>
       </div>
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="text-xs text-gray-500"
-        onClick={() => {
-          const prochain = !multiSourates;
-          setMultiSourates(prochain);
-          if (!prochain) maj({ sourateFinNumero: courante.sourateDebutNumero });
-        }}
-      >
-        {multiSourates ? 'Une seule sourate' : 'Sur plusieurs sourates'}
-      </Button>
     </div>
   );
 }
