@@ -1982,7 +1982,20 @@ export type EleveSeance = {
   presence_statut: 'present' | 'absent' | 'retard' | null;
   devoir: DevoirRecitation | null;
   progression: DerniereProgression | null;
-  recitation_du_jour: { id: string; note: NoteRecitation } | null;
+  recitation_du_jour: Pick<
+    Recitation,
+    | 'id'
+    | 'note'
+    | 'remarque'
+    | 'sourate_debut_numero'
+    | 'sourate_debut_nom'
+    | 'sourate_fin_numero'
+    | 'sourate_fin_nom'
+    | 'verset_debut'
+    | 'verset_fin'
+  > | null;
+  // Devoirs donnés pendant la séance du jour, pour pouvoir les corriger
+  devoirs_donnes: DevoirRecitation[];
 };
 
 export type SeanceRecitation = {
@@ -2046,6 +2059,14 @@ export async function getSeanceRecitation(
       progression_dernier_verset_fin: number | null;
       recitation_id: string | null;
       recitation_note: NoteRecitation | null;
+      recitation_remarque: string | null;
+      recitation_sourate_debut_numero: number | null;
+      recitation_sourate_debut_nom: string | null;
+      recitation_sourate_fin_numero: number | null;
+      recitation_sourate_fin_nom: string | null;
+      recitation_verset_debut: number | null;
+      recitation_verset_fin: number | null;
+      devoirs_donnes: DevoirRecitation[];
     }>(
       `SELECT e.id, e.prenom, e.nom,
               p.statut AS presence_statut,
@@ -2060,7 +2081,18 @@ export async function getSeanceRecitation(
               g.sourate_fin_nom AS progression_sourate_fin_nom,
               g.dernier_verset_fin AS progression_dernier_verset_fin,
               r.id AS recitation_id,
-              r.note AS recitation_note
+              r.note AS recitation_note,
+              r.remarque AS recitation_remarque,
+              r.sourate_debut_numero AS recitation_sourate_debut_numero,
+              r.sourate_debut_nom AS recitation_sourate_debut_nom,
+              r.sourate_fin_numero AS recitation_sourate_fin_numero,
+              r.sourate_fin_nom AS recitation_sourate_fin_nom,
+              r.verset_debut AS recitation_verset_debut,
+              r.verset_fin AS recitation_verset_fin,
+              (SELECT COALESCE(json_agg(dd ORDER BY dd.created_at), '[]'::json)
+               FROM recitations_devoirs dd
+               WHERE dd.eleve_id = e.id AND dd.statut = 'a_faire'
+                 AND dd.created_at::date = CURRENT_DATE) AS devoirs_donnes
        FROM eleves e
        LEFT JOIN LATERAL (
          SELECT * FROM recitations_devoirs
@@ -2107,8 +2139,19 @@ export async function getSeanceRecitation(
           }
         : null,
       recitation_du_jour: ligne.recitation_id
-        ? { id: ligne.recitation_id, note: ligne.recitation_note! }
+        ? {
+            id: ligne.recitation_id,
+            note: ligne.recitation_note!,
+            remarque: ligne.recitation_remarque,
+            sourate_debut_numero: ligne.recitation_sourate_debut_numero!,
+            sourate_debut_nom: ligne.recitation_sourate_debut_nom!,
+            sourate_fin_numero: ligne.recitation_sourate_fin_numero!,
+            sourate_fin_nom: ligne.recitation_sourate_fin_nom!,
+            verset_debut: ligne.recitation_verset_debut!,
+            verset_fin: ligne.recitation_verset_fin!,
+          }
         : null,
+      devoirs_donnes: ligne.devoirs_donnes,
     }));
 
     return { success: true, data: { classe, eleves } };
