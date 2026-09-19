@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TELEPHONE_REGEX, TELEPHONE_MESSAGE, nettoyerTelephone } from './eleve';
 
 /**
  * Schéma de validation pour une inscription adulte
@@ -26,7 +27,8 @@ export const adulteSchema = z.object({
 
   // Coordonnées personnelles (stockées dans les champs telephone_tuteur et email_tuteur en BDD)
   telephone_principal: z.string()
-    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
+    .transform(nettoyerTelephone)
+    .pipe(z.string().regex(TELEPHONE_REGEX, TELEPHONE_MESSAGE)),
 
   email: z.string()
     .email('Email invalide')

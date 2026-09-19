@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+// Numéro français (0612345678, +33612345678) ou international (+ suivi de 8 à 15 chiffres)
+export const TELEPHONE_REGEX = /^(?:(?:\+33|0)[1-9]\d{8}|\+\d{8,15})$/;
+export const TELEPHONE_MESSAGE = 'Numéro de téléphone invalide (ex: 0612345678, +33612345678 ou +212612345678)';
+
+// Retire espaces, points, tirets et parenthèses ; convertit le préfixe 00 en +
+export const nettoyerTelephone = (value: string) => value.replace(/[\s.\-()]/g, '').replace(/^00/, '+');
+
 /**
  * Schéma de validation pour un élève
  * Tous les champs correspondent à la table `eleves` dans Supabase
@@ -34,13 +41,16 @@ export const eleveSchema = z.object({
     .max(100, 'Le prénom du tuteur ne peut pas dépasser 100 caractères'),
 
   telephone_tuteur: z.string()
-    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
+    .transform(nettoyerTelephone)
+    .pipe(z.string().regex(TELEPHONE_REGEX, TELEPHONE_MESSAGE)),
 
   telephone_maman: z.string()
-    .min(1, 'Le numéro de téléphone de la maman est obligatoire')
-    .regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide (format: +33612345678 ou 0612345678)'),
+    .transform(nettoyerTelephone)
+    .pipe(z.string()
+      .min(1, 'Le numéro de téléphone de la maman est obligatoire')
+      .regex(TELEPHONE_REGEX, TELEPHONE_MESSAGE)),
 
-  telephone_tuteur_2: z.string().regex(/^(\+33|0)[1-9](\d{2}){4}$/, 'Numéro de téléphone invalide').nullable().or(z.literal('')),
+  telephone_tuteur_2: z.string().transform(nettoyerTelephone).pipe(z.string().regex(TELEPHONE_REGEX, TELEPHONE_MESSAGE)).nullable().or(z.literal('')),
 
   email_tuteur: z.string().email('Email invalide').nullable().or(z.literal('')),
 
