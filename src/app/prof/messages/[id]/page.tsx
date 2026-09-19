@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { getConversation } from '@/lib/actions/messagerie';
 import { FilConversation } from '@/components/messagerie/fil-conversation';
 
@@ -10,8 +10,9 @@ export default async function ProfConversationPage({
   const { id } = await params;
   const result = await getConversation(id);
 
+  // Conversation supprimee par l'autre participant (ou inaccessible) : retour a la liste
   if (!result.success || !result.data) {
-    notFound();
+    redirect('/prof/messages');
   }
 
   return <FilConversation conversation={result.data} baseHref="/prof/messages" />;

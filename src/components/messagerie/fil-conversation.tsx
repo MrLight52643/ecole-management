@@ -6,13 +6,25 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { ArrowLeft, BellRing, Check, Send, X } from 'lucide-react';
+import { ArrowLeft, BellRing, Check, Send, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   envoyerMessage,
   deciderDemande,
+  supprimerConversation,
+  supprimerMessage,
   type ConversationDetail,
   type MessageFil,
 } from '@/lib/actions/messagerie';
@@ -100,6 +112,8 @@ export function FilConversation({
   const [contenu, setContenu] = useState('');
   const [type, setType] = useState<'message' | 'demande'>('message');
   const [loading, setLoading] = useState(false);
+  // 'conversation' ou l'id du message a supprimer, en attente de confirmation
+  const [aSupprimer, setASupprimer] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const estParent = conversation.moi === 'parent';
 
@@ -130,6 +144,28 @@ export function FilConversation({
     router.refresh();
   };
 
+  const supprimer = async () => {
+    const cible = aSupprimer;
+    setASupprimer(null);
+    if (!cible) return;
+    setLoading(true);
+    const result = cible === 'conversation'
+      ? await supprimerConversation(conversation.id)
+      : await supprimerMessage(cible);
+    setLoading(false);
+    if (!result.success) {
+      toast.error(result.error || 'Erreur');
+      return;
+    }
+    if (cible === 'conversation') {
+      toast.success('Conversation supprimée');
+      router.push(baseHref);
+      return;
+    }
+    toast.success('Message supprimé');
+    router.refresh();
+  };
+
   const dernierEnvoye = [...conversation.messages].reverse().find((m) => m.auteur === conversation.moi);
 
   return (
@@ -138,12 +174,23 @@ export function FilConversation({
         <Link href={baseHref} className="text-gray-500 hover:text-gray-900 dark:hover:text-gray-100" aria-label="Retour">
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{conversation.interlocuteur}</h1>
           <p className="truncate text-sm text-gray-500">
             {conversation.eleve_prenom} {conversation.eleve_nom} · Conversation privée
           </p>
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setASupprimer('conversation')}
+          disabled={loading}
+          aria-label="Supprimer la conversation"
+          title="Supprimer la conversation"
+          className="text-gray-500 hover:text-red-600"
+        >
+          <Trash2 className="h-5 w-5" />
+        </Button>
       </div>
 
       <div className="space-y-3 rounded-xl bg-white p-4 dark:bg-gray-900 min-h-[40vh]">
@@ -152,6 +199,8 @@ export function FilConversation({
         )}
         {conversation.messages.map((m) => {
           const deMoi = m.auteur === conversation.moi;
+          // Une demande deja tranchee par le prof reste dans le fil
+          const supprimable = deMoi && (m.type === 'message' || m.statut_demande === 'en_attente');
           return (
             <div key={m.id} className={`flex flex-col ${deMoi ? 'items-end' : 'items-start'}`}>
               {m.type === 'demande' ? (
@@ -167,9 +216,20 @@ export function FilConversation({
                   {m.contenu}
                 </div>
               )}
-              <span className="mt-1 text-[11px] text-gray-400">
+              <span className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-400">
                 {heure(m.created_at)}
                 {deMoi && m.id === dernierEnvoye?.id && m.lu_at && ' · Lu'}
+                {supprimable && (
+                  <button
+                    type="button"
+                    onClick={() => setASupprimer(m.id)}
+                    disabled={loading}
+                    aria-label="Supprimer le message"
+                    className="hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </span>
             </div>
           );
@@ -219,6 +279,27 @@ export function FilConversation({
           </Button>
         </div>
       </div>
+
+      <AlertDialog open={aSupprimer !== null} onOpenChange={(open) => !open && setASupprimer(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {aSupprimer === 'conversation' ? 'Supprimer la conversation ?' : 'Supprimer ce message ?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {aSupprimer === 'conversation'
+                ? `Tous les messages seront supprimés définitivement, pour vous et pour ${conversation.interlocuteur}.`
+                : `Le message sera supprimé définitivement, pour vous et pour ${conversation.interlocuteur}.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={supprimer} className="bg-red-600 hover:bg-red-700">
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

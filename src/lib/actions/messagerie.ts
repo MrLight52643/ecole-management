@@ -461,3 +461,54 @@ export async function deciderDemande(params: {
     return { success: false, error: 'Erreur lors de la décision' };
   }
 }
+
+/**
+ * Supprime definitivement une conversation et tous ses messages, pour les deux participants.
+ */
+export async function supprimerConversation(id: string): Promise<ActionResult> {
+  try {
+    const identite = await getIdentite();
+    if (!identite) return { success: false, error: 'Accès réservé aux parents et professeurs' };
+
+    const conversation = await chargerConversation(id, identite);
+    if (!conversation) return { success: false, error: 'Conversation introuvable' };
+
+    await execute('DELETE FROM messagerie_conversations WHERE id = $1', [conversation.id]);
+
+    revaliderMessagerie(conversation.id);
+    return { success: true };
+  } catch (error) {
+    logger.error('❌ [supprimerConversation]', error);
+    return { success: false, error: 'Erreur lors de la suppression de la conversation' };
+  }
+}
+
+/**
+ * Supprime un message pour les deux participants. Chacun ne supprime que ses
+ * propres messages ; une demande deja tranchee par le prof reste dans le fil.
+ */
+export async function supprimerMessage(id: string): Promise<ActionResult> {
+  try {
+    const identite = await getIdentite();
+    if (!identite) return { success: false, error: 'Accès réservé aux parents et professeurs' };
+
+    const { colonne, valeur } = filtreParticipant(identite);
+    const message = await queryOne<{ conversation_id: string }>(
+      `SELECT m.conversation_id
+       FROM messagerie_messages m
+       JOIN messagerie_conversations c ON c.id = m.conversation_id
+       WHERE m.id = $1 AND ${colonne} = $2 AND m.auteur = $3
+         AND (m.type = 'message' OR m.statut_demande = 'en_attente')`,
+      [id, valeur, identite.role]
+    );
+    if (!message) return { success: false, error: 'Message introuvable ou non supprimable' };
+
+    await execute('DELETE FROM messagerie_messages WHERE id = $1', [id]);
+
+    revaliderMessagerie(message.conversation_id);
+    return { success: true };
+  } catch (error) {
+    logger.error('❌ [supprimerMessage]', error);
+    return { success: false, error: 'Erreur lors de la suppression du message' };
+  }
+}
