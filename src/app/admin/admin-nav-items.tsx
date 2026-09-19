@@ -24,7 +24,6 @@ export function getAdminNavLinks(): AdminNavLink[] {
         '/admin/eleves',
         '/admin/parents',
         '/admin/professeurs',
-        '/admin/heures-professeurs',
         '/admin/prises-en-charge',
       ],
     },
@@ -61,7 +60,6 @@ export function getAdminTabGroups(organisationType: 'coran' | 'arabe' | null): A
       { href: '/admin/eleves', label: 'Élèves' },
       { href: '/admin/parents', label: 'Parents' },
       { href: '/admin/professeurs', label: 'Professeurs' },
-      { href: '/admin/heures-professeurs', label: 'Heures enseignées' },
       { href: '/admin/prises-en-charge', label: 'Parents référents' },
     ],
     [

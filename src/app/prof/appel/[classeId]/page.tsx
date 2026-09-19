@@ -1,8 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getMesClasses, getElevesClasse, getPresencesDuJour, getAbsencesPrevuesValideesDuJour } from '@/lib/actions/professeur';
-import { fermerSessionsAutomatiquement } from '@/lib/actions/sessions-cours';
 import AppelInterface from './appel-interface';
-import { HeureArriveeInput } from './heure-arrivee-input';
 
 export default async function AppelClassePage({
   params,
@@ -10,9 +8,6 @@ export default async function AppelClassePage({
   params: Promise<{ classeId: string }>;
 }) {
   const { classeId } = await params;
-
-  // Fermer automatiquement les sessions dépassées
-  await fermerSessionsAutomatiquement();
 
   // Récupérer les classes du professeur pour vérifier l'accès
   const classesResult = await getMesClasses();
@@ -52,14 +47,6 @@ export default async function AppelClassePage({
 
   return (
     <div className="space-y-6">
-      {/* Saisie heure d'arrivée */}
-      <HeureArriveeInput
-        classeId={classe.id}
-        classeNom={classe.nom}
-        horairePrevuDebut={classe.horaire_debut || '09:00'}
-        horairePrevuFin={classe.horaire_fin || '17:00'}
-      />
-
       {/* Interface d'appel */}
       <AppelInterface
         classe={classe}

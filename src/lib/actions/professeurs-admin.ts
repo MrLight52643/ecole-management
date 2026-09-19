@@ -769,29 +769,11 @@ export async function getProfesseursActifs(): Promise<ActionResult<Professeur[]>
  * Récupère les statistiques détaillées d'un professeur
  */
 export async function getStatistiquesProfesseur(professeurId: string): Promise<ActionResult<{
-  totalSessions: number;
-  sessionsLast30Days: number;
   totalPresences: number;
   totalEleves: number;
   tauxPresence: number;
-  sessionsParMois: { mois: string; count: number }[];
 }>> {
   try {
-    // Sessions totales
-    const allSessions = await query<{ id: string; date: string }>(
-      'SELECT id, date FROM sessions_cours WHERE professeur_id = $1',
-      [professeurId]
-    );
-
-    const totalSessions = allSessions.length;
-
-    // Sessions des 30 derniers jours
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const sessionsLast30Days = allSessions.filter(
-      s => new Date(s.date) >= thirtyDaysAgo
-    ).length;
-
     // Élèves uniques via les classes affectées
     const affectations = await query<{ classe_id: string }>(
       `SELECT classe_id FROM affectations_profs_classes
@@ -824,29 +806,12 @@ export async function getStatistiquesProfesseur(professeurId: string): Promise<A
 
     const tauxPresence = totalPresences > 0 ? Math.round((presentsCount / totalPresences) * 100) : 0;
 
-    // Sessions par mois (6 derniers mois)
-    const moisNoms = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
-    const today = new Date();
-    const sessionsParMois: { mois: string; count: number }[] = [];
-
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const count = allSessions.filter(s => {
-        const date = new Date(s.date);
-        return date.getFullYear() === d.getFullYear() && date.getMonth() === d.getMonth();
-      }).length;
-      sessionsParMois.push({ mois: `${moisNoms[d.getMonth()]}`, count });
-    }
-
     return {
       success: true,
       data: {
-        totalSessions,
-        sessionsLast30Days,
         totalPresences,
         totalEleves,
         tauxPresence,
-        sessionsParMois,
       },
     };
   } catch (error) {
@@ -858,132 +823,9 @@ export async function getStatistiquesProfesseur(professeurId: string): Promise<A
   }
 }
 
-/**
- * Récupère l'historique des sessions d'un professeur
- */
-export async function getHistoriqueSessions(professeurId: string, limit: number = 20): Promise<ActionResult<{
-  id: string;
-  date: string;
-  classe: { id: string; nom: string };
-  presents: number;
-  absents: number;
-  retards: number;
-  total: number;
-}[]>> {
-  try {
-    // Récupérer les sessions avec les classes
-    const sessions = await query<{
-      id: string;
-      date: string;
-      classe_id: string;
-      classe_nom: string;
-    }>(
-      `SELECT sc.id, sc.date, sc.classe_id, c.nom as classe_nom
-       FROM sessions_cours sc
-       LEFT JOIN classes c ON c.id = sc.classe_id
-       WHERE sc.professeur_id = $1
-       ORDER BY sc.date DESC
-       LIMIT $2`,
-      [professeurId, limit]
-    );
-
-    if (sessions.length === 0) {
-      return { success: true, data: [] };
-    }
-
-    // Récupérer les présences saisies par ce professeur pour ces dates/classes
-    const dates = [...new Set(sessions.map(s => s.date))];
-    const classeIds = [...new Set(sessions.map(s => s.classe_id))];
-
-    const datePlaceholders = dates.map((_, i) => `$${i + 2}`).join(', ');
-    const classePlaceholders = classeIds.map((_, i) => `$${i + 2 + dates.length}`).join(', ');
-
-    const presences = await query<{ classe_id: string; date: string; statut: string }>(
-      `SELECT classe_id, date, statut FROM presences
-       WHERE professeur_id = $1 AND date IN (${datePlaceholders}) AND classe_id IN (${classePlaceholders})`,
-      [professeurId, ...dates, ...classeIds]
-    );
-
-    // Grouper les présences par session (classe_id + date)
-    const presencesByKey: Record<string, { presents: number; absents: number; retards: number }> = {};
-
-    presences.forEach(p => {
-      const key = `${p.classe_id}_${p.date}`;
-      if (!presencesByKey[key]) {
-        presencesByKey[key] = { presents: 0, absents: 0, retards: 0 };
-      }
-      if (p.statut === 'present') presencesByKey[key].presents++;
-      else if (p.statut === 'absent') presencesByKey[key].absents++;
-      else if (p.statut === 'retard') presencesByKey[key].retards++;
-    });
-
-    const result = sessions.map(s => {
-      const key = `${s.classe_id}_${s.date}`;
-      const stats = presencesByKey[key] || { presents: 0, absents: 0, retards: 0 };
-      return {
-        id: s.id,
-        date: s.date,
-        classe: { id: s.classe_id, nom: s.classe_nom },
-        presents: stats.presents,
-        absents: stats.absents,
-        retards: stats.retards,
-        total: stats.presents + stats.absents + stats.retards,
-      };
-    });
-
-    return { success: true, data: result };
-  } catch (error) {
-    logger.error('Erreur getHistoriqueSessions:', error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur récupération historique',
-    };
-  }
-}
-
-/**
- * Récupère les dates des sessions d'un professeur pour le calendrier (6 derniers mois)
- */
-export async function getCalendrierActivite(professeurId: string): Promise<ActionResult<{
-  date: string;
-  sessionsCount: number;
-}[]>> {
-  try {
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-    const sessions = await query<{ date: string }>(
-      `SELECT date FROM sessions_cours
-       WHERE professeur_id = $1 AND date >= $2
-       ORDER BY date ASC`,
-      [professeurId, dateLocale(sixMonthsAgo)]
-    );
-
-    // Grouper par date
-    const countByDate: Record<string, number> = {};
-    sessions.forEach(s => {
-      countByDate[s.date] = (countByDate[s.date] || 0) + 1;
-    });
-
-    const result = Object.entries(countByDate).map(([date, sessionsCount]) => ({
-      date,
-      sessionsCount,
-    }));
-
-    return { success: true, data: result };
-  } catch (error) {
-    logger.error('Erreur getCalendrierActivite:', error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur récupération calendrier',
-    };
-  }
-}
-
 export type ProfesseurAvecStats = Professeur & {
   classes: { id: string; nom: string }[];
   tauxPresence: number;
-  sessionsCount: number;
 };
 
 /**
@@ -1016,14 +858,8 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
       [organisationId]
     );
 
-    // Récupérer le nombre de sessions par professeur (30 derniers jours)
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const sessions = await query<{ professeur_id: string }>(
-      `SELECT professeur_id FROM sessions_cours WHERE date >= $1`,
-      [dateLocale(thirtyDaysAgo)]
-    );
 
     // Récupérer les présences par professeur (30 derniers jours)
     const presences = await query<{ professeur_id: string; statut: string }>(
@@ -1041,12 +877,6 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
         }
         classesByProf[aff.professeur_id].push({ id: aff.classe_id, nom: aff.classe_nom });
       }
-    });
-
-    // Compter les sessions par professeur
-    const sessionsByProf: Record<string, number> = {};
-    sessions.forEach(s => {
-      sessionsByProf[s.professeur_id] = (sessionsByProf[s.professeur_id] || 0) + 1;
     });
 
     // Calculer le taux de présence par professeur
@@ -1067,7 +897,6 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
     const result: ProfesseurAvecStats[] = professeurs.map((prof: Professeur) => ({
       ...prof,
       classes: classesByProf[prof.id] || [],
-      sessionsCount: sessionsByProf[prof.id] || 0,
       tauxPresence: presenceByProf[prof.id]
         ? Math.round((presenceByProf[prof.id].presents / presenceByProf[prof.id].total) * 100)
         : 0,

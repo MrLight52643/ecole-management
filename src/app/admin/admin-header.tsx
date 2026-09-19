@@ -27,7 +27,6 @@ export function AdminHeader({ user }: { user: User }) {
     { href: '/admin/parents', label: 'Parents' },
     { href: '/admin/groupes', label: 'Groupes' },
     { href: '/admin/presences', label: 'Présences' },
-    { href: '/admin/heures-professeurs', label: 'Heures Prof' },
     { href: '/admin/inscriptions', label: 'Inscriptions' },
     { href: '/admin/prises-en-charge', label: 'Prises en charge' },
     { href: '/admin/justifications', label: 'Justifications' },

@@ -74,7 +74,7 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
 
   // Export CSV
   const exportToCSV = () => {
-    const headers = ['Nom', 'Prénom', 'Email', 'Téléphone', 'Actif', 'Classes', 'Taux Présence', 'Sessions 30j'];
+    const headers = ['Nom', 'Prénom', 'Email', 'Téléphone', 'Actif', 'Classes', 'Taux Présence'];
     const rows = filteredProfesseurs.map((prof) => [
       prof.nom,
       prof.prenom,
@@ -83,7 +83,6 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
       prof.actif ? 'Oui' : 'Non',
       prof.classes.map(c => c.nom).join(', ') || 'Aucune',
       `${prof.tauxPresence}%`,
-      prof.sessionsCount,
     ]);
 
     const csvContent = [
@@ -260,9 +259,6 @@ export function ProfesseursTable({ professeurs }: ProfesseursTableProps) {
                       <TrendingUp className={`h-4 w-4 ${getTauxColor(prof.tauxPresence)}`} />
                       <span className={`font-medium ${getTauxColor(prof.tauxPresence)}`}>
                         {prof.tauxPresence}%
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        ({prof.sessionsCount} sessions)
                       </span>
                     </div>
                   </TableCell>
