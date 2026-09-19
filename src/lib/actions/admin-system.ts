@@ -397,14 +397,10 @@ export async function deleteAccount(
       return { success: false, error: 'Accès réservé aux admin' }
     }
 
-    // Récupérer le compte actuel de l'admin
-    const adminAccount = await queryOne<{ id: string; organisation_id: string | null }>(
-      `SELECT id, organisation_id FROM professeur_accounts WHERE user_id = $1`,
-      [currentAccount.id]
-    )
+    const adminAccount = currentAccount
 
     // Empêcher de supprimer son propre compte
-    if (accountId === adminAccount?.id) {
+    if (accountId === adminAccount.id) {
       return { success: false, error: 'Impossible de supprimer votre propre compte' }
     }
 
@@ -442,31 +438,22 @@ export async function deleteAccount(
 
     // Suppression complète dans une transaction
     await transaction(async (client) => {
-      // 1. Supprimer les affectations professeur-classe
-      await client.query(
-        `DELETE FROM affectations_profs_classes WHERE professeur_id = $1`,
-        [userId]
-      )
+      // La fiche professeurs est conservee : la supprimer effacerait en cascade
+      // son historique (sessions, evaluations, reunions)
 
-      // 2. Supprimer le profil professeur (si existe)
-      await client.query(
-        `DELETE FROM professeurs WHERE user_id = $1`,
-        [userId]
-      )
-
-      // 3. Supprimer les liens parent-élève
+      // 1. Supprimer les liens parent-élève
       await client.query(
         `DELETE FROM parent_eleves WHERE parent_account_id = $1`,
         [accountId]
       )
 
-      // 4. Supprimer le compte professeur_accounts
+      // 2. Supprimer le compte professeur_accounts
       await client.query(
         `DELETE FROM professeur_accounts WHERE user_id = $1`,
         [userId]
       )
 
-      // 5. Supprimer l'utilisateur de la table users
+      // 3. Supprimer l'utilisateur de la table users
       await client.query(
         `DELETE FROM users WHERE id = $1`,
         [userId]
