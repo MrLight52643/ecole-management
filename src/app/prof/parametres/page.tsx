@@ -1,6 +1,8 @@
 import { getUserProfile } from '@/lib/actions/profile'
 import { redirect } from 'next/navigation'
 import { ProfParametresTabs } from './parametres-tabs'
+import { getEtatMaintenance } from '@/lib/actions/maintenance'
+import { MaintenancePanel } from '@/components/maintenance-panel'
 
 export default async function ProfParametresPage() {
   const result = await getUserProfile()
@@ -15,5 +17,12 @@ export default async function ProfParametresPage() {
     redirect('/login')
   }
 
-  return <ProfParametresTabs professeur={professeur} />
+  const maintenance = await getEtatMaintenance()
+
+  return (
+    <>
+      {maintenance.estResponsable && <MaintenancePanel etat={maintenance} />}
+      <ProfParametresTabs professeur={professeur} />
+    </>
+  )
 }

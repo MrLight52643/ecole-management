@@ -6,6 +6,8 @@ import { ProfMobileHeader } from './prof-mobile-header';
 import { ProfTabs } from './prof-tabs';
 import { AppTopbar } from '@/components/app-topbar';
 import { AppelSync } from '@/components/presences/appel-sync';
+import { getEtatMaintenance } from '@/lib/actions/maintenance';
+import { MaintenanceScreen } from '@/components/maintenance-screen';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -16,6 +18,11 @@ export default async function ProfLayout({
   children: React.ReactNode;
 }) {
   await requireRole(['professeur']);
+
+  const maintenance = await getEtatMaintenance();
+  if (maintenance.enCours && !maintenance.estResponsable) {
+    return <MaintenanceScreen fin={maintenance.fin} />;
+  }
   const user = await getCurrentUser();
   const organisationType = await getCurrentUserOrganisationType();
   const userInitial = user?.email?.charAt(0).toUpperCase();

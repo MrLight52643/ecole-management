@@ -3,6 +3,8 @@ import { getAllAccounts } from '@/lib/actions/admin-system';
 import { getCodesActivation } from '@/lib/actions/codes-activation';
 import { getElevesSansCompteParent, getComptesRattachables } from '@/lib/actions/parents-admin';
 import { AdminParametresTabs } from './parametres-tabs';
+import { getEtatMaintenance } from '@/lib/actions/maintenance';
+import { MaintenancePanel } from '@/components/maintenance-panel';
 
 export default async function ParametresPage() {
   const parametresResult = await getAllParametres();
@@ -29,13 +31,18 @@ export default async function ParametresPage() {
   const comptesResult = await getComptesRattachables();
   const comptes = comptesResult.success ? comptesResult.comptes || [] : [];
 
+  const maintenance = await getEtatMaintenance();
+
   return (
-    <AdminParametresTabs
-      inscriptionsActives={inscriptionsActives}
-      stats={stats}
-      codesActivation={codesActivation}
-      elevesOrphelins={elevesOrphelins}
-      comptes={comptes}
-    />
+    <>
+      {maintenance.estResponsable && <MaintenancePanel etat={maintenance} />}
+      <AdminParametresTabs
+        inscriptionsActives={inscriptionsActives}
+        stats={stats}
+        codesActivation={codesActivation}
+        elevesOrphelins={elevesOrphelins}
+        comptes={comptes}
+      />
+    </>
   );
 }

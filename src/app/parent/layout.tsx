@@ -5,6 +5,8 @@ import { ParentMobileHeader } from './parent-mobile-header';
 import { ParentTabs } from './parent-tabs';
 import { AppTopbar } from '@/components/app-topbar';
 import { NotificationsSeenTracker } from '@/components/notifications-seen-tracker';
+import { getEtatMaintenance } from '@/lib/actions/maintenance';
+import { MaintenanceScreen } from '@/components/maintenance-screen';
 
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
@@ -15,6 +17,11 @@ export default async function ParentLayout({
   children: React.ReactNode;
 }) {
   await requireRole(['parent']);
+
+  const maintenance = await getEtatMaintenance();
+  if (maintenance.enCours && !maintenance.estResponsable) {
+    return <MaintenanceScreen fin={maintenance.fin} />;
+  }
   const user = await getCurrentUser();
   const userInitial = user?.email?.charAt(0).toUpperCase();
 

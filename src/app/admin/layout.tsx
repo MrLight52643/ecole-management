@@ -8,6 +8,8 @@ import { AdminMobileHeader } from './admin-mobile-header';
 import { AdminTabs } from './admin-tabs';
 import { AppTopbar } from '@/components/app-topbar';
 import { CommandPalette, BoutonPalette } from '@/components/command-palette';
+import { getEtatMaintenance } from '@/lib/actions/maintenance';
+import { MaintenanceScreen } from '@/components/maintenance-screen';
 // Force dynamic rendering (utilise cookies pour auth)
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,11 @@ export default async function AdminLayout({
   if (!user) redirect('/login');
 
   await requireRole(['admin']);
+
+  const maintenance = await getEtatMaintenance();
+  if (maintenance.enCours && !maintenance.estResponsable) {
+    return <MaintenanceScreen fin={maintenance.fin} />;
+  }
 
   const organisationType = await getCurrentUserOrganisationType();
   const organisationId = await getCurrentUserOrganisationId();
