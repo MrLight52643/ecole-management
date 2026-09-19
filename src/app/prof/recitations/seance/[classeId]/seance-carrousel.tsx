@@ -39,14 +39,26 @@ const NOTES: { value: NoteRecitation; label: string; couleur: string }[] = [
 
 const LIBELLE_NOTE = Object.fromEntries(NOTES.map((n) => [n.value, n.label]));
 
-// Clé stable par plage du devoir : supprimer une plage ne doit pas décaler l'état des éditeurs
+// Clé stable par plage : supprimer une plage ne doit pas décaler l'état des éditeurs
 type PlageDevoir = { cle: string; plage: PlageSourate | null };
 
 let compteurCles = 0;
 const nouvelleCle = () => `plage-${++compteurCles}`;
 
-type Saisie = {
+// Une plage à réciter : une ligne de devoir attendu (ou la suite proposée), notée à part
+type PlageRecitee = {
+  cle: string;
   plage: PlageSourate | null;
+  devoirId?: string;
+  recitationId?: string;
+  noteAvant?: NoteRecitation;
+  note?: NoteRecitation;
+  ignoree?: boolean;
+};
+
+type Saisie = {
+  plages: PlageRecitee[];
+  etape: number;
   remarque: string;
   punitionType: 'petite' | 'grosse';
   punitionDescription: string;
@@ -56,11 +68,9 @@ type Saisie = {
   sansDevoir: boolean;
 };
 
-// Récitation enregistrée pendant la séance (ou avant le chargement), gardée pour la corriger
+// Récitations enregistrées pendant la séance (ou avant le chargement), gardées pour les corriger
 type Faite = {
-  note: NoteRecitation;
-  recitationId?: string;
-  plage: PlageSourate;
+  recitations: { recitationId?: string; plage: PlageSourate; note: NoteRecitation }[];
   remarque: string;
   devoirIds: string[];
   devoirs: PlageSourate[];
@@ -73,36 +83,70 @@ function plagesValides(devoirs: PlageDevoir[]): PlageSourate[] {
     .filter((plage): plage is PlageSourate => Boolean(plage && plage.sourateDebutNumero));
 }
 
-function plageDepuisEleve(eleve: EleveSeance): PlageSourate | null {
-  if (eleve.devoir) {
-    return {
-      sourateDebutNumero: eleve.devoir.sourate_debut_numero,
-      sourateDebutNom: eleve.devoir.sourate_debut_nom,
-      sourateFinNumero: eleve.devoir.sourate_fin_numero,
-      sourateFinNom: eleve.devoir.sourate_fin_nom,
-      versetDebut: eleve.devoir.verset_debut,
-      versetFin: eleve.devoir.verset_fin,
-    };
+function plageDepuisLigne(ligne: {
+  sourate_debut_numero: number;
+  sourate_debut_nom: string;
+  sourate_fin_numero: number;
+  sourate_fin_nom: string;
+  verset_debut: number;
+  verset_fin: number;
+}): PlageSourate {
+  return {
+    sourateDebutNumero: ligne.sourate_debut_numero,
+    sourateDebutNom: ligne.sourate_debut_nom,
+    sourateFinNumero: ligne.sourate_fin_numero,
+    sourateFinNom: ligne.sourate_fin_nom,
+    versetDebut: ligne.verset_debut,
+    versetFin: ligne.verset_fin,
+  };
+}
+
+function plagesDepuisEleve(eleve: EleveSeance): PlageRecitee[] {
+  if (eleve.devoirs_attendus.length > 0) {
+    return eleve.devoirs_attendus.map((devoir) => ({
+      cle: nouvelleCle(),
+      plage: plageDepuisLigne(devoir),
+      devoirId: devoir.id,
+    }));
   }
 
-  if (eleve.progression) {
-    return calculerPlageSuivante(
-      {
-        sourateDebutNumero: eleve.progression.sourate_fin_numero,
-        sourateFinNumero: eleve.progression.sourate_fin_numero,
-        versetDebut: eleve.progression.dernier_verset_fin,
-        versetFin: eleve.progression.dernier_verset_fin,
-      },
-      10
-    );
-  }
+  const plage = eleve.progression
+    ? calculerPlageSuivante(
+        {
+          sourateDebutNumero: eleve.progression.sourate_fin_numero,
+          sourateFinNumero: eleve.progression.sourate_fin_numero,
+          versetDebut: eleve.progression.dernier_verset_fin,
+          versetFin: eleve.progression.dernier_verset_fin,
+        },
+        10
+      )
+    : null;
 
-  return null;
+  return [{ cle: nouvelleCle(), plage }];
+}
+
+// Prochaine plage ni notée ni ignorée, en partant de celle qui suit l'étape courante
+function prochaineANoter(plages: PlageRecitee[], etape: number): number {
+  for (let i = 1; i <= plages.length; i++) {
+    const k = (etape + i) % plages.length;
+    if (!plages[k].note && !plages[k].ignoree) return k;
+  }
+  return -1;
+}
+
+// Le devoir suivant se calcule depuis la dernière plage récitée
+function devoirDepuisPlages(plages: PlageRecitee[]): PlageDevoir[] {
+  const derniere = [...plages]
+    .reverse()
+    .find((p) => !p.ignoree && p.plage && p.plage.sourateDebutNumero)?.plage;
+  const suivante = derniere ? calculerPlageSuivante(derniere) : null;
+  return suivante ? [{ cle: 'propose', plage: suivante }] : [];
 }
 
 function saisieInitiale(eleve: EleveSeance): Saisie {
   return {
-    plage: plageDepuisEleve(eleve),
+    plages: eleve.id ? plagesDepuisEleve(eleve) : [{ cle: nouvelleCle(), plage: null }],
+    etape: 0,
     remarque: '',
     punitionType: 'petite',
     punitionDescription: '',
@@ -115,7 +159,13 @@ function saisieInitiale(eleve: EleveSeance): Saisie {
 
 function saisieDepuisFaite(faite: Faite): Saisie {
   return {
-    plage: faite.plage,
+    plages: faite.recitations.map((r) => ({
+      cle: nouvelleCle(),
+      plage: r.plage,
+      recitationId: r.recitationId,
+      noteAvant: r.note,
+    })),
+    etape: 0,
     remarque: faite.remarque,
     punitionType: 'petite',
     punitionDescription: '',
@@ -127,29 +177,16 @@ function saisieDepuisFaite(faite: Faite): Saisie {
 }
 
 function faiteDepuisEleve(eleve: EleveSeance): Faite | null {
-  const r = eleve.recitation_du_jour;
-  if (!r) return null;
+  if (eleve.recitations_du_jour.length === 0) return null;
   return {
-    note: r.note,
-    recitationId: r.id,
-    plage: {
-      sourateDebutNumero: r.sourate_debut_numero,
-      sourateDebutNom: r.sourate_debut_nom,
-      sourateFinNumero: r.sourate_fin_numero,
-      sourateFinNom: r.sourate_fin_nom,
-      versetDebut: r.verset_debut,
-      versetFin: r.verset_fin,
-    },
-    remarque: r.remarque ?? '',
-    devoirIds: eleve.devoirs_donnes.map((d) => d.id),
-    devoirs: eleve.devoirs_donnes.map((d) => ({
-      sourateDebutNumero: d.sourate_debut_numero,
-      sourateDebutNom: d.sourate_debut_nom,
-      sourateFinNumero: d.sourate_fin_numero,
-      sourateFinNom: d.sourate_fin_nom,
-      versetDebut: d.verset_debut,
-      versetFin: d.verset_fin,
+    recitations: eleve.recitations_du_jour.map((r) => ({
+      recitationId: r.id,
+      plage: plageDepuisLigne(r),
+      note: r.note,
     })),
+    remarque: eleve.recitations_du_jour.find((r) => r.remarque)?.remarque ?? '',
+    devoirIds: eleve.devoirs_donnes.map((d) => d.id),
+    devoirs: eleve.devoirs_donnes.map(plageDepuisLigne),
     devoirDate: eleve.devoirs_donnes[0]?.date_prevue.slice(0, 10) ?? dansSeptJours(),
   };
 }
@@ -160,7 +197,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
   // Comme à l'appel : les élèves déjà notés au chargement sont masqués ; ceux notés pendant
   // la séance restent dans la liste pour ne pas décaler la navigation
   const [notesInitiaux] = useState(
-    () => new Set(seance.eleves.filter((e) => e.recitation_du_jour).map((e) => e.id))
+    () => new Set(seance.eleves.filter((e) => e.recitations_du_jour.length > 0).map((e) => e.id))
   );
   const [afficherTous, setAfficherTous] = useState(false);
   const [afficherNotes, setAfficherNotes] = useState(false);
@@ -231,84 +268,143 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
   };
 
   // Le devoir de la prochaine séance suit la plage récitée tant que le prof n'y touche pas
-  const plageSuivante = saisie.plage ? calculerPlageSuivante(saisie.plage) : null;
   const devoirPropose: PlageDevoir[] = saisie.devoirTouche
     ? saisie.devoirs
-    : plageSuivante
-      ? [{ cle: 'propose', plage: plageSuivante }]
-      : [];
+    : devoirDepuisPlages(saisie.plages);
   const devoirsAEnregistrer = saisie.sansDevoir ? [] : plagesValides(devoirPropose);
 
-  const enregistrer = (note: NoteRecitation) => {
-    const plage = saisie.plage;
-    if (!plage || !plage.sourateDebutNumero) {
+  const plageValide = (p: PlageRecitee): p is PlageRecitee & { plage: PlageSourate } =>
+    Boolean(p.plage && p.plage.sourateDebutNumero);
+
+  // Passe à la prochaine plage à noter ; quand il n'y en a plus, enregistre
+  const avancer = (plages: PlageRecitee[]) => {
+    const suivante = prochaineANoter(plages, saisie.etape);
+    setNotePunition(false);
+    setEditionPlage(false);
+
+    if (suivante !== -1) {
+      setSaisie((etat) => ({ ...etat, plages, etape: suivante }));
+      return;
+    }
+
+    if (reprise) corriger(plages);
+    else enregistrer(plages);
+  };
+
+  const noter = (note: NoteRecitation) => {
+    const courante = saisie.plages[saisie.etape];
+    if (!plageValide(courante)) {
       setEditionPlage(true);
       toast.error('Indiquez la plage récitée');
       return;
     }
 
+    const plages = saisie.plages.map((p, i) =>
+      i === saisie.etape ? { ...p, note, ignoree: false } : p
+    );
+
+    if (note === 'a_refaire' && !reprise && !notePunition) {
+      setSaisie((etat) => ({ ...etat, plages }));
+      setNotePunition(true);
+      return;
+    }
+
+    avancer(plages);
+  };
+
+  const ignorer = () => {
+    avancer(
+      saisie.plages.map((p, i) =>
+        i === saisie.etape ? { ...p, note: undefined, ignoree: true } : p
+      )
+    );
+  };
+
+  const enregistrer = (plages: PlageRecitee[]) => {
+    const notees = plages.filter(
+      (p): p is PlageRecitee & { plage: PlageSourate; note: NoteRecitation } =>
+        plageValide(p) && Boolean(p.note)
+    );
+    if (notees.length === 0) {
+      passer();
+      return;
+    }
+
     const eleveId = eleve.id;
-    const devoirs = devoirsAEnregistrer;
+    const prenom = eleve.prenom;
+    const devoirs = saisie.sansDevoir
+      ? []
+      : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages));
+    const devoirDate = saisie.devoirDate;
     const remarque = saisie.remarque.trim();
-    const punition =
-      note === 'a_refaire' && saisie.punitionDescription.trim()
-        ? { type: saisie.punitionType, description: saisie.punitionDescription.trim() }
-        : undefined;
+    const description = saisie.punitionDescription.trim();
+    const punitionType = saisie.punitionType;
+    const indexPunition = notees.findIndex((p) => p.note === 'a_refaire');
 
     // Passage immédiat à l'élève suivant : l'écriture se termine en arrière-plan
     setFaites((precedent) => ({
       ...precedent,
       [eleveId]: {
-        note,
-        plage,
+        recitations: notees.map((p) => ({ plage: p.plage, note: p.note })),
         remarque,
         devoirIds: [],
         devoirs,
-        devoirDate: saisie.devoirDate,
+        devoirDate,
       },
     }));
     aller(index + 1);
 
     (async () => {
-      const result = await creerRecitation({
-        eleveId,
-        classeId: seance.classe.id,
-        sourateDebutNumero: plage.sourateDebutNumero,
-        sourateDebutNom: plage.sourateDebutNom,
-        sourateFinNumero: plage.sourateFinNumero,
-        sourateFinNom: plage.sourateFinNom,
-        versetDebut: plage.versetDebut,
-        versetFin: plage.versetFin,
-        note,
-        remarque: remarque || undefined,
-        devoirId: eleve.devoir?.id,
-        punition,
-      });
+      const enregistrees: Faite['recitations'] = [];
 
-      if (!result.success) {
+      for (const [i, p] of notees.entries()) {
+        const result = await creerRecitation({
+          eleveId,
+          classeId: seance.classe.id,
+          sourateDebutNumero: p.plage.sourateDebutNumero,
+          sourateDebutNom: p.plage.sourateDebutNom,
+          sourateFinNumero: p.plage.sourateFinNumero,
+          sourateFinNom: p.plage.sourateFinNom,
+          versetDebut: p.plage.versetDebut,
+          versetFin: p.plage.versetFin,
+          note: p.note,
+          remarque: remarque || undefined,
+          devoirId: p.devoirId,
+          punition:
+            i === indexPunition && description ? { type: punitionType, description } : undefined,
+        });
+
+        if (!result.success || !result.data) {
+          toast.error(
+            `${prenom} (${resumePlage(p.plage)}) : ${result.error || 'enregistrement impossible'}`
+          );
+          continue;
+        }
+
+        enregistrees.push({ recitationId: result.data.id, plage: p.plage, note: p.note });
+      }
+
+      if (enregistrees.length === 0) {
         setFaites((precedent) => {
           const copie = { ...precedent };
           delete copie[eleveId];
           return copie;
         });
-        toast.error(`${eleve.prenom} : ${result.error || 'enregistrement impossible'}`);
         return;
       }
 
-      if (result.data) {
-        majFaite(eleveId, { recitationId: result.data.id });
-      }
+      majFaite(eleveId, { recitations: enregistrees });
 
       if (devoirs.length > 0) {
         const devoirResult = await creerDevoirRecitation({
           eleveId,
           classeId: seance.classe.id,
           plages: devoirs,
-          datePrevue: saisie.devoirDate,
+          datePrevue: devoirDate,
         });
         if (!devoirResult.success) {
           majFaite(eleveId, { devoirs: [] });
-          toast.error(`${eleve.prenom} : devoir non enregistré`);
+          toast.error(`${prenom} : devoir non enregistré`);
         } else if (devoirResult.data) {
           majFaite(eleveId, { devoirIds: devoirResult.data.map((d) => d.id) });
         }
@@ -327,43 +423,44 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
     setReprise(true);
   };
 
-  const corriger = async (note: NoteRecitation) => {
+  const corriger = async (plages: PlageRecitee[]) => {
     const eleveId = eleve.id;
+    const prenom = eleve.prenom;
     const avant = faites[eleveId];
-    if (!avant?.recitationId) {
-      toast.error('Enregistrement encore en cours, réessayez dans un instant');
-      return;
-    }
+    if (!avant) return;
 
-    const plage = saisie.plage;
-    if (!plage || !plage.sourateDebutNumero) {
-      setEditionPlage(true);
-      toast.error('Indiquez la plage récitée');
-      return;
-    }
-
+    const recitations = plages
+      .filter((p): p is PlageRecitee & { plage: PlageSourate } => plageValide(p))
+      .map((p) => ({
+        recitationId: p.recitationId,
+        plage: p.plage,
+        note: p.note ?? p.noteAvant!,
+      }));
     const remarque = saisie.remarque.trim();
     const devoirs = devoirsAEnregistrer;
+    const devoirDate = saisie.devoirDate;
     const devoirChange =
       devoirs.map(resumePlage).join('|') !== avant.devoirs.map(resumePlage).join('|') ||
-      (devoirs.length > 0 && saisie.devoirDate !== avant.devoirDate);
+      (devoirs.length > 0 && devoirDate !== avant.devoirDate);
 
-    majFaite(eleveId, { note, plage, remarque, devoirs, devoirDate: saisie.devoirDate });
+    majFaite(eleveId, { recitations, remarque, devoirs, devoirDate });
     setReprise(false);
 
-    const result = await modifierRecitation(avant.recitationId, {
-      sourateDebutNumero: plage.sourateDebutNumero,
-      sourateDebutNom: plage.sourateDebutNom,
-      sourateFinNumero: plage.sourateFinNumero,
-      sourateFinNom: plage.sourateFinNom,
-      versetDebut: plage.versetDebut,
-      versetFin: plage.versetFin,
-      note,
-      remarque,
-    });
-    if (!result.success) {
-      toast.error(result.error || 'Correction impossible');
-      return;
+    for (const r of recitations) {
+      const result = await modifierRecitation(r.recitationId!, {
+        sourateDebutNumero: r.plage.sourateDebutNumero,
+        sourateDebutNom: r.plage.sourateDebutNom,
+        sourateFinNumero: r.plage.sourateFinNumero,
+        sourateFinNom: r.plage.sourateFinNom,
+        versetDebut: r.plage.versetDebut,
+        versetFin: r.plage.versetFin,
+        note: r.note,
+        remarque,
+      });
+      if (!result.success) {
+        toast.error(`${prenom} : ${result.error || 'correction impossible'}`);
+        return;
+      }
     }
 
     if (!devoirChange) return;
@@ -371,7 +468,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
     for (const devoirId of avant.devoirIds) {
       const suppression = await supprimerDevoirRecitation(devoirId);
       if (!suppression.success) {
-        toast.error(`${eleve.prenom} : ancien devoir non supprimé`);
+        toast.error(`${prenom} : ancien devoir non supprimé`);
         return;
       }
     }
@@ -382,11 +479,11 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
         eleveId,
         classeId: seance.classe.id,
         plages: devoirs,
-        datePrevue: saisie.devoirDate,
+        datePrevue: devoirDate,
       });
       if (!devoirResult.success) {
         majFaite(eleveId, { devoirs: [] });
-        toast.error(`${eleve.prenom} : devoir non enregistré`);
+        toast.error(`${prenom} : devoir non enregistré`);
       } else if (devoirResult.data) {
         majFaite(eleveId, { devoirIds: devoirResult.data.map((d) => d.id) });
       }
@@ -473,7 +570,8 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
   }
 
   const faite = faites[eleve.id];
-  const dejaNote = faite?.note;
+  const dejaNote = Boolean(faite);
+  const courante = saisie.plages[saisie.etape];
 
   return (
     <div
@@ -537,10 +635,14 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
 
           {faite && !reprise ? (
             <div className="text-center space-y-4 py-4">
-              <div>
+              <div className="space-y-1">
                 <p className="text-sm text-gray-500">Déjà noté aujourd&apos;hui</p>
-                <p className="text-xl font-semibold">{LIBELLE_NOTE[faite.note]}</p>
-                <p className="text-sm text-gray-600">{resumePlage(faite.plage)}</p>
+                {faite.recitations.map((r, i) => (
+                  <p key={i}>
+                    <span className="text-xl font-semibold">{LIBELLE_NOTE[r.note]}</span>
+                    <span className="text-sm text-gray-600"> · {resumePlage(r.plage)}</span>
+                  </p>
+                ))}
                 {faite.remarque && (
                   <p className="text-sm text-gray-500 italic">{faite.remarque}</p>
                 )}
@@ -551,7 +653,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
                     : 'pas de devoir'}
                 </p>
               </div>
-              {faite.recitationId && (
+              {faite.recitations.every((r) => r.recitationId) && (
                 <Button variant="outline" onClick={commencerCorrection}>
                   <Pencil className="h-4 w-4 mr-2" />
                   Corriger
@@ -560,16 +662,50 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
             </div>
           ) : (
             <>
+              {/* Plages du devoir : une note par plage */}
+              {saisie.plages.length > 1 && (
+                <div className="flex flex-wrap gap-2">
+                  {saisie.plages.map((p, i) => (
+                    <button
+                      key={p.cle}
+                      type="button"
+                      onClick={() => {
+                        setSaisie((etat) => ({ ...etat, etape: i }));
+                        setEditionPlage(false);
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs ${
+                        i === saisie.etape
+                          ? 'border-primary bg-primary/10 font-medium'
+                          : 'border-border text-gray-600'
+                      }`}
+                    >
+                      {p.plage && p.plage.sourateDebutNumero ? resumePlage(p.plage) : '?'} :{' '}
+                      {p.note ?? p.noteAvant
+                        ? LIBELLE_NOTE[(p.note ?? p.noteAvant)!]
+                        : p.ignoree
+                          ? 'pas récitée'
+                          : 'à noter'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* Plage récitée */}
               <div className="rounded-lg border border-border p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs text-gray-500">
-                      {reprise ? 'Plage récitée' : eleve.devoir ? 'Devoir attendu' : 'Suite proposée'}
+                      {reprise
+                        ? 'Plage récitée'
+                        : courante.devoirId
+                          ? 'Devoir attendu'
+                          : 'Suite proposée'}
+                      {saisie.plages.length > 1 &&
+                        ` · plage ${saisie.etape + 1}/${saisie.plages.length}`}
                     </p>
                     <p className="font-semibold truncate">
-                      {saisie.plage && saisie.plage.sourateDebutNumero
-                        ? resumePlage(saisie.plage)
+                      {courante.plage && courante.plage.sourateDebutNumero
+                        ? resumePlage(courante.plage)
                         : 'Aucune plage — à renseigner'}
                     </p>
                   </div>
@@ -583,11 +719,16 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
                   </Button>
                 </div>
 
-                {(editionPlage || !saisie.plage) && (
+                {(editionPlage || !courante.plage) && (
                   <PlageEditor
-                    key={eleve.id}
-                    plage={saisie.plage}
-                    onChange={(plage) => setSaisie((etat) => ({ ...etat, plage }))}
+                    key={courante.cle}
+                    plage={courante.plage}
+                    onChange={(plage) =>
+                      setSaisie((etat) => ({
+                        ...etat,
+                        plages: etat.plages.map((p, i) => (i === etat.etape ? { ...p, plage } : p)),
+                      }))
+                    }
                   />
                 )}
               </div>
@@ -598,19 +739,20 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
                   <Button
                     key={note.value}
                     className={`w-full h-12 text-base text-white ${note.couleur} ${
-                      reprise && dejaNote === note.value ? 'ring-4 ring-offset-2 ring-gray-400' : ''
+                      reprise && courante.noteAvant === note.value
+                        ? 'ring-4 ring-offset-2 ring-gray-400'
+                        : ''
                     }`}
-                    onClick={() =>
-                      reprise
-                        ? corriger(note.value)
-                        : note.value === 'a_refaire'
-                          ? setNotePunition(true)
-                          : enregistrer(note.value)
-                    }
+                    onClick={() => noter(note.value)}
                   >
                     {note.label}
                   </Button>
                 ))}
+                {!reprise && saisie.plages.length > 1 && (
+                  <Button variant="ghost" className="w-full" onClick={ignorer}>
+                    Pas récitée
+                  </Button>
+                )}
                 {reprise && (
                   <Button variant="ghost" className="w-full" onClick={() => aller(index)}>
                     Annuler la correction
@@ -646,9 +788,11 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
                   />
                   <Button
                     className="w-full h-11 bg-red-500 hover:bg-red-600 text-white"
-                    onClick={() => enregistrer('a_refaire')}
+                    onClick={() => avancer(saisie.plages)}
                   >
-                    Enregistrer et suivant
+                    {prochaineANoter(saisie.plages, saisie.etape) === -1
+                      ? 'Enregistrer et suivant'
+                      : 'Plage suivante'}
                   </Button>
                 </div>
               )}
