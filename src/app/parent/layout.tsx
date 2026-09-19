@@ -20,7 +20,7 @@ export default async function ParentLayout({
 
   const maintenance = await getEtatMaintenance();
   if (maintenance.enCours && !maintenance.estResponsable) {
-    return <MaintenanceScreen fin={maintenance.fin} />;
+    return <MaintenanceScreen fin={maintenance.fin} message={maintenance.message} />;
   }
   const user = await getCurrentUser();
   const userInitial = user?.email?.charAt(0).toUpperCase();

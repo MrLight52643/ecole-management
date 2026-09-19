@@ -21,7 +21,7 @@ export default async function ProfLayout({
 
   const maintenance = await getEtatMaintenance();
   if (maintenance.enCours && !maintenance.estResponsable) {
-    return <MaintenanceScreen fin={maintenance.fin} />;
+    return <MaintenanceScreen fin={maintenance.fin} message={maintenance.message} />;
   }
   const user = await getCurrentUser();
   const organisationType = await getCurrentUserOrganisationType();

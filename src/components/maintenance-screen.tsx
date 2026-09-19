@@ -1,7 +1,7 @@
 import { Wrench } from '@phosphor-icons/react/dist/ssr';
 import { logout } from '@/lib/auth/actions';
 
-export function MaintenanceScreen({ fin }: { fin: string | null }) {
+export function MaintenanceScreen({ fin, message }: { fin: string | null; message: string | null }) {
   const finLisible = fin
     ? new Date(fin).toLocaleString('fr-FR', {
         timeZone: 'Europe/Paris',
@@ -17,8 +17,8 @@ export function MaintenanceScreen({ fin }: { fin: string | null }) {
           <Wrench size={28} className="text-[#2dc5b2]" />
         </div>
         <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Maintenance en cours</h1>
-        <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-          L&apos;application est momentanément indisponible. Merci de réessayer plus tard.
+        <p className="mt-3 whitespace-pre-line text-sm text-gray-600 dark:text-gray-400">
+          {message || 'L\'application est momentanément indisponible. Merci de réessayer plus tard.'}
         </p>
         {finLisible && (
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">

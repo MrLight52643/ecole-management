@@ -25,7 +25,7 @@ export default async function AdminLayout({
 
   const maintenance = await getEtatMaintenance();
   if (maintenance.enCours && !maintenance.estResponsable) {
-    return <MaintenanceScreen fin={maintenance.fin} />;
+    return <MaintenanceScreen fin={maintenance.fin} message={maintenance.message} />;
   }
 
   const organisationType = await getCurrentUserOrganisationType();

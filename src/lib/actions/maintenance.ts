@@ -11,6 +11,7 @@ export type ReglagesMaintenance = {
   active: boolean;
   debut: string | null;
   fin: string | null;
+  message: string | null;
 };
 
 export type EtatMaintenance = ReglagesMaintenance & {
@@ -25,13 +26,14 @@ function estResponsable(email: string | null | undefined): boolean {
 async function lireReglages(): Promise<ReglagesMaintenance> {
   const rows = await query<{ cle: string; valeur: string }>(
     `SELECT cle, valeur FROM parametres_systeme
-     WHERE cle IN ('maintenance_active', 'maintenance_debut', 'maintenance_fin')`
+     WHERE cle IN ('maintenance_active', 'maintenance_debut', 'maintenance_fin', 'maintenance_message')`
   );
   const valeur = (cle: string) => rows.find((r) => r.cle === cle)?.valeur || null;
   return {
     active: valeur('maintenance_active') === 'true',
     debut: valeur('maintenance_debut'),
     fin: valeur('maintenance_fin'),
+    message: valeur('maintenance_message'),
   };
 }
 
@@ -78,6 +80,7 @@ export async function setMaintenance(
     ['maintenance_active', reglages.active ? 'true' : 'false'],
     ['maintenance_debut', debut ? debut.toISOString() : ''],
     ['maintenance_fin', fin ? fin.toISOString() : ''],
+    ['maintenance_message', reglages.message?.trim() ?? ''],
   ];
 
   try {
