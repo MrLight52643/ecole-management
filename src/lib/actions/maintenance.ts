@@ -5,7 +5,7 @@ import { query, execute } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth/actions';
 import { logger } from '@/lib/utils/logger';
 
-const EMAIL_MAINTENANCE = 'oka26990@gmail.com';
+const EMAIL_MAINTENANCE = 'oka26989@gmail.com';
 
 export type ReglagesMaintenance = {
   active: boolean;
