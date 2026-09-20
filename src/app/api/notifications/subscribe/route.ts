@@ -27,6 +27,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Clés de chiffrement manquantes' }, { status: 400 });
     }
 
+    // Un appareil ne doit recevoir que les notifications du dernier compte connecté :
+    // désactiver cet endpoint pour tous les autres utilisateurs
+    await execute(
+      `UPDATE notification_subscriptions
+       SET actif = false, updated_at = NOW()
+       WHERE endpoint = $1 AND user_id != $2 AND actif = true`,
+      [endpoint, userId]
+    );
+
     // Vérifier si une subscription existe déjà pour cet endpoint
     const existing = await queryOne<{ id: string }>(
       'SELECT id FROM notification_subscriptions WHERE user_id = $1 AND endpoint = $2',
