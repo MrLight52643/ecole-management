@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import { logger } from '@/lib/utils/logger';
 
-const BUILD_ID_KEY = 'pwa-build-v';
 const VERSION_CHECK_INTERVAL = 5 * 60 * 1000;
 
 // Sans purge, les caches Workbox continuent de servir les assets de l'ancienne
@@ -25,21 +24,6 @@ async function reloadWithFreshCache() {
   window.location.reload();
 }
 
-async function checkBuildVersion() {
-  try {
-    const res = await fetch('/api/version', { cache: 'no-store' });
-    const { v } = await res.json();
-    const stored = localStorage.getItem(BUILD_ID_KEY);
-    localStorage.setItem(BUILD_ID_KEY, v);
-    if (stored && stored !== v) {
-      logger.log('[PWA] Nouvelle version détectée au lancement - Rechargement...');
-      await reloadWithFreshCache();
-    }
-  } catch {
-    // Réseau indisponible, on ignore
-  }
-}
-
 export function PWAUpdateNotification() {
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const hadControllerRef = useRef(false);
@@ -50,9 +34,6 @@ export function PWAUpdateNotification() {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
       return;
     }
-
-    // Vérification immédiate de version à l'ouverture de l'app
-    checkBuildVersion();
 
     // Capturer si un SW contrôle déjà la page avant l'enregistrement
     hadControllerRef.current = !!navigator.serviceWorker.controller;
@@ -99,10 +80,9 @@ export function PWAUpdateNotification() {
       reloadWithFreshCache();
     });
 
-    // Vérifier la version et les mises à jour SW au retour au premier plan (PWA minimisée)
+    // Vérifier les mises à jour SW au retour au premier plan (PWA minimisée)
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        checkBuildVersion();
         if (registrationRef.current) {
           registrationRef.current.update();
         }
@@ -111,10 +91,9 @@ export function PWAUpdateNotification() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Retour arrière navigateur : la page est restaurée depuis le bfcache sans
-    // remonter le composant, donc aucune vérification de version n'aurait lieu
+    // remonter le composant, donc aucune vérification de mise à jour n'aurait lieu
     const handlePageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
-      checkBuildVersion();
       if (registrationRef.current) {
         registrationRef.current.update();
       }
@@ -123,7 +102,6 @@ export function PWAUpdateNotification() {
 
     // Onglet laissé ouvert sur la même page : aucun autre déclencheur ne s'active
     const intervalId = setInterval(() => {
-      checkBuildVersion();
       if (registrationRef.current) {
         registrationRef.current.update();
       }

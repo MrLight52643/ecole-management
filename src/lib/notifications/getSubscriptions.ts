@@ -169,3 +169,18 @@ export async function getSubscriptionsForUsers(userIds: string[]): Promise<Notif
     return [];
   }
 }
+
+/**
+ * Toutes les subscriptions actives, tous comptes confondus
+ * (diffusion technique de mise à jour PWA)
+ */
+export async function getAllActiveSubscriptions(): Promise<NotificationSubscription[]> {
+  try {
+    return await query<NotificationSubscription>(
+      `SELECT * FROM notification_subscriptions WHERE actif = true`
+    );
+  } catch (error) {
+    logger.error('❌ [getAllActiveSubscriptions] Exception:', error);
+    return [];
+  }
+}

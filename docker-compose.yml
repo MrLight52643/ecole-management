@@ -24,6 +24,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       VAPID_SUBJECT: ${VAPID_SUBJECT}
 
+      # Diffusion de la mise a jour PWA apres deploiement
+      PWA_UPDATE_SECRET: ${PWA_UPDATE_SECRET:-}
+
       # App
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
 

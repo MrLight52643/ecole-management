@@ -265,3 +265,66 @@ async function markSubscriptionInactive(subscriptionId: string): Promise<void> {
     logger.error('❌ [markInactive] Exception:', error);
   }
 }
+
+/**
+ * Push technique de mise à jour : réveille le service worker de chaque appareil,
+ * même application fermée, pour qu'il installe la nouvelle version en arrière-plan.
+ *
+ * iOS révoque les abonnements qui ne déclenchent jamais de notification visible,
+ * donc les endpoints Apple reçoivent un payload affichable, les autres un silencieux.
+ */
+export async function envoyerMajPwa(
+  subscriptions: NotificationSubscription[]
+): Promise<{ sent: number; failed: number }> {
+  if (subscriptions.length === 0) {
+    logger.log('ℹ️ [majPwa] Aucun appareil abonné');
+    return { sent: 0, failed: 0 };
+  }
+
+  if (!validateVapidConfig()) {
+    logger.error('❌ [majPwa] VAPID non configuré');
+    return { sent: 0, failed: subscriptions.length };
+  }
+
+  webpush.setVapidDetails(
+    vapidConfig.subject,
+    vapidConfig.publicKey,
+    vapidConfig.privateKey
+  );
+
+  const resultats = await Promise.all(
+    subscriptions.map(async (sub) => {
+      const estApple = sub.endpoint.includes('push.apple.com');
+      const payload = estApple
+        ? {
+            type: 'MAJ_APP',
+            title: 'Mise à jour installée',
+            body: "L'application a été mise à jour.",
+          }
+        : { type: 'MAJ_APP' };
+
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          JSON.stringify(payload),
+          { TTL: 3600, urgency: 'high' }
+        );
+        return true;
+      } catch (error: any) {
+        const code = error.statusCode;
+        if (code === 410 || code === 404 || code === 403 || code === 400) {
+          await markSubscriptionInactive(sub.id);
+        }
+        logger.error(`❌ [majPwa] Erreur envoi (${code}):`, error.message || error);
+        return false;
+      }
+    })
+  );
+
+  const sent = resultats.filter(Boolean).length;
+  logger.log(`📊 [majPwa] Résultat: ${sent} envoyées, ${resultats.length - sent} échouées`);
+  return { sent, failed: resultats.length - sent };
+}

@@ -1,5 +1,30 @@
 // Service Worker - Push Notifications Handler
 
+// Mise a jour poussee au deploiement : le service worker se reveille meme app fermee,
+// telecharge la nouvelle version, et l'ouverture suivante n'a plus rien a recharger.
+async function appliquerMajPwa(payload) {
+  // Les photos et images servies en CacheFirst (7 jours) resteraient perimees.
+  // Le cache next-static est conserve : ses URL sont hachees, donc jamais perimees.
+  const keys = await caches.keys();
+  await Promise.all(
+    keys.filter((key) => key.startsWith('static-assets')).map((key) => caches.delete(key))
+  );
+
+  await self.registration.update();
+
+  // iOS revoque les abonnements qui ne montrent jamais de notification : le serveur
+  // joint un titre pour les endpoints Apple uniquement.
+  if (payload.title) {
+    await self.registration.showNotification(payload.title, {
+      body: payload.body || '',
+      icon: '/icon-192x192.png',
+      badge: '/badge-96x96.png',
+      tag: 'maj-app',
+      silent: true,
+    });
+  }
+}
+
 self.addEventListener('push', (event) => {
   console.log('[SW] Push reçu:', event);
 
@@ -11,6 +36,12 @@ self.addEventListener('push', (event) => {
   try {
     const payload = event.data.json();
     console.log('[SW] Payload:', payload);
+
+    if (payload.type === 'MAJ_APP') {
+      console.log('[SW] Mise a jour PWA demandee');
+      event.waitUntil(appliquerMajPwa(payload));
+      return;
+    }
 
     const { title, body, icon, badge, data, requireInteraction } = payload;
 
