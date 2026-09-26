@@ -101,10 +101,11 @@ export async function getAllAccounts(): Promise<{
                WHEN pa.role = 'parent' THEN (
                  SELECT COALESCE(json_agg(DISTINCT u5.email), '[]'::json)
                  FROM parent_eleves pe4
-                 JOIN parent_eleves pe5 ON pe5.eleve_id = pe4.eleve_id AND pe5.parent_account_id <> pa.id
+                 JOIN parent_eleves pe5 ON pe5.eleve_id = pe4.eleve_id AND pe5.parent_account_id <> pa.id AND pe5.actif = true
                  JOIN professeur_accounts pa5 ON pa5.id = pe5.parent_account_id
                  JOIN users u5 ON u5.id = pa5.user_id
                  WHERE pe4.parent_account_id = pa.id
+                   AND pe4.actif = true
                    AND u5.email IS NOT NULL
                )
                ELSE NULL

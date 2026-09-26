@@ -9,6 +9,9 @@ import Link from 'next/link'
 import { ResetPasswordSection } from './reset-password-section'
 import { EditEmailSection } from './edit-email-section'
 import { ParentEmailEditor } from '@/app/admin/parents/[id]/parent-email-editor'
+import { ParentEnfantsManager } from '@/app/admin/parents/[id]/parent-enfants-manager'
+import { getParentDetails, getFamilleParent } from '@/lib/actions/parents-admin'
+import { ParentFamilleManager } from './parent-famille-manager'
 
 export default async function CompteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -17,6 +20,15 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
   if (error || !account) {
     notFound()
   }
+
+  const estParent = account.roles?.includes('parent')
+  const [detailsParent, famille] = estParent
+    ? await Promise.all([getParentDetails(id), getFamilleParent(id)])
+    : [null, null]
+  const enfantsLies = (detailsParent?.parent?.enfants || []) as any[]
+  const enfantsActifs = enfantsLies
+    .filter((e) => e.actif)
+    .map((e) => ({ id: e.eleve_id, nom: e.eleve.nom, prenom: e.eleve.prenom }))
 
   const getRoleBadge = (role: string) => {
     const colors: Record<string, string> = {
@@ -120,6 +132,34 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {estParent && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>Enfants</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ParentEnfantsManager parentId={account.id} enfants={enfantsLies} />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Famille</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ParentFamilleManager
+                  key={JSON.stringify([famille, enfantsActifs])}
+                  parentId={account.id}
+                  enfants={enfantsActifs}
+                  parentsLies={famille?.parentsLies || []}
+                  tuteur={famille?.tuteur || null}
+                />
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {/* Actions */}

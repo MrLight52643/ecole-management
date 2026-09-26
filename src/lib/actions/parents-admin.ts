@@ -986,6 +986,11 @@ export async function removeEnfantFromParent(
   relationId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
     // Désactiver la relation au lieu de la supprimer
     await execute(
       `UPDATE parent_eleves SET actif = false WHERE id = $1`,
@@ -1012,6 +1017,11 @@ export async function updateParentEleveRelation(
   }
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
     const setClauses: string[] = []
     const params: any[] = []
     let paramIndex = 1
@@ -1076,6 +1086,178 @@ export async function toggleParentStatus(
     return { success: true, newStatus }
   } catch (error: any) {
     logger.error('[toggleParentStatus] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Autres comptes parents lies aux enfants actifs de ce compte, et infos tuteur de la fiche eleve
+ */
+export async function getFamilleParent(parentAccountId: string): Promise<{
+  success: boolean
+  parentsLies?: {
+    id: string
+    parent_account_id: string
+    email: string | null
+    eleve_id: string
+    eleve_nom: string
+    eleve_prenom: string
+    relation: string | null
+    contact_principal: boolean | null
+  }[]
+  tuteur?: {
+    nom_tuteur: string | null
+    prenom_tuteur: string | null
+    telephone_tuteur: string | null
+    telephone_tuteur_2: string | null
+    email_tuteur: string | null
+  } | null
+  error?: string
+}> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const orgId = await requireOrganisationId()
+
+    const parentsLies = await query<{
+      id: string
+      parent_account_id: string
+      email: string | null
+      eleve_id: string
+      eleve_nom: string
+      eleve_prenom: string
+      relation: string | null
+      contact_principal: boolean | null
+    }>(
+      `SELECT pe2.id, pe2.parent_account_id, u.email, e.id as eleve_id,
+              e.nom as eleve_nom, e.prenom as eleve_prenom,
+              pe2.relation, pe2.contact_principal
+       FROM parent_eleves pe
+       JOIN parent_eleves pe2 ON pe2.eleve_id = pe.eleve_id
+         AND pe2.parent_account_id <> pe.parent_account_id
+         AND pe2.actif = true
+       JOIN eleves e ON e.id = pe.eleve_id AND e.organisation_id = $2
+       JOIN professeur_accounts pa ON pa.id = pe2.parent_account_id
+       LEFT JOIN users u ON u.id = pa.user_id
+       WHERE pe.parent_account_id = $1 AND pe.actif = true
+       ORDER BY u.email, e.prenom`,
+      [parentAccountId, orgId]
+    )
+
+    const tuteur = await queryOne<{
+      nom_tuteur: string | null
+      prenom_tuteur: string | null
+      telephone_tuteur: string | null
+      telephone_tuteur_2: string | null
+      email_tuteur: string | null
+    }>(
+      `SELECT e.nom_tuteur, e.prenom_tuteur, e.telephone_tuteur, e.telephone_tuteur_2, e.email_tuteur
+       FROM parent_eleves pe
+       JOIN eleves e ON e.id = pe.eleve_id AND e.organisation_id = $2
+       WHERE pe.parent_account_id = $1 AND pe.actif = true
+       ORDER BY pe.created_at
+       LIMIT 1`,
+      [parentAccountId, orgId]
+    )
+
+    return { success: true, parentsLies, tuteur }
+  } catch (error: any) {
+    logger.error('[getFamilleParent] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Detache un autre parent des enfants de ce compte (desactive les liens)
+ */
+export async function detacherParent(
+  parentAccountId: string,
+  autreParentId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    const orgId = await requireOrganisationId()
+
+    await execute(
+      `UPDATE parent_eleves SET actif = false, updated_at = NOW()
+       WHERE parent_account_id = $2
+         AND eleve_id IN (
+           SELECT pe.eleve_id FROM parent_eleves pe
+           JOIN eleves e ON e.id = pe.eleve_id AND e.organisation_id = $3
+           WHERE pe.parent_account_id = $1 AND pe.actif = true
+         )`,
+      [parentAccountId, autreParentId, orgId]
+    )
+
+    revalidatePath('/admin/parents')
+    revalidatePath('/admin/parametres/comptes')
+
+    return { success: true }
+  } catch (error: any) {
+    logger.error('[detacherParent] Erreur:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Met a jour les infos tuteur (fiche eleve) des enfants selectionnes
+ */
+export async function updateTuteurEnfants(
+  eleveIds: string[],
+  data: {
+    nom_tuteur: string
+    prenom_tuteur: string
+    telephone_tuteur: string
+    telephone_tuteur_2: string
+    email_tuteur: string
+  }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const role = await getCurrentUserRole()
+    if (role !== 'admin') {
+      return { success: false, error: 'Permission refusée' }
+    }
+
+    if (eleveIds.length === 0) {
+      return { success: false, error: 'Aucun élève sélectionné' }
+    }
+
+    const orgId = await requireOrganisationId()
+
+    const email = data.email_tuteur.toLowerCase().trim()
+    if (email && !email.includes('@')) {
+      return { success: false, error: 'Adresse email invalide' }
+    }
+
+    await execute(
+      `UPDATE eleves
+       SET nom_tuteur = $1, prenom_tuteur = $2, telephone_tuteur = $3,
+           telephone_tuteur_2 = $4, email_tuteur = $5, updated_at = NOW()
+       WHERE id = ANY($6::uuid[]) AND organisation_id = $7`,
+      [
+        data.nom_tuteur.trim(),
+        data.prenom_tuteur.trim(),
+        data.telephone_tuteur.trim(),
+        data.telephone_tuteur_2.trim() || null,
+        email || null,
+        eleveIds,
+        orgId,
+      ]
+    )
+
+    revalidatePath('/admin/eleves')
+    revalidatePath('/admin/parametres/comptes')
+
+    return { success: true }
+  } catch (error: any) {
+    logger.error('[updateTuteurEnfants] Erreur:', error)
     return { success: false, error: error.message }
   }
 }

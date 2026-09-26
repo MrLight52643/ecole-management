@@ -34,6 +34,7 @@ import {
   removeEnfantFromParent,
   updateParentEleveRelation,
 } from '@/lib/actions/parents-admin'
+import { searchEleves } from '@/lib/actions/eleves'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Loader2, User } from 'lucide-react'
@@ -68,11 +69,23 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
   const [loading, setLoading] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [searchEleve, setSearchEleve] = useState('')
+  const [resultats, setResultats] = useState<{ id: string; nom: string; prenom: string }[]>([])
   const [newEnfant, setNewEnfant] = useState({
     eleveId: '',
     relation: 'parent',
     contactPrincipal: false,
   })
+
+  const handleSearchEleve = async (value: string) => {
+    setSearchEleve(value)
+    setNewEnfant((prev) => ({ ...prev, eleveId: '' }))
+    if (value.trim().length < 2) {
+      setResultats([])
+      return
+    }
+    const result = await searchEleves(value.trim())
+    setResultats(result.success && result.data ? result.data.slice(0, 20) : [])
+  }
 
   const handleRemoveEnfant = async (relationId: string, eleveName: string) => {
     if (!confirm(`Êtes-vous sûr de vouloir retirer ${eleveName} de ce compte parent ?`)) {
@@ -113,6 +126,7 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
       setDialogOpen(false)
       setNewEnfant({ eleveId: '', relation: 'parent', contactPrincipal: false })
       setSearchEleve('')
+      setResultats([])
       router.refresh()
     } else {
       toast.error(result.error || 'Erreur lors de l\'ajout')
@@ -162,24 +176,24 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
               <Input
                 placeholder="Nom ou prénom de l'élève..."
                 value={searchEleve}
-                onChange={(e) => setSearchEleve(e.target.value)}
+                onChange={(e) => handleSearchEleve(e.target.value)}
               />
-              <p className="text-sm text-muted-foreground">
-                Note: Cette fonctionnalité nécessite une API de recherche d'élèves.
-                Pour l'instant, veuillez utiliser l'ID de l'élève.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="eleveId">ID de l'élève</Label>
-              <Input
-                id="eleveId"
-                placeholder="ID de l'élève à affecter"
-                value={newEnfant.eleveId}
-                onChange={(e) =>
-                  setNewEnfant({ ...newEnfant, eleveId: e.target.value })
-                }
-              />
+              {resultats.length > 0 && (
+                <div className="max-h-48 overflow-y-auto rounded-md border">
+                  {resultats.map((eleve) => (
+                    <button
+                      key={eleve.id}
+                      type="button"
+                      onClick={() => setNewEnfant({ ...newEnfant, eleveId: eleve.id })}
+                      className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${
+                        newEnfant.eleveId === eleve.id ? 'bg-muted font-medium' : ''
+                      }`}
+                    >
+                      {eleve.prenom} {eleve.nom}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
