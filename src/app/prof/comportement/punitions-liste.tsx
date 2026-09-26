@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -53,17 +54,18 @@ export default function PunitionsListe() {
   const [isPending, startTransition] = useTransition();
   const [punitions, setPunitions] = useState<PunitionClasse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statutFilter, setStatutFilter] = useState('en_attente');
-  const [auteurFilter, setAuteurFilter] = useState('tous');
+  // Filtres et saisie conserves 5 min dans la session (rafraichissement, mise a jour)
+  const [statutFilter, setStatutFilter] = usePersistedState('punitions:statut', 'en_attente');
+  const [auteurFilter, setAuteurFilter] = usePersistedState('punitions:auteur', 'tous');
   const [monProfesseurId, setMonProfesseurId] = useState<string | null>(null);
 
-  const [punitionActive, setPunitionActive] = useState<PunitionClasse | null>(null);
-  const [modifierOpen, setModifierOpen] = useState(false);
-  const [validerOpen, setValiderOpen] = useState(false);
+  const [punitionActive, setPunitionActive] = usePersistedState<PunitionClasse | null>('punitions:active', null);
+  const [modifierOpen, setModifierOpen] = usePersistedState('punitions:modifierOpen', false);
+  const [validerOpen, setValiderOpen] = usePersistedState('punitions:validerOpen', false);
   const [supprimerOpen, setSupprimerOpen] = useState(false);
-  const [formType, setFormType] = useState<'petite' | 'grosse'>('petite');
-  const [formDescription, setFormDescription] = useState('');
-  const [noteExecution, setNoteExecution] = useState('');
+  const [formType, setFormType] = usePersistedState<'petite' | 'grosse'>('punitions:formType', 'petite');
+  const [formDescription, setFormDescription] = usePersistedState('punitions:formDescription', '');
+  const [noteExecution, setNoteExecution] = usePersistedState('punitions:noteExecution', '');
 
   const charger = async () => {
     setLoading(true);

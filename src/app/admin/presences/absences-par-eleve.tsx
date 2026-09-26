@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { BlocDepliable } from '@/components/presences/bloc-depliable';
+import { AbsencesParJourSemaine } from '@/components/presences/absences-par-jour-semaine';
 import { CheckCircle2, Search, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -100,6 +101,7 @@ export function AbsencesParEleve({ absences }: AbsencesParEleveProps) {
                   </>
                 }
               >
+                <AbsencesParJourSemaine absences={groupe.absences} />
                 {groupe.absences.map((absence) => (
                   <div key={absence.id} className="flex items-center justify-between gap-3 p-4">
                     <span className="text-sm font-medium">

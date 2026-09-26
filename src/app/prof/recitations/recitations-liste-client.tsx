@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useMemo, useState, useTransition } from 'react';
+import { Fragment, useEffect, useMemo, useState, useTransition } from 'react';
 import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -74,11 +74,15 @@ type RecitationsGroupees = {
 export default function RecitationsListeClient({ classes, initialRecitations }: Props) {
   // La classe vit dans l'URL : le choix survit au retour arrière et au partage du lien.
   // Défaut = première classe, celle que le serveur charge sans paramètre.
-  const [classeId, setClasseId] = useUrlFilter('classe', classes[0]?.id ?? '', 0);
+  const [classeId, setClasseId] = useUrlFilter('classe', classes[0]?.id ?? '', 0, true);
   const [recitations, setRecitations] = useState(initialRecitations);
-  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
+  // Classe restauree depuis la session : le serveur renvoie la liste de cette classe
+  useEffect(() => {
+    setRecitations(initialRecitations);
+  }, [initialRecitations]);
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '', 300, true);
   // '' = derniere recitation de chaque eleve (comportement par defaut)
-  const [dateFiltre, setDateFiltre] = useUrlFilter('date', '', 0);
+  const [dateFiltre, setDateFiltre] = useUrlFilter('date', '', 0, true);
   const [expandedEleves, setExpandedEleves] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
   const router = useRouter();

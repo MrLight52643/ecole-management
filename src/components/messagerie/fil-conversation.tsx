@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -43,7 +44,7 @@ function CarteDemande({
   peutDecider: boolean;
 }) {
   const router = useRouter();
-  const [commentaire, setCommentaire] = useState('');
+  const [commentaire, setCommentaire] = usePersistedState(`message-commentaire:${message.id}`, '');
   const [loading, setLoading] = useState(false);
 
   const decider = async (decision: 'validee' | 'refusee') => {
@@ -109,8 +110,9 @@ export function FilConversation({
   baseHref: string;
 }) {
   const router = useRouter();
-  const [contenu, setContenu] = useState('');
-  const [type, setType] = useState<'message' | 'demande'>('message');
+  // Brouillon conserve 5 min dans la session (rafraichissement, mise a jour)
+  const [contenu, setContenu] = usePersistedState(`message-brouillon:${conversation.id}`, '');
+  const [type, setType] = usePersistedState<'message' | 'demande'>(`message-type:${conversation.id}`, 'message');
   const [loading, setLoading] = useState(false);
   // 'conversation' ou l'id du message a supprimer, en attente de confirmation
   const [aSupprimer, setASupprimer] = useState<string | null>(null);

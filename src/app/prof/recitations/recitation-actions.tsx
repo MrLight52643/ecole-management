@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import { effacerPersistance, usePersistedState } from '@/hooks/use-persisted-state';
 import { Pencil, Trash2, BookOpen, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,19 +54,23 @@ type Props = {
   onDone: () => void;
 };
 
+const CHAMPS = ['eleve', 'sourateDebut', 'sourateFin', 'versetDebut', 'versetFin', 'note', 'remarque'];
+
 export default function RecitationActions({ recitation, onDone }: Props) {
-  const [open, setOpen] = useState(false);
+  // Saisie conservee 5 min dans la session : un rafraichissement rouvre le formulaire rempli
+  const cle = (champ: string) => `recitation-edit:${recitation.id}:${champ}`;
+  const [open, setOpen] = usePersistedState(cle('open'), false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const [eleveId, setEleveId] = useState(recitation.eleve_id);
+  const [eleveId, setEleveId] = usePersistedState(cle('eleve'), recitation.eleve_id);
   const [eleves, setEleves] = useState<{ id: string; prenom: string; nom: string }[]>([]);
-  const [sourateDebutNumero, setSourateDebutNumero] = useState(recitation.sourate_debut_numero.toString());
-  const [sourateFinNumero, setSourateFinNumero] = useState(recitation.sourate_fin_numero.toString());
-  const [versetDebut, setVersetDebut] = useState(recitation.verset_debut.toString());
-  const [versetFin, setVersetFin] = useState(recitation.verset_fin.toString());
-  const [note, setNote] = useState<NoteRecitation>(recitation.note);
-  const [remarque, setRemarque] = useState(recitation.remarque || '');
+  const [sourateDebutNumero, setSourateDebutNumero] = usePersistedState(cle('sourateDebut'), recitation.sourate_debut_numero.toString());
+  const [sourateFinNumero, setSourateFinNumero] = usePersistedState(cle('sourateFin'), recitation.sourate_fin_numero.toString());
+  const [versetDebut, setVersetDebut] = usePersistedState(cle('versetDebut'), recitation.verset_debut.toString());
+  const [versetFin, setVersetFin] = usePersistedState(cle('versetFin'), recitation.verset_fin.toString());
+  const [note, setNote] = usePersistedState<NoteRecitation>(cle('note'), recitation.note);
+  const [remarque, setRemarque] = usePersistedState(cle('remarque'), recitation.remarque || '');
 
   useEffect(() => {
     if (!open) return;
@@ -160,6 +165,7 @@ export default function RecitationActions({ recitation, onDone }: Props) {
       }
 
       setOpen(false);
+      CHAMPS.forEach((champ) => effacerPersistance(cle(champ)));
       onDone();
     });
   };

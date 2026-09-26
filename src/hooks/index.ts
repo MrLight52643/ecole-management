@@ -15,3 +15,4 @@ export {
 } from './use-organisation-client'
 export { useUrlFilter, useFiltersReset } from './use-url-filter'
 export { useDevoirsAutoVus } from './use-devoirs-auto-vus'
+export { usePersistedState } from './use-persisted-state'

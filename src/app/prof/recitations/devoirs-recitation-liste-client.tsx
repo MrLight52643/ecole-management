@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,8 +64,15 @@ export default function DevoirsRecitationListeClient({
 }: {
   devoirs: DevoirRecitationAvecDetails[];
 }) {
+  const [filtre, setFiltre] = usePersistedState<'a_faire' | 'fait' | 'tous'>('devoirs-recitation:filtre', 'a_faire');
   const aFaire = devoirs.filter((d) => d.statut === 'a_faire');
   const faits = devoirs.filter((d) => d.statut === 'fait');
+  const filtres = [
+    { valeur: 'a_faire', label: 'À faire', nombre: aFaire.length },
+    { valeur: 'fait', label: 'Faits', nombre: faits.length },
+    { valeur: 'tous', label: 'Tous', nombre: devoirs.length },
+  ] as const;
+  const visibles = filtre === 'a_faire' ? aFaire : filtre === 'fait' ? faits : devoirs;
 
   if (devoirs.length === 0) {
     return (
@@ -115,21 +123,28 @@ export default function DevoirsRecitationListeClient({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-gray-700">À faire ({aFaire.length})</p>
-        {aFaire.length === 0 ? (
-          <p className="text-sm text-gray-500">Aucun devoir en attente</p>
-        ) : (
-          aFaire.map(ligne)
-        )}
+      <div className="flex flex-wrap gap-2">
+        {filtres.map((f) => (
+          <Button
+            key={f.valeur}
+            size="sm"
+            variant={filtre === f.valeur ? 'default' : 'outline'}
+            onClick={() => setFiltre(f.valeur)}
+          >
+            {f.label} ({f.nombre})
+          </Button>
+        ))}
       </div>
 
-      {faits.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-gray-700">Honorés ({faits.length})</p>
-          {faits.map(ligne)}
-        </div>
-      )}
+      <div className="space-y-2">
+        {visibles.length === 0 ? (
+          <p className="text-sm text-gray-500">
+            {filtre === 'a_faire' ? 'Aucun devoir en attente' : 'Aucun devoir récité'}
+          </p>
+        ) : (
+          visibles.map(ligne)
+        )}
+      </div>
     </div>
   );
 }

@@ -1,11 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Check, Pencil, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -27,6 +37,8 @@ import {
   dansSeptJours,
   resumePlage,
 } from '@/lib/helpers/recitation-suivante';
+import { dateLocale, formatDate } from '@/lib/utils/dates';
+import { effacerPersistance, ecrirePersistance, lirePersistance } from '@/hooks/use-persisted-state';
 import PlageEditor from './plage-editor';
 
 const NOTES: { value: NoteRecitation; label: string; couleur: string }[] = [
@@ -176,6 +188,16 @@ function saisieDepuisFaite(faite: Faite): Saisie {
   };
 }
 
+// Séance en cours conservée 5 min dans la session : un rafraîchissement reprend sur le même élève
+type SeancePersistee = {
+  notesInitiaux: string[];
+  eleveId: string | null;
+  saisie: Saisie;
+  afficherTous: boolean;
+  afficherNotes: boolean;
+  passes: string[];
+};
+
 function faiteDepuisEleve(eleve: EleveSeance): Faite | null {
   if (eleve.recitations_du_jour.length === 0) return null;
   return {
@@ -191,20 +213,30 @@ function faiteDepuisEleve(eleve: EleveSeance): Faite | null {
   };
 }
 
-export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }) {
+// Avec eleveId : fiche d'un seul élève (fenêtre « Noter une récitation »), sans navigation de séance
+export default function SeanceCarrousel({
+  seance,
+  eleveId: eleveFiche,
+  onFermer,
+}: {
+  seance: SeanceRecitation;
+  eleveId?: string;
+  onFermer?: () => void;
+}) {
   const router = useRouter();
 
   // Comme à l'appel : les élèves déjà notés au chargement sont masqués ; ceux notés pendant
   // la séance restent dans la liste pour ne pas décaler la navigation
-  const [notesInitiaux] = useState(
+  const [notesInitiaux, setNotesInitiaux] = useState(
     () => new Set(seance.eleves.filter((e) => e.recitations_du_jour.length > 0).map((e) => e.id))
   );
   const [afficherTous, setAfficherTous] = useState(false);
   const [afficherNotes, setAfficherNotes] = useState(false);
   const filtrer = (tous: boolean, notesVisibles: boolean) =>
-    seance.eleves.filter(
-      (e) =>
-        (tous || e.presence_statut !== 'absent') && (notesVisibles || !notesInitiaux.has(e.id))
+    seance.eleves.filter((e) =>
+      eleveFiche
+        ? e.id === eleveFiche
+        : (tous || e.presence_statut !== 'absent') && (notesVisibles || !notesInitiaux.has(e.id))
     );
   const eleves = filtrer(afficherTous, afficherNotes);
 
@@ -235,6 +267,57 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
   const [notePunition, setNotePunition] = useState(false);
   const [reprise, setReprise] = useState(false);
   const [debutToucher, setDebutToucher] = useState<{ x: number; y: number } | null>(null);
+  const [confirmerPasser, setConfirmerPasser] = useState(false);
+  // Plusieurs élèves passés d'affilée : pas de confirmation dans les 3 s qui suivent un passage
+  const dernierPassageRef = useRef(0);
+
+  const clePersistance = `seance:${seance.classe.id}:${dateLocale()}${eleveFiche ? `:eleve:${eleveFiche}` : ''}`;
+  const restaureRef = useRef(false);
+
+  // Reprise après rafraîchissement : la liste d'élèves masqués d'origine est reprise telle quelle,
+  // sinon ceux notés pendant la séance disparaîtraient et décaleraient la navigation
+  useLayoutEffect(() => {
+    const stockee = lirePersistance<SeancePersistee>(clePersistance);
+    restaureRef.current = true;
+    if (!stockee) return;
+    const masques = new Set(stockee.notesInitiaux);
+    const liste = seance.eleves.filter((e) =>
+      eleveFiche
+        ? e.id === eleveFiche
+        : (stockee.afficherTous || e.presence_statut !== 'absent') &&
+          (stockee.afficherNotes || !masques.has(e.id))
+    );
+    const position = stockee.eleveId ? liste.findIndex((e) => e.id === stockee.eleveId) : liste.length;
+    setNotesInitiaux(masques);
+    setAfficherTous(stockee.afficherTous);
+    setAfficherNotes(stockee.afficherNotes);
+    setPasses(stockee.passes);
+    setIndex(position === -1 ? 0 : position);
+    if (position !== -1 && stockee.eleveId) {
+      // Nouvelles clés : le compteur repart de zéro au rechargement et créerait des doublons
+      setSaisie({
+        ...stockee.saisie,
+        plages: stockee.saisie.plages.map((p) => ({ ...p, cle: nouvelleCle() })),
+        devoirs: stockee.saisie.devoirs.map((d) => (d.cle === 'propose' ? d : { ...d, cle: nouvelleCle() })),
+      });
+    } else if (liste[0]) {
+      setSaisie(saisieInitiale(liste[0]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!restaureRef.current) return;
+    ecrirePersistance(clePersistance, {
+      notesInitiaux: [...notesInitiaux],
+      eleveId: eleves[index]?.id ?? null,
+      saisie,
+      afficherTous,
+      afficherNotes,
+      passes,
+    } satisfies SeancePersistee);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saisie, index, afficherTous, afficherNotes, passes, notesInitiaux]);
 
   // La liste change : on reste sur le même élève plutôt que sur le même rang
   const changerFiltre = (tous: boolean, notesVisibles: boolean) => {
@@ -320,13 +403,19 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
     );
   };
 
+  const fermerFiche = () => {
+    effacerPersistance(clePersistance);
+    onFermer?.();
+  };
+
   const enregistrer = (plages: PlageRecitee[]) => {
     const notees = plages.filter(
       (p): p is PlageRecitee & { plage: PlageSourate; note: NoteRecitation } =>
         plageValide(p) && Boolean(p.note)
     );
     if (notees.length === 0) {
-      passer();
+      if (eleveFiche) fermerFiche();
+      else passer();
       return;
     }
 
@@ -352,9 +441,10 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
         devoirDate,
       },
     }));
-    aller(index + 1);
+    // Fiche seule : la fenêtre se ferme une fois l'écriture terminée, pour rafraîchir des listes à jour
+    if (!eleveFiche) aller(index + 1);
 
-    (async () => {
+    (async (): Promise<boolean> => {
       const enregistrees: Faite['recitations'] = [];
 
       for (const [i, p] of notees.entries()) {
@@ -390,7 +480,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
           delete copie[eleveId];
           return copie;
         });
-        return;
+        return false;
       }
 
       majFaite(eleveId, { recitations: enregistrees });
@@ -409,7 +499,10 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
           majFaite(eleveId, { devoirIds: devoirResult.data.map((d) => d.id) });
         }
       }
-    })();
+      return true;
+    })().then((ok) => {
+      if (eleveFiche && ok) fermerFiche();
+    });
   };
 
   const commencerCorrection = () => {
@@ -497,12 +590,27 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
     aller(index + 1);
   };
 
+  const passerConfirme = () => {
+    dernierPassageRef.current = Date.now();
+    passer();
+  };
+
+  const demanderPasser = () => {
+    if (Date.now() - dernierPassageRef.current < 3000) passerConfirme();
+    else setConfirmerPasser(true);
+  };
+
   const quitter = () => {
+    effacerPersistance(clePersistance);
     router.push('/prof/recitations');
     router.refresh();
   };
 
   const nombreNotes = eleves.filter((e) => faites[e.id]).length;
+
+  if (eleveFiche && eleves.length === 0) {
+    return <p className="text-center text-gray-600 py-6">Élève introuvable dans {seance.classe.nom}.</p>;
+  }
 
   if (eleves.length === 0) {
     return (
@@ -531,7 +639,8 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
     );
   }
 
-  // Fin de séance
+  // Fin de séance (la fiche seule se ferme avant d'y arriver)
+  if (eleveFiche && index >= eleves.length) return null;
   if (index >= eleves.length) {
     const restants = eleves.filter((e) => !faites[e.id]);
 
@@ -580,7 +689,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
         setDebutToucher({ x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY })
       }
       onTouchEnd={(e) => {
-        if (debutToucher === null) return;
+        if (debutToucher === null || eleveFiche) return;
         const deltaX = e.changedTouches[0].clientX - debutToucher.x;
         const deltaY = e.changedTouches[0].clientY - debutToucher.y;
         // Un défilement vertical qui dévie sur le côté ne doit pas changer d'élève
@@ -591,6 +700,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
       }}
     >
       {/* Barre de séance */}
+      {!eleveFiche && (
       <div className="sticky top-0 z-30 -mx-4 px-4 py-3 bg-background border-b border-border mb-4">
         <div className="flex items-center justify-between gap-3">
           <Button variant="ghost" size="sm" onClick={quitter}>
@@ -621,6 +731,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
           </div>
         )}
       </div>
+      )}
 
       <Card>
         <CardContent className="p-5 space-y-5">
@@ -662,6 +773,21 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
             </div>
           ) : (
             <>
+              {/* Dernière séance, en lecture seule : évite de quitter le carrousel pour la retrouver */}
+              {eleve.derniere_recitation.length > 0 && (
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                  <p className="text-xs text-gray-500">
+                    Dernière récitation · {formatDate(eleve.derniere_recitation[0].date_recitation)}
+                  </p>
+                  {eleve.derniere_recitation.map((r) => (
+                    <p key={r.id}>
+                      {resumePlage(plageDepuisLigne(r))}
+                      <span className="text-gray-600"> · {LIBELLE_NOTE[r.note]}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+
               {/* Plages du devoir : une note par plage */}
               {saisie.plages.length > 1 && (
                 <div className="flex flex-wrap gap-2">
@@ -925,6 +1051,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
       </Card>
 
       {/* Navigation */}
+      {!eleveFiche && (
       <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-background border-t border-border mt-4 flex items-center justify-between gap-2">
         <Button variant="outline" onClick={() => aller(index - 1)} disabled={index === 0}>
           <ArrowLeft className="h-4 w-4 mr-1" />
@@ -937,7 +1064,7 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
           </Button>
         )}
 
-        <Button variant="outline" onClick={dejaNote ? () => aller(index + 1) : passer}>
+        <Button variant="outline" onClick={dejaNote ? () => aller(index + 1) : demanderPasser}>
           {dejaNote ? (
             <>
               Suivant
@@ -951,8 +1078,24 @@ export default function SeanceCarrousel({ seance }: { seance: SeanceRecitation }
           )}
         </Button>
       </div>
+      )}
 
-      {passes.length > 0 && index >= eleves.length - 1 && (
+      <AlertDialog open={confirmerPasser} onOpenChange={setConfirmerPasser}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Passer {eleve.prenom} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Aucune récitation ne sera enregistrée pour cet élève.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={passerConfirme}>Passer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {!eleveFiche && passes.length > 0 && index >= eleves.length - 1 && (
         <p className="text-xs text-gray-500 text-center mt-2 flex items-center justify-center gap-1">
           <Check className="h-3 w-3" />
           {passes.length} élève{passes.length > 1 ? 's' : ''} passé{passes.length > 1 ? 's' : ''}

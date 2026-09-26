@@ -475,50 +475,6 @@ export async function getRecitationsClasse(
 }
 
 // =====================================================
-// MÉMOIRE PROGRESSION
-// =====================================================
-
-/**
- * Récupérer la dernière progression d'un élève pour suggérer la suite
- */
-export async function getDerniereProgression(
-  eleveId: string
-): Promise<ActionResult<DerniereProgression | null>> {
-  try {
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
-    }
-
-    const role = await getCurrentUserRole();
-    if (role !== 'professeur' && role !== 'admin') {
-      return { success: false, error: 'Accès réservé aux professeurs' };
-    }
-
-    // Appeler la fonction PostgreSQL
-    const data = await query<DerniereProgression>(
-      `SELECT * FROM get_derniere_progression_eleve($1)`,
-      [eleveId]
-    );
-
-    // Si aucune progression trouvée, retourner null
-    if (!data || data.length === 0) {
-      return { success: true, data: null };
-    }
-
-    return {
-      success: true,
-      data: data[0] as DerniereProgression,
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la récupération',
-    };
-  }
-}
-
-// =====================================================
 // DEVOIRS DE RÉCITATION (assignation à l'avance)
 // =====================================================
 
@@ -725,156 +681,6 @@ export async function creerDevoirRecitation(data: {
 }
 
 /**
- * Assigner le meme devoir de recitation a plusieurs eleves d'une classe en une fois
- */
-export async function creerDevoirsRecitationClasse(data: {
-  eleveIds: string[];
-  classeId: string;
-  plages: PlageSourate[];
-  datePrevue: string;
-  consignes?: string;
-}): Promise<ActionResult<{ count: number }>> {
-  try {
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
-    }
-
-    const role = await getCurrentUserRole();
-    if (role !== 'professeur' && role !== 'admin') {
-      return { success: false, error: 'Accès réservé aux professeurs' };
-    }
-
-    if (data.eleveIds.length === 0) {
-      return { success: false, error: 'Sélectionnez au moins un élève' };
-    }
-
-    let professeurId = account.professeur_id;
-
-    if (role === 'professeur') {
-      if (!professeurId) {
-        return { success: false, error: 'Profil professeur non trouvé' };
-      }
-
-      const affectation = await queryOne<{ id: string }>(
-        `SELECT id FROM affectations_profs_classes
-         WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
-        [professeurId, data.classeId]
-      );
-
-      if (!affectation) {
-        return { success: false, error: "Vous n'êtes pas affecté à cette classe" };
-      }
-    }
-
-    if (!professeurId) {
-      const profClasse = await queryOne<{ professeur_id: string }>(
-        `SELECT professeur_id FROM affectations_profs_classes
-         WHERE classe_id = $1 AND actif = true
-         LIMIT 1`,
-        [data.classeId]
-      );
-
-      if (!profClasse) {
-        return { success: false, error: 'Aucun professeur affecté à cette classe' };
-      }
-
-      professeurId = profClasse.professeur_id;
-    }
-
-    const erreurPlages = validerPlages(data.plages);
-    if (erreurPlages) {
-      return { success: false, error: erreurPlages };
-    }
-
-    const organisationId = await getCurrentUserOrganisationId();
-
-    // Ne garder que les élèves réellement rattachés à cette classe
-    const eleves = await query<{ id: string; nom: string; prenom: string }>(
-      `SELECT id, nom, prenom FROM eleves
-       WHERE id = ANY($1::uuid[]) AND classe_id = $2 AND actif = true`,
-      [data.eleveIds, data.classeId]
-    );
-
-    if (eleves.length === 0) {
-      return { success: false, error: 'Aucun élève valide dans cette classe' };
-    }
-
-    // Une ligne par élève et par sourate : les sourates d'un devoir peuvent ne pas se suivre
-    let count = 0;
-    // Premiere ligne de devoir de chaque eleve : sert de reference pour l'accuse de lecture
-    const premierDevoirParEleve = new Map<string, string>();
-
-    for (const plage of data.plages) {
-      const lignes = await query<{ id: string; eleve_id: string }>(
-        `INSERT INTO recitations_devoirs (
-          eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
-          sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
-        )
-        SELECT eleve_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-        FROM unnest($1::uuid[]) AS eleve_id
-        RETURNING id, eleve_id`,
-        [
-          eleves.map((e) => e.id),
-          data.classeId,
-          professeurId,
-          plage.sourateDebutNumero,
-          plage.sourateDebutNom,
-          plage.sourateFinNumero,
-          plage.sourateFinNom,
-          plage.versetDebut,
-          plage.versetFin,
-          data.consignes || null,
-          data.datePrevue,
-          organisationId || null,
-        ]
-      );
-
-      count += lignes.length;
-      for (const ligne of lignes) {
-        if (!premierDevoirParEleve.has(ligne.eleve_id)) {
-          premierDevoirParEleve.set(ligne.eleve_id, ligne.id);
-        }
-      }
-    }
-
-    // Notifier les parents de chaque élève concerné (une seule notification, toutes sourates confondues)
-    const resume = resumePlages(data.plages);
-
-    for (const eleve of eleves) {
-      const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
-
-      // Appel meme sans appareil abonne : trace l'accuse de lecture
-      await sendPushToSubscriptions(subscriptions, {
-        title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
-        body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resume}`,
-        icon: '/icon-192x192.png',
-        data: {
-          type: 'recitation',
-          eleveId: eleve.id,
-          url: `/parent/enfants/${eleve.id}`,
-          refId: premierDevoirParEleve.get(eleve.id),
-        },
-      }).catch((error) => {
-        logger.error('[creerDevoirsRecitationClasse] Erreur envoi notification:', error);
-      });
-
-      revalidatePath(`/prof/eleves/${eleve.id}`);
-      revalidatePath(`/parent/enfants/${eleve.id}`);
-    }
-
-    revalidatePath('/prof/recitations');
-
-    return { success: true, data: { count } };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la création des devoirs',
-    };
-  }
-}
-
-/**
  * Devoirs de récitation d'une classe (à faire + faits)
  * - Admin : toute classe de son organisation
  * - Professeur : uniquement ses classes affectées
@@ -927,41 +733,6 @@ export async function getDevoirsRecitationClasse(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des devoirs',
-    };
-  }
-}
-
-/**
- * Devoir de récitation actif d'un élève, pour préremplir le formulaire le jour J
- * Renvoie le devoir "à faire" le plus ancien (le plus en retard en priorité)
- */
-export async function getDevoirActifPourEleve(
-  eleveId: string
-): Promise<ActionResult<DevoirRecitation | null>> {
-  try {
-    const account = await getCurrentAccount();
-    if (!account) {
-      return { success: false, error: 'Non authentifié' };
-    }
-
-    const role = await getCurrentUserRole();
-    if (role !== 'professeur' && role !== 'admin') {
-      return { success: false, error: 'Accès réservé aux professeurs' };
-    }
-
-    const devoir = await queryOne<DevoirRecitation>(
-      `SELECT * FROM recitations_devoirs
-       WHERE eleve_id = $1 AND statut = 'a_faire'
-       ORDER BY date_prevue ASC
-       LIMIT 1`,
-      [eleveId]
-    );
-
-    return { success: true, data: devoir };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur lors de la récupération du devoir',
     };
   }
 }
@@ -2022,6 +1793,8 @@ export type EleveSeance = {
   recitations_du_jour: RecitationSeance[];
   // Devoirs donnés pendant la séance du jour, pour pouvoir les corriger
   devoirs_donnes: DevoirRecitation[];
+  // Plages notées à la dernière séance avant aujourd'hui, affichées en lecture seule
+  derniere_recitation: (RecitationSeance & { date_recitation: string })[];
 };
 
 export type SeanceRecitation = {
@@ -2079,6 +1852,7 @@ export async function getSeanceRecitation(
       progression_dernier_verset_fin: number | null;
       recitations_du_jour: RecitationSeance[];
       devoirs_donnes: DevoirRecitation[];
+      derniere_recitation: (RecitationSeance & { date_recitation: string })[];
     }>(
       // Un devoir est stocké en une ligne par plage : on prend toutes les lignes de la
       // prochaine échéance, hors devoirs donnés aujourd'hui (ceux de la séance en cours)
@@ -2102,7 +1876,13 @@ export async function getSeanceRecitation(
               (SELECT COALESCE(json_agg(dd ORDER BY dd.created_at), '[]'::json)
                FROM recitations_devoirs dd
                WHERE dd.eleve_id = e.id AND dd.statut = 'a_faire'
-                 AND dd.created_at::date = CURRENT_DATE) AS devoirs_donnes
+                 AND dd.created_at::date = CURRENT_DATE) AS devoirs_donnes,
+              (SELECT COALESCE(json_agg(rp ORDER BY rp.created_at), '[]'::json)
+               FROM recitations_coran rp
+               WHERE rp.eleve_id = e.id AND rp.date_recitation = (
+                 SELECT MAX(rp2.date_recitation) FROM recitations_coran rp2
+                 WHERE rp2.eleve_id = e.id AND rp2.date_recitation < CURRENT_DATE
+               )) AS derniere_recitation
        FROM eleves e
        LEFT JOIN LATERAL get_derniere_progression_eleve(e.id) g ON true
        LEFT JOIN presences p ON p.eleve_id = e.id AND p.date = CURRENT_DATE AND p.classe_id = $1
@@ -2128,6 +1908,7 @@ export async function getSeanceRecitation(
         : null,
       recitations_du_jour: ligne.recitations_du_jour,
       devoirs_donnes: ligne.devoirs_donnes,
+      derniere_recitation: ligne.derniere_recitation,
     }));
 
     return { success: true, data: { classe, eleves } };

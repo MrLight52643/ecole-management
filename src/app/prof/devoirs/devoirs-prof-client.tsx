@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { effacerPersistance, usePersistedState } from '@/hooks/use-persisted-state';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,10 +19,13 @@ import { getElevesForDevoirs } from '@/lib/actions/eleves';
 import { getClassesActives } from '@/lib/actions/groupes';
 import { Plus } from 'lucide-react';
 
+const CLE_BROUILLON = 'devoir-prof:creation';
+
 export default function DevoirsProfClient({ devoirs }: { devoirs: any[] }) {
   const router = useRouter();
 
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  // Creation conservee 5 min dans la session : un rafraichissement rouvre le formulaire rempli
+  const [showCreateDialog, setShowCreateDialog] = usePersistedState('devoir-prof:creationOpen', false);
   const [editingDevoir, setEditingDevoir] = useState<any>(null);
   const [viewingStatutsDevoir, setViewingStatutsDevoir] = useState<string | null>(null);
 
@@ -55,6 +59,18 @@ export default function DevoirsProfClient({ devoirs }: { devoirs: any[] }) {
     setShowCreateDialog(true);
   };
 
+  // Formulaire rouvert par la restauration : charger ses cibles
+  useEffect(() => {
+    if (showCreateDialog) chargerCibles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCreateDialog]);
+
+  // Fermeture volontaire : le brouillon est abandonne
+  const fermerCreation = () => {
+    effacerPersistance(CLE_BROUILLON);
+    setShowCreateDialog(false);
+  };
+
   const ouvrirEdition = (devoir: any) => {
     chargerCibles();
     setEditingDevoir(devoir);
@@ -82,7 +98,7 @@ export default function DevoirsProfClient({ devoirs }: { devoirs: any[] }) {
       />
 
       {/* Dialog création */}
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+      <Dialog open={showCreateDialog} onOpenChange={(ouvert) => (ouvert ? setShowCreateDialog(true) : fermerCreation())}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Créer un nouveau devoir</DialogTitle>
@@ -91,11 +107,12 @@ export default function DevoirsProfClient({ devoirs }: { devoirs: any[] }) {
             <DevoirForm
               eleves={cibles.eleves}
               classes={cibles.classes}
+              persistKey={CLE_BROUILLON}
               onSuccess={() => {
                 setShowCreateDialog(false);
                 router.refresh();
               }}
-              onCancel={() => setShowCreateDialog(false)}
+              onCancel={fermerCreation}
             />
           ) : (
             <Card>

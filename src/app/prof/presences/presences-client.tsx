@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { useUrlFilter } from '@/hooks/use-url-filter';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,6 +34,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
 import { BlocDepliable } from '@/components/presences/bloc-depliable';
+import { AbsencesParJourSemaine } from '@/components/presences/absences-par-jour-semaine';
 import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 import { logger } from '@/lib/utils/logger';
 
@@ -67,19 +69,19 @@ export default function PresencesClient({
   // Les absences arrivent avec le HTML : pas d'ecran d'attente au premier rendu
   const [absences, setAbsences] = useState<AbsenceAvecDetails[]>(absencesInitiales);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
-  const [jour, setJour] = useUrlFilter('jour', 'tous');
+  const [searchQuery, setSearchQuery] = useUrlFilter('q', '', 300, true);
+  const [jour, setJour] = useUrlFilter('jour', 'tous', 300, true);
 
-  // Dialog state
-  const [justifierDialogOpen, setJustifierDialogOpen] = useState(false);
-  const [selectedAbsence, setSelectedAbsence] = useState<AbsenceAvecDetails | null>(null);
-  const [motifJustification, setMotifJustification] = useState('');
+  // Dialogs conserves 5 min dans la session : un rafraichissement les rouvre remplis
+  const [justifierDialogOpen, setJustifierDialogOpen] = usePersistedState('presences-prof:justifierOpen', false);
+  const [selectedAbsence, setSelectedAbsence] = usePersistedState<AbsenceAvecDetails | null>('presences-prof:absence', null);
+  const [motifJustification, setMotifJustification] = usePersistedState('presences-prof:motif', '');
   const [submitting, setSubmitting] = useState(false);
 
   // Correction / annulation d'une absence
-  const [retardDialogOpen, setRetardDialogOpen] = useState(false);
-  const [absenceACorriger, setAbsenceACorriger] = useState<AbsenceAvecDetails | null>(null);
-  const [dureeRetard, setDureeRetard] = useState('');
+  const [retardDialogOpen, setRetardDialogOpen] = usePersistedState('presences-prof:retardOpen', false);
+  const [absenceACorriger, setAbsenceACorriger] = usePersistedState<AbsenceAvecDetails | null>('presences-prof:absenceRetard', null);
+  const [dureeRetard, setDureeRetard] = usePersistedState('presences-prof:dureeRetard', '');
   const [supprimerDialogOpen, setSupprimerDialogOpen] = useState(false);
   const [absenceASupprimer, setAbsenceASupprimer] = useState<AbsenceAvecDetails | null>(null);
   const [actionEnCours, setActionEnCours] = useState(false);
@@ -384,6 +386,7 @@ export default function PresencesClient({
                             </div>
                           ))}
                         >
+                          <AbsencesParJourSemaine absences={absences.filter((a) => a.eleve_id === groupe.eleveId)} />
                           {groupe.absences.map((absence) => (
                             <div
                               key={absence.id}

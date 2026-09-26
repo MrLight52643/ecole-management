@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { PenSquare, X } from 'lucide-react';
@@ -19,8 +20,9 @@ export function NouvelleConversation({
   libelleCible: string;
 }) {
   const router = useRouter();
-  const [ouvert, setOuvert] = useState(false);
-  const [recherche, setRecherche] = useState('');
+  // Recherche conservee 5 min dans la session (rafraichissement, mise a jour)
+  const [ouvert, setOuvert] = usePersistedState('nouvelle-conversation:ouvert', false);
+  const [recherche, setRecherche] = usePersistedState('nouvelle-conversation:recherche', '');
   const [enCours, setEnCours] = useState<string | null>(null);
 
   const filtres = useMemo(() => {

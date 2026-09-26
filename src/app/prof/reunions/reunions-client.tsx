@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -53,14 +54,15 @@ export default function ReunionsClient() {
   const [loading, setLoading] = useState(true);
 
   // Formulaire
-  const [formOpen, setFormOpen] = useState(false);
-  const [reunionEnCours, setReunionEnCours] = useState<ReunionProf | null>(null);
-  const [titre, setTitre] = useState('');
-  const [url, setUrl] = useState('');
-  const [classeId, setClasseId] = useState('');
-  const [cible, setCible] = useState<CibleReunion>('classe');
+  // Formulaire conserve 5 min dans la session : un rafraichissement le rouvre rempli
+  const [formOpen, setFormOpen] = usePersistedState('reunion-form:open', false);
+  const [reunionEnCours, setReunionEnCours] = usePersistedState<ReunionProf | null>('reunion-form:reunion', null);
+  const [titre, setTitre] = usePersistedState('reunion-form:titre', '');
+  const [url, setUrl] = usePersistedState('reunion-form:url', '');
+  const [classeId, setClasseId] = usePersistedState('reunion-form:classe', '');
+  const [cible, setCible] = usePersistedState<CibleReunion>('reunion-form:cible', 'classe');
   const [eleves, setEleves] = useState<EleveClasse[]>([]);
-  const [eleveIds, setEleveIds] = useState<string[]>([]);
+  const [eleveIds, setEleveIds] = usePersistedState<string[]>('reunion-form:eleves', []);
   const [error, setError] = useState<string | null>(null);
 
   const [supprimerOpen, setSupprimerOpen] = useState(false);

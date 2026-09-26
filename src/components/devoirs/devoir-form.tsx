@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { effacerPersistance, ecrirePersistance, lirePersistance } from '@/hooks/use-persisted-state';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { devoirSchema, type DevoirFormData, devoirDefaultValues } from '@/lib/validations/devoir';
@@ -29,6 +30,8 @@ interface DevoirFormProps {
   classes: Classe[];
   onSuccess?: () => void;
   onCancel?: () => void;
+  // Cle de session : la saisie survit 5 min a un rafraichissement ou une mise a jour
+  persistKey?: string;
 }
 
 export function DevoirForm({
@@ -37,6 +40,7 @@ export function DevoirForm({
   classes,
   onSuccess,
   onCancel,
+  persistKey,
 }: DevoirFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,6 +50,7 @@ export function DevoirForm({
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors },
   } = useForm<DevoirFormData>({
     resolver: zodResolver(devoirSchema),
@@ -87,6 +92,14 @@ export function DevoirForm({
     }
   }, [assignationType, setValue]);
 
+  useEffect(() => {
+    if (!persistKey) return;
+    const brouillon = lirePersistance<DevoirFormData>(persistKey);
+    if (brouillon) reset(brouillon);
+    const { unsubscribe } = watch((valeurs) => ecrirePersistance(persistKey, valeurs));
+    return unsubscribe;
+  }, [persistKey, reset, watch]);
+
   const onSubmit = async (data: DevoirFormData) => {
     setIsSubmitting(true);
 
@@ -102,6 +115,7 @@ export function DevoirForm({
             ? 'Le devoir a été modifié'
             : 'Le devoir a été créé',
         });
+        if (persistKey) effacerPersistance(persistKey);
         onSuccess?.();
       } else {
         toast({

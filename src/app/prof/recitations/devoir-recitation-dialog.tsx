@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { effacerPersistance, usePersistedState } from '@/hooks/use-persisted-state';
 import { CalendarClock, AlertCircle, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,8 +33,12 @@ type Props = {
   eleveNom: string;
 };
 
+const CHAMPS = ['sourateDebutNumero', 'sourateFinNumero', 'versetDebut', 'versetFin', 'datePrevue', 'consignes'];
+
 export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
-  const [open, setOpen] = useState(false);
+  // Saisie conservee 5 min dans la session : un rafraichissement rouvre le formulaire rempli
+  const cle = (champ: string) => `devoir-recitation:${devoir.id}:${champ}`;
+  const [open, setOpen] = usePersistedState(cle('open'), false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -46,12 +51,12 @@ export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
     consignes: devoir.consignes || '',
   };
 
-  const [sourateDebutNumero, setSourateDebutNumero] = useState(initial.sourateDebutNumero);
-  const [sourateFinNumero, setSourateFinNumero] = useState(initial.sourateFinNumero);
-  const [versetDebut, setVersetDebut] = useState(initial.versetDebut);
-  const [versetFin, setVersetFin] = useState(initial.versetFin);
-  const [datePrevue, setDatePrevue] = useState(initial.datePrevue);
-  const [consignes, setConsignes] = useState(initial.consignes);
+  const [sourateDebutNumero, setSourateDebutNumero] = usePersistedState(cle('sourateDebutNumero'), initial.sourateDebutNumero);
+  const [sourateFinNumero, setSourateFinNumero] = usePersistedState(cle('sourateFinNumero'), initial.sourateFinNumero);
+  const [versetDebut, setVersetDebut] = usePersistedState(cle('versetDebut'), initial.versetDebut);
+  const [versetFin, setVersetFin] = usePersistedState(cle('versetFin'), initial.versetFin);
+  const [datePrevue, setDatePrevue] = usePersistedState(cle('datePrevue'), initial.datePrevue);
+  const [consignes, setConsignes] = usePersistedState(cle('consignes'), initial.consignes);
   const [error, setError] = useState<string | null>(null);
 
   const resetForm = () => {
@@ -114,6 +119,7 @@ export default function DevoirRecitationDialog({ devoir, eleveNom }: Props) {
       }
 
       setOpen(false);
+      CHAMPS.forEach((champ) => effacerPersistance(cle(champ)));
       router.refresh();
     });
   };

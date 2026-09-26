@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { Minus, AlertCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,19 +29,20 @@ import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type Elev
 import { useRouter } from 'next/navigation';
 
 export default function DeduirePointsButton() {
-  const [open, setOpen] = useState(false);
+  // Saisie conservee 5 min dans la session : un rafraichissement rouvre le formulaire rempli
+  const [open, setOpen] = usePersistedState('deduire-points:open', false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   // Form state
-  const [classeId, setClasseId] = useState<string>('');
-  const [eleveId, setEleveId] = useState<string>('');
-  const [motifId, setMotifId] = useState<string>(''); // ID du motif prédéfini ou "libre" pour cause libre
-  const [motifTexte, setMotifTexte] = useState(''); // Texte du motif (cause libre OU nom motif sélectionné)
-  const [pointsDeduits, setPointsDeduits] = useState<string>('');
-  const [remarque, setRemarque] = useState('');
-  const [punition, setPunition] = useState(''); // Punition optionnelle
-  const [punitionAFaire, setPunitionAFaire] = useState(false); // Punition suivie, a valider une fois faite
+  const [classeId, setClasseId] = usePersistedState<string>('deduire-points:classe', '');
+  const [eleveId, setEleveId] = usePersistedState<string>('deduire-points:eleve', '');
+  const [motifId, setMotifId] = usePersistedState<string>('deduire-points:motif', ''); // ID du motif prédéfini ou "libre" pour cause libre
+  const [motifTexte, setMotifTexte] = usePersistedState('deduire-points:motifTexte', ''); // Texte du motif (cause libre OU nom motif sélectionné)
+  const [pointsDeduits, setPointsDeduits] = usePersistedState<string>('deduire-points:points', '');
+  const [remarque, setRemarque] = usePersistedState('deduire-points:remarque', '');
+  const [punition, setPunition] = usePersistedState('deduire-points:punition', ''); // Punition optionnelle
+  const [punitionAFaire, setPunitionAFaire] = usePersistedState('deduire-points:punitionAFaire', false); // Punition suivie, a valider une fois faite
   const [error, setError] = useState<string | null>(null);
 
   // Data
@@ -76,6 +78,20 @@ export default function DeduirePointsButton() {
     }
     chargerData();
   }, []);
+
+  // Saisie restauree apres un rafraichissement : recharger eleves et solde sans vider le formulaire
+  useEffect(() => {
+    if (!classeId || eleves.length > 0 || loadingEleves) return;
+    getElevesClasse(classeId).then((result) => {
+      if (result.success && result.data) setEleves(result.data);
+    });
+    if (eleveId) {
+      getSoldeEleve(eleveId).then((result) => {
+        if (result.success && result.data) setSoldeActuel(result.data.points_actuels);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classeId]);
 
   // Charger élèves quand classe sélectionnée
   const handleClasseChange = async (value: string) => {

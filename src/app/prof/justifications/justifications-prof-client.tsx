@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
@@ -43,7 +44,7 @@ const FILTRES = [
 ] as const;
 
 export function JustificationsProfClient({ justifications }: Props) {
-  const [filtre, setFiltre] = useState<'en_attente' | 'traitees' | 'tous'>('en_attente');
+  const [filtre, setFiltre] = usePersistedState<'en_attente' | 'traitees' | 'tous'>('justifications-prof:filtre', 'en_attente');
   const [aValider, setAValider] = useState<Justification | null>(null);
   const [aRefuser, setARefuser] = useState<Justification | null>(null);
 
