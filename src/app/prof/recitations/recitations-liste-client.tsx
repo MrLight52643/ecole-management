@@ -30,6 +30,7 @@ import {
 import { getRecitationsClasse, type RecitationAvecDetails } from '@/lib/actions/recitations';
 import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
+import { VuChecks } from '@/components/shared/vu-checks';
 import RecitationActions from './recitation-actions';
 import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 
@@ -440,6 +441,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           <span className="font-medium">
                             {groupe.elevePrenom} {groupe.eleveNom}
                           </span>
+                          <VuChecks vu={recitation.vu_parent} />
                           {groupe.nombreRecitations > 1 && (
                             <Badge variant="secondary" className="ml-2 text-xs">
                               {groupe.nombreRecitations} récitations

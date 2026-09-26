@@ -223,10 +223,10 @@ export function ElevesTable({ eleves }: ElevesTableProps) {
     <div className="space-y-4">
       {/* Barre d'outils et filtres */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex flex-1 items-center gap-2">
-            <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher un élève ou tuteur..."
                 value={searchQuery}

@@ -67,12 +67,20 @@ export default function AbsencesPrevuesList({ absences }: { absences: AbsencePre
                 </div>
 
                 <p className="text-sm text-gray-700">{absence.motif}</p>
+
+                {absence.remarque && (
+                  <p className="text-sm text-gray-600 italic">Remarque de l&apos;école : {absence.remarque}</p>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
                 {absence.statut === 'valide' ? (
                   <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                     Validée
+                  </Badge>
+                ) : absence.statut === 'refuse' ? (
+                  <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                    Refusée
                   </Badge>
                 ) : (
                   <>

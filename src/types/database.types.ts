@@ -82,6 +82,7 @@ export type Database = {
           organisation_id: string | null
           parent_account_id: string
           presence_id: string | null
+          remarque: string | null
           statut: string
           updated_at: string
           valideur_id: string | null
@@ -98,6 +99,7 @@ export type Database = {
           organisation_id?: string | null
           parent_account_id: string
           presence_id?: string | null
+          remarque?: string | null
           statut?: string
           updated_at?: string
           valideur_id?: string | null
@@ -114,6 +116,7 @@ export type Database = {
           organisation_id?: string | null
           parent_account_id?: string
           presence_id?: string | null
+          remarque?: string | null
           statut?: string
           updated_at?: string
           valideur_id?: string | null

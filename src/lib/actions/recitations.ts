@@ -40,6 +40,8 @@ export type RecitationAvecDetails = Recitation & {
   eleve: { prenom: string; nom: string } | null;
   professeur: { nom: string; prenom: string } | null;
   classe: { nom: string } | null;
+  // null : aucune notification tracee (anterieure a l'accuse de lecture)
+  vu_parent?: boolean | null;
 };
 
 export type DerniereProgression = {
@@ -264,22 +266,22 @@ export async function creerRecitation(data: {
       const eleveNom = `${eleve.prenom} ${eleve.nom}`;
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
 
-      if (subscriptions.length > 0) {
-        const notifBody = `a récité ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin}) - Note: ${data.note}`;
+      // Appel meme sans appareil abonne : trace l'accuse de lecture
+      const notifBody = `a récité ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin}) - Note: ${data.note}`;
 
-        await sendPushToSubscriptions(subscriptions, {
-          title: `Nouvelle récitation - ${eleveNom}`,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'recitation',
-            eleveId: data.eleveId,
-            url: `/parent/enfants/${data.eleveId}`,
-          },
-        }).catch((error) => {
-          logger.error('[creerRecitation] Erreur envoi notification:', error);
-        });
-      }
+      await sendPushToSubscriptions(subscriptions, {
+        title: `Nouvelle récitation - ${eleveNom}`,
+        body: notifBody,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'recitation',
+          eleveId: data.eleveId,
+          url: `/parent/enfants/${data.eleveId}`,
+          refId: recitation?.id,
+        },
+      }).catch((error) => {
+        logger.error('[creerRecitation] Erreur envoi notification:', error);
+      });
     }
 
     revalidatePath('/prof/recitations');
@@ -435,7 +437,9 @@ export async function getRecitationsClasse(
       SELECT r.*,
         json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
         json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
-        json_build_object('nom', c.nom) as classe
+        json_build_object('nom', c.nom) as classe,
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.ref_id = r.id AND n.eleve_id = r.eleve_id) as vu_parent
       FROM recitations_coran r
       LEFT JOIN eleves e ON e.id = r.eleve_id
       LEFT JOIN professeurs p ON p.id = r.professeur_id
@@ -541,6 +545,8 @@ export type DevoirRecitation = {
 export type DevoirRecitationAvecDetails = DevoirRecitation & {
   eleve: { prenom: string; nom: string } | null;
   classe: { nom: string } | null;
+  // null : aucune notification tracee (anterieure a l'accuse de lecture)
+  vu_parent?: boolean | null;
 };
 
 /**
@@ -688,20 +694,21 @@ export async function creerDevoirRecitation(data: {
     if (eleve) {
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
 
-      if (subscriptions.length > 0) {
-        await sendPushToSubscriptions(subscriptions, {
-          title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
-          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resumePlages(data.plages)}`,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'recitation',
-            eleveId: data.eleveId,
-            url: `/parent/enfants/${data.eleveId}`,
-          },
-        }).catch((error) => {
-          logger.error('[creerDevoirRecitation] Erreur envoi notification:', error);
-        });
-      }
+      // Appel meme sans appareil abonne : trace l'accuse de lecture.
+      // Une seule notification pour toutes les sourates : rattachee a la premiere ligne du devoir
+      await sendPushToSubscriptions(subscriptions, {
+        title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
+        body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resumePlages(data.plages)}`,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'recitation',
+          eleveId: data.eleveId,
+          url: `/parent/enfants/${data.eleveId}`,
+          refId: devoirs[0]?.id,
+        },
+      }).catch((error) => {
+        logger.error('[creerDevoirRecitation] Erreur envoi notification:', error);
+      });
     }
 
     revalidatePath('/prof/recitations');
@@ -795,15 +802,18 @@ export async function creerDevoirsRecitationClasse(data: {
 
     // Une ligne par élève et par sourate : les sourates d'un devoir peuvent ne pas se suivre
     let count = 0;
+    // Premiere ligne de devoir de chaque eleve : sert de reference pour l'accuse de lecture
+    const premierDevoirParEleve = new Map<string, string>();
 
     for (const plage of data.plages) {
-      const result = await execute(
+      const lignes = await query<{ id: string; eleve_id: string }>(
         `INSERT INTO recitations_devoirs (
           eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
           sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
         )
         SELECT eleve_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-        FROM unnest($1::uuid[]) AS eleve_id`,
+        FROM unnest($1::uuid[]) AS eleve_id
+        RETURNING id, eleve_id`,
         [
           eleves.map((e) => e.id),
           data.classeId,
@@ -820,7 +830,12 @@ export async function creerDevoirsRecitationClasse(data: {
         ]
       );
 
-      count += result.rowCount;
+      count += lignes.length;
+      for (const ligne of lignes) {
+        if (!premierDevoirParEleve.has(ligne.eleve_id)) {
+          premierDevoirParEleve.set(ligne.eleve_id, ligne.id);
+        }
+      }
     }
 
     // Notifier les parents de chaque élève concerné (une seule notification, toutes sourates confondues)
@@ -829,20 +844,20 @@ export async function creerDevoirsRecitationClasse(data: {
     for (const eleve of eleves) {
       const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
 
-      if (subscriptions.length > 0) {
-        await sendPushToSubscriptions(subscriptions, {
-          title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
-          body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resume}`,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'recitation',
-            eleveId: eleve.id,
-            url: `/parent/enfants/${eleve.id}`,
-          },
-        }).catch((error) => {
-          logger.error('[creerDevoirsRecitationClasse] Erreur envoi notification:', error);
-        });
-      }
+      // Appel meme sans appareil abonne : trace l'accuse de lecture
+      await sendPushToSubscriptions(subscriptions, {
+        title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
+        body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resume}`,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'recitation',
+          eleveId: eleve.id,
+          url: `/parent/enfants/${eleve.id}`,
+          refId: premierDevoirParEleve.get(eleve.id),
+        },
+      }).catch((error) => {
+        logger.error('[creerDevoirsRecitationClasse] Erreur envoi notification:', error);
+      });
 
       revalidatePath(`/prof/eleves/${eleve.id}`);
       revalidatePath(`/parent/enfants/${eleve.id}`);
@@ -893,7 +908,12 @@ export async function getDevoirsRecitationClasse(
     const devoirs = await query<DevoirRecitationAvecDetails>(
       `SELECT d.*,
         json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
-        json_build_object('nom', c.nom) as classe
+        json_build_object('nom', c.nom) as classe,
+        -- Une notification par devoir multi-sourates, rattachee a l'une de ses lignes
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.eleve_id = d.eleve_id
+           AND n.ref_id IN (SELECT x.id FROM recitations_devoirs x
+                            WHERE x.eleve_id = d.eleve_id AND x.date_prevue = d.date_prevue)) as vu_parent
        FROM recitations_devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes c ON c.id = d.classe_id
@@ -1484,7 +1504,9 @@ export async function getRecitationsParDate(
       SELECT r.*,
         json_build_object('prenom', e.prenom, 'nom', e.nom) as eleve,
         json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
-        json_build_object('nom', c.nom) as classe
+        json_build_object('nom', c.nom) as classe,
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.ref_id = r.id AND n.eleve_id = r.eleve_id) as vu_parent
       FROM recitations_coran r
       LEFT JOIN eleves e ON e.id = r.eleve_id
       LEFT JOIN professeurs p ON p.id = r.professeur_id

@@ -48,6 +48,7 @@ export async function GET(request: Request) {
        FROM notifications_envoyees
        WHERE clique_at IS NULL
          AND campagne_id IS NULL
+         AND statut <> 'sans_appareil'
          AND rappels_envoyes < $1
          AND url LIKE '/parent%'
          AND created_at <= now() - (($2::int[])[rappels_envoyes + 1] * INTERVAL '1 day')

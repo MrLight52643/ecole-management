@@ -106,20 +106,20 @@ export async function createDevoir(data: DevoirFormData): Promise<ActionResult> 
         const eleveNom = `${eleve.prenom} ${eleve.nom}`;
         const subscriptions = await getParentSubscriptionsForEleve(eleve.id);
 
-        if (subscriptions.length > 0) {
-          await sendPushToSubscriptions(subscriptions, {
-            title: eleveNom,
-            body: `Nouveau devoir : ${validated.titre}`,
-            icon: '/icon-192x192.png',
-            data: {
-              type: 'devoir',
-              eleveId: eleve.id,
-              url: '/parent/devoirs',
-            },
-          }).catch((error) => {
-            logger.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
-          });
-        }
+        // Appel meme sans appareil abonne : trace l'accuse de lecture
+        await sendPushToSubscriptions(subscriptions, {
+          title: eleveNom,
+          body: `Nouveau devoir : ${validated.titre}`,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'devoir',
+            eleveId: eleve.id,
+            url: '/parent/devoirs',
+            refId: devoir.id,
+          },
+        }).catch((error) => {
+          logger.error(`❌ [createDevoir] Erreur envoi notification pour ${eleveNom}:`, error);
+        });
       }
     } catch (error) {
       logger.error('❌ [createDevoir] Erreur envoi notifications:', error);
@@ -282,6 +282,9 @@ type DevoirWithRelations = {
   updated_at: string;
   eleve: { id: string; nom: string; prenom: string } | null;
   classe: { id: string; nom: string } | null;
+  // Accuse de lecture, compte par eleve (un parent au moins a vu)
+  nb_eleves_notifies: number;
+  nb_eleves_vus: number;
 };
 
 /**
@@ -305,7 +308,11 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
                    THEN json_build_object('id', c.id, 'nom', c.nom)
                    ELSE NULL
               END as classe,
-              (SELECT COUNT(*) FROM devoirs_validations dval WHERE dval.devoir_id = d.id) as nb_valides
+              (SELECT COUNT(*) FROM devoirs_validations dval WHERE dval.devoir_id = d.id) as nb_valides,
+              (SELECT COUNT(DISTINCT n.eleve_id)::int FROM notifications_envoyees n
+               WHERE n.ref_id = d.id) as nb_eleves_notifies,
+              (SELECT COUNT(DISTINCT n.eleve_id)::int FROM notifications_envoyees n
+               WHERE n.ref_id = d.id AND n.clique_at IS NOT NULL) as nb_eleves_vus
        FROM devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes c ON c.id = d.classe_id
@@ -569,7 +576,8 @@ export async function validerDevoirEleve(data: ValiderDevoirData): Promise<Actio
 
       const subscriptions = await getParentSubscriptionsForEleve(validated.eleve_id);
 
-      if (infos && subscriptions.length > 0) {
+      // Appel meme sans appareil abonne : trace l'accuse de lecture
+      if (infos) {
         await sendPushToSubscriptions(subscriptions, {
           title: `${infos.prenom} ${infos.nom}`,
           body: `Devoir « ${infos.titre} » : ${DEVOIR_STATUTS[validated.statut]}`,
@@ -578,6 +586,7 @@ export async function validerDevoirEleve(data: ValiderDevoirData): Promise<Actio
             type: 'devoir',
             eleveId: validated.eleve_id,
             url: '/parent/devoirs',
+            refId: validated.devoir_id,
           },
         }).catch((error) => {
           logger.error('❌ [validerDevoirEleve] Erreur envoi notification:', error);

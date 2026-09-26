@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { deleteDevoir } from '@/lib/actions/devoirs';
 import { useToast } from '@/hooks/use-toast';
+import { VuChecks } from '@/components/shared/vu-checks';
 import { Pencil, Trash2, Eye, Calendar, Users, User } from 'lucide-react';
 
 interface DevoirsListProps {
@@ -113,6 +114,12 @@ export function DevoirsList({
 
                 {/* Actions */}
                 <div className="flex items-center gap-2">
+                  {Number(devoir.nb_eleves_notifies) > 0 && (
+                    <VuChecks
+                      vu={Number(devoir.nb_eleves_vus) === Number(devoir.nb_eleves_notifies)}
+                      detail={devoir.classe_id ? `${Number(devoir.nb_eleves_vus)}/${Number(devoir.nb_eleves_notifies)}` : undefined}
+                    />
+                  )}
                   {Number(devoir.nb_valides) > 0 && (
                     <Badge
                       variant="outline"

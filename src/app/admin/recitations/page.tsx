@@ -66,6 +66,7 @@ import {
   type RecitationOuEvaluation,
   type NoteRecitation,
 } from '@/lib/actions/recitations';
+import { VuChecks } from '@/components/shared/vu-checks';
 
 const NOTES_OPTIONS: { value: NoteRecitation; label: string; color: string }[] = [
   { value: 'a_refaire', label: 'À refaire', color: 'bg-red-600' },
@@ -800,6 +801,7 @@ export default function AdminRecitationsPage() {
                               <Badge variant="outline" className="ml-2">
                                 {item.type === 'coran' ? 'Coran' : 'Arabe'}
                               </Badge>
+                              {item.type === 'coran' && <VuChecks vu={item.vu_parent} />}
                             </div>
 
                             {item.type === 'coran' ? (

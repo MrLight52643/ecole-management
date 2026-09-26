@@ -19,6 +19,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
 import { supprimerDevoirRecitation, type DevoirRecitationAvecDetails } from '@/lib/actions/recitations';
+import { VuChecks } from '@/components/shared/vu-checks';
 import DevoirRecitationDialog from './devoir-recitation-dialog';
 
 function SupprimerDevoirButton({ devoirId }: { devoirId: string }) {
@@ -79,8 +80,9 @@ export default function DevoirsRecitationListeClient({
       className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 border rounded-lg"
     >
       <div>
-        <p className="font-medium text-sm">
+        <p className="font-medium text-sm flex items-center gap-2">
           {devoir.eleve?.prenom} {devoir.eleve?.nom}
+          <VuChecks vu={devoir.vu_parent} />
         </p>
         <p className="text-sm text-gray-700">
           {devoir.sourate_debut_nom}

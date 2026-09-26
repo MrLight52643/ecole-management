@@ -92,6 +92,8 @@ export type PunitionClasse = PunitionAvecDetails & {
   classe: { nom: string } | null;
   deduction: { motif: string; points_deduits: number } | null;
   professeur: { prenom: string; nom: string } | null;
+  // null : aucune notification tracee (anterieure a l'accuse de lecture)
+  vu_parent?: boolean | null;
 };
 
 // =====================================================
@@ -267,7 +269,9 @@ export async function getPunitionsClassesProfesseur(): Promise<ActionResult<{
         CASE WHEN prof.id IS NOT NULL
              THEN json_build_object('prenom', prof.prenom, 'nom', prof.nom)
              ELSE NULL
-        END as professeur
+        END as professeur,
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.ref_id = COALESCE(d.id, r.id) AND n.eleve_id = p.eleve_id) as vu_parent
       FROM punitions p
       LEFT JOIN eleves e ON e.id = p.eleve_id
       LEFT JOIN classes c ON c.id = e.classe_id
@@ -525,34 +529,31 @@ export async function creerDeduction(data: {
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
       logger.log(`📤 [creerDeduction] ${subscriptions.length} subscription(s) trouvée(s)`);
 
-      if (subscriptions.length > 0) {
-        let notifBody = `a perdu ${data.pointsDeduits} point(s) - ${data.motif}`;
-        if (data.punition) {
-          notifBody += ` (Punition: ${data.punition})`;
-        }
-
-        logger.log('📤 [creerDeduction] Envoi notification...');
-        logger.log('📤 [creerDeduction] Title:', eleveNom);
-        logger.log('📤 [creerDeduction] Body:', notifBody);
-
-        const result = await sendPushToSubscriptions(subscriptions, {
-          title: eleveNom,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'deduction',
-            eleveId: data.eleveId,
-            url: `/parent/enfants/${data.eleveId}`,
-          },
-        }).catch((error) => {
-          logger.error('❌ [creerDeduction] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
-        });
-
-        logger.log(`✅ [creerDeduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
-      } else {
-        logger.log('⚠️ [creerDeduction] Aucune subscription, notification non envoyée');
+      let notifBody = `a perdu ${data.pointsDeduits} point(s) - ${data.motif}`;
+      if (data.punition) {
+        notifBody += ` (Punition: ${data.punition})`;
       }
+
+      logger.log('📤 [creerDeduction] Envoi notification...');
+      logger.log('📤 [creerDeduction] Title:', eleveNom);
+      logger.log('📤 [creerDeduction] Body:', notifBody);
+
+      const result = await sendPushToSubscriptions(subscriptions, {
+        title: eleveNom,
+        body: notifBody,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'deduction',
+          eleveId: data.eleveId,
+          url: `/parent/enfants/${data.eleveId}`,
+          refId: deduction?.id,
+        },
+      }).catch((error) => {
+        logger.error('❌ [creerDeduction] Erreur envoi notification:', error);
+        return { sent: 0, failed: subscriptions.length };
+      });
+
+      logger.log(`✅ [creerDeduction] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
     } else {
       logger.log('⚠️ [creerDeduction] Élève non trouvé, notification non envoyée');
     }
@@ -811,6 +812,8 @@ export type DeductionHistorique = {
   classe: {
     nom: string;
   } | null;
+  // null : aucune notification tracee (anterieure a l'accuse de lecture)
+  vu_parent?: boolean | null;
 };
 
 /**
@@ -832,7 +835,9 @@ export async function getHistoriqueComplet(options?: {
       SELECT d.*,
         json_build_object('nom', e.nom, 'prenom', e.prenom) as eleve,
         json_build_object('nom', p.nom, 'prenom', p.prenom) as professeur,
-        json_build_object('nom', c.nom) as classe
+        json_build_object('nom', c.nom) as classe,
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.ref_id = d.id AND n.eleve_id = d.eleve_id) as vu_parent
       FROM deductions_points d
       LEFT JOIN eleves e ON e.id = d.eleve_id
       LEFT JOIN professeurs p ON p.id = d.professeur_id
@@ -973,9 +978,10 @@ export async function ajusterPointsAdmin(data: {
     const pointsDeduits = data.type === 'ajout' ? -data.points : data.points;
     const motifComplet = `[ADMIN ${data.type.toUpperCase()}] ${data.motif}`;
 
-    await execute(
+    const ajustement = await queryOne<{ id: string }>(
       `INSERT INTO deductions_points (eleve_id, professeur_id, classe_id, motif_id, motif, points_deduits, remarque, date_deduction, organisation_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id`,
       [
         data.eleveId,
         account.professeur_id || null,
@@ -1004,34 +1010,31 @@ export async function ajusterPointsAdmin(data: {
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
       logger.log(`📤 [ajusterPointsAdmin] ${subscriptions.length} subscription(s) trouvée(s)`);
 
-      if (subscriptions.length > 0) {
-        const notifBody =
-          data.type === 'ajout'
-            ? `a reçu ${data.points} point(s) - ${data.motif}`
-            : `a perdu ${data.points} point(s) - ${data.motif}`;
+      const notifBody =
+        data.type === 'ajout'
+          ? `a reçu ${data.points} point(s) - ${data.motif}`
+          : `a perdu ${data.points} point(s) - ${data.motif}`;
 
-        logger.log('📤 [ajusterPointsAdmin] Envoi notification...');
-        logger.log('📤 [ajusterPointsAdmin] Title:', eleveNom);
-        logger.log('📤 [ajusterPointsAdmin] Body:', notifBody);
+      logger.log('📤 [ajusterPointsAdmin] Envoi notification...');
+      logger.log('📤 [ajusterPointsAdmin] Title:', eleveNom);
+      logger.log('📤 [ajusterPointsAdmin] Body:', notifBody);
 
-        const result = await sendPushToSubscriptions(subscriptions, {
-          title: eleveNom,
-          body: notifBody,
-          icon: '/icon-192x192.png',
-          data: {
-            type: 'deduction',
-            eleveId: data.eleveId,
-            url: `/parent/enfants/${data.eleveId}`,
-          },
-        }).catch((error) => {
-          logger.error('❌ [ajusterPointsAdmin] Erreur envoi notification:', error);
-          return { sent: 0, failed: subscriptions.length };
-        });
+      const result = await sendPushToSubscriptions(subscriptions, {
+        title: eleveNom,
+        body: notifBody,
+        icon: '/icon-192x192.png',
+        data: {
+          type: 'deduction',
+          eleveId: data.eleveId,
+          url: `/parent/enfants/${data.eleveId}`,
+          refId: ajustement?.id,
+        },
+      }).catch((error) => {
+        logger.error('❌ [ajusterPointsAdmin] Erreur envoi notification:', error);
+        return { sent: 0, failed: subscriptions.length };
+      });
 
-        logger.log(`✅ [ajusterPointsAdmin] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
-      } else {
-        logger.log('⚠️ [ajusterPointsAdmin] Aucune subscription, notification non envoyée');
-      }
+      logger.log(`✅ [ajusterPointsAdmin] Résultat: ${result.sent} envoyées, ${result.failed} échouées`);
     } else {
       logger.log('⚠️ [ajusterPointsAdmin] Élève non trouvé pour notification');
     }

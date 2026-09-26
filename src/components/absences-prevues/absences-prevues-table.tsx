@@ -22,6 +22,7 @@ import {
   refuserAbsencePrevue,
   type AbsencePrevueAvecDetails,
 } from '@/lib/actions/absences-prevues';
+import { VuChecks } from '@/components/shared/vu-checks';
 
 export default function AbsencesPrevuesTable({
   absences,
@@ -31,43 +32,35 @@ export default function AbsencesPrevuesTable({
   peutDecider?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const [demandeRefus, setDemandeRefus] = useState<AbsencePrevueAvecDetails | null>(null);
-  const [raisonRefus, setRaisonRefus] = useState('');
+  const [decision, setDecision] = useState<{ absence: AbsencePrevueAvecDetails; type: 'valider' | 'refuser' } | null>(null);
+  const [remarque, setRemarque] = useState('');
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
   const enAttente = absences.filter(a => a.statut === 'en_attente');
-  const validees = absences.filter(a => a.statut === 'valide');
+  const traitees = absences.filter(a => a.statut !== 'en_attente');
 
-  const handleValider = (id: string) => {
-    setError(null);
-
-    startTransition(async () => {
-      const result = await validerAbsencePrevue(id);
-
-      if (!result.success) {
-        setError(result.error || 'Erreur lors de la validation');
-        return;
-      }
-
-      router.refresh();
-    });
+  const ouvrirDecision = (absence: AbsencePrevueAvecDetails, type: 'valider' | 'refuser') => {
+    setDecision({ absence, type });
+    setRemarque('');
   };
 
-  const handleRefuser = () => {
-    if (!demandeRefus) return;
+  const handleDecision = () => {
+    if (!decision) return;
     setError(null);
 
     startTransition(async () => {
-      const result = await refuserAbsencePrevue(demandeRefus.id, raisonRefus);
+      const result = decision.type === 'valider'
+        ? await validerAbsencePrevue(decision.absence.id, remarque)
+        : await refuserAbsencePrevue(decision.absence.id, remarque);
 
       if (!result.success) {
-        setError(result.error || 'Erreur lors du refus');
+        setError(result.error || (decision.type === 'valider' ? 'Erreur lors de la validation' : 'Erreur lors du refus'));
         return;
       }
 
-      setDemandeRefus(null);
-      setRaisonRefus('');
+      setDecision(null);
+      setRemarque('');
       router.refresh();
     });
   };
@@ -84,6 +77,7 @@ export default function AbsencesPrevuesTable({
             {absence.eleve_prenom} {absence.eleve_nom}
           </span>
           {absence.classe_nom && <span className="text-sm text-gray-500">- {absence.classe_nom}</span>}
+          <VuChecks vu={absence.vu_parent} />
         </div>
 
         <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -92,11 +86,15 @@ export default function AbsencesPrevuesTable({
         </div>
 
         <p className="text-sm text-gray-700">{absence.motif}</p>
+
+        {absence.remarque && (
+          <p className="text-sm text-gray-600 italic">Remarque : {absence.remarque}</p>
+        )}
       </div>
 
       {actions ? (
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={isPending} onClick={() => handleValider(absence.id)}>
+          <Button size="sm" disabled={isPending} onClick={() => ouvrirDecision(absence, 'valider')}>
             <Check className="h-4 w-4 mr-1" />
             Valider
           </Button>
@@ -104,10 +102,7 @@ export default function AbsencesPrevuesTable({
             variant="destructive"
             size="sm"
             disabled={isPending}
-            onClick={() => {
-              setDemandeRefus(absence);
-              setRaisonRefus('');
-            }}
+            onClick={() => ouvrirDecision(absence, 'refuser')}
           >
             <X className="h-4 w-4 mr-1" />
             Refuser
@@ -116,6 +111,10 @@ export default function AbsencesPrevuesTable({
       ) : absence.statut === 'en_attente' ? (
         <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 self-start">
           En attente
+        </Badge>
+      ) : absence.statut === 'refuse' ? (
+        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 self-start">
+          Refusée
         </Badge>
       ) : (
         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 self-start">
@@ -146,46 +145,55 @@ export default function AbsencesPrevuesTable({
 
       <Card>
         <CardHeader>
-          <CardTitle>Historique des absences validées ({validees.length})</CardTitle>
+          <CardTitle>Historique des demandes traitées ({traitees.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {validees.length === 0 ? (
-            <p className="text-sm text-gray-600 py-4">Aucune absence validée</p>
+          {traitees.length === 0 ? (
+            <p className="text-sm text-gray-600 py-4">Aucune demande traitée</p>
           ) : (
-            validees.map((absence) => ligne(absence, false))
+            traitees.map((absence) => ligne(absence, false))
           )}
         </CardContent>
       </Card>
 
-      <Dialog open={demandeRefus !== null} onOpenChange={(open) => !open && setDemandeRefus(null)}>
+      <Dialog open={decision !== null} onOpenChange={(open) => !open && setDecision(null)}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Refuser cette demande ?</DialogTitle>
+            <DialogTitle>
+              {decision?.type === 'valider' ? 'Valider cette demande ?' : 'Refuser cette demande ?'}
+            </DialogTitle>
             <DialogDescription>
-              La demande sera définitivement supprimée : elle n&apos;apparaîtra dans aucun historique.
-              Le parent est prévenu du refus.
+              Le parent est prévenu par notification et retrouve la remarque dans ses absences annoncées.
             </DialogDescription>
           </DialogHeader>
 
           <div>
-            <Label htmlFor="raison">Raison du refus (facultatif)</Label>
+            <Label htmlFor="remarque">Remarque pour le parent (facultatif)</Label>
             <Textarea
-              id="raison"
-              placeholder="Ex: motif insuffisant, contrôle prévu ce jour..."
-              value={raisonRefus}
-              onChange={(e) => setRaisonRefus(e.target.value)}
+              id="remarque"
+              placeholder={decision?.type === 'valider'
+                ? 'Ex: pensez à faire réviser la leçon à la maison...'
+                : 'Ex: motif insuffisant, contrôle prévu ce jour...'}
+              value={remarque}
+              onChange={(e) => setRemarque(e.target.value)}
               rows={3}
               disabled={isPending}
             />
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setDemandeRefus(null)} disabled={isPending}>
+            <Button variant="outline" onClick={() => setDecision(null)} disabled={isPending}>
               Annuler
             </Button>
-            <Button variant="destructive" onClick={handleRefuser} disabled={isPending}>
-              {isPending ? 'Refus...' : 'Confirmer le refus'}
-            </Button>
+            {decision?.type === 'valider' ? (
+              <Button onClick={handleDecision} disabled={isPending}>
+                {isPending ? 'Validation...' : 'Confirmer la validation'}
+              </Button>
+            ) : (
+              <Button variant="destructive" onClick={handleDecision} disabled={isPending}>
+                {isPending ? 'Refus...' : 'Confirmer le refus'}
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

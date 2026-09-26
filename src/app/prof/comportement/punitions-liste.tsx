@@ -37,6 +37,7 @@ import {
   type PunitionClasse,
 } from '@/lib/actions/comportement';
 import { useToast } from '@/hooks/use-toast';
+import { VuChecks } from '@/components/shared/vu-checks';
 import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -204,7 +205,10 @@ export default function PunitionsListe() {
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold">{nomEleve(punition)}</p>
+                  <p className="font-semibold flex items-center gap-2">
+                    {nomEleve(punition)}
+                    <VuChecks vu={punition.vu_parent} />
+                  </p>
                   {punition.classe?.nom && (
                     <Badge variant="secondary">{punition.classe.nom}</Badge>
                   )}

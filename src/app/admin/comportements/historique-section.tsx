@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dialog';
 import { Trash2, Calendar, User, History } from 'lucide-react';
 import { getHistoriqueComplet, supprimerDeduction, supprimerDeductionsMultiples, type DeductionHistorique } from '@/lib/actions/comportement';
+import { VuChecks } from '@/components/shared/vu-checks';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -209,12 +210,13 @@ export default function HistoriqueSection() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium">
+                      <div className="font-medium flex items-center gap-2">
                         {deduction.eleve ? (
                           `${deduction.eleve.prenom} ${deduction.eleve.nom}`
                         ) : (
                           <span className="text-gray-400 italic">Élève supprimé</span>
                         )}
+                        <VuChecks vu={deduction.vu_parent} />
                       </div>
                     </TableCell>
                     <TableCell>

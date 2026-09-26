@@ -28,11 +28,14 @@ export type AbsencePrevueAvecDetails = {
   date: string;
   motif: string;
   statut: string;
+  remarque: string | null;
   date_demande: string;
   date_traitement: string | null;
   eleve_prenom: string;
   eleve_nom: string;
   classe_nom: string | null;
+  // null : aucune notification tracee (anterieure a l'accuse de lecture)
+  vu_parent?: boolean | null;
 };
 
 const JOURS_SEMAINE = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -109,7 +112,7 @@ export async function getProchainesSeances(eleveId: string): Promise<ActionResul
     // Dates déjà déclarées ou déjà pointées : elles ne sont plus proposées
     const [demandes, presences] = await Promise.all([
       query<{ date: string }>(
-        'SELECT date::text as date FROM absences_prevues WHERE eleve_id = $1 AND date >= CURRENT_DATE',
+        "SELECT date::text as date FROM absences_prevues WHERE eleve_id = $1 AND date >= CURRENT_DATE AND statut <> 'refuse'",
         [eleveId]
       ),
       query<{ date: string }>(
@@ -226,13 +229,18 @@ export async function declarerAbsencePrevue(data: {
       return { success: false, error: "L'appel a déjà été fait pour cette séance" };
     }
 
-    const demandeExistante = await queryOne<{ id: string }>(
-      'SELECT id FROM absences_prevues WHERE eleve_id = $1 AND date = $2',
+    const demandeExistante = await queryOne<{ id: string; statut: string }>(
+      'SELECT id, statut FROM absences_prevues WHERE eleve_id = $1 AND date = $2',
       [data.eleve_id, data.date]
     );
 
-    if (demandeExistante) {
+    if (demandeExistante && demandeExistante.statut !== 'refuse') {
       return { success: false, error: 'Une demande existe déjà pour cette date' };
+    }
+
+    // Une demande refusee ne bloque pas une nouvelle demande sur la meme date
+    if (demandeExistante) {
+      await execute('DELETE FROM absences_prevues WHERE id = $1', [demandeExistante.id]);
     }
 
     const demande = await queryOne<{ id: string }>(
@@ -312,7 +320,7 @@ export async function declarerAbsencePrevue(data: {
 
 /**
  * Absences prévues des enfants du parent connecté
- * Les demandes refusées sont supprimées : elles n'apparaissent jamais ici
+ * Inclut les demandes refusées avec la remarque éventuelle
  */
 export async function getMesAbsencesPrevues(): Promise<ActionResult<AbsencePrevueAvecDetails[]>> {
   try {
@@ -328,7 +336,7 @@ export async function getMesAbsencesPrevues(): Promise<ActionResult<AbsencePrevu
 
     const demandes = await query<AbsencePrevueAvecDetails>(
       `SELECT
-         ap.id, ap.eleve_id, ap.classe_id, ap.date::text as date, ap.motif, ap.statut,
+         ap.id, ap.eleve_id, ap.classe_id, ap.date::text as date, ap.motif, ap.statut, ap.remarque,
          ap.date_demande, ap.date_traitement,
          e.prenom as eleve_prenom, e.nom as eleve_nom, c.nom as classe_nom
        FROM absences_prevues ap
@@ -392,7 +400,7 @@ export async function annulerAbsencePrevue(id: string): Promise<ActionResult> {
 // =====================================================
 
 /**
- * Absences prévues à traiter et historique des demandes validées
+ * Absences prévues à traiter et historique des demandes traitées
  * - Admin : toute l'organisation
  * - Professeur : uniquement les élèves de ses classes affectées
  */
@@ -407,9 +415,11 @@ export async function getAbsencesPrevues(): Promise<ActionResult<AbsencePrevueAv
 
     let sql = `
       SELECT
-        ap.id, ap.eleve_id, ap.classe_id, ap.date::text as date, ap.motif, ap.statut,
+        ap.id, ap.eleve_id, ap.classe_id, ap.date::text as date, ap.motif, ap.statut, ap.remarque,
         ap.date_demande, ap.date_traitement,
-        e.prenom as eleve_prenom, e.nom as eleve_nom, c.nom as classe_nom
+        e.prenom as eleve_prenom, e.nom as eleve_nom, c.nom as classe_nom,
+        (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
+         WHERE n.ref_id = ap.id AND n.eleve_id = ap.eleve_id) as vu_parent
       FROM absences_prevues ap
       JOIN eleves e ON e.id = ap.eleve_id
       LEFT JOIN classes c ON c.id = ap.classe_id
@@ -507,7 +517,7 @@ async function getDemandeTraitable(id: string) {
 /**
  * Notifie le parent de la décision prise sur sa demande
  */
-async function notifierParent(eleveId: string, title: string, body: string, url: string) {
+async function notifierParent(eleveId: string, title: string, body: string, url: string, refId: string) {
   try {
     const subscriptions = await getParentSubscriptionsForEleve(eleveId);
 
@@ -516,7 +526,7 @@ async function notifierParent(eleveId: string, title: string, body: string, url:
         title,
         body,
         icon: '/icon-192x192.png',
-        data: { type: 'absence', eleveId, url },
+        data: { type: 'absence', eleveId, url, refId },
       }).catch((error) => {
         logger.error('❌ [absences-prevues] Erreur envoi notification parent:', error);
       });
@@ -530,7 +540,7 @@ async function notifierParent(eleveId: string, title: string, body: string, url:
  * Valide une absence prévue : l'absence devient effective
  * La présence est créée (ou mise à jour) en absent justifié
  */
-export async function validerAbsencePrevue(id: string): Promise<ActionResult> {
+export async function validerAbsencePrevue(id: string, remarque: string): Promise<ActionResult> {
   try {
     const verification = await getDemandeTraitable(id);
     if ('erreur' in verification) {
@@ -559,18 +569,23 @@ export async function validerAbsencePrevue(id: string): Promise<ActionResult> {
       ]
     );
 
+    const remarqueNettoyee = remarque.trim();
+
     await execute(
       `UPDATE absences_prevues
-       SET statut = 'valide', date_traitement = now(), valideur_id = $2, presence_id = $3, updated_at = now()
+       SET statut = 'valide', date_traitement = now(), valideur_id = $2, presence_id = $3, remarque = $4, updated_at = now()
        WHERE id = $1`,
-      [id, account.id, presence?.id || null]
+      [id, account.id, presence?.id || null, remarqueNettoyee || null]
     );
 
     await notifierParent(
       demande.eleve_id,
       'Absence validée',
-      `L'absence du ${new Date(`${demande.date}T00:00:00`).toLocaleDateString('fr-FR')} a été acceptée`,
-      '/parent/absences'
+      remarqueNettoyee
+        ? `Absence du ${new Date(`${demande.date}T00:00:00`).toLocaleDateString('fr-FR')} acceptée : ${remarqueNettoyee}`
+        : `L'absence du ${new Date(`${demande.date}T00:00:00`).toLocaleDateString('fr-FR')} a été acceptée`,
+      '/parent/absences',
+      id
     );
 
     revalidatePath('/parent/absences');
@@ -588,8 +603,8 @@ export async function validerAbsencePrevue(id: string): Promise<ActionResult> {
 }
 
 /**
- * Refuse une absence prévue : la demande est supprimée définitivement
- * Aucun historique n'est conservé pour les demandes refusées
+ * Refuse une absence prévue : la demande est conservée en statut 'refuse'
+ * pour que le parent retrouve la remarque dans son historique
  */
 export async function refuserAbsencePrevue(id: string, raison: string): Promise<ActionResult> {
   try {
@@ -598,9 +613,16 @@ export async function refuserAbsencePrevue(id: string, raison: string): Promise<
       return { success: false, error: verification.erreur };
     }
 
-    const { demande } = verification;
+    const { account, demande } = verification;
 
     const motifRefus = raison.trim();
+
+    await execute(
+      `UPDATE absences_prevues
+       SET statut = 'refuse', date_traitement = now(), valideur_id = $2, remarque = $3, updated_at = now()
+       WHERE id = $1`,
+      [id, account.id, motifRefus || null]
+    );
 
     await notifierParent(
       demande.eleve_id,
@@ -608,10 +630,9 @@ export async function refuserAbsencePrevue(id: string, raison: string): Promise<
       motifRefus
         ? `Absence du ${new Date(`${demande.date}T00:00:00`).toLocaleDateString('fr-FR')} refusée : ${motifRefus}`
         : `L'absence du ${new Date(`${demande.date}T00:00:00`).toLocaleDateString('fr-FR')} a été refusée`,
-      '/parent/absences'
+      '/parent/absences',
+      id
     );
-
-    await execute('DELETE FROM absences_prevues WHERE id = $1', [id]);
 
     revalidatePath('/parent/absences');
     revalidatePath('/prof/absences-prevues');

@@ -16,6 +16,8 @@ export type PushNotificationPayload = {
     type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion' | 'message';
     eleveId?: string;
     url?: string;
+    // Objet concerne (comportement, devoir, recitation...) : sert a l'accuse de lecture
+    refId?: string;
     [key: string]: any;
   };
 };
@@ -120,8 +122,8 @@ async function enregistrerNotification(
 
     // statut 'echec' a l'insertion : bascule sur 'envoye' une fois un appareil servi
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id, campagne_id, statut)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'echec')
+      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id, campagne_id, statut, ref_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'echec', $8)
        RETURNING id`,
       [
         userId,
@@ -131,6 +133,7 @@ async function enregistrerNotification(
         resolveNotificationUrl(payload.data),
         payload.data.eleveId || null,
         campagneId || null,
+        payload.data.refId || null,
       ]
     );
 
@@ -194,6 +197,41 @@ export async function enregistrerDestinatairesInjoignables(
 }
 
 /**
+ * Accuse de lecture : les parents de l'eleve sans appareil abonne ont aussi leur ligne,
+ * sinon le "vu" ne pourrait jamais etre constate quand ils consultent l'application.
+ */
+async function enregistrerParentsSansAppareil(
+  payload: PushNotificationPayload,
+  userIdsAvecAppareil: string[]
+): Promise<void> {
+  if (!payload.data?.refId || !payload.data.eleveId) return;
+
+  try {
+    const { execute } = await import('@/lib/db');
+
+    await execute(
+      `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id, statut, erreur, ref_id)
+       SELECT DISTINCT pa.user_id, $2, $3, $4, $5, $1, 'sans_appareil', 'Aucun appareil abonné', $6
+       FROM parent_eleves pe
+       JOIN professeur_accounts pa ON pa.id = pe.parent_account_id
+       WHERE pe.eleve_id = $1 AND pe.actif = true AND pa.user_id IS NOT NULL
+         AND NOT (pa.user_id = ANY($7::uuid[]))`,
+      [
+        payload.data.eleveId,
+        payload.data.type,
+        payload.title,
+        payload.body,
+        resolveNotificationUrl(payload.data),
+        payload.data.refId,
+        userIdsAvecAppareil,
+      ]
+    );
+  } catch (error) {
+    logger.error('❌ [enregistrerParentsSansAppareil] Exception:', error);
+  }
+}
+
+/**
  * Envoie une notification à plusieurs subscriptions
  *
  * L'envoi est historisé par destinataire (sauf `tracer: false`) afin que
@@ -204,6 +242,10 @@ export async function sendPushToSubscriptions(
   payload: PushNotificationPayload,
   options?: { tracer?: boolean; campagneId?: string }
 ): Promise<{ sent: number; failed: number }> {
+  if (options?.tracer !== false && !options?.campagneId) {
+    await enregistrerParentsSansAppareil(payload, subscriptions.map((sub) => sub.user_id));
+  }
+
   if (subscriptions.length === 0) {
     logger.log('ℹ️ [sendPushToMultiple] Aucune subscription à notifier');
     return { sent: 0, failed: 0 };
