@@ -141,11 +141,11 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
           <TableHeader>
             <TableRow>
               <TableHead className="hidden md:table-cell">ID</TableHead>
-              <TableHead>Rôle</TableHead>
-              <TableHead>Nom</TableHead>
+              <TableHead className="hidden sm:table-cell">Rôle</TableHead>
+              <TableHead className="px-3 sm:px-[18px]">Nom</TableHead>
               <TableHead className="hidden sm:table-cell">Statut</TableHead>
               <TableHead className="hidden md:table-cell">Date création</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right px-2 sm:px-[18px]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -165,8 +165,9 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                 return (
                 <TableRow key={account.id}>
                   <TableCell className="hidden md:table-cell font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
-                  <TableCell>{getRoleBadge(account.role)}</TableCell>
-                  <TableCell className="[overflow-wrap:anywhere]">
+                  <TableCell className="hidden sm:table-cell">{getRoleBadge(account.role)}</TableCell>
+                  <TableCell className="px-3 sm:px-[18px] [overflow-wrap:anywhere]">
+                    <div className="sm:hidden mb-1">{getRoleBadge(account.role)}</div>
                     {account.professeur ? (
                       <div>
                         <div className="font-medium">
@@ -214,8 +215,8 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                   <TableCell className="hidden md:table-cell text-sm text-gray-500">
                     {new Date(account.created_at || '').toLocaleDateString('fr-FR')}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1 md:gap-2">
+                  <TableCell className="px-2 sm:px-[18px]">
+                    <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end md:gap-2">
                       <Button
                         variant="ghost"
                         size="sm"
