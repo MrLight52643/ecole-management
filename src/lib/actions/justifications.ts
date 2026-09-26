@@ -318,7 +318,10 @@ export async function getToutesAbsencesProfesseur(): Promise<ActionResult<any[]>
 
     let sql = `
       SELECT
-        p.id, p.eleve_id, p.classe_id, p.professeur_id, p.date, p.statut, p.justifie,
+        p.id, p.eleve_id, p.classe_id, p.professeur_id,
+        -- En texte : pg renverrait un objet Date, inutilisable comme cle de jour cote client
+        to_char(p.date, 'YYYY-MM-DD') AS date,
+        p.statut, p.justifie,
         j.statut as justification_statut,
         json_build_object('nom', c.nom) as classe,
         json_build_object(
