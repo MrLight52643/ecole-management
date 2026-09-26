@@ -65,7 +65,7 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Informations générales */}
         <Card>
           <CardHeader>

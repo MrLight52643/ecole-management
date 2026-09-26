@@ -99,8 +99,8 @@ export function ParentEmailEditor({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label>Email actuel</Label>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Mail className="h-4 w-4" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground break-all">
+          <Mail className="h-4 w-4 shrink-0" />
           {currentEmail}
         </div>
       </div>
