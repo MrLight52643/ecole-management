@@ -71,7 +71,7 @@ const RELATIONS = [
 function RelationSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-[150px]">
+      <SelectTrigger className="w-full sm:w-[150px]">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -199,7 +199,7 @@ export function ParentFamilleManager({ parentId, enfants, parentsLies, tuteur }:
     <div className="space-y-8">
       {/* Autres parents */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h3 className="font-semibold">Autres parents liés</h3>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
@@ -261,9 +261,9 @@ export function ParentFamilleManager({ parentId, enfants, parentsLies, tuteur }:
         ) : (
           <div className="divide-y rounded-lg border">
             {[...parParent.entries()].map(([autreId, liens]) => (
-              <div key={autreId} className="flex flex-wrap items-center gap-4 p-4">
-                <div className="min-w-[200px] flex-1">
-                  <div className="font-medium">{liens[0].email || 'Email non renseigné'}</div>
+              <div key={autreId} className="flex flex-wrap items-center gap-3 p-4">
+                <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+                  <div className="font-medium break-all">{liens[0].email || 'Email non renseigné'}</div>
                   <div className="text-sm text-muted-foreground">
                     {liens.map((l) => `${l.eleve_prenom} ${l.eleve_nom}`).join(', ')}
                   </div>

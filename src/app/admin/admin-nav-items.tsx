@@ -19,7 +19,7 @@ export function getAdminNavLinks(): AdminNavLink[] {
     },
     {
       href: '/admin/eleves',
-      label: 'Personnes',
+      label: 'Élèves',
       match: [
         '/admin/eleves',
         '/admin/parents',
@@ -29,7 +29,7 @@ export function getAdminNavLinks(): AdminNavLink[] {
     },
     {
       href: '/admin/groupes',
-      label: 'Pédagogie',
+      label: 'Groupes',
       match: ['/admin/groupes', '/admin/recitations', '/admin/devoirs', '/admin/comportements'],
     },
     {

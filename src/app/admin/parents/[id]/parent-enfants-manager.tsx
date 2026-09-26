@@ -254,15 +254,15 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
           </p>
         </div>
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden bg-card">
+        <div className="rounded-xl border border-border overflow-x-auto bg-card">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Élève</TableHead>
-                <TableHead>Classe</TableHead>
+                <TableHead className="hidden md:table-cell">Classe</TableHead>
                 <TableHead>Relation</TableHead>
-                <TableHead>Contact principal</TableHead>
-                <TableHead>Date affectation</TableHead>
+                <TableHead>Principal</TableHead>
+                <TableHead className="hidden md:table-cell">Date affectation</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -279,7 +279,7 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {enfant.eleve.classe ? (
                       <Badge variant="outline">{enfant.eleve.classe.nom}</Badge>
                     ) : (
@@ -293,7 +293,7 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
                         handleUpdateRelation(enfant.id, 'relation', value)
                       }
                     >
-                      <SelectTrigger className="w-40">
+                      <SelectTrigger className="w-32 md:w-40">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -312,7 +312,7 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
                       }
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {new Date(enfant.created_at).toLocaleDateString('fr-FR')}
                   </TableCell>
                   <TableCell className="text-right">
@@ -331,8 +331,8 @@ export function ParentEnfantsManager({ parentId, enfants }: ParentEnfantsManager
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <>
-                          <Trash2 className="h-4 w-4 mr-1 text-red-600" />
-                          Retirer
+                          <Trash2 className="h-4 w-4 md:mr-1 text-red-600" />
+                          <span className="hidden md:inline">Retirer</span>
                         </>
                       )}
                     </Button>

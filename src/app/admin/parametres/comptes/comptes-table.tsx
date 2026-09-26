@@ -136,15 +136,15 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
         />
       </div>
 
-      <div className="bg-card rounded-lg shadow">
+      <div className="bg-card rounded-lg shadow overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>ID</TableHead>
+              <TableHead className="hidden md:table-cell">ID</TableHead>
               <TableHead>Rôle</TableHead>
               <TableHead>Nom</TableHead>
-              <TableHead>Statut</TableHead>
-              <TableHead>Date création</TableHead>
+              <TableHead className="hidden sm:table-cell">Statut</TableHead>
+              <TableHead className="hidden md:table-cell">Date création</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -164,9 +164,9 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                 logger.log('[ComptesTable] Account ID:', account.id)
                 return (
                 <TableRow key={account.id}>
-                  <TableCell className="font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
+                  <TableCell className="hidden md:table-cell font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
                   <TableCell>{getRoleBadge(account.role)}</TableCell>
-                  <TableCell>
+                  <TableCell className="break-all">
                     {account.professeur ? (
                       <div>
                         <div className="font-medium">
@@ -204,18 +204,18 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     {account.actif ? (
                       <Badge className="bg-green-100 text-green-700">Actif</Badge>
                     ) : (
                       <Badge className="bg-red-100 text-red-700">Inactif</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-sm text-gray-500">
+                  <TableCell className="hidden md:table-cell text-sm text-gray-500">
                     {new Date(account.created_at || '').toLocaleDateString('fr-FR')}
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-1 md:gap-2">
                       <Button
                         variant="ghost"
                         size="sm"

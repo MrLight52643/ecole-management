@@ -52,13 +52,13 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <BackButton fallbackHref="/admin/parametres/comptes" variant="ghost" size="sm">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Retour
         </BackButton>
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Détails du Compte</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Détails du Compte</h1>
           <p className="text-gray-600 mt-2">
             Informations complètes du compte utilisateur
           </p>
@@ -75,7 +75,7 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-gray-500">ID du compte</p>
-                <p className="font-mono text-sm">{account.id}</p>
+                <p className="font-mono text-sm break-all">{account.id}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-500">Rôle</p>
@@ -83,7 +83,7 @@ export default async function CompteDetailPage({ params }: { params: Promise<{ i
               </div>
               <div>
                 <p className="text-sm text-gray-500">Email de connexion</p>
-                <p className="text-sm">{account.auth_email || 'Non renseigné'}</p>
+                <p className="text-sm break-all">{account.auth_email || 'Non renseigné'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-500">Statut</p>
