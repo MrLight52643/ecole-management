@@ -211,7 +211,7 @@ async function enregistrerParentsSansAppareil(
 
     await execute(
       `INSERT INTO notifications_envoyees (user_id, type, titre, corps, url, eleve_id, statut, erreur, ref_id)
-       SELECT DISTINCT pa.user_id, $2, $3, $4, $5, $1, 'sans_appareil', 'Aucun appareil abonné', $6
+       SELECT DISTINCT pa.user_id, $2, $3, $4, $5, $1::uuid, 'sans_appareil', 'Aucun appareil abonné', $6::uuid
        FROM parent_eleves pe
        JOIN professeur_accounts pa ON pa.id = pe.parent_account_id
        WHERE pe.eleve_id = $1 AND pe.actif = true AND pa.user_id IS NOT NULL
