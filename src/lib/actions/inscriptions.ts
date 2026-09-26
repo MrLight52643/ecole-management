@@ -20,6 +20,7 @@ import { lireCodeValideDepuisCookie, consommerCode, effacerCodeCookie } from '@/
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import { dateLocale } from '@/lib/utils/dates';
 import { reinscrireEleve } from '@/lib/actions/cycle-scolaire';
+import { deleteElevePermanently } from '@/lib/actions/eleves';
 
 export type Inscription = Tables<'inscriptions'>;
 export type InscriptionInsert = TablesInsert<'inscriptions'>;
@@ -1027,7 +1028,7 @@ export async function supprimerInscription(
     const orgId = await getCurrentUserOrganisationId();
 
     // Vérifier que l'inscription existe, appartient à l'organisation et est terminée
-    let sql = `SELECT id, organisation_id, statut FROM inscriptions WHERE id = $1`;
+    let sql = `SELECT id, organisation_id, statut, eleve_id FROM inscriptions WHERE id = $1`;
     const params: unknown[] = [inscriptionId];
 
     if (orgId !== undefined && orgId !== null) {
@@ -1035,13 +1036,21 @@ export async function supprimerInscription(
       params.push(orgId);
     }
 
-    const inscription = await queryOne<{ id: string; organisation_id: string | null; statut: string }>(sql, params);
+    const inscription = await queryOne<{ id: string; organisation_id: string | null; statut: string; eleve_id: string | null }>(sql, params);
 
     if (!inscription) {
       return {
         success: false,
         error: 'Inscription introuvable ou accès non autorisé',
       };
+    }
+
+    // L'élève lié est supprimé définitivement avec son inscription
+    if (inscription.eleve_id) {
+      const suppressionEleve = await deleteElevePermanently(inscription.eleve_id);
+      if (!suppressionEleve.success) {
+        return { success: false, error: suppressionEleve.error };
+      }
     }
 
     // Supprimer l'inscription (toutes les inscriptions peuvent être supprimées)

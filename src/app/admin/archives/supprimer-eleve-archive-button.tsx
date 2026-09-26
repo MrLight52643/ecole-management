@@ -73,6 +73,9 @@ export function SupprimerEleveArchiveButton({ eleveId, eleveNom }: SupprimerElev
                 Cette action est <strong className="text-red-600 dark:text-red-400">IRRÉVERSIBLE</strong> et supprimera
                 toutes ses présences, récitations, justifications et données liées.
               </p>
+              <p className="font-semibold text-red-600 dark:text-red-400">
+                Son inscription sera aussi supprimée de la liste des inscriptions.
+              </p>
             </div>
           </AlertDialogHeader>
           <AlertDialogFooter>

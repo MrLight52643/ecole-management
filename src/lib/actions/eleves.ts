@@ -744,11 +744,15 @@ export async function deleteElevePermanently(eleveId: string): Promise<ActionRes
       // Table n'existe peut-être pas
     }
 
+    // L'inscription et l'élève vont ensemble : supprimer l'un supprime l'autre
+    await execute('DELETE FROM inscriptions WHERE eleve_id = $1', [eleveId]);
+
     // Enfin, supprimer l'élève lui-même
     await execute('DELETE FROM eleves WHERE id = $1', [eleveId]);
 
     revalidatePath('/admin/eleves');
     revalidatePath('/admin/archives');
+    revalidatePath('/admin/inscriptions');
 
     return {
       success: true,

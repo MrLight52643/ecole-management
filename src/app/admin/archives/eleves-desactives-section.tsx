@@ -299,6 +299,7 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
             <AlertDialogTitle className="text-red-600">⚠️ Suppression définitive de la sélection</AlertDialogTitle>
             <AlertDialogDescription>
                 Vous êtes sur le point de supprimer définitivement <span className="font-bold text-red-600">{selectedRowCount} élève(s)</span>.
+                Leurs inscriptions seront aussi supprimées de la liste des inscriptions.
                 Cette action est irréversible. Êtes-vous certain de vouloir continuer ?
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -319,6 +320,9 @@ export function ElevesDesactivesSection({ elevesDesactives }: ElevesDesactivesSe
             <div className="space-y-3 text-sm text-muted-foreground">
               <p className="font-semibold text-gray-900 dark:text-white">
                 Vous êtes sur le point de supprimer définitivement l'élève <span className="text-red-600 dark:text-red-400">{eleveToDelete?.nom}</span>.
+              </p>
+              <p>
+                Son inscription sera aussi supprimée de la liste des inscriptions.
               </p>
               <p className="font-semibold text-red-600 dark:text-red-400">
                 Êtes-vous absolument certain de vouloir continuer ? Cette action est irréversible.

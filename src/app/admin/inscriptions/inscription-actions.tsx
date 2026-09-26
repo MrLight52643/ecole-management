@@ -420,6 +420,12 @@ export function InscriptionActions({ inscription }: InscriptionActionsProps) {
               <p className="text-sm text-red-800 mt-2">
                 Toutes les données de cette inscription seront définitivement supprimées.
               </p>
+              {inscription.eleve_id && (
+                <p className="text-sm text-red-900 font-semibold mt-2">
+                  L&apos;élève lié sera aussi supprimé définitivement de la liste des élèves,
+                  avec ses présences, récitations et justifications.
+                </p>
+              )}
             </div>
           </div>
           <DialogFooter>
