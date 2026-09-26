@@ -166,7 +166,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                 <TableRow key={account.id}>
                   <TableCell className="hidden md:table-cell font-mono text-xs">{account.id.slice(0, 8)}...</TableCell>
                   <TableCell>{getRoleBadge(account.role)}</TableCell>
-                  <TableCell className="break-all">
+                  <TableCell className="[overflow-wrap:anywhere]">
                     {account.professeur ? (
                       <div>
                         <div className="font-medium">
