@@ -261,8 +261,6 @@ export default function SeanceCarrousel({
         : precedent
     );
   const [passes, setPasses] = useState<string[]>([]);
-  const [editionPlage, setEditionPlage] = useState(false);
-  const [editionDevoir, setEditionDevoir] = useState(false);
   const [remarqueOuverte, setRemarqueOuverte] = useState(false);
   const [notePunition, setNotePunition] = useState(false);
   const [reprise, setReprise] = useState(false);
@@ -332,8 +330,6 @@ export default function SeanceCarrousel({
     setIndex(nouvelIndex === -1 ? 0 : nouvelIndex);
     const cible = nouvelleListe[nouvelIndex === -1 ? 0 : nouvelIndex];
     if (cible) setSaisie(saisieInitiale(cible));
-    setEditionPlage(false);
-    setEditionDevoir(false);
     setRemarqueOuverte(false);
     setNotePunition(false);
     setReprise(false);
@@ -343,8 +339,6 @@ export default function SeanceCarrousel({
     const borne = Math.min(Math.max(cible, 0), eleves.length);
     setIndex(borne);
     if (eleves[borne]) setSaisie(saisieInitiale(eleves[borne]));
-    setEditionPlage(false);
-    setEditionDevoir(false);
     setRemarqueOuverte(false);
     setNotePunition(false);
     setReprise(false);
@@ -356,6 +350,14 @@ export default function SeanceCarrousel({
     : devoirDepuisPlages(saisie.plages);
   const devoirsAEnregistrer = saisie.sansDevoir ? [] : plagesValides(devoirPropose);
 
+  // Toucher au devoir le fige : il ne suit plus la plage récitée
+  const modifierDevoirs = (maj: (devoirs: PlageDevoir[]) => PlageDevoir[]) =>
+    setSaisie((etat) => ({
+      ...etat,
+      devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages)),
+      devoirTouche: true,
+    }));
+
   const plageValide = (p: PlageRecitee): p is PlageRecitee & { plage: PlageSourate } =>
     Boolean(p.plage && p.plage.sourateDebutNumero);
 
@@ -363,7 +365,6 @@ export default function SeanceCarrousel({
   const avancer = (plages: PlageRecitee[]) => {
     const suivante = prochaineANoter(plages, saisie.etape);
     setNotePunition(false);
-    setEditionPlage(false);
 
     if (suivante !== -1) {
       setSaisie((etat) => ({ ...etat, plages, etape: suivante }));
@@ -377,7 +378,6 @@ export default function SeanceCarrousel({
   const noter = (note: NoteRecitation) => {
     const courante = saisie.plages[saisie.etape];
     if (!plageValide(courante)) {
-      setEditionPlage(true);
       toast.error('Indiquez la plage récitée');
       return;
     }
@@ -509,8 +509,6 @@ export default function SeanceCarrousel({
     const faite = faites[eleve.id];
     if (!faite) return;
     setSaisie(saisieDepuisFaite(faite));
-    setEditionPlage(false);
-    setEditionDevoir(false);
     setRemarqueOuverte(Boolean(faite.remarque));
     setNotePunition(false);
     setReprise(true);
@@ -797,7 +795,6 @@ export default function SeanceCarrousel({
                       type="button"
                       onClick={() => {
                         setSaisie((etat) => ({ ...etat, etape: i }));
-                        setEditionPlage(false);
                       }}
                       className={`rounded-full border px-3 py-1 text-xs ${
                         i === saisie.etape
@@ -835,28 +832,18 @@ export default function SeanceCarrousel({
                         : 'Aucune plage — à renseigner'}
                     </p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex-shrink-0"
-                    onClick={() => setEditionPlage((ouvert) => !ouvert)}
-                  >
-                    {editionPlage ? 'Fermer' : 'Modifier'}
-                  </Button>
                 </div>
 
-                {(editionPlage || !courante.plage) && (
-                  <PlageEditor
-                    key={courante.cle}
-                    plage={courante.plage}
-                    onChange={(plage) =>
-                      setSaisie((etat) => ({
-                        ...etat,
-                        plages: etat.plages.map((p, i) => (i === etat.etape ? { ...p, plage } : p)),
-                      }))
-                    }
-                  />
-                )}
+                <PlageEditor
+                  key={courante.cle}
+                  plage={courante.plage}
+                  onChange={(plage) =>
+                    setSaisie((etat) => ({
+                      ...etat,
+                      plages: etat.plages.map((p, i) => (i === etat.etape ? { ...p, plage } : p)),
+                    }))
+                  }
+                />
               </div>
 
               {/* Notes */}
@@ -965,40 +952,21 @@ export default function SeanceCarrousel({
                     >
                       {saisie.sansDevoir ? 'Rétablir' : 'Aucun'}
                     </Button>
-                    {!saisie.sansDevoir && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setSaisie((etat) => ({
-                            ...etat,
-                            devoirs: devoirPropose.map((d) => ({ ...d, cle: nouvelleCle() })),
-                            devoirTouche: true,
-                          }));
-                          setEditionDevoir((ouvert) => !ouvert);
-                        }}
-                      >
-                        {editionDevoir ? 'Fermer' : 'Modifier'}
-                      </Button>
-                    )}
                   </div>
                 </div>
 
-                {editionDevoir && !saisie.sansDevoir && (
+                {!saisie.sansDevoir && (
                   <div className="space-y-3">
-                    {saisie.devoirs.map((devoir, i) => (
+                    {devoirPropose.map((devoir, i) => (
                       <div key={devoir.cle} className="space-y-1">
-                        {saisie.devoirs.length > 1 && (
+                        {devoirPropose.length > 1 && (
                           <div className="flex items-center justify-between">
                             <span className="text-xs text-gray-500">Plage {i + 1}</span>
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() =>
-                                setSaisie((etat) => ({
-                                  ...etat,
-                                  devoirs: etat.devoirs.filter((d) => d.cle !== devoir.cle),
-                                }))
+                                modifierDevoirs((devoirs) => devoirs.filter((d) => d.cle !== devoir.cle))
                               }
                             >
                               <X className="h-4 w-4" />
@@ -1008,12 +976,9 @@ export default function SeanceCarrousel({
                         <PlageEditor
                           plage={devoir.plage}
                           onChange={(plage) =>
-                            setSaisie((etat) => ({
-                              ...etat,
-                              devoirs: etat.devoirs.map((d) =>
-                                d.cle === devoir.cle ? { ...d, plage } : d
-                              ),
-                            }))
+                            modifierDevoirs((devoirs) =>
+                              devoirs.map((d) => (d.cle === devoir.cle ? { ...d, plage } : d))
+                            )
                           }
                         />
                       </div>
@@ -1023,10 +988,7 @@ export default function SeanceCarrousel({
                       size="sm"
                       className="w-full"
                       onClick={() =>
-                        setSaisie((etat) => ({
-                          ...etat,
-                          devoirs: [...etat.devoirs, { cle: nouvelleCle(), plage: null }],
-                        }))
+                        modifierDevoirs((devoirs) => [...devoirs, { cle: nouvelleCle(), plage: null }])
                       }
                     >
                       <Plus className="h-4 w-4 mr-1" />
