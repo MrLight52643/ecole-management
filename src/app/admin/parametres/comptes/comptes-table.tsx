@@ -57,6 +57,7 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
           acc.parent_metadata?.telephone ?? '',
           acc.parent_metadata?.telephone_2 ?? '',
           acc.auth_email ?? '',
+          ...(acc.autres_parents_emails ?? []),
           ...(acc.eleves ?? []).map((e) => `${e.prenom ?? ''} ${e.nom ?? ''}`),
         ]
           .filter(Boolean)
@@ -181,9 +182,9 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                         {account.parent_metadata.telephone && (
                           <div className="text-sm text-gray-500">{account.parent_metadata.telephone}</div>
                         )}
-                        {(account.parent_metadata.email || account.auth_email) && (
+                        {(account.auth_email || account.parent_metadata.email) && (
                           <div className="text-sm text-gray-500">
-                            {account.parent_metadata.email || account.auth_email}
+                            {account.auth_email || account.parent_metadata.email}
                           </div>
                         )}
                       </div>
@@ -191,6 +192,11 @@ export default function ComptesTable({ accounts: initialAccounts }: ComptesTable
                       <span className="text-sm text-gray-500 italic">{account.auth_email}</span>
                     ) : (
                       <span className="text-gray-400 italic">Non renseigné</span>
+                    )}
+                    {account.autres_parents_emails && account.autres_parents_emails.length > 0 && (
+                      <div className="text-sm text-gray-500 mt-1">
+                        Autre parent : {account.autres_parents_emails.join(', ')}
+                      </div>
                     )}
                     {account.eleves && account.eleves.length > 0 && (
                       <div className="text-sm text-gray-500 mt-1">

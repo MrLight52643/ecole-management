@@ -41,6 +41,7 @@ export type AccountWithDetails = ProfesseurAccount & {
     telephone_2?: string
     email?: string
   } | null
+  autres_parents_emails?: string[] | null
   eleves?: {
     id: string
     nom: string
@@ -96,6 +97,18 @@ export async function getAllAccounts(): Promise<{
                )
                ELSE NULL
              END as parent_metadata,
+             CASE
+               WHEN pa.role = 'parent' THEN (
+                 SELECT COALESCE(json_agg(DISTINCT u5.email), '[]'::json)
+                 FROM parent_eleves pe4
+                 JOIN parent_eleves pe5 ON pe5.eleve_id = pe4.eleve_id AND pe5.parent_account_id <> pa.id
+                 JOIN professeur_accounts pa5 ON pa5.id = pe5.parent_account_id
+                 JOIN users u5 ON u5.id = pa5.user_id
+                 WHERE pe4.parent_account_id = pa.id
+                   AND u5.email IS NOT NULL
+               )
+               ELSE NULL
+             END as autres_parents_emails,
              CASE
                WHEN pa.role = 'parent' THEN (
                  SELECT COALESCE(json_agg(json_build_object('id', e3.id, 'nom', e3.nom, 'prenom', e3.prenom)), '[]'::json)
