@@ -87,11 +87,7 @@ export function CodeActivationForm() {
       </button>
 
       <p style={{ fontSize: 12.5, color: '#8a94a6', textAlign: 'center', marginTop: 18, lineHeight: 1.6 }}>
-        Ce code vous est remis par l&apos;administration de l&apos;école. Contactez-le au{' '}
-        <a href="tel:0679794756" style={{ color: TEAL, fontWeight: 600, textDecoration: 'none' }}>
-          06 79 79 47 56
-        </a>{' '}
-        si vous n&apos;en avez pas.
+        Ce code vous est remis par l&apos;administration de l&apos;école. Contactez-la si vous n&apos;en avez pas.
       </p>
     </form>
   );
