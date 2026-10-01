@@ -15,11 +15,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Trash2, CalendarClock } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Trash2, CalendarClock, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
 import { supprimerDevoirRecitation, type DevoirRecitationAvecDetails } from '@/lib/actions/recitations';
+import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { VuChecks } from '@/components/shared/vu-checks';
 import DevoirRecitationDialog from './devoir-recitation-dialog';
 
@@ -59,12 +68,29 @@ function SupprimerDevoirButton({ devoirId }: { devoirId: string }) {
   );
 }
 
+const normaliser = (valeur: string) =>
+  valeur.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 export default function DevoirsRecitationListeClient({
-  devoirs,
+  devoirs: tousDevoirs,
+  classes,
+  classeActiveId,
 }: {
   devoirs: DevoirRecitationAvecDetails[];
+  classes: ClasseProfesseur[];
+  classeActiveId: string;
 }) {
+  const router = useRouter();
   const [filtre, setFiltre] = usePersistedState<'a_faire' | 'fait' | 'tous'>('devoirs-recitation:filtre', 'a_faire');
+  const [nomFiltre, setNomFiltre] = useState('');
+
+  const recherche = normaliser(nomFiltre.trim());
+  const devoirs = recherche
+    ? tousDevoirs.filter((d) =>
+        normaliser(`${d.eleve?.prenom} ${d.eleve?.nom}`).includes(recherche) ||
+        normaliser(`${d.eleve?.nom} ${d.eleve?.prenom}`).includes(recherche)
+      )
+    : tousDevoirs;
   const aFaire = devoirs.filter((d) => d.statut === 'a_faire');
   const faits = devoirs.filter((d) => d.statut === 'fait');
   const filtres = [
@@ -74,10 +100,45 @@ export default function DevoirsRecitationListeClient({
   ] as const;
   const visibles = filtre === 'a_faire' ? aFaire : filtre === 'fait' ? faits : devoirs;
 
-  if (devoirs.length === 0) {
+  const choixClasseEtNom = (
+    <div className="flex flex-col sm:flex-row gap-2">
+      {classes.length > 1 && (
+        <Select
+          value={classeActiveId}
+          onValueChange={(id) => router.replace(`?classe=${id}`, { scroll: false })}
+        >
+          <SelectTrigger className="sm:w-[220px]">
+            <SelectValue placeholder="Classe" />
+          </SelectTrigger>
+          <SelectContent>
+            {classes.map((classe) => (
+              <SelectItem key={classe.id} value={classe.id}>
+                {classe.nom}
+                {classe.niveau && ` - ${classe.niveau}`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <div className="relative flex-1">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <Input
+          value={nomFiltre}
+          onChange={(e) => setNomFiltre(e.target.value)}
+          placeholder="Rechercher un élève..."
+          className="pl-9"
+        />
+      </div>
+    </div>
+  );
+
+  if (tousDevoirs.length === 0) {
     return (
-      <div className="text-center py-8 text-sm text-gray-500">
-        Aucun devoir de récitation donné pour cette classe
+      <div className="space-y-4">
+        {classes.length > 1 && choixClasseEtNom}
+        <div className="text-center py-8 text-sm text-gray-500">
+          Aucun devoir de récitation donné pour cette classe
+        </div>
       </div>
     );
   }
@@ -123,6 +184,8 @@ export default function DevoirsRecitationListeClient({
 
   return (
     <div className="space-y-4">
+      {choixClasseEtNom}
+
       <div className="flex flex-wrap gap-2">
         {filtres.map((f) => (
           <Button

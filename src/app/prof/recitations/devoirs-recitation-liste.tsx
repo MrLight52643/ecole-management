@@ -14,5 +14,5 @@ export default async function DevoirsRecitationListe({ classeId }: { classeId?: 
   const devoirsResult = await getDevoirsRecitationClasse(classeActive.id);
   const devoirs = devoirsResult.success && devoirsResult.data ? devoirsResult.data : [];
 
-  return <DevoirsRecitationListeClient devoirs={devoirs} />;
+  return <DevoirsRecitationListeClient devoirs={devoirs} classes={classes} classeActiveId={classeActive.id} />;
 }
