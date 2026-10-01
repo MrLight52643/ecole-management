@@ -9,7 +9,29 @@ export interface AdminTab {
   label: string;
 }
 
-export function getAdminNavLinks(): AdminNavLink[] {
+export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): AdminNavLink[] {
+  if (organisationType === 'arabe') {
+    return [
+      { href: '/admin/dashboard', label: 'Tableau de bord' },
+      { href: '/admin/eleves', label: 'Élèves' },
+      { href: '/admin/parents', label: 'Parents' },
+      { href: '/admin/professeurs', label: 'Professeurs' },
+      { href: '/admin/prises-en-charge', label: 'Prises en charge' },
+      { href: '/admin/groupes', label: 'Classes' },
+      { href: '/admin/presences', label: 'Présences' },
+      { href: '/admin/justifications', label: 'Justifications' },
+      { href: '/admin/absences-prevues', label: 'Absences annoncées' },
+      { href: '/admin/comportements', label: 'Comportement' },
+      { href: '/admin/recitations', label: 'Récitations' },
+      { href: '/admin/devoirs', label: 'Devoirs' },
+      { href: '/admin/inscriptions', label: 'Inscriptions' },
+      { href: '/admin/cycle-scolaire', label: 'Cycle scolaire' },
+      { href: '/admin/archives', label: 'Archives' },
+      { href: '/admin/notifications', label: 'Notifications' },
+      { href: '/admin/parametres', label: 'Paramètres' },
+    ];
+  }
+
   return [
     { href: '/admin/dashboard', label: "Aujourd'hui" },
     {
@@ -47,8 +69,9 @@ export function getAdminNavLinks(): AdminNavLink[] {
 
 // Onglets d'un domaine. Le groupe actif est resolu par prefixe : la fiche d'un
 // eleve (/admin/eleves/[id]) garde les onglets de son domaine pour revenir.
+// Cote arabe la nav est a plat (une entree par page) : pas d'onglets.
 export function getAdminTabGroups(organisationType: 'coran' | 'arabe' | null): AdminTab[][] {
-  const groupesLabel = organisationType === 'arabe' ? 'Classes' : 'Groupes';
+  if (organisationType === 'arabe') return [];
 
   return [
     [
@@ -63,7 +86,7 @@ export function getAdminTabGroups(organisationType: 'coran' | 'arabe' | null): A
       { href: '/admin/prises-en-charge', label: 'Parents référents' },
     ],
     [
-      { href: '/admin/groupes', label: groupesLabel },
+      { href: '/admin/groupes', label: 'Groupes' },
       { href: '/admin/recitations', label: 'Récitations' },
       { href: '/admin/devoirs', label: 'Devoirs' },
       { href: '/admin/comportements', label: 'Points & sanctions' },

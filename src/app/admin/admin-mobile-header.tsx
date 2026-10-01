@@ -21,9 +21,10 @@ interface AdminMobileHeaderProps {
   profileHref?: string;
   organisations: OrganisationOption[];
   organisationActive: string | null;
+  organisationType: 'coran' | 'arabe' | null;
 }
 
-export function AdminMobileHeader({ user, profileHref, organisations, organisationActive }: AdminMobileHeaderProps) {
+export function AdminMobileHeader({ user, profileHref, organisations, organisationActive, organisationType }: AdminMobileHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -33,7 +34,7 @@ export function AdminMobileHeader({ user, profileHref, organisations, organisati
     });
   };
 
-  const navItems = getAdminNavItems();
+  const navItems = getAdminNavItems(organisationType);
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">

@@ -29,14 +29,17 @@ export function CommandPalette({ organisationType }: { organisationType: 'coran'
   const [resultats, setResultats] = useState<RechercheGlobale>(VIDE);
   const requeteEnCours = useRef(0);
 
-  const domaines = getAdminNavLinks();
-  const pages = getAdminTabGroups(organisationType).flatMap((groupe, index) =>
-    groupe.map((tab) => ({ ...tab, domaine: domaines[index + 1]?.label ?? '' }))
-  );
-  const pagesVisibles = [
-    { href: '/admin/dashboard', label: "Aujourd'hui", domaine: '' },
-    ...pages,
-  ].filter((page) => {
+  const domaines = getAdminNavLinks(organisationType);
+  const pages =
+    organisationType === 'arabe'
+      ? domaines.map(({ href, label }) => ({ href, label, domaine: '' }))
+      : [
+          { href: '/admin/dashboard', label: "Aujourd'hui", domaine: '' },
+          ...getAdminTabGroups(organisationType).flatMap((groupe, index) =>
+            groupe.map((tab) => ({ ...tab, domaine: domaines[index + 1]?.label ?? '' }))
+          ),
+        ];
+  const pagesVisibles = pages.filter((page) => {
     if (!terme) return true;
     const recherche = normaliser(terme);
     return normaliser(`${page.domaine} ${page.label}`).includes(recherche);

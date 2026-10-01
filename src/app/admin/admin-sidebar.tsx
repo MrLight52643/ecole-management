@@ -19,6 +19,18 @@ import {
   SignOut,
   CaretLeft,
   CaretRight,
+  Student,
+  UsersThree,
+  ChalkboardTeacher,
+  HandHeart,
+  Paperclip,
+  CalendarX,
+  Medal,
+  BookOpen,
+  PencilSimple,
+  CalendarBlank,
+  Archive,
+  Bell,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -37,11 +49,28 @@ const ICONES: Record<string, React.ElementType> = {
   '/admin/parametres': GearSix,
 };
 
-export function getAdminNavItems(): NavItem[] {
-  return getAdminNavLinks().map((lien) => ({ ...lien, icon: ICONES[lien.href] }));
+const ICONES_ARABE: Record<string, React.ElementType> = {
+  ...ICONES,
+  '/admin/eleves': Student,
+  '/admin/parents': UsersThree,
+  '/admin/professeurs': ChalkboardTeacher,
+  '/admin/prises-en-charge': HandHeart,
+  '/admin/justifications': Paperclip,
+  '/admin/absences-prevues': CalendarX,
+  '/admin/comportements': Medal,
+  '/admin/recitations': BookOpen,
+  '/admin/devoirs': PencilSimple,
+  '/admin/cycle-scolaire': CalendarBlank,
+  '/admin/archives': Archive,
+  '/admin/notifications': Bell,
+};
+
+export function getAdminNavItems(organisationType: 'coran' | 'arabe' | null): NavItem[] {
+  const icones = organisationType === 'arabe' ? ICONES_ARABE : ICONES;
+  return getAdminNavLinks(organisationType).map((lien) => ({ ...lien, icon: icones[lien.href] }));
 }
 
-export function AdminSidebar({ user }: { user: User }) {
+export function AdminSidebar({ user, organisationType }: { user: User; organisationType: 'coran' | 'arabe' | null }) {
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -103,7 +132,7 @@ export function AdminSidebar({ user }: { user: User }) {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-1 min-h-0">
         <div className="px-2 space-y-0.5">
-          {getAdminNavItems().map((item) => {
+          {getAdminNavItems(organisationType).map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
             return (
