@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Check, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -78,6 +78,9 @@ function plageProposee(eleve: EleveSeance): PlageSourate | null {
   return null;
 }
 
+const normaliser = (valeur: string) =>
+  valeur.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 const saisieInitiale = (eleve: EleveSeance): Saisie => ({
   plages: [{ cle: nouvelleCle(), plage: plageProposee(eleve) }],
   consignes: '',
@@ -96,6 +99,7 @@ export default function DevoirClasseCarrousel({
   const [date, setDate] = useState(dansSeptJours());
   const [donnes, setDonnes] = useState<Record<string, PlageSourate[]>>({});
   const [enCours, setEnCours] = useState(false);
+  const [recherche, setRecherche] = useState('');
 
   const eleve = eleves[index];
   const saisie = eleve ? saisies[eleve.id] : undefined;
@@ -238,8 +242,54 @@ export default function DevoirClasseCarrousel({
   const enAttente = devoirsEnAttente(eleve);
   const donne = donnes[eleve.id];
 
+  const terme = normaliser(recherche.trim());
+  const resultats = terme
+    ? eleves
+        .map((e, i) => ({ e, i }))
+        .filter(({ e }) =>
+          normaliser(`${e.prenom} ${e.nom}`).includes(terme) || normaliser(`${e.nom} ${e.prenom}`).includes(terme)
+        )
+    : [];
+
   return (
     <div className="space-y-4">
+      {/* Accès direct à un élève */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            placeholder="Rechercher un élève..."
+            className="pl-9"
+          />
+        </div>
+        {terme && (
+          <div className="rounded-lg border divide-y max-h-48 overflow-y-auto">
+            {resultats.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-gray-500">Aucun élève trouvé</p>
+            ) : (
+              resultats.map(({ e, i }) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => {
+                    aller(i);
+                    setRecherche('');
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 text-sm text-left hover:bg-muted"
+                >
+                  <span>
+                    {e.prenom} {e.nom}
+                  </span>
+                  {donnes[e.id] && <Check className="h-4 w-4 text-green-600" />}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Progression */}
       <div>
         <div className="flex items-center justify-between text-sm">

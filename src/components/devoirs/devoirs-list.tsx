@@ -6,6 +6,14 @@ import { fr } from 'date-fns/locale';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +27,16 @@ import {
 import { deleteDevoir } from '@/lib/actions/devoirs';
 import { useToast } from '@/hooks/use-toast';
 import { VuChecks } from '@/components/shared/vu-checks';
-import { Pencil, Trash2, Eye, Calendar, Users, User } from 'lucide-react';
+import { Pencil, Trash2, Eye, Calendar, Users, User, Search } from 'lucide-react';
+
+const TOUTES = 'toutes';
+
+const normaliser = (valeur: string) =>
+  valeur.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Un devoir individuel est rattache a la classe de son eleve
+const classeDuDevoir = (devoir: any): { id: string; nom: string } | null =>
+  devoir.classe ?? devoir.eleve?.classe ?? null;
 
 interface DevoirsListProps {
   devoirs: any[];
@@ -37,6 +54,26 @@ export function DevoirsList({
   const { toast } = useToast();
   const [devoirToDelete, setDevoirToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [classeFiltre, setClasseFiltre] = useState(TOUTES);
+  const [nomFiltre, setNomFiltre] = useState('');
+
+  const classes = [
+    ...new Map(
+      devoirs
+        .map(classeDuDevoir)
+        .filter((classe): classe is { id: string; nom: string } => !!classe)
+        .map((classe) => [classe.id, classe])
+    ).values(),
+  ].sort((a, b) => a.nom.localeCompare(b.nom));
+
+  const recherche = normaliser(nomFiltre.trim());
+  const devoirsVisibles = devoirs.filter((devoir) => {
+    if (classeFiltre !== TOUTES && classeDuDevoir(devoir)?.id !== classeFiltre) return false;
+    if (!recherche) return true;
+    if (!devoir.eleve) return false;
+    return normaliser(`${devoir.eleve.prenom} ${devoir.eleve.nom}`).includes(recherche) ||
+      normaliser(`${devoir.eleve.nom} ${devoir.eleve.prenom}`).includes(recherche);
+  });
 
   const handleDelete = async () => {
     if (!devoirToDelete) return;
@@ -74,8 +111,41 @@ export function DevoirsList({
 
   return (
     <>
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
+        <Select value={classeFiltre} onValueChange={setClasseFiltre}>
+          <SelectTrigger className="sm:w-[220px]">
+            <SelectValue placeholder="Classe" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TOUTES}>Toutes les classes</SelectItem>
+            {classes.map((classe) => (
+              <SelectItem key={classe.id} value={classe.id}>
+                {classe.nom}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={nomFiltre}
+            onChange={(e) => setNomFiltre(e.target.value)}
+            placeholder="Rechercher un élève..."
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      {devoirsVisibles.length === 0 && (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            Aucun devoir ne correspond aux filtres
+          </CardContent>
+        </Card>
+      )}
+
       <div className="space-y-4">
-        {devoirs.map((devoir) => (
+        {devoirsVisibles.map((devoir) => (
           <Card key={devoir.id}>
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">

@@ -301,7 +301,10 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
 
     let sql = `SELECT d.*,
               CASE WHEN e.id IS NOT NULL
-                   THEN json_build_object('id', e.id, 'nom', e.nom, 'prenom', e.prenom)
+                   THEN json_build_object(
+                     'id', e.id, 'nom', e.nom, 'prenom', e.prenom,
+                     'classe', CASE WHEN ec.id IS NOT NULL THEN json_build_object('id', ec.id, 'nom', ec.nom) ELSE NULL END
+                   )
                    ELSE NULL
               END as eleve,
               CASE WHEN c.id IS NOT NULL
@@ -315,6 +318,7 @@ export async function getDevoirs(): Promise<ActionResult<DevoirWithRelations[]>>
                WHERE n.ref_id = d.id AND n.clique_at IS NOT NULL) as nb_eleves_vus
        FROM devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
+       LEFT JOIN classes ec ON ec.id = e.classe_id
        LEFT JOIN classes c ON c.id = d.classe_id
        WHERE d.organisation_id = $1`;
 
