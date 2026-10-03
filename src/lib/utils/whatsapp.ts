@@ -40,3 +40,18 @@ export function generateWhatsAppLink(
 
   return `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
 }
+
+/**
+ * Message d'absence envoyé aux parents (côté arabe)
+ * @param date Date de l'absence au format YYYY-MM-DD
+ */
+export function messageAbsence(nom: string, prenom: string, date: string): string {
+  const [annee, mois, jour] = date.split('-');
+
+  return `السلام عليكم ورحمة الله وبركاته
+
+Nous vous informons que ${nom} ${prenom} a été marqué(e) ABSENT(E) le ${jour}/${mois}/${annee}.
+Si cette absence est justifiée, merci de nous fournir une justification via votre espace parent ou en nous contactant.
+
+Cordialement, Mosquée Omar`;
+}

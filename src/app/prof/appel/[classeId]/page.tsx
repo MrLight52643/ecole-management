@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getMesClasses, getElevesClasse, getPresencesDuJour, getAbsencesPrevuesValideesDuJour } from '@/lib/actions/professeur';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import AppelInterface from './appel-interface';
 
 export default async function AppelClassePage({
@@ -48,6 +49,8 @@ export default async function AppelClassePage({
     ...(absencesPrevuesResult.data || []),
   ]);
 
+  const organisationType = await getCurrentUserOrganisationType();
+
   return (
     <div className="space-y-6">
       {/* Interface d'appel */}
@@ -58,6 +61,7 @@ export default async function AppelClassePage({
         justificationsInitiales={justificationsSet}
         elevesMasquesInitiaux={elevesMasquesInitiaux}
         suiteRecitation={suite === 'recitation'}
+        organisationType={organisationType}
       />
     </div>
   );

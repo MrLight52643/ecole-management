@@ -12,16 +12,19 @@ import type { Presence } from '@/lib/actions/presences';
 import { JustifierAbsenceButton } from './justifier-absence-button';
 import { format } from 'date-fns';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { messageAbsence } from '@/lib/utils/whatsapp';
 
 interface PresencesTableProps {
   presences: Presence[];
+  // Côté arabe uniquement : date du message d'absence envoyé par WhatsApp
+  dateMessageAbsence?: string;
 }
 
 // Mémorise le dernier statut choisi pour qu'il reste appliqué
 // tant que l'admin ne le change pas lui-même (changement de date, retour sur la page...)
 const STATUT_STORAGE_KEY = 'admin-presences-statut-filter';
 
-export function PresencesTable({ presences }: PresencesTableProps) {
+export function PresencesTable({ presences, dateMessageAbsence }: PresencesTableProps) {
   const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useUrlFilter('q', '');
   const [statutFilter, setStatutFilter] = useUrlFilter('statut', 'tous');
@@ -183,6 +186,11 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                                 variant="outline"
                                 size="sm"
                                 showText={false}
+                                message={
+                                  dateMessageAbsence && presence.eleve
+                                    ? messageAbsence(presence.eleve.nom, presence.eleve.prenom, dateMessageAbsence)
+                                    : undefined
+                                }
                               />
                             </div>
                           )}
@@ -194,6 +202,11 @@ export function PresencesTable({ presences }: PresencesTableProps) {
                                 variant="outline"
                                 size="sm"
                                 showText={false}
+                                message={
+                                  dateMessageAbsence && presence.eleve
+                                    ? messageAbsence(presence.eleve.nom, presence.eleve.prenom, dateMessageAbsence)
+                                    : undefined
+                                }
                               />
                             </div>
                           )}

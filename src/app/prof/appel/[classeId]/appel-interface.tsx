@@ -23,6 +23,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { WhatsAppButton } from '@/components/ui/whatsapp-button';
+import { messageAbsence } from '@/lib/utils/whatsapp';
 
 type Classe = Tables<'classes'>;
 type Eleve = Tables<'eleves'>;
@@ -36,6 +37,7 @@ interface AppelInterfaceProps {
   elevesMasquesInitiaux: Set<string>;
   // Lance depuis "Commencer la seance" : enchainer sur la seance de recitation apres validation
   suiteRecitation?: boolean;
+  organisationType: 'coran' | 'arabe' | null;
 }
 
 export default function AppelInterface({
@@ -45,6 +47,7 @@ export default function AppelInterface({
   justificationsInitiales,
   elevesMasquesInitiaux,
   suiteRecitation,
+  organisationType,
 }: AppelInterfaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -341,6 +344,11 @@ export default function AppelInterface({
         ) : (
           elevesAffiches.map((eleve) => {
             const statut = presences.get(eleve.id);
+            // Côté arabe : le message d'absence remplace la salutation seule
+            const messageWhatsApp =
+              organisationType === 'arabe' && statut === 'absent'
+                ? messageAbsence(eleve.nom, eleve.prenom, dateAppel())
+                : undefined;
 
             return (
               <Card
@@ -400,6 +408,7 @@ export default function AppelInterface({
                                 size="sm"
                                 showText={false}
                                 className="h-8 w-8 p-0"
+                                message={messageWhatsApp}
                               />
                             </div>
                           )}
@@ -413,6 +422,7 @@ export default function AppelInterface({
                                 size="sm"
                                 showText={false}
                                 className="h-8 w-8 p-0"
+                                message={messageWhatsApp}
                               />
                             </div>
                           )}
@@ -428,6 +438,7 @@ export default function AppelInterface({
                               size="sm"
                               showText={false}
                               className="h-8 w-8 p-0"
+                              message={messageWhatsApp}
                             />
                           </div>
                         )

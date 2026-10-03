@@ -12,6 +12,7 @@ import { AdminStatCard } from '../admin-ui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AbsencesParEleve } from './absences-par-eleve';
 import { dateLocale } from '@/lib/utils/dates';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 
 interface PresencesPageProps {
   searchParams: Promise<{ date?: string }>;
@@ -31,6 +32,8 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
 
   const classesResult = await getClassesActives();
   const classes = classesResult.data || [];
+
+  const organisationType = await getCurrentUserOrganisationType();
 
   // Calculer les statistiques
   const presents = presences.filter((p) => p.statut === 'present').length;
@@ -88,7 +91,10 @@ export default async function PresencesPage({ searchParams }: PresencesPageProps
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <PresencesTable presences={presences} />
+              <PresencesTable
+                presences={presences}
+                dateMessageAbsence={organisationType === 'arabe' ? selectedDate : undefined}
+              />
             </CardContent>
           </Card>
         </TabsContent>

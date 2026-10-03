@@ -37,6 +37,7 @@ import { BlocDepliable } from '@/components/presences/bloc-depliable';
 import { AbsencesParJourSemaine } from '@/components/presences/absences-par-jour-semaine';
 import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 import { logger } from '@/lib/utils/logger';
+import { messageAbsence } from '@/lib/utils/whatsapp';
 
 type AbsenceAvecDetails = {
   id: string;
@@ -62,9 +63,11 @@ type AbsenceAvecDetails = {
 export default function PresencesClient({
   absencesInitiales,
   peutValider,
+  messageAbsenceWhatsApp,
 }: {
   absencesInitiales: AbsenceAvecDetails[];
   peutValider: boolean;
+  messageAbsenceWhatsApp: boolean;
 }) {
   // Les absences arrivent avec le HTML : pas d'ecran d'attente au premier rendu
   const [absences, setAbsences] = useState<AbsenceAvecDetails[]>(absencesInitiales);
@@ -356,6 +359,11 @@ export default function PresencesClient({
                     if (groupe.eleve?.telephone_maman) {
                       whatsappNumbers.push({ label: 'Maman', number: groupe.eleve.telephone_maman });
                     }
+                    // Côté arabe : message d'absence daté de la dernière absence de l'élève
+                    const derniereAbsence = groupe.absences.reduce((a, b) => (b.date > a.date ? b : a));
+                    const messageWhatsApp = messageAbsenceWhatsApp && groupe.eleve
+                      ? messageAbsence(groupe.eleve.nom, groupe.eleve.prenom, derniereAbsence.date)
+                      : undefined;
 
                     return (
                       <div key={groupe.eleveId} data-eleve-id={groupe.eleveId}>
@@ -382,6 +390,7 @@ export default function PresencesClient({
                                 variant="outline"
                                 size="sm"
                                 showText={false}
+                                message={messageWhatsApp}
                               />
                             </div>
                           ))}

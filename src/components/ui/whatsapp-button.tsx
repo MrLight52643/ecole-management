@@ -12,11 +12,12 @@ interface WhatsAppButtonProps {
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;
   showText?: boolean;
+  message?: string;
 }
 
 /**
  * Composant bouton WhatsApp réutilisable
- * Ouvre WhatsApp avec la salutation seule via wa.me
+ * Ouvre WhatsApp via wa.me avec la salutation seule, ou le message fourni
  */
 export function WhatsAppButton({
   phoneNumber,
@@ -24,9 +25,10 @@ export function WhatsAppButton({
   size = 'sm',
   className = '',
   showText = true,
+  message = MESSAGE_PAR_DEFAUT,
 }: WhatsAppButtonProps) {
   const handleClick = () => {
-    const link = generateWhatsAppLink(phoneNumber, MESSAGE_PAR_DEFAUT);
+    const link = generateWhatsAppLink(phoneNumber, message);
     window.open(link, '_blank');
   };
 

@@ -15,6 +15,7 @@ export default async function ProfPresencesPage() {
     <PresencesClient
       absencesInitiales={result.success ? result.data || [] : []}
       peutValider={organisationType === 'coran'}
+      messageAbsenceWhatsApp={organisationType === 'arabe'}
     />
   );
 }
