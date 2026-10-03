@@ -479,6 +479,21 @@ export async function soumettreJustification(data: {
       }
     }
 
+    // Un prof ne peut justifier que les absences de ses propres classes
+    if (role === 'professeur') {
+      const affectation = await queryOne<{ id: string }>(
+        `SELECT a.id
+         FROM presences p
+         JOIN affectations_profs_classes a ON a.classe_id = p.classe_id
+         WHERE p.id = $1 AND a.professeur_id = $2 AND a.actif = true AND a.date_fin IS NULL`,
+        [presence.id, account.professeur_id]
+      );
+
+      if (!affectation) {
+        return { success: false, error: 'Cette absence ne concerne pas l\'une de vos classes' };
+      }
+    }
+
     if (presence.statut !== 'absent') {
       return { success: false, error: 'Cette présence n\'est pas une absence' };
     }
