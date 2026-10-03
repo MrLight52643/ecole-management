@@ -5,7 +5,7 @@ import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole, getCurrentUserOrganisationId } from '@/lib/auth/actions';
 import { requireOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import type { Tables } from '@/types/database.types';
-import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation } from '@/lib/notifications/getSubscriptions';
+import { getParentSubscriptionsForEleve, getAdminSubscriptionsForOrganisation, getProfSubscriptionsForClasse } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 
@@ -576,7 +576,7 @@ export async function soumettreJustification(data: {
       }
     }
 
-    // Envoyer notification push aux admins
+    // Envoyer notification push au valideur : le prof de la classe en filière Coran, sinon les admins
     if (presence.organisation_id && !data.validerDirectement) {
       try {
         const eleve = await queryOne<{ nom: string; prenom: string }>(
@@ -584,27 +584,38 @@ export async function soumettreJustification(data: {
           [data.eleve_id]
         );
 
-        if (eleve) {
+        const contexte = await queryOne<{ classe_id: string | null; coran: boolean }>(
+          `SELECT p.classe_id, (o.nom ILIKE '%coran%' OR o.nom ILIKE '%qoran%') AS coran
+           FROM presences p
+           JOIN organisations o ON o.id = p.organisation_id
+           WHERE p.id = $1`,
+          [data.presence_id]
+        );
+
+        if (eleve && contexte) {
           const eleveNom = `${eleve.prenom} ${eleve.nom}`;
-          logger.log(`📤 [soumettreJustification] Envoi notification admin pour ${eleveNom}`);
+          const versProf = contexte.coran && !!contexte.classe_id;
+          logger.log(`📤 [soumettreJustification] Envoi notification ${versProf ? 'prof' : 'admin'} pour ${eleveNom}`);
 
-          const adminSubscriptions = await getAdminSubscriptionsForOrganisation(presence.organisation_id);
+          const subscriptions = versProf
+            ? await getProfSubscriptionsForClasse(contexte.classe_id as string)
+            : await getAdminSubscriptionsForOrganisation(presence.organisation_id);
 
-          if (adminSubscriptions.length > 0) {
-            await sendPushToSubscriptions(adminSubscriptions, {
-              title: 'Nouvelle justification',
+          if (subscriptions.length > 0) {
+            await sendPushToSubscriptions(subscriptions, {
+              title: 'Nouvelle justification à valider',
               body: `${eleveNom} - ${data.motif.substring(0, 50)}${data.motif.length > 50 ? '...' : ''}`,
               icon: '/icon-192x192.png',
               data: {
                 type: 'absence',
                 eleveId: data.eleve_id,
-                url: '/admin/justifications',
+                url: versProf ? '/prof/justifications' : '/admin/justifications',
               },
             }).catch((error) => {
-              logger.error('❌ [soumettreJustification] Erreur envoi notification admin:', error);
+              logger.error('❌ [soumettreJustification] Erreur envoi notification:', error);
             });
 
-            logger.log(`✅ [soumettreJustification] Notification admin envoyée`);
+            logger.log(`✅ [soumettreJustification] Notification ${versProf ? 'prof' : 'admin'} envoyée`);
           }
         }
       } catch (notifError) {

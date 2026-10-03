@@ -3,6 +3,7 @@
 # Taches planifiees de l'application (une fois par jour a 8h)
 # - /api/notifications/rappels : relances J+1, J+3, J+5, J+7
 # - /api/notifications/inscriptions-en-attente : alerte admin +5 jours
+# - /api/notifications/justifications-a-valider : relances prof J+1, J+3, J+5
 # ==============================================
 set -e
 
@@ -16,7 +17,7 @@ cat > /usr/local/bin/taches-quotidiennes <<'TASK'
 #!/bin/sh
 . /etc/environment
 
-for route in rappels inscriptions-en-attente; do
+for route in rappels inscriptions-en-attente justifications-a-valider; do
   echo "[cron] $(date -Iseconds) -> $route"
   curl -sS -m 120 -H "Authorization: Bearer ${CRON_SECRET}" \
     "http://app:3004/api/notifications/${route}" || echo "[cron] echec $route"

@@ -120,6 +120,24 @@ export async function getAdminSubscriptionsForOrganisation(organisationId: strin
   }
 }
 
+/**
+ * Récupère les subscriptions des profs actuellement affectés à une classe
+ */
+export async function getProfSubscriptionsForClasse(classeId: string): Promise<NotificationSubscription[]> {
+  try {
+    return await query<NotificationSubscription>(
+      `SELECT ns.* FROM notification_subscriptions ns
+       JOIN professeur_accounts pa ON pa.user_id = ns.user_id AND pa.actif = true
+       JOIN affectations_profs_classes a ON a.professeur_id = pa.professeur_id
+       WHERE a.classe_id = $1 AND a.actif = true AND a.date_fin IS NULL AND ns.actif = true`,
+      [classeId]
+    );
+  } catch (error) {
+    logger.error('❌ [getProfSubscriptionsForClasse] Exception:', error);
+    return [];
+  }
+}
+
 export type ParentCible = {
   user_id: string;
   nom: string | null;
