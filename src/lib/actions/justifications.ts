@@ -463,8 +463,20 @@ export async function soumettreJustification(data: {
       [data.presence_id]
     );
 
-    if (!presence) {
+    if (!presence || presence.eleve_id !== data.eleve_id) {
       return { success: false, error: 'Présence non trouvée' };
+    }
+
+    // Un parent ne peut justifier que les absences de ses propres enfants
+    if (role === 'parent') {
+      const lien = await queryOne<{ eleve_id: string }>(
+        'SELECT eleve_id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+        [account.id, presence.eleve_id]
+      );
+
+      if (!lien) {
+        return { success: false, error: 'Présence non trouvée' };
+      }
     }
 
     if (presence.statut !== 'absent') {
