@@ -72,7 +72,6 @@ export function Combobox({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9"
-            autoFocus
           />
         </div>
         <div className="max-h-[300px] overflow-y-auto overscroll-contain" onWheel={(e) => e.stopPropagation()}>

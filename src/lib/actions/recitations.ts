@@ -246,8 +246,9 @@ export async function creerRecitation(data: {
       );
     }
 
-    // Marquer le devoir comme honoré
-    if (data.devoirId) {
+    // Marquer le devoir comme honoré, sauf "à refaire" : le devoir reste à faire
+    // (la progression exclut aussi les récitations à refaire, cf get_derniere_progression_eleve)
+    if (data.devoirId && data.note !== 'a_refaire') {
       await execute(
         `UPDATE recitations_devoirs SET statut = 'fait', updated_at = now() WHERE id = $1`,
         [data.devoirId]

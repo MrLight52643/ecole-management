@@ -7,10 +7,21 @@ import { Label } from '@/components/ui/label';
 import { SOURATES } from '@/lib/data/sourates';
 import type { PlageSourate } from '@/lib/actions/recitations';
 
-const OPTIONS_SOURATES = SOURATES.map((sourate) => ({
-  value: sourate.numero.toString(),
-  label: `${sourate.numero}. ${sourate.nom_francais}`,
-}));
+// nom_francais est au format "Phonétique (Traduction)" ou juste "Phonétique" (noms propres)
+function decomposerNomFrancais(nomFrancais: string): { phonetique: string; traduction: string } {
+  const correspondance = nomFrancais.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  return correspondance
+    ? { phonetique: correspondance[1], traduction: correspondance[2] }
+    : { phonetique: nomFrancais, traduction: '' };
+}
+
+const OPTIONS_SOURATES = SOURATES.map((sourate) => {
+  const { phonetique, traduction } = decomposerNomFrancais(sourate.nom_francais);
+  return {
+    value: sourate.numero.toString(),
+    label: `${sourate.numero}. ${sourate.nom_arabe} · ${phonetique}${traduction ? ` — ${traduction}` : ''}`,
+  };
+});
 
 const PLAGE_VIDE: PlageSourate = {
   sourateDebutNumero: 0,
