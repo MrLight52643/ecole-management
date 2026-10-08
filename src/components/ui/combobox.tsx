@@ -3,12 +3,7 @@
 import * as React from 'react';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
 
 export type ComboboxOption = {
@@ -26,59 +21,61 @@ interface ComboboxProps {
   className?: string;
 }
 
+// Saisie directe : le champ sert à la fois d'affichage et de filtre, pas de bouton à ouvrir avant de taper
 export function Combobox({
   options,
   value,
   onValueChange,
   placeholder = 'Sélectionner...',
-  searchPlaceholder = 'Rechercher...',
   emptyText = 'Aucun résultat.',
   className,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
-  const [search, setSearch] = React.useState('');
+  const [saisie, setSaisie] = React.useState('');
 
   const selectedOption = options.find((option) => option.value === value);
+  const texteAffiche = open ? saisie : selectedOption?.label ?? '';
 
-  // Filtrer les options
   const filteredOptions = React.useMemo(() => {
-    if (!search) return options;
-    const searchLower = search.toLowerCase();
-    return options.filter((option) =>
-      option.label.toLowerCase().includes(searchLower)
-    );
-  }, [options, search]);
+    if (!saisie) return options;
+    const terme = saisie.toLowerCase();
+    return options.filter((option) => option.label.toLowerCase().includes(terme));
+  }, [options, saisie]);
 
   return (
-    <Popover open={open} onOpenChange={(isOpen) => {
-      setOpen(isOpen);
-      if (!isOpen) setSearch('');
-    }}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className={cn('w-full justify-between', className)}
-        >
-          {selectedOption ? selectedOption.label : placeholder}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[400px] p-0 z-[9999]" align="start">
-        <div className="p-2 border-b">
+    <Popover
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        if (!isOpen) setSaisie('');
+      }}
+    >
+      <PopoverAnchor asChild>
+        <div className="relative">
           <Input
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9"
+            value={texteAffiche}
+            placeholder={placeholder}
+            className={cn('w-full pr-8', className)}
+            onFocus={() => {
+              setSaisie('');
+              setOpen(true);
+            }}
+            onChange={(e) => {
+              setSaisie(e.target.value);
+              setOpen(true);
+            }}
           />
+          <ChevronsUpDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 shrink-0 opacity-50 pointer-events-none" />
         </div>
+      </PopoverAnchor>
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] p-0 z-[9999]"
+        align="start"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <div className="max-h-[300px] overflow-y-auto overscroll-contain" onWheel={(e) => e.stopPropagation()}>
           {filteredOptions.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              {emptyText}
-            </div>
+            <div className="py-6 text-center text-sm text-muted-foreground">{emptyText}</div>
           ) : (
             <div className="p-1">
               {filteredOptions.map((option) => (
@@ -90,15 +87,12 @@ export function Combobox({
                   )}
                   onClick={() => {
                     onValueChange(option.value);
+                    setSaisie('');
                     setOpen(false);
-                    setSearch('');
                   }}
                 >
                   <Check
-                    className={cn(
-                      'mr-2 h-4 w-4',
-                      value === option.value ? 'opacity-100' : 'opacity-0'
-                    )}
+                    className={cn('mr-2 h-4 w-4', value === option.value ? 'opacity-100' : 'opacity-0')}
                   />
                   <span>{option.label}</span>
                 </div>

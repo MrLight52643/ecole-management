@@ -1,6 +1,5 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { Label } from '@/components/ui/label';
@@ -36,7 +35,7 @@ function nombreVersets(numero: number): number {
   return SOURATES.find((s) => s.numero === numero)?.nombre_versets ?? 1;
 }
 
-function Stepper({
+function ChampVerset({
   valeur,
   min,
   max,
@@ -47,38 +46,16 @@ function Stepper({
   max: number;
   onChange: (valeur: number) => void;
 }) {
-  const borne = (v: number) => Math.min(Math.max(v, min), max);
-
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="h-10 w-10 flex-shrink-0"
-        onClick={() => onChange(borne(valeur - 1))}
-      >
-        <Minus className="h-4 w-4" />
-      </Button>
-      <input
-        type="number"
-        inputMode="numeric"
-        value={valeur}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(borne(parseInt(e.target.value) || min))}
-        className="h-10 w-16 rounded-md border border-input bg-background text-center text-base"
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="h-10 w-10 flex-shrink-0"
-        onClick={() => onChange(borne(valeur + 1))}
-      >
-        <Plus className="h-4 w-4" />
-      </Button>
-    </div>
+    <input
+      type="number"
+      inputMode="numeric"
+      value={valeur}
+      min={min}
+      max={max}
+      onChange={(e) => onChange(Math.min(Math.max(parseInt(e.target.value) || min, min), max))}
+      className="h-10 w-20 rounded-md border border-input bg-background text-center text-base"
+    />
   );
 }
 
@@ -103,14 +80,24 @@ export default function PlageEditor({
     });
   };
 
-  // La sourate de fin suit la sourate de debut tant que la plage tient sur une seule sourate
+  // La sourate de fin suit la sourate de debut tant que la plage tient sur une seule sourate.
+  // Choisir une sourate propose directement le verset 1 jusqu'au dernier verset.
   const majSourateDebut = (valeur: string) => {
     const numero = parseInt(valeur);
     const finSuit =
       !courante.sourateFinNumero ||
       courante.sourateFinNumero === courante.sourateDebutNumero ||
       courante.sourateFinNumero < numero;
-    maj(finSuit ? { sourateDebutNumero: numero, sourateFinNumero: numero } : { sourateDebutNumero: numero });
+    maj(
+      finSuit
+        ? { sourateDebutNumero: numero, sourateFinNumero: numero, versetDebut: 1, versetFin: nombreVersets(numero) }
+        : { sourateDebutNumero: numero, versetDebut: 1 }
+    );
+  };
+
+  const majSourateFin = (valeur: string) => {
+    const numero = parseInt(valeur);
+    maj({ sourateFinNumero: numero, versetFin: nombreVersets(numero) });
   };
 
   return (
@@ -122,8 +109,7 @@ export default function PlageEditor({
             options={OPTIONS_SOURATES}
             value={courante.sourateDebutNumero ? courante.sourateDebutNumero.toString() : undefined}
             onValueChange={majSourateDebut}
-            placeholder="Choisir une sourate"
-            searchPlaceholder="Rechercher une sourate..."
+            placeholder="Taper le nom d'une sourate..."
           />
         </div>
 
@@ -132,9 +118,8 @@ export default function PlageEditor({
           <Combobox
             options={OPTIONS_SOURATES}
             value={courante.sourateFinNumero ? courante.sourateFinNumero.toString() : undefined}
-            onValueChange={(valeur) => maj({ sourateFinNumero: parseInt(valeur) })}
-            placeholder="Choisir une sourate"
-            searchPlaceholder="Rechercher une sourate..."
+            onValueChange={majSourateFin}
+            placeholder="Taper le nom d'une sourate..."
           />
         </div>
       </div>
@@ -144,7 +129,7 @@ export default function PlageEditor({
           <Label className="text-xs text-gray-500">
             Du verset{courante.sourateDebutNom ? ` (${courante.sourateDebutNom})` : ''}
           </Label>
-          <Stepper
+          <ChampVerset
             valeur={courante.versetDebut}
             min={0}
             max={nombreVersets(courante.sourateDebutNumero)}
@@ -156,7 +141,7 @@ export default function PlageEditor({
           <Label className="text-xs text-gray-500">
             Au verset{courante.sourateFinNom ? ` (${courante.sourateFinNom})` : ''}
           </Label>
-          <Stepper
+          <ChampVerset
             valeur={courante.versetFin}
             min={0}
             max={nombreVersets(courante.sourateFinNumero)}

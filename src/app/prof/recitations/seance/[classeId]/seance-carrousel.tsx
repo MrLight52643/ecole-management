@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Check, Pencil, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, Pencil, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -262,6 +262,7 @@ export default function SeanceCarrousel({
     );
   const [passes, setPasses] = useState<string[]>([]);
   const [remarqueOuverte, setRemarqueOuverte] = useState(false);
+  const [devoirOuvert, setDevoirOuvert] = useState(false);
   const [notePunition, setNotePunition] = useState(false);
   const [reprise, setReprise] = useState(false);
   const [debutToucher, setDebutToucher] = useState<{ x: number; y: number } | null>(null);
@@ -331,6 +332,7 @@ export default function SeanceCarrousel({
     const cible = nouvelleListe[nouvelIndex === -1 ? 0 : nouvelIndex];
     if (cible) setSaisie(saisieInitiale(cible));
     setRemarqueOuverte(false);
+    setDevoirOuvert(false);
     setNotePunition(false);
     setReprise(false);
   };
@@ -340,6 +342,7 @@ export default function SeanceCarrousel({
     setIndex(borne);
     if (eleves[borne]) setSaisie(saisieInitiale(eleves[borne]));
     setRemarqueOuverte(false);
+    setDevoirOuvert(false);
     setNotePunition(false);
     setReprise(false);
   };
@@ -357,6 +360,13 @@ export default function SeanceCarrousel({
       devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages)),
       devoirTouche: true,
     }));
+
+  // Le prof peut réciter l'élève sur une plage supplémentaire, non prévue au devoir
+  const ajouterPlage = () =>
+    setSaisie((etat) => {
+      const plages = [...etat.plages, { cle: nouvelleCle(), plage: null }];
+      return { ...etat, plages, etape: plages.length - 1 };
+    });
 
   const plageValide = (p: PlageRecitee): p is PlageRecitee & { plage: PlageSourate } =>
     Boolean(p.plage && p.plage.sourateDebutNumero);
@@ -510,6 +520,7 @@ export default function SeanceCarrousel({
     if (!faite) return;
     setSaisie(saisieDepuisFaite(faite));
     setRemarqueOuverte(Boolean(faite.remarque));
+    setDevoirOuvert(false);
     setNotePunition(false);
     setReprise(true);
   };
@@ -786,30 +797,39 @@ export default function SeanceCarrousel({
                 </div>
               )}
 
-              {/* Plages du devoir : une note par plage */}
-              {saisie.plages.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                  {saisie.plages.map((p, i) => (
-                    <button
-                      key={p.cle}
-                      type="button"
-                      onClick={() => {
-                        setSaisie((etat) => ({ ...etat, etape: i }));
-                      }}
-                      className={`rounded-full border px-3 py-1 text-xs ${
-                        i === saisie.etape
-                          ? 'border-primary bg-primary/10 font-medium'
-                          : 'border-border text-gray-600'
-                      }`}
-                    >
-                      {p.plage && p.plage.sourateDebutNumero ? resumePlage(p.plage) : '?'} :{' '}
-                      {p.note ?? p.noteAvant
-                        ? LIBELLE_NOTE[(p.note ?? p.noteAvant)!]
-                        : p.ignoree
-                          ? 'pas récitée'
-                          : 'à noter'}
-                    </button>
-                  ))}
+              {/* Plages à réciter : une note par plage, + possibilité d'en rajouter */}
+              {!reprise && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {saisie.plages.length > 1 &&
+                    saisie.plages.map((p, i) => (
+                      <button
+                        key={p.cle}
+                        type="button"
+                        onClick={() => {
+                          setSaisie((etat) => ({ ...etat, etape: i }));
+                        }}
+                        className={`rounded-full border px-3 py-1 text-xs ${
+                          i === saisie.etape
+                            ? 'border-primary bg-primary/10 font-medium'
+                            : 'border-border text-gray-600'
+                        }`}
+                      >
+                        {p.plage && p.plage.sourateDebutNumero ? resumePlage(p.plage) : '?'} :{' '}
+                        {p.note ?? p.noteAvant
+                          ? LIBELLE_NOTE[(p.note ?? p.noteAvant)!]
+                          : p.ignoree
+                            ? 'pas récitée'
+                            : 'à noter'}
+                      </button>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={ajouterPlage}
+                    className="rounded-full border border-dashed border-border px-3 py-1 text-xs text-gray-500 hover:border-primary hover:text-primary flex items-center gap-1"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Ajouter une plage
+                  </button>
                 </div>
               )}
 
@@ -848,19 +868,23 @@ export default function SeanceCarrousel({
 
               {/* Notes */}
               <div className="space-y-2">
-                {NOTES.map((note) => (
-                  <Button
-                    key={note.value}
-                    className={`w-full h-12 text-base text-white ${note.couleur} ${
-                      reprise && courante.noteAvant === note.value
-                        ? 'ring-4 ring-offset-2 ring-gray-400'
-                        : ''
-                    }`}
-                    onClick={() => noter(note.value)}
-                  >
-                    {note.label}
-                  </Button>
-                ))}
+                <div className="grid grid-cols-2 gap-2">
+                  {NOTES.map((note) => (
+                    <Button
+                      key={note.value}
+                      className={`h-11 text-sm text-white ${note.couleur} ${
+                        note.value === 'a_refaire' ? 'col-span-2' : ''
+                      } ${
+                        reprise && courante.noteAvant === note.value
+                          ? 'ring-4 ring-offset-2 ring-gray-400'
+                          : ''
+                      }`}
+                      onClick={() => noter(note.value)}
+                    >
+                      {note.label}
+                    </Button>
+                  ))}
+                </div>
                 {!reprise && saisie.plages.length > 1 && (
                   <Button variant="ghost" className="w-full" onClick={ignorer}>
                     Pas récitée
@@ -929,33 +953,44 @@ export default function SeanceCarrousel({
                 </Button>
               )}
 
-              {/* Devoir de la prochaine séance */}
+              {/* Devoir de la prochaine séance : replié par défaut, le bouton "Aucun devoir" reste visible */}
               <div className="rounded-lg border border-border p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs text-gray-500">Prochaine séance</p>
-                    <p className="text-sm font-medium truncate">
-                      {saisie.sansDevoir
-                        ? 'Pas de devoir'
-                        : devoirsAEnregistrer.length > 0
-                          ? devoirsAEnregistrer.map(resumePlage).join(' + ')
-                          : 'Aucun devoir proposé'}
-                    </p>
-                  </div>
-                  <div className="flex gap-1 flex-shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setSaisie((etat) => ({ ...etat, sansDevoir: !etat.sansDevoir }))
-                      }
-                    >
-                      {saisie.sansDevoir ? 'Rétablir' : 'Aucun'}
-                    </Button>
-                  </div>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 min-w-0 text-left flex-1"
+                    onClick={() => setDevoirOuvert((v) => !v)}
+                  >
+                    {devoirOuvert ? (
+                      <ChevronDown className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs text-gray-500">Prochaine séance</p>
+                      <p className="text-sm font-medium truncate">
+                        {saisie.sansDevoir
+                          ? 'Pas de devoir'
+                          : devoirsAEnregistrer.length > 0
+                            ? devoirsAEnregistrer.map(resumePlage).join(' + ')
+                            : 'Aucun devoir proposé'}
+                      </p>
+                    </div>
+                  </button>
+                  <Button
+                    type="button"
+                    variant={saisie.sansDevoir ? 'default' : 'outline'}
+                    size="sm"
+                    className="flex-shrink-0"
+                    onClick={() =>
+                      setSaisie((etat) => ({ ...etat, sansDevoir: !etat.sansDevoir }))
+                    }
+                  >
+                    {saisie.sansDevoir ? 'Rétablir devoir' : 'Aucun devoir'}
+                  </Button>
                 </div>
 
-                {!saisie.sansDevoir && (
+                {devoirOuvert && !saisie.sansDevoir && (
                   <div className="space-y-3">
                     {devoirPropose.map((devoir, i) => (
                       <div key={devoir.cle} className="space-y-1">
