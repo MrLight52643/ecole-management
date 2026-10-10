@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, Video } from 'lucide-react';
+import Link from 'next/link';
 
 export default async function ParentReunionsPage() {
   const result = await getReunionsParent();
@@ -46,12 +47,21 @@ export default async function ParentReunionsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <a href={reunion.url} target="_blank" rel="noopener noreferrer">
-                  <Button className="w-full sm:w-auto">
-                    <ExternalLink className="h-4 w-4 mr-2" />
-                    Rejoindre la réunion
-                  </Button>
-                </a>
+                {reunion.mode === 'integre' ? (
+                  <Link href={`/parent/reunions/${reunion.id}/appel`}>
+                    <Button className="w-full sm:w-auto">
+                      <Video className="h-4 w-4 mr-2" />
+                      Rejoindre l&apos;appel
+                    </Button>
+                  </Link>
+                ) : (
+                  <a href={reunion.url!} target="_blank" rel="noopener noreferrer">
+                    <Button className="w-full sm:w-auto">
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Rejoindre la réunion
+                    </Button>
+                  </a>
+                )}
               </CardContent>
             </Card>
           ))}

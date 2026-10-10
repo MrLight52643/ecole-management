@@ -40,10 +40,12 @@ import {
   basculerReunion,
   supprimerReunion,
   type CibleReunion,
+  type ModeReunion,
   type ReunionProf,
 } from '@/lib/actions/reunions';
 import { getClassesProfesseur, getElevesClasse, type ClasseProfesseur, type EleveClasse } from '@/lib/actions/professeur-classes';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 import { ExternalLink, Pencil, Plus, Trash2, Video } from 'lucide-react';
 
 export default function ReunionsClient() {
@@ -59,6 +61,7 @@ export default function ReunionsClient() {
   const [reunionEnCours, setReunionEnCours] = usePersistedState<ReunionProf | null>('reunion-form:reunion', null);
   const [titre, setTitre] = usePersistedState('reunion-form:titre', '');
   const [url, setUrl] = usePersistedState('reunion-form:url', '');
+  const [mode, setMode] = usePersistedState<ModeReunion>('reunion-form:mode', 'integre');
   const [classeId, setClasseId] = usePersistedState('reunion-form:classe', '');
   const [cible, setCible] = usePersistedState<CibleReunion>('reunion-form:cible', 'classe');
   const [eleves, setEleves] = useState<EleveClasse[]>([]);
@@ -108,6 +111,7 @@ export default function ReunionsClient() {
     setReunionEnCours(null);
     setTitre('');
     setUrl('');
+    setMode('integre');
     setClasseId(classes[0]?.id || '');
     setCible('classe');
     setEleveIds([]);
@@ -118,7 +122,8 @@ export default function ReunionsClient() {
   const ouvrirModification = (reunion: ReunionProf) => {
     setReunionEnCours(reunion);
     setTitre(reunion.titre);
-    setUrl(reunion.url);
+    setUrl(reunion.url || '');
+    setMode(reunion.mode);
     setClasseId(reunion.classe_id);
     setCible(reunion.cible);
     setEleveIds(reunion.destinataires.map((d) => d.eleve_id));
@@ -131,8 +136,8 @@ export default function ReunionsClient() {
 
     startTransition(async () => {
       const result = reunionEnCours
-        ? await modifierReunion(reunionEnCours.id, { titre, url, cible, eleveIds })
-        : await creerReunion({ titre, url, classeId, cible, eleveIds });
+        ? await modifierReunion(reunionEnCours.id, { titre, url, mode, cible, eleveIds })
+        : await creerReunion({ titre, url, mode, classeId, cible, eleveIds });
 
       if (result.success) {
         toast({ title: reunionEnCours ? 'Réunion modifiée' : 'Réunion créée' });
@@ -192,7 +197,7 @@ export default function ReunionsClient() {
             Réunions
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-            Partagez un lien Zoom ou Meet avec les parents : ils le voient une fois le lien activé
+            Lancez un appel vidéo ou partagez un lien Zoom/Meet : les parents le voient une fois la réunion activée
           </p>
         </div>
         <Button onClick={ouvrirCreation} disabled={classes.length === 0}>
@@ -234,15 +239,22 @@ export default function ReunionsClient() {
                         <Badge variant="outline">Inactif</Badge>
                       )}
                     </div>
-                    <a
-                      href={reunion.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-blue-600 hover:underline inline-flex items-center gap-1 break-all"
-                    >
-                      {reunion.url}
-                      <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
+                    {reunion.mode === 'integre' ? (
+                      <p className="text-sm text-gray-600 dark:text-gray-400 inline-flex items-center gap-1">
+                        <Video className="h-3 w-3 shrink-0" />
+                        Appel vidéo dans l&apos;application
+                      </p>
+                    ) : (
+                      <a
+                        href={reunion.url!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-blue-600 hover:underline inline-flex items-center gap-1 break-all"
+                      >
+                        {reunion.url}
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    )}
                     <p className="text-xs text-gray-500">
                       {reunion.cible === 'classe'
                         ? 'Visible par tous les parents de la classe'
@@ -253,6 +265,14 @@ export default function ReunionsClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    {reunion.mode === 'integre' && reunion.actif && (
+                      <Link href={`/prof/reunions/${reunion.id}/appel`}>
+                        <Button size="sm">
+                          <Video className="h-4 w-4 mr-2" />
+                          Démarrer l&apos;appel
+                        </Button>
+                      </Link>
+                    )}
                     <div className="flex items-center gap-2">
                       <Switch
                         id={`actif-${reunion.id}`}
@@ -316,16 +336,35 @@ export default function ReunionsClient() {
             </div>
 
             <div>
-              <Label htmlFor="url">Lien de la réunion *</Label>
-              <Input
-                id="url"
-                placeholder="https://meet.google.com/abc-defg-hij"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
+              <Label htmlFor="mode">Type de réunion</Label>
+              <Select
+                value={mode}
+                onValueChange={(value) => setMode(value as ModeReunion)}
                 disabled={isPending}
-              />
-              <p className="text-xs text-gray-500 mt-1">Adresse https (Zoom, Google Meet, Teams...)</p>
+              >
+                <SelectTrigger id="mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="integre">Appel vidéo dans l&apos;application</SelectItem>
+                  <SelectItem value="lien">Lien externe (Zoom, Meet...)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
+            {mode === 'lien' && (
+              <div>
+                <Label htmlFor="url">Lien de la réunion *</Label>
+                <Input
+                  id="url"
+                  placeholder="https://meet.google.com/abc-defg-hij"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  disabled={isPending}
+                />
+                <p className="text-xs text-gray-500 mt-1">Adresse https (Zoom, Google Meet, Teams...)</p>
+              </div>
+            )}
 
             {!reunionEnCours && (
               <div>

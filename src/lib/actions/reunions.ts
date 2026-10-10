@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
@@ -16,12 +17,15 @@ export type ActionResult<T = unknown> = {
 
 export type CibleReunion = 'classe' | 'parents';
 
+export type ModeReunion = 'lien' | 'integre';
+
 export type ReunionProf = {
   id: string;
   professeur_id: string;
   classe_id: string;
   titre: string;
-  url: string;
+  url: string | null;
+  mode: ModeReunion;
   cible: CibleReunion;
   actif: boolean;
   created_at: string;
@@ -32,11 +36,40 @@ export type ReunionProf = {
 export type ReunionParent = {
   id: string;
   titre: string;
-  url: string;
+  url: string | null;
+  mode: ModeReunion;
   classe: { nom: string } | null;
   professeur: { prenom: string; nom: string } | null;
   enfants: string[];
 };
+
+export type AppelReunion = {
+  token: string;
+  serverUrl: string;
+  titre: string;
+  estProf: boolean;
+};
+
+/**
+ * Client de l'API serveur LiveKit (meme hote que le WebSocket, en https)
+ */
+function livekitApi() {
+  return new RoomServiceClient(
+    process.env.LIVEKIT_URL!.replace(/^ws/, 'http'),
+    process.env.LIVEKIT_API_KEY,
+    process.env.LIVEKIT_API_SECRET
+  );
+}
+
+/**
+ * Ferme la salle d'un appel intégré : tous les participants sont déconnectés.
+ * La salle peut ne pas exister (personne n'a rejoint) : on journalise sans bloquer.
+ */
+async function fermerAppel(reunionId: string) {
+  await livekitApi().deleteRoom(reunionId).catch((error) => {
+    logger.warn('[fermerAppel] Salle non fermée:', error);
+  });
+}
 
 /**
  * Le parent clique sur ce lien : on n'accepte que du https
@@ -105,9 +138,9 @@ async function verifierAccesClasse(classeId: string): Promise<{ erreur: string }
 /**
  * Vérifie l'accès à une réunion existante (via sa classe)
  */
-async function verifierAccesReunion(reunionId: string): Promise<{ erreur: string } | { reunion: { id: string; classe_id: string; titre: string; cible: CibleReunion } }> {
-  const reunion = await queryOne<{ id: string; classe_id: string; titre: string; cible: CibleReunion }>(
-    'SELECT id, classe_id, titre, cible FROM reunions WHERE id = $1',
+async function verifierAccesReunion(reunionId: string): Promise<{ erreur: string } | { reunion: { id: string; classe_id: string; titre: string; cible: CibleReunion; mode: ModeReunion; actif: boolean } }> {
+  const reunion = await queryOne<{ id: string; classe_id: string; titre: string; cible: CibleReunion; mode: ModeReunion; actif: boolean }>(
+    'SELECT id, classe_id, titre, cible, mode, actif FROM reunions WHERE id = $1',
     [reunionId]
   );
 
@@ -147,6 +180,7 @@ async function remplacerDestinataires(reunionId: string, cible: CibleReunion, el
 export async function creerReunion(data: {
   titre: string;
   url: string;
+  mode: ModeReunion;
   classeId: string;
   cible: CibleReunion;
   eleveIds?: string[];
@@ -161,7 +195,7 @@ export async function creerReunion(data: {
       return { success: false, error: 'Le titre est obligatoire' };
     }
 
-    if (!urlValide(data.url)) {
+    if (data.mode === 'lien' && !urlValide(data.url)) {
       return { success: false, error: 'Le lien doit être une adresse https (ex: https://meet.google.com/abc-defg-hij)' };
     }
 
@@ -172,15 +206,16 @@ export async function creerReunion(data: {
     const organisationId = await getCurrentUserOrganisationId();
 
     const reunion = await queryOne<{ id: string }>(
-      `INSERT INTO reunions (professeur_id, classe_id, organisation_id, titre, url, cible, actif)
-       VALUES ($1, $2, $3, $4, $5, $6, false)
+      `INSERT INTO reunions (professeur_id, classe_id, organisation_id, titre, url, mode, cible, actif)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, false)
        RETURNING id`,
       [
         acces.professeurId,
         data.classeId,
         organisationId || null,
         data.titre.trim(),
-        data.url.trim(),
+        data.mode === 'lien' ? data.url.trim() : null,
+        data.mode,
         data.cible,
       ]
     );
@@ -222,7 +257,7 @@ export async function getMesReunions(): Promise<ActionResult<ReunionProf[]>> {
     const organisationId = await requireOrganisationId();
 
     let sql = `
-      SELECT r.id, r.professeur_id, r.classe_id, r.titre, r.url, r.cible, r.actif, r.created_at,
+      SELECT r.id, r.professeur_id, r.classe_id, r.titre, r.url, r.mode, r.cible, r.actif, r.created_at,
         json_build_object('nom', c.nom) as classe,
         COALESCE(
           (SELECT json_agg(json_build_object('eleve_id', e.id, 'prenom', e.prenom, 'nom', e.nom))
@@ -264,7 +299,7 @@ export async function getMesReunions(): Promise<ActionResult<ReunionProf[]>> {
  */
 export async function modifierReunion(
   reunionId: string,
-  data: { titre: string; url: string; cible: CibleReunion; eleveIds?: string[] }
+  data: { titre: string; url: string; mode: ModeReunion; cible: CibleReunion; eleveIds?: string[] }
 ): Promise<ActionResult<void>> {
   try {
     const acces = await verifierAccesReunion(reunionId);
@@ -276,7 +311,7 @@ export async function modifierReunion(
       return { success: false, error: 'Le titre est obligatoire' };
     }
 
-    if (!urlValide(data.url)) {
+    if (data.mode === 'lien' && !urlValide(data.url)) {
       return { success: false, error: 'Le lien doit être une adresse https' };
     }
 
@@ -285,11 +320,16 @@ export async function modifierReunion(
     }
 
     await execute(
-      `UPDATE reunions SET titre = $1, url = $2, cible = $3, updated_at = now() WHERE id = $4`,
-      [data.titre.trim(), data.url.trim(), data.cible, reunionId]
+      `UPDATE reunions SET titre = $1, url = $2, mode = $3, cible = $4, updated_at = now() WHERE id = $5`,
+      [data.titre.trim(), data.mode === 'lien' ? data.url.trim() : null, data.mode, data.cible, reunionId]
     );
 
     await remplacerDestinataires(reunionId, data.cible, data.eleveIds || []);
+
+    // Passage en lien externe : l'appel integre en cours n'a plus lieu d'etre
+    if (acces.reunion.mode === 'integre' && data.mode === 'lien') {
+      await fermerAppel(reunionId);
+    }
 
     revalidatePath('/prof/reunions');
     revalidatePath('/parent/reunions');
@@ -314,6 +354,10 @@ export async function basculerReunion(reunionId: string, actif: boolean): Promis
     }
 
     await execute('UPDATE reunions SET actif = $1, updated_at = now() WHERE id = $2', [actif, reunionId]);
+
+    if (!actif && acces.reunion.mode === 'integre') {
+      await fermerAppel(reunionId);
+    }
 
     if (actif) {
       const eleves = await query<{ id: string }>(
@@ -377,6 +421,10 @@ export async function supprimerReunion(reunionId: string): Promise<ActionResult<
 
     await execute('DELETE FROM reunions WHERE id = $1', [reunionId]);
 
+    if (acces.reunion.mode === 'integre') {
+      await fermerAppel(reunionId);
+    }
+
     revalidatePath('/prof/reunions');
     revalidatePath('/parent/reunions');
 
@@ -405,7 +453,7 @@ export async function getReunionsParent(): Promise<ActionResult<ReunionParent[]>
     }
 
     const reunions = await query<ReunionParent>(
-      `SELECT r.id, r.titre, r.url,
+      `SELECT r.id, r.titre, r.url, r.mode,
         json_build_object('nom', c.nom) as classe,
         CASE WHEN p.id IS NOT NULL
              THEN json_build_object('prenom', p.prenom, 'nom', p.nom)
@@ -425,7 +473,7 @@ export async function getReunionsParent(): Promise<ActionResult<ReunionParent[]>
              WHERE rd.reunion_id = r.id AND rd.eleve_id = e.id
            ))
          )
-       GROUP BY r.id, r.titre, r.url, r.created_at, c.nom, p.id, p.prenom, p.nom
+       GROUP BY r.id, r.titre, r.url, r.mode, r.created_at, c.nom, p.id, p.prenom, p.nom
        ORDER BY r.created_at DESC`,
       [account.id]
     );
@@ -435,6 +483,142 @@ export async function getReunionsParent(): Promise<ActionResult<ReunionParent[]>
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la récupération des réunions',
+    };
+  }
+}
+
+/**
+ * Jeton d'accès à un appel intégré : prof de la classe (administrateur de la salle)
+ * ou parent ciblé par la réunion. La réunion doit être active.
+ */
+export async function getAppelReunion(reunionId: string): Promise<ActionResult<AppelReunion>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    let titre: string;
+    let nom: string;
+    const estProf = role === 'professeur' || role === 'admin';
+
+    if (estProf) {
+      const acces = await verifierAccesReunion(reunionId);
+      if ('erreur' in acces) {
+        return { success: false, error: acces.erreur };
+      }
+
+      if (acces.reunion.mode !== 'integre' || !acces.reunion.actif) {
+        return { success: false, error: 'Activez la réunion pour démarrer l\'appel' };
+      }
+
+      titre = acces.reunion.titre;
+      nom = account.professeur
+        ? `${account.professeur.prenom} ${account.professeur.nom}`
+        : 'Professeur';
+    } else if (role === 'parent') {
+      const reunion = await queryOne<{ titre: string; enfants: string[] }>(
+        `SELECT r.titre, ARRAY_AGG(DISTINCT e.prenom) as enfants
+         FROM reunions r
+         JOIN parent_eleves pe ON pe.parent_account_id = $1 AND pe.actif = true
+         JOIN eleves e ON e.id = pe.eleve_id
+         WHERE r.id = $2 AND r.actif = true AND r.mode = 'integre'
+           AND (
+             (r.cible = 'classe' AND e.classe_id = r.classe_id)
+             OR (r.cible = 'parents' AND EXISTS (
+               SELECT 1 FROM reunions_destinataires rd
+               WHERE rd.reunion_id = r.id AND rd.eleve_id = e.id
+             ))
+           )
+         GROUP BY r.id, r.titre`,
+        [account.id, reunionId]
+      );
+
+      if (!reunion) {
+        return { success: false, error: 'Cette réunion n\'est pas disponible' };
+      }
+
+      titre = reunion.titre;
+      nom = `Parent de ${reunion.enfants.join(', ')}`;
+    } else {
+      return { success: false, error: 'Accès non autorisé' };
+    }
+
+    const jeton = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
+      identity: account.id,
+      name: nom,
+      ttl: '4h',
+    });
+    jeton.addGrant({
+      roomJoin: true,
+      room: reunionId,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+      roomAdmin: estProf,
+    });
+
+    return {
+      success: true,
+      data: {
+        token: await jeton.toJwt(),
+        serverUrl: process.env.LIVEKIT_URL!,
+        titre,
+        estProf,
+      },
+    };
+  } catch (error) {
+    logger.error('Erreur getAppelReunion:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la connexion à l\'appel',
+    };
+  }
+}
+
+/**
+ * Couper le micro d'un participant (le participant peut le réactiver)
+ */
+export async function couperMicroParticipant(
+  reunionId: string,
+  identite: string,
+  pisteId: string
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesReunion(reunionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await livekitApi().mutePublishedTrack(reunionId, identite, pisteId, true);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la coupure du micro',
+    };
+  }
+}
+
+/**
+ * Exclure un participant de l'appel
+ */
+export async function exclureParticipant(reunionId: string, identite: string): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesReunion(reunionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await livekitApi().removeParticipant(reunionId, identite);
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de l\'exclusion',
     };
   }
 }

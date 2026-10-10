@@ -54,6 +54,11 @@ services:
 
       # Storage local
       UPLOAD_DIR: /app/uploads
+
+      # Visio des reunions (service livekit)
+      LIVEKIT_URL: wss://live.madrassa.mosqueeomarcreil.fr
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
     volumes:
       - uploads_data:/app/uploads
     depends_on:
