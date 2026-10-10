@@ -6,6 +6,7 @@ import { useTransition } from 'react';
 import { SignOut } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
+import { RefreshButton } from '@/components/refresh-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
@@ -50,6 +51,8 @@ export function ProfMobileHeader() {
           </Button>
         </div>
       </MobileNav>
+
+      <RefreshButton inline />
 
       <Link href="/prof/dashboard" className="flex items-center gap-2 flex-1">
         <span className="text-xl">🏫</span>

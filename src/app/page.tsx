@@ -2,7 +2,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { isInscriptionsActives } from '@/lib/actions/parametres-systeme';
-import { RefreshButton } from '@/components/refresh-button';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -19,7 +18,6 @@ export default async function Home() {
       className={`${jakarta.className} min-h-screen flex flex-col items-center justify-center p-5`}
       style={{ background: '#f0f4f8' }}
     >
-      <RefreshButton />
       <div className="w-full" style={{ maxWidth: 700 }}>
         {/* Logo */}
         <div className="mb-6 pl-1">

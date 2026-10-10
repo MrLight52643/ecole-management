@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MobileNav } from '@/components/mobile-nav';
+import { RefreshButton } from '@/components/refresh-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import RoleSwitcher from '@/components/role-switcher';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
@@ -74,6 +75,8 @@ export function ParentMobileHeader() {
           </Button>
         </div>
       </MobileNav>
+
+      <RefreshButton inline />
 
       <Link href="/parent/dashboard" className="flex items-center gap-2 flex-1">
         <span className="text-xl">👨‍👩‍👧‍👦</span>

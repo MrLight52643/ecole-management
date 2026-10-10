@@ -8,6 +8,7 @@ import { PWAUpdateNotification } from "@/components/pwa-update-notification";
 import { PushForegroundBanner } from "@/components/push-foreground-banner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
+import { RefreshButtonGlobal } from "@/components/refresh-button";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -50,6 +51,7 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
+            <RefreshButtonGlobal />
             <ToastProvider />
             <Toaster position="top-center" richColors closeButton />
             <PushForegroundBanner />
