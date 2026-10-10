@@ -107,11 +107,11 @@ export default function ReunionsClient() {
     });
   }, [classeId]);
 
-  const ouvrirCreation = () => {
+  const ouvrirCreation = (modeChoisi: ModeReunion) => {
     setReunionEnCours(null);
     setTitre('');
     setUrl('');
-    setMode('integre');
+    setMode(modeChoisi);
     setClasseId(classes[0]?.id || '');
     setCible('classe');
     setEleveIds([]);
@@ -200,10 +200,16 @@ export default function ReunionsClient() {
             Lancez un appel vidéo ou partagez un lien Zoom/Meet : les parents le voient une fois la réunion activée
           </p>
         </div>
-        <Button onClick={ouvrirCreation} disabled={classes.length === 0}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nouveau lien
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button onClick={() => ouvrirCreation('integre')} disabled={classes.length === 0}>
+            <Video className="h-4 w-4 mr-2" />
+            Nouvel appel vidéo
+          </Button>
+          <Button variant="outline" onClick={() => ouvrirCreation('lien')} disabled={classes.length === 0}>
+            <Plus className="h-4 w-4 mr-2" />
+            Lien Zoom / Meet
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -317,9 +323,15 @@ export default function ReunionsClient() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{reunionEnCours ? 'Modifier le lien' : 'Nouveau lien de réunion'}</DialogTitle>
+            <DialogTitle>
+              {mode === 'integre'
+                ? reunionEnCours ? 'Modifier l\'appel vidéo' : 'Nouvel appel vidéo'
+                : reunionEnCours ? 'Modifier le lien' : 'Nouveau lien Zoom / Meet'}
+            </DialogTitle>
             <DialogDescription>
-              Le lien reste invisible des parents tant qu&apos;il n&apos;est pas activé.
+              {mode === 'integre'
+                ? 'Les parents pourront rejoindre l\'appel une fois la réunion activée.'
+                : 'Le lien reste invisible des parents tant qu\'il n\'est pas activé.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -333,23 +345,6 @@ export default function ReunionsClient() {
                 onChange={(e) => setTitre(e.target.value)}
                 disabled={isPending}
               />
-            </div>
-
-            <div>
-              <Label htmlFor="mode">Type de réunion</Label>
-              <Select
-                value={mode}
-                onValueChange={(value) => setMode(value as ModeReunion)}
-                disabled={isPending}
-              >
-                <SelectTrigger id="mode">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="integre">Appel vidéo dans l&apos;application</SelectItem>
-                  <SelectItem value="lien">Lien externe (Zoom, Meet...)</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
             {mode === 'lien' && (
