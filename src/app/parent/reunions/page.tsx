@@ -28,7 +28,7 @@ export default async function ParentReunionsPage() {
             <Video className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-600">Aucune réunion en cours</p>
             <p className="text-sm text-gray-500 mt-1">
-              Les liens partagés par les professeurs apparaîtront ici
+              Les réunions proposées par les professeurs apparaîtront ici
             </p>
           </CardContent>
         </Card>

@@ -155,10 +155,10 @@ export default function ReunionsClient() {
 
       if (result.success) {
         toast({
-          title: actif ? 'Lien activé' : 'Lien désactivé',
+          title: actif ? 'Réunion activée' : 'Réunion désactivée',
           description: actif
-            ? 'Les parents concernés voient le lien et reçoivent une notification.'
-            : 'Le lien n\'apparaît plus chez les parents.',
+            ? 'Les parents concernés voient la réunion et reçoivent une notification.'
+            : 'La réunion n\'apparaît plus chez les parents.',
         });
         charger();
       } else {
@@ -214,9 +214,9 @@ export default function ReunionsClient() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Mes liens de réunion</CardTitle>
+          <CardTitle>Mes réunions</CardTitle>
           <CardDescription>
-            Activez un lien pour le rendre visible aux parents concernés
+            Activez une réunion pour la rendre visible aux parents concernés
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -224,7 +224,7 @@ export default function ReunionsClient() {
             <p className="text-sm text-gray-500 py-8 text-center">Chargement...</p>
           ) : reunions.length === 0 ? (
             <p className="text-sm text-gray-500 py-8 text-center">
-              Aucun lien de réunion. Créez-en un pour le partager aux parents.
+              Aucune réunion. Créez-en une pour la partager aux parents.
             </p>
           ) : (
             <div className="space-y-3">
@@ -380,7 +380,7 @@ export default function ReunionsClient() {
             )}
 
             <div>
-              <Label htmlFor="cible">Qui peut voir le lien ?</Label>
+              <Label htmlFor="cible">Qui peut voir la réunion ?</Label>
               <Select
                 value={cible}
                 onValueChange={(value) => setCible(value as CibleReunion)}
@@ -399,7 +399,7 @@ export default function ReunionsClient() {
             {cible === 'parents' && (
               <div className="border rounded-md p-3 space-y-2 max-h-60 overflow-y-auto">
                 <p className="text-xs text-gray-500">
-                  Cochez les élèves : leurs parents verront le lien
+                  Cochez les élèves : leurs parents verront la réunion
                 </p>
                 {eleves.length === 0 ? (
                   <p className="text-sm text-gray-500">Aucun élève dans cette classe</p>
@@ -443,7 +443,7 @@ export default function ReunionsClient() {
       <AlertDialog open={supprimerOpen} onOpenChange={setSupprimerOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-red-600">Supprimer ce lien ?</AlertDialogTitle>
+            <AlertDialogTitle className="text-red-600">Supprimer cette réunion ?</AlertDialogTitle>
             <div className="text-sm text-muted-foreground">
               « {reunionASupprimer?.titre} » sera supprimé et disparaîtra immédiatement chez les parents.
             </div>
