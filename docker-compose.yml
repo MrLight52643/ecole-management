@@ -178,6 +178,18 @@ services:
     networks:
       - ecole-network
 
+  # Serveur visio WebRTC (reseau hote : ports UDP/TCP media exposes directement)
+  livekit:
+    image: livekit/livekit-server:v1.13.9
+    container_name: ecole-livekit
+    restart: unless-stopped
+    network_mode: host
+    command: --config /etc/livekit.yaml
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
 networks:
   ecole-network:
     driver: bridge
