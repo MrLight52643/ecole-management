@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth/auth'
 import { queryOne, execute } from '@/lib/db'
 import { generateSecurePassword } from '@/lib/utils/password'
 import { sendProfesseurCredentials } from '@/lib/email/send-credentials'
+import { sendCredentialsEmail } from '@/lib/email/credentials'
 import { logger } from '@/lib/utils/logger'
 import bcrypt from 'bcryptjs'
 
@@ -101,7 +102,41 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true, newPassword, emailSent: true })
         }
       }
-      logger.log('[reset-password] Pas de donnees professeur trouvees')
+      const user = await queryOne<{ email: string | null }>(
+        'SELECT email FROM users WHERE id = $1',
+        [userId]
+      )
+
+      if (!user?.email) {
+        return NextResponse.json({
+          success: true,
+          newPassword,
+          emailSent: false,
+          emailError: 'aucune adresse email pour ce compte'
+        })
+      }
+
+      const role = accountData?.role === 'admin' || accountData?.role === 'professeur' ? accountData.role : 'parent'
+      const emailResult = await sendCredentialsEmail({
+        to: user.email,
+        nom: '',
+        prenom: '',
+        email: user.email,
+        password: newPassword,
+        role,
+      })
+
+      if (!emailResult.success) {
+        logger.error('[reset-password] Erreur envoi email:', emailResult.error)
+        return NextResponse.json({
+          success: true,
+          newPassword,
+          emailSent: false,
+          emailError: emailResult.error
+        })
+      }
+
+      return NextResponse.json({ success: true, newPassword, emailSent: true })
     } else {
       logger.log('[reset-password] sendEmail=false, pas d\'envoi email')
     }
