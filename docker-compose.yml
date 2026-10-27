@@ -134,7 +134,7 @@ services:
 
   # Taches planifiees quotidiennes (relances de notifications)
   cron:
-    image: alpine:3.20
+    image: alpine:3.24
     container_name: ecole-cron
     restart: unless-stopped
     environment:
@@ -151,7 +151,7 @@ services:
 
   # Archive append-only des fichiers uploades (photos, assurances, justificatifs)
   uploads-backup:
-    image: alpine:3.20
+    image: alpine:3.24
     container_name: ecole-uploads-backup
     restart: unless-stopped
     volumes:
@@ -185,7 +185,7 @@ services:
 
   # Serveur visio WebRTC (reseau hote : ports UDP/TCP media exposes directement)
   livekit:
-    image: livekit/livekit-server:v1.13.9
+    image: livekit/livekit-server:v1.13.11
     container_name: ecole-livekit
     restart: unless-stopped
     network_mode: host
