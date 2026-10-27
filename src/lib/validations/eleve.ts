@@ -129,11 +129,6 @@ export type EleveFormData = z.infer<typeof eleveSchema>;
 export const createEleveSchema = eleveSchema;
 
 /**
- * Schéma pour la mise à jour (tous les champs optionnels)
- */
-export const updateEleveSchema = eleveSchema.partial();
-
-/**
  * Valeurs par défaut pour le formulaire
  */
 export const eleveDefaultValues: Partial<EleveFormData> = {
