@@ -13,6 +13,7 @@ import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveTransfertFiliere } from './eleve-transfert-filiere';
+import ProgressionPaliers from '@/components/shared/progression-paliers';
 import { EleveArchiveButton } from './eleve-archive-button';
 import { EleveIdentiteSection } from './eleve-identite-section';
 import { EleveInscriptionSection } from './eleve-inscription-section';
@@ -229,6 +230,8 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
         eleveNom={`${eleve.prenom} ${eleve.nom}`}
         actif={eleve.actif ?? true}
       />
+
+      <ProgressionPaliers eleveId={eleve.id} modifiable />
 
       {/* Statistiques de présence */}
       <Card>

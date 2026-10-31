@@ -1,11 +1,13 @@
 import { SOURATES } from '@/lib/data/sourates';
 import type { PlageSourate } from '@/lib/actions/recitations';
+import { sourateSuivanteParcours } from '@/lib/helpers/paliers-coran';
 import { dateLocale } from '@/lib/utils/dates';
 
 /**
  * Propose la suite juste après le dernier verset récité, sur la même longueur
  * que la plage qui vient d'être récitée (le rythme réel de l'élève).
- * Retourne null si l'élève vient de terminer le Coran.
+ * La sourate suivante respecte l'ordre des paliers.
+ * Retourne null à la fin du parcours.
  */
 export function calculerPlageSuivante(
   plageRecitee: {
@@ -25,11 +27,11 @@ export function calculerPlageSuivante(
   if (plageRecitee.versetFin < sourateRecitee.nombre_versets) {
     numeroSuivant = sourateRecitee.numero;
     versetDebut = plageRecitee.versetFin + 1;
-  } else if (sourateRecitee.numero < 114) {
-    numeroSuivant = sourateRecitee.numero + 1;
-    versetDebut = 1;
   } else {
-    return null;
+    const suivante = sourateSuivanteParcours(plageRecitee.sourateDebutNumero, sourateRecitee.numero);
+    if (suivante === null) return null;
+    numeroSuivant = suivante;
+    versetDebut = 1;
   }
 
   const sourateSuivante = SOURATES.find((s) => s.numero === numeroSuivant);

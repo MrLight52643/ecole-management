@@ -8,6 +8,7 @@ import { query } from '@/lib/db';
 import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './photo-lightbox';
+import ProgressionPaliers from '@/components/shared/progression-paliers';
 import { dateLocale } from '@/lib/utils/dates';
 
 export default async function ProfEleveDetailPage({
@@ -234,6 +235,8 @@ export default async function ProfEleveDetailPage({
             </div>
           </CardContent>
         </Card>
+
+        <ProgressionPaliers eleveId={eleveId} modifiable className="md:col-span-2" />
 
         {/* 4. Historique Récent */}
         <Card className="md:col-span-2">

@@ -10,6 +10,7 @@ import { fr } from 'date-fns/locale';
 import ProgressionWrapper from './progression-wrapper';
 import ComportementSolde from './comportement-solde';
 import DocumentsEnfant from './documents-enfant';
+import ProgressionPaliers from '@/components/shared/progression-paliers';
 
 export default async function EnfantDetailPage({
   params,
@@ -167,6 +168,8 @@ export default async function EnfantDetailPage({
           </CardContent>
         </Card>
       </div>
+
+      <ProgressionPaliers eleveId={id} />
 
       {/* Informations personnelles */}
       <Card>

@@ -125,7 +125,7 @@ function plagesDepuisEleve(eleve: EleveSeance): PlageRecitee[] {
   const plage = eleve.progression
     ? calculerPlageSuivante(
         {
-          sourateDebutNumero: eleve.progression.sourate_fin_numero,
+          sourateDebutNumero: eleve.progression.sourate_debut_numero,
           sourateFinNumero: eleve.progression.sourate_fin_numero,
           versetDebut: eleve.progression.dernier_verset_fin,
           versetFin: eleve.progression.dernier_verset_fin,
