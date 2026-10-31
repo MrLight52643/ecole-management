@@ -29,20 +29,34 @@ function palierDeSourate(numero: number): Palier | undefined {
   return PALIERS.find((p) => p.sourates.includes(numero));
 }
 
+// descendant : An-Nas vers An-Naba ; ascendant : An-Naba vers An-Nas. Seul le palier 1 a un sens.
+export type SensPalier1 = 'descendant' | 'ascendant';
+
+function ordreDuPalier(palier: Palier, sensPalier1: SensPalier1): number[] {
+  return palier.numero === 1 && sensPalier1 === 'ascendant'
+    ? [...palier.sourates].reverse()
+    : palier.sourates;
+}
+
 /**
  * Sourate à proposer une fois la plage terminée, dans l'ordre du parcours.
  * Hors parcours (sourates 1 à 18), on continue simplement au numéro suivant.
  * Retourne null à la fin du dernier palier.
  */
-export function sourateSuivanteParcours(sourateDebut: number, sourateFin: number): number | null {
+export function sourateSuivanteParcours(
+  sourateDebut: number,
+  sourateFin: number,
+  sensPalier1: SensPalier1 = 'descendant'
+): number | null {
   const palier = palierDeSourate(sourateFin);
   if (!palier) return sourateFin + 1;
 
+  const ordre = ordreDuPalier(palier, sensPalier1);
   const dernierIndex = Math.max(
-    ...palier.sourates.map((s, i) => (s >= sourateDebut && s <= sourateFin ? i : -1))
+    ...ordre.map((s, i) => (s >= sourateDebut && s <= sourateFin ? i : -1))
   );
 
-  return palier.sourates[dernierIndex + 1] ?? PALIERS[palier.numero]?.sourates[0] ?? null;
+  return ordre[dernierIndex + 1] ?? PALIERS[palier.numero]?.sourates[0] ?? null;
 }
 
 export type RecitationProgression = {
@@ -85,6 +99,27 @@ function versetsDeLaPlage(r: RecitationProgression, numero: number, nombreVerset
 
 function suiteCroissante(debut: number, fin: number): number[] {
   return fin < debut ? [] : suite(debut, fin);
+}
+
+/**
+ * Sourates du palier 1 situées avant la position la plus avancée de l'élève, selon son sens.
+ * Vide si l'élève a atteint un palier suivant : le calcul rend déjà le palier 1 complet.
+ */
+export function souratesPrecedentesPalier1(
+  recitations: RecitationProgression[],
+  sensPalier1: SensPalier1
+): number[] {
+  const numeros = recitations
+    .filter((r) => r.note !== 'a_refaire')
+    .flatMap((r) => suiteCroissante(r.sourate_debut_numero, r.sourate_fin_numero));
+
+  const palier1 = PALIERS[0];
+  if (numeros.some((n) => n > 1 && !palier1.sourates.includes(n))) return [];
+
+  const ordre = ordreDuPalier(palier1, sensPalier1);
+  const position = Math.max(...numeros.map((n) => ordre.indexOf(n)), 0);
+
+  return ordre.slice(0, position);
 }
 
 /**

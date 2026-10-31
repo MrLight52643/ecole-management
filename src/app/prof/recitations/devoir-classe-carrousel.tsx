@@ -61,9 +61,9 @@ function devoirsEnAttente(eleve: EleveSeance) {
 // La suite du devoir en attente, sinon de la dernière récitation, sinon de la progression
 function plageProposee(eleve: EleveSeance): PlageSourate | null {
   const enAttente = devoirsEnAttente(eleve);
-  if (enAttente.length > 0) return calculerPlageSuivante(plageDepuisLigne(enAttente[enAttente.length - 1]));
+  if (enAttente.length > 0) return calculerPlageSuivante(plageDepuisLigne(enAttente[enAttente.length - 1]), undefined, eleve.sens_palier1);
   const derniere = eleve.derniere_recitation[eleve.derniere_recitation.length - 1];
-  if (derniere) return calculerPlageSuivante(plageDepuisLigne(derniere));
+  if (derniere) return calculerPlageSuivante(plageDepuisLigne(derniere), undefined, eleve.sens_palier1);
   if (eleve.progression) {
     return calculerPlageSuivante(
       {
@@ -72,7 +72,8 @@ function plageProposee(eleve: EleveSeance): PlageSourate | null {
         versetDebut: eleve.progression.dernier_verset_fin,
         versetFin: eleve.progression.dernier_verset_fin,
       },
-      10
+      10,
+      eleve.sens_palier1
     );
   }
   return null;

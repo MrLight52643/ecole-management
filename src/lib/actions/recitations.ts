@@ -8,6 +8,7 @@ import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscript
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { logger } from '@/lib/utils/logger';
 import { dateLocale } from '@/lib/utils/dates';
+import type { SensPalier1 } from '@/lib/helpers/paliers-coran';
 
 export type ActionResult<T = unknown> = {
   success: boolean;
@@ -1796,6 +1797,7 @@ export type EleveSeance = {
   devoirs_donnes: DevoirRecitation[];
   // Plages notées à la dernière séance avant aujourd'hui, affichées en lecture seule
   derniere_recitation: (RecitationSeance & { date_recitation: string })[];
+  sens_palier1: SensPalier1;
 };
 
 export type SeanceRecitation = {
@@ -1854,6 +1856,7 @@ export async function getSeanceRecitation(
       recitations_du_jour: RecitationSeance[];
       devoirs_donnes: DevoirRecitation[];
       derniere_recitation: (RecitationSeance & { date_recitation: string })[];
+      sens_palier1: SensPalier1;
     }>(
       // Un devoir est stocké en une ligne par plage : on prend toutes les lignes de la
       // prochaine échéance, hors devoirs donnés aujourd'hui (ceux de la séance en cours)
@@ -1883,8 +1886,10 @@ export async function getSeanceRecitation(
                WHERE rp.eleve_id = e.id AND rp.date_recitation = (
                  SELECT MAX(rp2.date_recitation) FROM recitations_coran rp2
                  WHERE rp2.eleve_id = e.id AND rp2.date_recitation < CURRENT_DATE
-               )) AS derniere_recitation
+               )) AS derniere_recitation,
+              COALESCE(e.sens_palier1, c.sens_palier1, 'descendant') AS sens_palier1
        FROM eleves e
+       JOIN classes c ON c.id = e.classe_id
        LEFT JOIN LATERAL get_derniere_progression_eleve(e.id) g ON true
        LEFT JOIN presences p ON p.eleve_id = e.id AND p.date = CURRENT_DATE AND p.classe_id = $1
        WHERE e.classe_id = $1 AND e.actif = true
@@ -1910,6 +1915,7 @@ export async function getSeanceRecitation(
       recitations_du_jour: ligne.recitations_du_jour,
       devoirs_donnes: ligne.devoirs_donnes,
       derniere_recitation: ligne.derniere_recitation,
+      sens_palier1: ligne.sens_palier1,
     }));
 
     return { success: true, data: { classe, eleves } };

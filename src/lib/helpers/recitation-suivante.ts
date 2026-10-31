@@ -1,6 +1,6 @@
 import { SOURATES } from '@/lib/data/sourates';
 import type { PlageSourate } from '@/lib/actions/recitations';
-import { sourateSuivanteParcours } from '@/lib/helpers/paliers-coran';
+import { sourateSuivanteParcours, type SensPalier1 } from '@/lib/helpers/paliers-coran';
 import { dateLocale } from '@/lib/utils/dates';
 
 /**
@@ -16,7 +16,8 @@ export function calculerPlageSuivante(
     versetDebut: number;
     versetFin: number;
   },
-  longueurForcee?: number
+  longueurForcee?: number,
+  sensPalier1?: SensPalier1
 ): PlageSourate | null {
   const sourateRecitee = SOURATES.find((s) => s.numero === plageRecitee.sourateFinNumero);
   if (!sourateRecitee) return null;
@@ -28,7 +29,11 @@ export function calculerPlageSuivante(
     numeroSuivant = sourateRecitee.numero;
     versetDebut = plageRecitee.versetFin + 1;
   } else {
-    const suivante = sourateSuivanteParcours(plageRecitee.sourateDebutNumero, sourateRecitee.numero);
+    const suivante = sourateSuivanteParcours(
+      plageRecitee.sourateDebutNumero,
+      sourateRecitee.numero,
+      sensPalier1
+    );
     if (suivante === null) return null;
     numeroSuivant = suivante;
     versetDebut = 1;

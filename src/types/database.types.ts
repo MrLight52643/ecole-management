@@ -180,6 +180,7 @@ export type Database = {
           niveau: string | null
           nom: string
           organisation_id: string | null
+          sens_palier1: string | null
           updated_at: string | null
         }
         Insert: {
@@ -195,6 +196,7 @@ export type Database = {
           niveau?: string | null
           nom: string
           organisation_id?: string | null
+          sens_palier1?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -210,6 +212,7 @@ export type Database = {
           niveau?: string | null
           nom?: string
           organisation_id?: string | null
+          sens_palier1?: string | null
           updated_at?: string | null
         }
         Relationships: [
@@ -488,6 +491,7 @@ export type Database = {
           prenom: string
           prenom_tuteur: string
           reinscrit_annee_suivante: boolean | null
+          sens_palier1: string | null
           sexe: string | null
           situation_parents: string | null
           statut_eleve: Database["public"]["Enums"]["statut_eleve"] | null
@@ -532,6 +536,7 @@ export type Database = {
           prenom: string
           prenom_tuteur: string
           reinscrit_annee_suivante?: boolean | null
+          sens_palier1?: string | null
           sexe?: string | null
           situation_parents?: string | null
           statut_eleve?: Database["public"]["Enums"]["statut_eleve"] | null
@@ -576,6 +581,7 @@ export type Database = {
           prenom?: string
           prenom_tuteur?: string
           reinscrit_annee_suivante?: boolean | null
+          sens_palier1?: string | null
           sexe?: string | null
           situation_parents?: string | null
           statut_eleve?: Database["public"]["Enums"]["statut_eleve"] | null

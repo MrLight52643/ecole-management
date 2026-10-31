@@ -1,8 +1,11 @@
 import { Target } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { queryOne } from '@/lib/db';
 import { chargerProgressionPaliers } from '@/lib/helpers/progression-eleve';
+import type { SensPalier1 } from '@/lib/helpers/paliers-coran';
 import ProgressionPalierDialog from './progression-palier-dialog';
+import SensPalierSelect from './sens-palier-select';
 
 // À rendre seulement après avoir validé l'accès à l'élève
 export default async function ProgressionPaliers({
@@ -18,6 +21,12 @@ export default async function ProgressionPaliers({
   if (orgType === 'arabe') return null;
 
   const paliers = await chargerProgressionPaliers(eleveId);
+  const eleve = modifiable
+    ? await queryOne<{ sens_palier1: SensPalier1 | null }>(
+        `SELECT sens_palier1 FROM eleves WHERE id = $1`,
+        [eleveId]
+      )
+    : null;
 
   return (
     <Card className={className}>
@@ -29,6 +38,12 @@ export default async function ProgressionPaliers({
         <CardDescription>Calculée à partir des récitations validées</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {modifiable && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium">Sens du palier 1</p>
+            <SensPalierSelect cible="eleve" id={eleveId} sens={eleve?.sens_palier1 ?? null} />
+          </div>
+        )}
         {paliers.map((palier) => (
           <div key={palier.numero} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 min-h-7">

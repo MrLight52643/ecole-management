@@ -10,6 +10,7 @@ import { ModifierGroupeModal } from '../modifier-groupe-modal';
 import { SupprimerGroupeButton } from '../supprimer-groupe-button';
 import { ElevesTable } from './eleves-table';
 import { GroupeProfsManager } from './groupe-profs-manager';
+import SensPalierClasse from '@/components/shared/sens-palier-classe';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -59,6 +60,8 @@ async function GroupeDetails({ id }: { id: string }) {
           />
         </div>
       </div>
+
+      <SensPalierClasse classeId={groupe.id} />
 
       {/* Informations générales */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

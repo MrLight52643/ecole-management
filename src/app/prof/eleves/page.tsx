@@ -9,6 +9,7 @@ import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './[id]/photo-lightbox';
 import { ClasseCollapsible } from './classe-collapsible';
 import NoterRecitationButton from '../recitations/noter-recitation-button';
+import SensPalierClasse from '@/components/shared/sens-palier-classe';
 
 export default async function ProfElevesPage() {
   const classesResult = await getMesClasses();
@@ -76,6 +77,9 @@ export default async function ProfElevesPage() {
               nombreEleves={eleves.length}
               defaultOpen={classesAvecEleves.length === 1}
             >
+                <div className="mb-4">
+                  <SensPalierClasse classeId={classe.id} />
+                </div>
                 {eleves.length === 0 ? (
                   <p className="text-gray-500 text-center py-8">
                     Aucun élève dans cette classe

@@ -32,6 +32,7 @@ import {
   type PlageSourate,
   type SeanceRecitation,
 } from '@/lib/actions/recitations';
+import type { SensPalier1 } from '@/lib/helpers/paliers-coran';
 import {
   calculerPlageSuivante,
   dansSeptJours,
@@ -130,7 +131,8 @@ function plagesDepuisEleve(eleve: EleveSeance): PlageRecitee[] {
           versetDebut: eleve.progression.dernier_verset_fin,
           versetFin: eleve.progression.dernier_verset_fin,
         },
-        10
+        10,
+        eleve.sens_palier1
       )
     : null;
 
@@ -147,11 +149,11 @@ function prochaineANoter(plages: PlageRecitee[], etape: number): number {
 }
 
 // Le devoir suivant se calcule depuis la dernière plage récitée
-function devoirDepuisPlages(plages: PlageRecitee[]): PlageDevoir[] {
+function devoirDepuisPlages(plages: PlageRecitee[], sensPalier1?: SensPalier1): PlageDevoir[] {
   const derniere = [...plages]
     .reverse()
     .find((p) => !p.ignoree && p.plage && p.plage.sourateDebutNumero)?.plage;
-  const suivante = derniere ? calculerPlageSuivante(derniere) : null;
+  const suivante = derniere ? calculerPlageSuivante(derniere, undefined, sensPalier1) : null;
   return suivante ? [{ cle: 'propose', plage: suivante }] : [];
 }
 
@@ -350,14 +352,14 @@ export default function SeanceCarrousel({
   // Le devoir de la prochaine séance suit la plage récitée tant que le prof n'y touche pas
   const devoirPropose: PlageDevoir[] = saisie.devoirTouche
     ? saisie.devoirs
-    : devoirDepuisPlages(saisie.plages);
+    : devoirDepuisPlages(saisie.plages, eleve?.sens_palier1);
   const devoirsAEnregistrer = saisie.sansDevoir ? [] : plagesValides(devoirPropose);
 
   // Toucher au devoir le fige : il ne suit plus la plage récitée
   const modifierDevoirs = (maj: (devoirs: PlageDevoir[]) => PlageDevoir[]) =>
     setSaisie((etat) => ({
       ...etat,
-      devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages)),
+      devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages, eleve?.sens_palier1)),
       devoirTouche: true,
     }));
 
@@ -433,7 +435,7 @@ export default function SeanceCarrousel({
     const prenom = eleve.prenom;
     const devoirs = saisie.sansDevoir
       ? []
-      : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages));
+      : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages, eleve.sens_palier1));
     const devoirDate = saisie.devoirDate;
     const remarque = saisie.remarque.trim();
     const description = saisie.punitionDescription.trim();
