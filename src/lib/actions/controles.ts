@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { execute, query, queryOne, transaction } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
-import { NOTE_MAX_CONTROLE, estMatiereControle } from '@/lib/constants/matieres-controle';
+import { NOTE_MAX_CONTROLE } from '@/lib/constants/matieres-controle';
 import { logger } from '@/lib/utils/logger';
 import type { ActionResult } from '@/lib/actions/recitations';
 
@@ -104,9 +104,15 @@ async function verifierAccesControle(
   return { ...acces, controle };
 }
 
+// Matière hors liste = matière personnalisée, stockée par son libellé
 function validerDonnees(data: DonneesControle): string | null {
   if (data.matieres.length === 0) return 'Sélectionnez au moins une matière';
-  if (!data.matieres.every(estMatiereControle)) return 'Matière inconnue';
+  if (data.matieres.some((m) => m.trim() === '' || m !== m.trim() || m.length > 60)) {
+    return 'Nom de matière invalide (60 caractères maximum)';
+  }
+  if (new Set(data.matieres.map((m) => m.toLowerCase())).size !== data.matieres.length) {
+    return 'Une matière est en double';
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date_controle)) return 'Date invalide';
   return null;
 }

@@ -289,9 +289,11 @@ export default function ControleSaisie({
                   <div key={m} className="flex items-center gap-3">
                     <Label htmlFor={`note-${m}`} className="flex-1 min-w-0">
                       <span className="block">{libelleMatiere(m)}</span>
-                      <span className="block text-xs text-muted-foreground" dir="rtl">
-                        {ARABE[m]}
-                      </span>
+                      {ARABE[m] && (
+                        <span className="block text-xs text-muted-foreground" dir="rtl">
+                          {ARABE[m]}
+                        </span>
+                      )}
                     </Label>
                     <Input
                       id={`note-${m}`}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ClipboardCheck, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ClipboardCheck, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,7 +44,11 @@ import {
   supprimerControle,
   type Controle,
 } from '@/lib/actions/controles';
-import { MATIERES_CONTROLE, libelleMatiere } from '@/lib/constants/matieres-controle';
+import {
+  MATIERES_CONTROLE,
+  estMatiereStandard,
+  libelleMatiere,
+} from '@/lib/constants/matieres-controle';
 import { dateLocale, formatDate } from '@/lib/utils/dates';
 
 type ClasseOption = { id: string; nom: string };
@@ -69,18 +73,40 @@ function ControleDialog({
   const [titre, setTitre] = useState(controle?.titre ?? '');
   const [date, setDate] = useState(controle?.date_controle ?? dateLocale());
   const [matieres, setMatieres] = useState<string[]>(controle?.matieres ?? []);
+  const [nouvelleMatiere, setNouvelleMatiere] = useState('');
   const [enCours, setEnCours] = useState(false);
 
   const matieresRetirees = controle
     ? controle.matieres.filter((m) => !matieres.includes(m))
     : [];
+  const personnalisees = matieres.filter((m) => !estMatiereStandard(m));
 
+  // Les matières standard gardent l'ordre de la liste, les personnalisées suivent
   const basculer = (matiere: string, coche: boolean) =>
     setMatieres((actuelles) =>
       coche
-        ? MATIERES_CONTROLE.map((m) => m.value).filter((m) => m === matiere || actuelles.includes(m))
+        ? [
+            ...MATIERES_CONTROLE.map((m) => m.value).filter(
+              (m) => m === matiere || actuelles.includes(m)
+            ),
+            ...actuelles.filter((m) => !estMatiereStandard(m)),
+          ]
         : actuelles.filter((m) => m !== matiere)
     );
+
+  const ajouterMatiere = () => {
+    const nom = nouvelleMatiere.trim();
+    if (!nom) return;
+    const existe = [...matieres, ...MATIERES_CONTROLE.map((m) => m.label)].some(
+      (m) => libelleMatiere(m).toLowerCase() === nom.toLowerCase()
+    );
+    if (existe) {
+      toast.error('Cette matière existe déjà');
+      return;
+    }
+    setMatieres((actuelles) => [...actuelles, nom]);
+    setNouvelleMatiere('');
+  };
 
   const valider = async () => {
     if (!controle && !classeId) {
@@ -181,6 +207,46 @@ function ControleDialog({
                   </span>
                 </label>
               ))}
+              {personnalisees.map((m) => (
+                <div
+                  key={m}
+                  className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2"
+                >
+                  <span className="flex-1 text-sm">{m}</span>
+                  <span className="text-xs text-muted-foreground">Personnalisée</span>
+                  <button
+                    type="button"
+                    aria-label={`Retirer ${m}`}
+                    onClick={() => basculer(m, false)}
+                    className="text-muted-foreground hover:text-red-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <Input
+                  value={nouvelleMatiere}
+                  maxLength={60}
+                  onChange={(e) => setNouvelleMatiere(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      ajouterMatiere();
+                    }
+                  }}
+                  placeholder="Autre matière (ex. Sourate Al-Mulk)"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={ajouterMatiere}
+                  disabled={!nouvelleMatiere.trim()}
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Ajouter
+                </Button>
+              </div>
             </div>
             {matieresRetirees.length > 0 && (
               <p className="text-xs text-red-600">

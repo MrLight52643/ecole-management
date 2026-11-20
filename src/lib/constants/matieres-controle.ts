@@ -7,8 +7,6 @@ export const MATIERES_CONTROLE = [
   { value: 'duaa', label: 'Duaa', arabe: 'الأدعية' },
 ] as const;
 
-export type MatiereControle = (typeof MATIERES_CONTROLE)[number]['value'];
-
 export const NOTE_MAX_CONTROLE = 20;
 
 const LIBELLES = Object.fromEntries(MATIERES_CONTROLE.map((m) => [m.value, m.label]));
@@ -17,6 +15,6 @@ export function libelleMatiere(matiere: string): string {
   return LIBELLES[matiere] ?? matiere;
 }
 
-export function estMatiereControle(valeur: string): valeur is MatiereControle {
+export function estMatiereStandard(valeur: string): boolean {
   return valeur in LIBELLES;
 }
