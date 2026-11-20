@@ -5,18 +5,26 @@ import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/ui/back-button';
 import { getMesClasses, getElevesClasse } from '@/lib/actions/professeur';
 import { query } from '@/lib/db';
-import { ArrowLeft, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './photo-lightbox';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
 import { dateLocale } from '@/lib/utils/dates';
+import { getAnneeScolaireCourante } from '@/lib/utils/cycle-scolaire-helpers';
+import HistoriquePresences, { type PresenceHistorique } from '@/app/admin/eleves/[id]/historique-presences';
+import { PeriodeSelector, type PeriodeHistorique } from '@/app/admin/eleves/[id]/periode-selector';
 
 export default async function ProfEleveDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ periode?: string }>;
 }) {
   const { id: eleveId } = await params;
+  const { periode: periodeParam } = await searchParams;
+  const periode: PeriodeHistorique =
+    periodeParam === 'annee' || periodeParam === 'tout' ? periodeParam : '30j';
 
   // Récupérer toutes les classes du professeur
   const classesResult = await getMesClasses();
@@ -43,23 +51,33 @@ export default async function ProfEleveDetailPage({
     notFound();
   }
 
-  // Récupérer l'historique des présences (30 derniers jours)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  // Récupérer les présences sur la période choisie, avec les justificatifs parents
+  let dateDebut: string | null = null;
+  if (periode === '30j') {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    dateDebut = dateLocale(thirtyDaysAgo);
+  } else if (periode === 'annee') {
+    dateDebut = `${getAnneeScolaireCourante().split('-')[0]}-09-01`;
+  }
+  const periodeLabel =
+    periode === 'annee' ? 'Année scolaire en cours' : periode === 'tout' ? 'Tout l\'historique' : '30 derniers jours';
 
-  const presences = await query<{
-    id: string;
-    statut: string;
-    date: string;
-    justifie?: boolean;
-    motif_justification?: string;
-    duree_retard?: number;
-  }>(
-    `SELECT id, statut, date, justifie, motif_justification, duree_retard
-     FROM presences
-     WHERE eleve_id = $1 AND date >= $2
-     ORDER BY date DESC`,
-    [eleveId, dateLocale(thirtyDaysAgo)]
+  const presences = await query<PresenceHistorique>(
+    `SELECT p.id, p.statut, p.date, p.justifie, p.motif_justification, p.duree_retard,
+       j.motif AS justif_motif, j.statut AS justif_statut, j.date_demande AS justif_date,
+       j.raison_refus AS justif_raison_refus, j.pieces_jointes AS justif_pieces_jointes,
+       ap.motif AS prevue_motif, ap.statut AS prevue_statut, ap.date_demande AS prevue_date
+     FROM presences p
+     LEFT JOIN LATERAL (
+       SELECT motif, statut, date_demande, raison_refus, pieces_jointes
+       FROM justifications WHERE presence_id = p.id
+       ORDER BY date_demande DESC LIMIT 1
+     ) j ON true
+     LEFT JOIN absences_prevues ap ON ap.presence_id = p.id
+     WHERE p.eleve_id = $1 AND ($2::date IS NULL OR p.date >= $2::date)
+     ORDER BY p.date DESC`,
+    [eleveId, dateDebut]
   );
 
   // Calculer statistiques
@@ -191,9 +209,9 @@ export default async function ProfEleveDetailPage({
         {/* 3. Statistiques Présences */}
         <Card className="md:col-span-2">
           <CardHeader>
-            <CardTitle className="flex items-center justify-between">
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2">
               <span>Statistiques de Présence</span>
-              <Badge variant="secondary">30 derniers jours</Badge>
+              <PeriodeSelector value={periode} />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -238,79 +256,10 @@ export default async function ProfEleveDetailPage({
 
         <ProgressionPaliers eleveId={eleveId} modifiable className="md:col-span-2" />
 
-        {/* 4. Historique Récent */}
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Historique des Présences
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!presences || presences.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">
-                Aucune présence enregistrée
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {presences.map((presence) => (
-                  <div
-                    key={presence.id}
-                    className="flex items-center justify-between p-3 border border-[#e5e7eb] rounded-lg hover:bg-[#f9fafb] transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      {presence.statut === 'present' && (
-                        <CheckCircle className="h-5 w-5 text-green-600" />
-                      )}
-                      {presence.statut === 'absent' && (
-                        <XCircle className="h-5 w-5 text-red-600" />
-                      )}
-                      {presence.statut === 'retard' && (
-                        <Clock className="h-5 w-5 text-orange-600" />
-                      )}
-                      <div>
-                        <div className="font-medium">
-                          {new Date(presence.date).toLocaleDateString('fr-FR', {
-                            weekday: 'long',
-                            day: 'numeric',
-                            month: 'long',
-                          })}
-                        </div>
-                        {presence.justifie && presence.motif_justification && (
-                          <div className="text-xs text-gray-600">
-                            Justifié: {presence.motif_justification}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant={
-                          presence.statut === 'present'
-                            ? 'default'
-                            : presence.statut === 'absent'
-                            ? 'destructive'
-                            : 'secondary'
-                        }
-                      >
-                        {presence.statut === 'present'
-                          ? 'Présent'
-                          : presence.statut === 'absent'
-                          ? 'Absent'
-                          : 'Retard'}
-                      </Badge>
-                      {presence.statut === 'retard' && presence.duree_retard && (
-                        <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">
-                          {presence.duree_retard} min
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* 4. Historique */}
+        <div className="md:col-span-2">
+          <HistoriquePresences presences={presences || []} periodeLabel={periodeLabel} />
+        </div>
       </div>
 
       {/* Note */}
