@@ -225,6 +225,45 @@ export type Database = {
           },
         ]
       }
+      controles: {
+        Row: {
+          classe_id: string
+          created_at: string
+          cree_par: string | null
+          date_controle: string
+          id: string
+          matieres: string[]
+          organisation_id: string | null
+          titre: string | null
+          updated_at: string
+          visible: boolean
+        }
+        Insert: {
+          classe_id: string
+          created_at?: string
+          cree_par?: string | null
+          date_controle?: string
+          id?: string
+          matieres: string[]
+          organisation_id?: string | null
+          titre?: string | null
+          updated_at?: string
+          visible?: boolean
+        }
+        Update: {
+          classe_id?: string
+          created_at?: string
+          cree_par?: string | null
+          date_controle?: string
+          id?: string
+          matieres?: string[]
+          organisation_id?: string | null
+          titre?: string | null
+          updated_at?: string
+          visible?: boolean
+        }
+        Relationships: []
+      }
       deductions_points: {
         Row: {
           annee_scolaire: string | null
@@ -1091,6 +1130,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notes_controle: {
+        Row: {
+          controle_id: string
+          eleve_id: string
+          matiere: string
+          modifie_par: string | null
+          note: number
+          updated_at: string
+        }
+        Insert: {
+          controle_id: string
+          eleve_id: string
+          matiere: string
+          modifie_par?: string | null
+          note: number
+          updated_at?: string
+        }
+        Update: {
+          controle_id?: string
+          eleve_id?: string
+          matiere?: string
+          modifie_par?: string | null
+          note?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       notification_subscriptions: {
         Row: {

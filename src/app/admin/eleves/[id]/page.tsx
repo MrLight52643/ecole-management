@@ -14,6 +14,7 @@ import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveTransfertFiliere } from './eleve-transfert-filiere';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
+import ResultatsControles from '@/components/shared/resultats-controles';
 import { EleveArchiveButton } from './eleve-archive-button';
 import { EleveIdentiteSection } from './eleve-identite-section';
 import { EleveInscriptionSection } from './eleve-inscription-section';
@@ -232,6 +233,8 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       />
 
       <ProgressionPaliers eleveId={eleve.id} modifiable />
+
+      <ResultatsControles eleveId={eleve.id} />
 
       {/* Statistiques de présence */}
       <Card>

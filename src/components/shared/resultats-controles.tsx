@@ -1,0 +1,66 @@
+import { ClipboardCheck, EyeOff } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { getResultatsControlesEleve } from '@/lib/actions/controles';
+import { libelleMatiere, NOTE_MAX_CONTROLE } from '@/lib/constants/matieres-controle';
+import { formatDate } from '@/lib/utils/dates';
+
+function couleurNote(note: number): string {
+  if (note >= 16) return 'text-green-700 dark:text-green-400';
+  if (note >= 12) return 'text-blue-700 dark:text-blue-400';
+  if (note >= 10) return 'text-orange-700 dark:text-orange-400';
+  return 'text-red-700 dark:text-red-400';
+}
+
+// Parent : seuls les contrôles rendus visibles par le prof sont renvoyés
+export default async function ResultatsControles({ eleveId }: { eleveId: string }) {
+  if ((await getCurrentUserOrganisationType()) !== 'coran') return null;
+
+  const result = await getResultatsControlesEleve(eleveId);
+  const controles = result.data ?? [];
+  if (controles.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5" />
+          Contrôles
+        </CardTitle>
+        <CardDescription>Notes sur {NOTE_MAX_CONTROLE}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {controles.map((controle) => (
+          <div key={controle.id} className="rounded-lg border border-border p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-medium">
+                {controle.titre || 'Contrôle'}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {' '}
+                  · {formatDate(controle.date_controle)}
+                </span>
+              </p>
+              {!controle.visible && (
+                <Badge variant="outline" className="flex-shrink-0">
+                  <EyeOff className="h-3 w-3 mr-1" />
+                  Masqué aux parents
+                </Badge>
+              )}
+            </div>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {controle.notes.map((n) => (
+                <div key={n.matiere} className="flex items-center justify-between text-sm">
+                  <span>{libelleMatiere(n.matiere)}</span>
+                  <span className={`font-semibold ${couleurNote(n.note)}`}>
+                    {n.note.toLocaleString('fr-FR')} / {NOTE_MAX_CONTROLE}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

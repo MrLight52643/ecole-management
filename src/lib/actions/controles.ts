@@ -1,0 +1,404 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { execute, query, queryOne, transaction } from '@/lib/db';
+import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
+import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
+import { NOTE_MAX_CONTROLE, estMatiereControle } from '@/lib/constants/matieres-controle';
+import { logger } from '@/lib/utils/logger';
+import type { ActionResult } from '@/lib/actions/recitations';
+
+export type Controle = {
+  id: string;
+  classe_id: string;
+  classe_nom: string;
+  titre: string | null;
+  date_controle: string;
+  matieres: string[];
+  visible: boolean;
+  nb_eleves: number;
+  nb_eleves_notes: number;
+};
+
+export type EleveControle = {
+  id: string;
+  prenom: string;
+  nom: string;
+  notes: Record<string, number>;
+};
+
+export type ControleSaisie = {
+  controle: Controle;
+  eleves: EleveControle[];
+};
+
+export type ResultatControle = {
+  id: string;
+  titre: string | null;
+  date_controle: string;
+  classe_nom: string;
+  visible: boolean;
+  notes: { matiere: string; note: number }[];
+};
+
+type DonneesControle = {
+  classe_id: string;
+  titre: string;
+  date_controle: string;
+  matieres: string[];
+};
+
+const SELECT_CONTROLE = `
+  SELECT ct.id, ct.classe_id, c.nom AS classe_nom, ct.titre,
+         to_char(ct.date_controle, 'YYYY-MM-DD') AS date_controle,
+         ct.matieres, ct.visible,
+         (SELECT COUNT(*)::int FROM eleves e WHERE e.classe_id = ct.classe_id AND e.actif = true) AS nb_eleves,
+         (SELECT COUNT(DISTINCT n.eleve_id)::int FROM notes_controle n WHERE n.controle_id = ct.id) AS nb_eleves_notes
+  FROM controles ct
+  JOIN classes c ON c.id = ct.classe_id`;
+
+type Acces = { accountId: string; organisationId: string | null; role: 'admin' | 'professeur' };
+
+async function verifierAccesClasse(classeId: string): Promise<Acces | { erreur: string }> {
+  const account = await getCurrentAccount();
+  if (!account) return { erreur: 'Non authentifié' };
+
+  const role = await getCurrentUserRole();
+  if (role !== 'professeur' && role !== 'admin') {
+    return { erreur: 'Accès réservé aux professeurs et aux administrateurs' };
+  }
+
+  if ((await getCurrentUserOrganisationType()) !== 'coran') {
+    return { erreur: 'Les contrôles sont réservés à la filière Coran' };
+  }
+
+  const classe = await queryOne<{ organisation_id: string | null }>(
+    'SELECT organisation_id FROM classes WHERE id = $1',
+    [classeId]
+  );
+  if (!classe) return { erreur: 'Classe introuvable' };
+
+  if (role === 'admin') {
+    if (classe.organisation_id !== (await requireOrganisationId())) return { erreur: 'Accès refusé' };
+  } else {
+    const affectation = await queryOne<{ id: string }>(
+      `SELECT id FROM affectations_profs_classes
+       WHERE professeur_id = $1 AND classe_id = $2 AND actif = true`,
+      [account.professeur_id, classeId]
+    );
+    if (!affectation) return { erreur: "Vous n'êtes pas affecté à cette classe" };
+  }
+
+  return { accountId: account.id, organisationId: classe.organisation_id, role };
+}
+
+async function verifierAccesControle(
+  controleId: string
+): Promise<(Acces & { controle: Controle }) | { erreur: string }> {
+  const controle = await queryOne<Controle>(`${SELECT_CONTROLE} WHERE ct.id = $1`, [controleId]);
+  if (!controle) return { erreur: 'Contrôle introuvable' };
+
+  const acces = await verifierAccesClasse(controle.classe_id);
+  if ('erreur' in acces) return acces;
+
+  return { ...acces, controle };
+}
+
+function validerDonnees(data: DonneesControle): string | null {
+  if (data.matieres.length === 0) return 'Sélectionnez au moins une matière';
+  if (!data.matieres.every(estMatiereControle)) return 'Matière inconnue';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date_controle)) return 'Date invalide';
+  return null;
+}
+
+function revaliderControles() {
+  revalidatePath('/prof/controles', 'layout');
+  revalidatePath('/admin/controles', 'layout');
+  revalidatePath('/admin/eleves', 'layout');
+  revalidatePath('/parent/enfants', 'layout');
+}
+
+export async function getControles(classeId?: string): Promise<ActionResult<Controle[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) return { success: false, error: 'Non authentifié' };
+
+    const role = await getCurrentUserRole();
+    if ((await getCurrentUserOrganisationType()) !== 'coran') {
+      return { success: false, error: 'Les contrôles sont réservés à la filière Coran' };
+    }
+
+    const params: unknown[] = [];
+    let where: string;
+
+    if (role === 'admin') {
+      params.push(await requireOrganisationId());
+      where = `WHERE c.organisation_id = $1`;
+    } else if (role === 'professeur') {
+      params.push(account.professeur_id);
+      where = `WHERE ct.classe_id IN (
+                 SELECT classe_id FROM affectations_profs_classes
+                 WHERE professeur_id = $1 AND actif = true
+               )`;
+    } else {
+      return { success: false, error: 'Accès réservé aux professeurs et aux administrateurs' };
+    }
+
+    if (classeId) {
+      params.push(classeId);
+      where += ` AND ct.classe_id = $${params.length}`;
+    }
+
+    const controles = await query<Controle>(
+      `${SELECT_CONTROLE} ${where} ORDER BY ct.date_controle DESC, ct.created_at DESC LIMIT 200`,
+      params
+    );
+
+    return { success: true, data: controles };
+  } catch (error) {
+    logger.error('Erreur chargement contrôles:', error);
+    return { success: false, error: 'Impossible de charger les contrôles' };
+  }
+}
+
+export async function creerControle(data: DonneesControle): Promise<ActionResult<{ id: string }>> {
+  try {
+    const erreur = validerDonnees(data);
+    if (erreur) return { success: false, error: erreur };
+
+    const acces = await verifierAccesClasse(data.classe_id);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    const controle = await queryOne<{ id: string }>(
+      `INSERT INTO controles (classe_id, titre, date_controle, matieres, cree_par, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [
+        data.classe_id,
+        data.titre.trim() || null,
+        data.date_controle,
+        data.matieres,
+        acces.accountId,
+        acces.organisationId,
+      ]
+    );
+
+    revaliderControles();
+    return { success: true, data: { id: controle!.id } };
+  } catch (error) {
+    logger.error('Erreur création contrôle:', error);
+    return { success: false, error: 'Impossible de créer le contrôle' };
+  }
+}
+
+// Retirer une matière supprime aussi ses notes
+export async function modifierControle(
+  controleId: string,
+  data: Omit<DonneesControle, 'classe_id'>
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesControle(controleId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    const erreur = validerDonnees({ ...data, classe_id: acces.controle.classe_id });
+    if (erreur) return { success: false, error: erreur };
+
+    await transaction(async (client) => {
+      await client.query(
+        `UPDATE controles SET titre = $2, date_controle = $3, matieres = $4, updated_at = now()
+         WHERE id = $1`,
+        [controleId, data.titre.trim() || null, data.date_controle, data.matieres]
+      );
+      await client.query(
+        `DELETE FROM notes_controle WHERE controle_id = $1 AND NOT (matiere = ANY($2::text[]))`,
+        [controleId, data.matieres]
+      );
+    });
+
+    revaliderControles();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur modification contrôle:', error);
+    return { success: false, error: 'Impossible de modifier le contrôle' };
+  }
+}
+
+export async function supprimerControle(controleId: string): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesControle(controleId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    await execute('DELETE FROM controles WHERE id = $1', [controleId]);
+
+    revaliderControles();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur suppression contrôle:', error);
+    return { success: false, error: 'Impossible de supprimer le contrôle' };
+  }
+}
+
+export async function changerVisibiliteControle(
+  controleId: string,
+  visible: boolean
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesControle(controleId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    await execute('UPDATE controles SET visible = $2, updated_at = now() WHERE id = $1', [
+      controleId,
+      visible,
+    ]);
+
+    revaliderControles();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur visibilité contrôle:', error);
+    return { success: false, error: 'Impossible de changer la visibilité' };
+  }
+}
+
+export async function getControleSaisie(controleId: string): Promise<ActionResult<ControleSaisie>> {
+  try {
+    const acces = await verifierAccesControle(controleId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    // Les élèves notés puis sortis de la classe restent affichés pour ne pas perdre leurs notes
+    const eleves = await query<EleveControle>(
+      `SELECT e.id, e.prenom, e.nom,
+              COALESCE(
+                (SELECT json_object_agg(n.matiere, n.note::float)
+                 FROM notes_controle n
+                 WHERE n.controle_id = $1 AND n.eleve_id = e.id),
+                '{}'::json
+              ) AS notes
+       FROM eleves e
+       WHERE (e.classe_id = $2 AND e.actif = true)
+          OR e.id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $1)
+       ORDER BY e.prenom, e.nom`,
+      [controleId, acces.controle.classe_id]
+    );
+
+    return { success: true, data: { controle: acces.controle, eleves } };
+  } catch (error) {
+    logger.error('Erreur chargement saisie contrôle:', error);
+    return { success: false, error: 'Impossible de charger le contrôle' };
+  }
+}
+
+// note = null efface la note de la matière
+export async function enregistrerNotesControle(
+  controleId: string,
+  eleveId: string,
+  notes: { matiere: string; note: number | null }[]
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesControle(controleId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    for (const { matiere, note } of notes) {
+      if (!acces.controle.matieres.includes(matiere)) {
+        return { success: false, error: 'Matière absente de ce contrôle' };
+      }
+      if (note !== null && (!Number.isFinite(note) || note < 0 || note > NOTE_MAX_CONTROLE)) {
+        return { success: false, error: `La note doit être comprise entre 0 et ${NOTE_MAX_CONTROLE}` };
+      }
+    }
+
+    const eleve = await queryOne<{ id: string }>(
+      `SELECT id FROM eleves
+       WHERE id = $1
+         AND (classe_id = $2
+              OR id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $3))`,
+      [eleveId, acces.controle.classe_id, controleId]
+    );
+    if (!eleve) return { success: false, error: "Cet élève n'est pas dans la classe du contrôle" };
+
+    const aEnregistrer = notes.filter((n) => n.note !== null);
+    const aEffacer = notes.filter((n) => n.note === null).map((n) => n.matiere);
+
+    await transaction(async (client) => {
+      if (aEnregistrer.length > 0) {
+        await client.query(
+          `INSERT INTO notes_controle (controle_id, eleve_id, matiere, note, modifie_par)
+           SELECT $1::uuid, $2::uuid, matiere, note, $5::uuid
+           FROM unnest($3::text[], $4::numeric[]) AS t(matiere, note)
+           ON CONFLICT (controle_id, eleve_id, matiere) DO UPDATE
+           SET note = EXCLUDED.note, modifie_par = EXCLUDED.modifie_par, updated_at = now()`,
+          [
+            controleId,
+            eleveId,
+            aEnregistrer.map((n) => n.matiere),
+            aEnregistrer.map((n) => Math.round(n.note! * 100) / 100),
+            acces.accountId,
+          ]
+        );
+      }
+      if (aEffacer.length > 0) {
+        await client.query(
+          `DELETE FROM notes_controle
+           WHERE controle_id = $1 AND eleve_id = $2 AND matiere = ANY($3::text[])`,
+          [controleId, eleveId, aEffacer]
+        );
+      }
+    });
+
+    revaliderControles();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur enregistrement notes contrôle:', error);
+    return { success: false, error: "Impossible d'enregistrer les notes" };
+  }
+}
+
+// Parent : uniquement les contrôles rendus visibles, pour ses enfants
+export async function getResultatsControlesEleve(
+  eleveId: string
+): Promise<ActionResult<ResultatControle[]>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) return { success: false, error: 'Non authentifié' };
+
+    const role = await getCurrentUserRole();
+    let visiblesSeulement = true;
+
+    if (role === 'parent') {
+      const liaison = await queryOne<{ id: string }>(
+        'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+        [account.id, eleveId]
+      );
+      if (!liaison) return { success: false, error: 'Enfant non trouvé ou accès refusé' };
+    } else if (role === 'admin') {
+      const eleve = await queryOne<{ organisation_id: string | null }>(
+        'SELECT organisation_id FROM eleves WHERE id = $1',
+        [eleveId]
+      );
+      if (!eleve || eleve.organisation_id !== (await requireOrganisationId())) {
+        return { success: false, error: 'Accès refusé' };
+      }
+      visiblesSeulement = false;
+    } else {
+      return { success: false, error: 'Accès refusé' };
+    }
+
+    const resultats = await query<ResultatControle>(
+      `SELECT ct.id, ct.titre, to_char(ct.date_controle, 'YYYY-MM-DD') AS date_controle,
+              c.nom AS classe_nom, ct.visible,
+              json_agg(json_build_object('matiere', n.matiere, 'note', n.note::float)
+                       ORDER BY array_position(ct.matieres, n.matiere)) AS notes
+       FROM notes_controle n
+       JOIN controles ct ON ct.id = n.controle_id
+       JOIN classes c ON c.id = ct.classe_id
+       WHERE n.eleve_id = $1 AND ($2::boolean = false OR ct.visible = true)
+       GROUP BY ct.id, c.nom
+       ORDER BY ct.date_controle DESC, ct.created_at DESC`,
+      [eleveId, visiblesSeulement]
+    );
+
+    return { success: true, data: resultats };
+  } catch (error) {
+    logger.error('Erreur chargement résultats contrôles:', error);
+    return { success: false, error: 'Impossible de charger les résultats' };
+  }
+}

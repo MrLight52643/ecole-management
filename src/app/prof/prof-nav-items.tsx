@@ -14,7 +14,7 @@ export const profNavLinks: ProfNavLink[] = [
   {
     href: '/prof/recitations',
     label: 'Suivi',
-    match: ['/prof/recitations', '/prof/devoirs'],
+    match: ['/prof/recitations', '/prof/devoirs', '/prof/controles'],
   },
   {
     href: '/prof/eleves',
@@ -47,6 +47,7 @@ export const profTabGroups: ProfTab[][] = [
     { href: '/prof/recitations', label: 'À noter' },
     { href: '/prof/devoirs', label: 'Devoirs donnés' },
     { href: '/prof/recitations/historique', label: 'Historique' },
+    { href: '/prof/controles', label: 'Contrôles', coranOnly: true },
   ],
   [
     { href: '/prof/eleves', label: 'Élèves' },

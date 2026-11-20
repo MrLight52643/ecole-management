@@ -11,6 +11,7 @@ import ProgressionWrapper from './progression-wrapper';
 import ComportementSolde from './comportement-solde';
 import DocumentsEnfant from './documents-enfant';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
+import ResultatsControles from '@/components/shared/resultats-controles';
 
 export default async function EnfantDetailPage({
   params,
@@ -170,6 +171,8 @@ export default async function EnfantDetailPage({
       </div>
 
       <ProgressionPaliers eleveId={id} />
+
+      <ResultatsControles eleveId={id} />
 
       {/* Informations personnelles */}
       <Card>
