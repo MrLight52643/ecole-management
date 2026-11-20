@@ -14,7 +14,7 @@ export const profNavLinks: ProfNavLink[] = [
   {
     href: '/prof/recitations',
     label: 'Suivi',
-    match: ['/prof/recitations', '/prof/devoirs', '/prof/controles'],
+    match: ['/prof/recitations', '/prof/devoirs', '/prof/controles', '/prof/bilans'],
   },
   {
     href: '/prof/eleves',
@@ -31,6 +31,7 @@ export interface ProfTab {
   label: string;
   // Onglet reserve a la filiere Coran : cote Arabe la validation reste a l'admin
   coranOnly?: boolean;
+  arabeOnly?: boolean;
 }
 
 // Onglets d'un groupe de navigation. Le groupe actif est resolu par egalite stricte
@@ -48,6 +49,7 @@ export const profTabGroups: ProfTab[][] = [
     { href: '/prof/devoirs', label: 'Devoirs donnés' },
     { href: '/prof/recitations/historique', label: 'Historique' },
     { href: '/prof/controles', label: 'Contrôles', coranOnly: true },
+    { href: '/prof/bilans', label: 'Bilans', arabeOnly: true },
   ],
   [
     { href: '/prof/eleves', label: 'Élèves' },

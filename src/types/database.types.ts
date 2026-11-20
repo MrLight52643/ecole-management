@@ -166,6 +166,96 @@ export type Database = {
           },
         ]
       }
+      bilan_periodes: {
+        Row: {
+          classe_id: string
+          created_at: string
+          cree_par: string | null
+          id: string
+          organisation_id: string | null
+          ouvert: boolean
+          titre: string
+        }
+        Insert: {
+          classe_id: string
+          created_at?: string
+          cree_par?: string | null
+          id?: string
+          organisation_id?: string | null
+          ouvert?: boolean
+          titre: string
+        }
+        Update: {
+          classe_id?: string
+          created_at?: string
+          cree_par?: string | null
+          id?: string
+          organisation_id?: string | null
+          ouvert?: boolean
+          titre?: string
+        }
+        Relationships: []
+      }
+      bilan_versions: {
+        Row: {
+          bilan_id: string
+          contenu: Json
+          id: string
+          numero: number
+          valide_le: string
+          valide_par: string | null
+        }
+        Insert: {
+          bilan_id: string
+          contenu: Json
+          id?: string
+          numero: number
+          valide_le?: string
+          valide_par?: string | null
+        }
+        Update: {
+          bilan_id?: string
+          contenu?: Json
+          id?: string
+          numero?: number
+          valide_le?: string
+          valide_par?: string | null
+        }
+        Relationships: []
+      }
+      bilans: {
+        Row: {
+          contenu: Json
+          created_at: string
+          eleve_id: string
+          id: string
+          modifie_par: string | null
+          periode_id: string
+          statut: string
+          updated_at: string
+        }
+        Insert: {
+          contenu: Json
+          created_at?: string
+          eleve_id: string
+          id?: string
+          modifie_par?: string | null
+          periode_id: string
+          statut?: string
+          updated_at?: string
+        }
+        Update: {
+          contenu?: Json
+          created_at?: string
+          eleve_id?: string
+          id?: string
+          modifie_par?: string | null
+          periode_id?: string
+          statut?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       classes: {
         Row: {
           actif: boolean | null

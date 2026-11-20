@@ -12,7 +12,11 @@ export function ProfTabs({ organisationType }: { organisationType: 'coran' | 'ar
 
   if (!groupe) return null;
 
-  const tabs = groupe.filter((tab) => !tab.coranOnly || organisationType === 'coran');
+  const tabs = groupe.filter(
+    (tab) =>
+      (!tab.coranOnly || organisationType === 'coran') &&
+      (!tab.arabeOnly || organisationType === 'arabe')
+  );
 
   return (
     <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 flex-shrink-0">

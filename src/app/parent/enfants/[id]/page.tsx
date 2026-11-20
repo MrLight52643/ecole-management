@@ -12,6 +12,7 @@ import ComportementSolde from './comportement-solde';
 import DocumentsEnfant from './documents-enfant';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
 import ResultatsControles from '@/components/shared/resultats-controles';
+import BilansEleve from '@/components/bilans/bilans-eleve';
 
 export default async function EnfantDetailPage({
   params,
@@ -173,6 +174,8 @@ export default async function EnfantDetailPage({
       <ProgressionPaliers eleveId={id} />
 
       <ResultatsControles eleveId={id} />
+
+      <BilansEleve eleveId={id} />
 
       {/* Informations personnelles */}
       <Card>
