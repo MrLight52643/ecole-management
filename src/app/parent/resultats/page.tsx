@@ -1,0 +1,45 @@
+import { ClipboardCheck } from 'lucide-react';
+import { getMesEnfants } from '@/lib/actions/parent';
+import { getResultatsControlesEleve } from '@/lib/actions/controles';
+import ResultatsControles from '@/components/shared/resultats-controles';
+import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ParentResultatsPage() {
+  const [enfantsResult, organisationType] = await Promise.all([
+    getMesEnfants(),
+    getCurrentUserOrganisationType(),
+  ]);
+  const enfants = organisationType === 'coran' ? enfantsResult.data || [] : [];
+
+  const resultats = await Promise.all(
+    enfants.map((enfant) => getResultatsControlesEleve(enfant.id))
+  );
+  const enfantsAvecResultats = enfants.filter(
+    (_, i) => (resultats[i].data ?? []).length > 0
+  );
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <ClipboardCheck className="h-6 w-6" />
+          Résultats
+        </h1>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Les résultats des contrôles de vos enfants
+        </p>
+      </div>
+
+      {enfantsAvecResultats.map((enfant) => (
+        <div key={enfant.id} className="space-y-2">
+          <h2 className="text-lg font-semibold">
+            {enfant.prenom} {enfant.nom}
+          </h2>
+          <ResultatsControles eleveId={enfant.id} />
+        </div>
+      ))}
+    </div>
+  );
+}

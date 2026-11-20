@@ -14,7 +14,7 @@ export const parentNavItems: ParentNavItem[] = [
   {
     href: '/parent/recitations',
     label: 'Suivi',
-    match: ['/parent/recitations', '/parent/devoirs'],
+    match: ['/parent/recitations', '/parent/devoirs', '/parent/resultats'],
   },
   {
     href: '/parent/justifications',
@@ -41,6 +41,7 @@ export const parentTabGroups: ParentTab[][] = [
   [
     { href: '/parent/recitations', label: 'Récitations' },
     { href: '/parent/devoirs', label: 'Devoirs' },
+    { href: '/parent/resultats', label: 'Résultats' },
   ],
   [
     { href: '/parent/justifications', label: 'Justifier une absence' },
