@@ -23,7 +23,9 @@ import { ImageModal } from '@/components/image-modal';
 import ComportementSolde from './comportement-solde';
 import { NotesAdminSection } from '@/components/admin/NotesAdminSection';
 import { ExportPdfButton } from './export-pdf-button';
-import HistoriquePresences from './historique-presences';
+import HistoriquePresences, { type PresenceHistorique } from './historique-presences';
+import { PeriodeSelector, type PeriodeHistorique } from './periode-selector';
+import { getAnneeScolaireCourante } from '@/lib/utils/cycle-scolaire-helpers';
 import dynamic from 'next/dynamic';
 
 // recharts ne doit pas peser sur le chargement de la fiche eleve
@@ -36,8 +38,17 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { dateLocale } from '@/lib/utils/dates';
 
-export default async function EleveDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EleveDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ periode?: string }>;
+}) {
   const { id } = await params;
+  const { periode: periodeParam } = await searchParams;
+  const periode: PeriodeHistorique =
+    periodeParam === 'annee' || periodeParam === 'tout' ? periodeParam : '30j';
   const result = await getEleveById(id);
 
   if (!result.success || !result.data) {
@@ -54,23 +65,33 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
   const orgGroupesResult = await getTousGroupesParOrganisation();
   const orgGroupes = orgGroupesResult.success && orgGroupesResult.data ? orgGroupesResult.data : [];
 
-  // Récupérer les statistiques de présence (30 derniers jours)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  // Récupérer les présences sur la période choisie, avec les justificatifs parents
+  let dateDebut: string | null = null;
+  if (periode === '30j') {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    dateDebut = dateLocale(thirtyDaysAgo);
+  } else if (periode === 'annee') {
+    dateDebut = `${getAnneeScolaireCourante().split('-')[0]}-09-01`;
+  }
+  const periodeLabel =
+    periode === 'annee' ? 'Année scolaire en cours' : periode === 'tout' ? 'Tout l\'historique' : '30 derniers jours';
 
-  const presences = await query<{
-    id: string;
-    statut: string;
-    date: string;
-    justifie?: boolean;
-    motif_justification?: string;
-    duree_retard?: number;
-  }>(
-    `SELECT id, statut, date, justifie, motif_justification, duree_retard
-     FROM presences
-     WHERE eleve_id = $1 AND date >= $2
-     ORDER BY date DESC`,
-    [id, dateLocale(thirtyDaysAgo)]
+  const presences = await query<PresenceHistorique>(
+    `SELECT p.id, p.statut, p.date, p.justifie, p.motif_justification, p.duree_retard,
+       j.motif AS justif_motif, j.statut AS justif_statut, j.date_demande AS justif_date,
+       j.raison_refus AS justif_raison_refus, j.pieces_jointes AS justif_pieces_jointes,
+       ap.motif AS prevue_motif, ap.statut AS prevue_statut, ap.date_demande AS prevue_date
+     FROM presences p
+     LEFT JOIN LATERAL (
+       SELECT motif, statut, date_demande, raison_refus, pieces_jointes
+       FROM justifications WHERE presence_id = p.id
+       ORDER BY date_demande DESC LIMIT 1
+     ) j ON true
+     LEFT JOIN absences_prevues ap ON ap.presence_id = p.id
+     WHERE p.eleve_id = $1 AND ($2::date IS NULL OR p.date >= $2::date)
+     ORDER BY p.date DESC`,
+    [id, dateDebut]
   );
 
   // Calculer statistiques
@@ -239,15 +260,18 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       {/* Statistiques de présence */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5" />
                 Statistiques de Présence
               </CardTitle>
-              <CardDescription>Statistiques des 30 derniers jours</CardDescription>
+              <CardDescription>Statistiques : {periodeLabel.toLowerCase()}</CardDescription>
             </div>
-            <Badge variant="secondary">{stats.total} cours</Badge>
+            <div className="flex items-center gap-2">
+              <PeriodeSelector value={periode} />
+              <Badge variant="secondary">{stats.total} cours</Badge>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -295,7 +319,7 @@ export default async function EleveDetailPage({ params }: { params: Promise<{ id
       <EvolutionPresenceChart eleveId={id} />
 
       {/* Historique des présences */}
-      <HistoriquePresences presences={presences || []} />
+      <HistoriquePresences presences={presences || []} periodeLabel={periodeLabel} />
 
       {/* Points de comportement */}
       <ComportementSolde eleveId={id} />

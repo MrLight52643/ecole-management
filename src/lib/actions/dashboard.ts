@@ -87,7 +87,10 @@ export async function getDashboardStats(): Promise<ActionResult<DashboardStats>>
       queryOne<{ count: string }>('SELECT COUNT(*)::text as count FROM classes WHERE actif = true AND organisation_id = $1', [organisationId]),
       queryOne<{ count: string }>('SELECT COUNT(*)::text as count FROM professeurs WHERE actif = true AND organisation_id = $1', [organisationId]),
       queryOne<{ count: string }>(`SELECT COUNT(*)::text as count FROM inscriptions WHERE organisation_id = $1 AND statut IN ('en_attente', 'contacte', 'rdv_fixe')`, [organisationId]),
-      query<{ statut: string }>('SELECT statut FROM presences WHERE date = $1', [aujourdhui]),
+      query<{ statut: string }>(
+        'SELECT p.statut FROM presences p JOIN eleves e ON e.id = p.eleve_id WHERE p.date = $1 AND e.organisation_id = $2',
+        [aujourdhui, organisationId]
+      ),
     ]);
 
     const presents = presencesData.filter(p => p.statut === 'present').length;

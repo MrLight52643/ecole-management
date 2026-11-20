@@ -5,25 +5,107 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, CheckCircle, XCircle, Clock, Search } from 'lucide-react';
+import { Calendar, CheckCircle, XCircle, Clock, Search, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
-type Presence = {
+export type PresenceHistorique = {
   id: string;
   statut: string;
   date: string;
   justifie?: boolean;
   motif_justification?: string;
   duree_retard?: number;
-  [key: string]: any;
+  justif_motif?: string | null;
+  justif_statut?: string | null;
+  justif_date?: string | null;
+  justif_raison_refus?: string | null;
+  justif_pieces_jointes?: unknown;
+  prevue_motif?: string | null;
+  prevue_statut?: string | null;
+  prevue_date?: string | null;
 };
 
 type Props = {
-  presences: Presence[];
+  presences: PresenceHistorique[];
+  periodeLabel: string;
 };
 
-export default function HistoriquePresences({ presences }: Props) {
+const STATUT_DEMANDE: Record<string, { label: string; className: string }> = {
+  en_attente: { label: 'En attente', className: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+  valide: { label: 'Validé', className: 'bg-green-50 text-green-700 border-green-200' },
+  refuse: { label: 'Refusé', className: 'bg-red-50 text-red-700 border-red-200' },
+};
+
+function parsePiecesJointes(value: unknown): string[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function DemandeParent({
+  titre,
+  motif,
+  statut,
+  date,
+  raisonRefus,
+  piecesJointes,
+}: {
+  titre: string;
+  motif: string;
+  statut?: string | null;
+  date?: string | null;
+  raisonRefus?: string | null;
+  piecesJointes?: string[];
+}) {
+  const statutInfo = statut ? STATUT_DEMANDE[statut] : undefined;
+  return (
+    <div className="mt-1 rounded-md border border-blue-100 bg-blue-50/60 p-2 text-xs text-gray-700 space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <FileText className="h-3.5 w-3.5 text-blue-600" />
+        <span className="font-medium text-blue-800">{titre}</span>
+        {statutInfo && (
+          <Badge variant="outline" className={`text-[10px] ${statutInfo.className}`}>
+            {statutInfo.label}
+          </Badge>
+        )}
+        {date && (
+          <span className="text-gray-500">
+            le {format(new Date(date), 'dd/MM/yyyy', { locale: fr })}
+          </span>
+        )}
+      </div>
+      <p className="whitespace-pre-wrap break-words">{motif}</p>
+      {statut === 'refuse' && raisonRefus && (
+        <p className="text-red-700 break-words">Raison du refus : {raisonRefus}</p>
+      )}
+      {piecesJointes && piecesJointes.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {piecesJointes.map((url, index) => (
+            <a
+              key={index}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:underline"
+            >
+              {url.split('/').pop() || `Pièce jointe ${index + 1}`}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function HistoriquePresences({ presences, periodeLabel }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Filtrer les présences
@@ -39,7 +121,10 @@ export default function HistoriquePresences({ presences }: Props) {
         ? 'absent'
         : 'retard'
     ).toLowerCase();
-    const motifStr = (presence.motif_justification || '').toLowerCase();
+    const motifStr = [presence.motif_justification, presence.justif_motif, presence.prevue_motif]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
 
     return dateStr.includes(query) || statutStr.includes(query) || motifStr.includes(query);
   });
@@ -53,7 +138,7 @@ export default function HistoriquePresences({ presences }: Props) {
               <Calendar className="h-5 w-5" />
               Historique des Présences
             </CardTitle>
-            <CardDescription>30 derniers jours</CardDescription>
+            <CardDescription>{periodeLabel}</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -102,7 +187,7 @@ export default function HistoriquePresences({ presences }: Props) {
                 key={presence.id}
                 className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 border rounded-lg hover:bg-gray-50"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="flex-shrink-0">
                     {presence.statut === 'present' && (
                       <CheckCircle className="h-5 w-5 text-green-600" />
@@ -114,7 +199,7 @@ export default function HistoriquePresences({ presences }: Props) {
                       <Clock className="h-5 w-5 text-orange-600" />
                     )}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="font-medium text-sm sm:text-base">
                       {format(new Date(presence.date), 'EEEE dd MMMM yyyy', { locale: fr })}
                     </div>
@@ -122,6 +207,24 @@ export default function HistoriquePresences({ presences }: Props) {
                       <div className="text-xs text-gray-600 break-words">
                         Justifié: {presence.motif_justification}
                       </div>
+                    )}
+                    {presence.justif_motif && (
+                      <DemandeParent
+                        titre="Justificatif du parent"
+                        motif={presence.justif_motif}
+                        statut={presence.justif_statut}
+                        date={presence.justif_date}
+                        raisonRefus={presence.justif_raison_refus}
+                        piecesJointes={parsePiecesJointes(presence.justif_pieces_jointes)}
+                      />
+                    )}
+                    {presence.prevue_motif && (
+                      <DemandeParent
+                        titre="Absence prévue par le parent"
+                        motif={presence.prevue_motif}
+                        statut={presence.prevue_statut}
+                        date={presence.prevue_date}
+                      />
                     )}
                   </div>
                 </div>
