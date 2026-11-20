@@ -25,6 +25,7 @@ export type EleveControle = {
   prenom: string;
   nom: string;
   notes: Record<string, number>;
+  vu_parent: boolean;
 };
 
 export type ControleSaisie = {
@@ -38,6 +39,7 @@ export type ResultatControle = {
   date_controle: string;
   classe_nom: string;
   visible: boolean;
+  valide_le: string | null;
   notes: { matiere: string; note: number }[];
 };
 
@@ -122,6 +124,7 @@ function revaliderControles() {
   revalidatePath('/admin/controles', 'layout');
   revalidatePath('/admin/eleves', 'layout');
   revalidatePath('/parent/enfants', 'layout');
+  revalidatePath('/parent/resultats');
 }
 
 export async function getControles(classeId?: string): Promise<ActionResult<Controle[]>> {
@@ -278,7 +281,9 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
                  FROM notes_controle n
                  WHERE n.controle_id = $1 AND n.eleve_id = e.id),
                 '{}'::json
-              ) AS notes
+              ) AS notes,
+              EXISTS (SELECT 1 FROM validations_controle v
+                      WHERE v.controle_id = $1 AND v.eleve_id = e.id) AS vu_parent
        FROM eleves e
        WHERE (e.classe_id = $2 AND e.actif = true)
           OR e.id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $1)
@@ -348,6 +353,11 @@ export async function enregistrerNotesControle(
           [controleId, eleveId, aEffacer]
         );
       }
+      // Notes modifiées : le parent doit revalider
+      await client.query(
+        'DELETE FROM validations_controle WHERE controle_id = $1 AND eleve_id = $2',
+        [controleId, eleveId]
+      );
     });
 
     revaliderControles();
@@ -391,6 +401,8 @@ export async function getResultatsControlesEleve(
     const resultats = await query<ResultatControle>(
       `SELECT ct.id, ct.titre, to_char(ct.date_controle, 'YYYY-MM-DD') AS date_controle,
               c.nom AS classe_nom, ct.visible,
+              (SELECT to_char(v.valide_le, 'YYYY-MM-DD') FROM validations_controle v
+               WHERE v.controle_id = ct.id AND v.eleve_id = $1) AS valide_le,
               json_agg(json_build_object('matiere', n.matiere, 'note', n.note::float)
                        ORDER BY array_position(ct.matieres, n.matiere)) AS notes
        FROM notes_controle n
@@ -406,5 +418,44 @@ export async function getResultatsControlesEleve(
   } catch (error) {
     logger.error('Erreur chargement résultats contrôles:', error);
     return { success: false, error: 'Impossible de charger les résultats' };
+  }
+}
+
+// Parent : confirme avoir vu les notes d'un contrôle visible de son enfant
+export async function validerResultatControle(
+  controleId: string,
+  eleveId: string
+): Promise<ActionResult<void>> {
+  try {
+    const account = await getCurrentAccount();
+    if (!account) return { success: false, error: 'Non authentifié' };
+    if ((await getCurrentUserRole()) !== 'parent') return { success: false, error: 'Accès refusé' };
+
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, eleveId]
+    );
+    if (!liaison) return { success: false, error: 'Enfant non trouvé ou accès refusé' };
+
+    const controle = await queryOne<{ id: string }>(
+      `SELECT ct.id FROM controles ct
+       WHERE ct.id = $1 AND ct.visible = true
+         AND EXISTS (SELECT 1 FROM notes_controle n WHERE n.controle_id = ct.id AND n.eleve_id = $2)`,
+      [controleId, eleveId]
+    );
+    if (!controle) return { success: false, error: 'Contrôle introuvable' };
+
+    await execute(
+      `INSERT INTO validations_controle (controle_id, eleve_id, parent_account_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (controle_id, eleve_id) DO NOTHING`,
+      [controleId, eleveId, account.id]
+    );
+
+    revaliderControles();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur validation résultat contrôle:', error);
+    return { success: false, error: 'Impossible de valider' };
   }
 }

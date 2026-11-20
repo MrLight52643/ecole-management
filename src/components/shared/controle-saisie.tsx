@@ -93,6 +93,7 @@ export default function ControleSaisie({
   const eleve = eleves[index];
   const notesEleve = notes[eleve.id] ?? {};
   const modifie = matieres.some((m) => champs[m] !== versChamps(notesEleve, matieres)[m]);
+  const nombreVus = eleves.filter((e) => e.vu_parent).length;
   const nombreComplets = eleves.filter(
     (e) => Object.keys(notes[e.id] ?? {}).length === matieres.length
   ).length;
@@ -211,6 +212,9 @@ export default function ControleSaisie({
 
       {tableau ? (
         <Card>
+          <p className="px-4 pt-3 text-xs text-muted-foreground">
+            Vus par les parents : {nombreVus} / {eleves.length}
+          </p>
           <CardContent className="p-0 overflow-x-auto">
             <Table>
               <TableHeader>
@@ -222,6 +226,7 @@ export default function ControleSaisie({
                     </TableHead>
                   ))}
                   {matieres.length > 1 && <TableHead className="text-center">Moyenne</TableHead>}
+                  <TableHead className="text-center whitespace-nowrap">Vu parent</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -243,6 +248,13 @@ export default function ControleSaisie({
                           {moy === null ? '–' : moy.toLocaleString('fr-FR')}
                         </TableCell>
                       )}
+                      <TableCell className="text-center">
+                        {e.vu_parent ? (
+                          <Check className="h-4 w-4 mx-auto text-green-600" aria-label="Vu" />
+                        ) : (
+                          '–'
+                        )}
+                      </TableCell>
                     </TableRow>
                   );
                 })}

@@ -1,8 +1,10 @@
-import { ClipboardCheck, EyeOff } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getResultatsControlesEleve } from '@/lib/actions/controles';
+import { getCurrentUserRole } from '@/lib/auth/actions';
+import ValiderResultatControle from '@/components/shared/valider-resultat-controle';
 import { libelleMatiere, NOTE_MAX_CONTROLE } from '@/lib/constants/matieres-controle';
 import { formatDate } from '@/lib/utils/dates';
 
@@ -17,7 +19,8 @@ function couleurNote(note: number): string {
 export default async function ResultatsControles({ eleveId }: { eleveId: string }) {
   if ((await getCurrentUserOrganisationType()) !== 'coran') return null;
 
-  const result = await getResultatsControlesEleve(eleveId);
+  const [result, role] = await Promise.all([getResultatsControlesEleve(eleveId), getCurrentUserRole()]);
+  const estParent = role === 'parent';
   const controles = result.data ?? [];
   if (controles.length === 0) return null;
 
@@ -58,6 +61,18 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
                 </div>
               ))}
             </div>
+            {controle.valide_le ? (
+              <p className="flex items-center gap-1 text-xs text-green-700 dark:text-green-400">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {estParent ? 'Vu' : 'Vu par le parent'} le {formatDate(controle.valide_le)}
+              </p>
+            ) : estParent ? (
+              <ValiderResultatControle controleId={controle.id} eleveId={eleveId} />
+            ) : (
+              controle.visible && (
+                <p className="text-xs text-muted-foreground">Pas encore vu par le parent</p>
+              )
+            )}
           </div>
         ))}
       </CardContent>
