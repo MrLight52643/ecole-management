@@ -719,8 +719,22 @@ export default function SeanceCarrousel({
             Quitter
           </Button>
           <span className="text-sm font-medium truncate">{seance.classe.nom}</span>
-          <span className="text-sm text-gray-500 flex-shrink-0">
+          <span className="relative flex items-center gap-0.5 text-sm text-gray-500 flex-shrink-0">
             {index + 1} / {eleves.length}
+            <ChevronDown className="h-3 w-3 opacity-60" />
+            <select
+              aria-label="Choisir un élève"
+              className="absolute inset-0 opacity-0 cursor-pointer"
+              value={index}
+              onChange={(e) => aller(Number(e.target.value))}
+            >
+              {eleves.map((e, i) => (
+                <option key={e.id} value={i}>
+                  {faites[e.id] ? '✓ ' : ''}
+                  {e.prenom} {e.nom}
+                </option>
+              ))}
+            </select>
           </span>
         </div>
         <div className="h-1 bg-gray-200 dark:bg-gray-800 rounded-full mt-2 overflow-hidden">
