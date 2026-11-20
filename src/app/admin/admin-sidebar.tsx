@@ -31,6 +31,7 @@ import {
   CalendarBlank,
   Archive,
   Bell,
+  Exam,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -60,6 +61,7 @@ const ICONES_ARABE: Record<string, React.ElementType> = {
   '/admin/comportements': Medal,
   '/admin/recitations': BookOpen,
   '/admin/devoirs': PencilSimple,
+  '/admin/bilans': Exam,
   '/admin/cycle-scolaire': CalendarBlank,
   '/admin/archives': Archive,
   '/admin/notifications': Bell,
