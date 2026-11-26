@@ -18,6 +18,8 @@ export function ProfTabs({ organisationType }: { organisationType: 'coran' | 'ar
       (!tab.arabeOnly || organisationType === 'arabe')
   );
 
+  if (tabs.length < 2) return null;
+
   return (
     <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 flex-shrink-0">
       <div className="container mx-auto max-w-7xl px-4">

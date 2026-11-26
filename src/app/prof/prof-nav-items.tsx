@@ -55,4 +55,8 @@ export const profTabGroups: ProfTab[][] = [
     { href: '/prof/eleves', label: 'Élèves' },
     { href: '/prof/comportement', label: 'Points & punitions' },
   ],
+  [
+    { href: '/prof/messages', label: 'Parents' },
+    { href: '/prof/messages/administration', label: 'Administration', arabeOnly: true },
+  ],
 ];

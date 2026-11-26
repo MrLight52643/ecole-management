@@ -25,6 +25,7 @@ export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): Ad
       { href: '/admin/recitations', label: 'Récitations' },
       { href: '/admin/devoirs', label: 'Devoirs' },
       { href: '/admin/bilans', label: 'Bilans' },
+      { href: '/admin/messages-profs', label: 'Messages profs' },
       { href: '/admin/inscriptions', label: 'Inscriptions' },
       { href: '/admin/cycle-scolaire', label: 'Cycle scolaire' },
       { href: '/admin/archives', label: 'Archives' },
