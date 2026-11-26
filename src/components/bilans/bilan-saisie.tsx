@@ -4,11 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { CheckCircle2, Plus, Printer, X } from 'lucide-react';
+import { CheckCircle2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { AjoutLigne, LibelleEditable } from '@/components/bilans/grille-editeur';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { enregistrerBilan, validerBilan, type BilanEleve } from '@/lib/actions/bilans';
@@ -29,39 +29,6 @@ const COULEURS: Record<NiveauCompetence, string> = {
   non_acquis: 'bg-red-600 text-white border-red-600',
   ne: 'bg-gray-500 text-white border-gray-500',
 };
-
-function AjoutLigne({
-  placeholder,
-  onAjouter,
-}: {
-  placeholder: string;
-  onAjouter: (valeur: string) => void;
-}) {
-  const [valeur, setValeur] = useState('');
-  const ajouter = () => {
-    if (!valeur.trim()) return;
-    onAjouter(valeur.trim());
-    setValeur('');
-  };
-  return (
-    <div className="flex gap-2">
-      <Input
-        value={valeur}
-        onChange={(e) => setValeur(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            ajouter();
-          }
-        }}
-        placeholder={placeholder}
-      />
-      <Button type="button" variant="outline" onClick={ajouter}>
-        <Plus className="h-4 w-4" />
-      </Button>
-    </div>
-  );
-}
 
 export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; basePath: string }) {
   const router = useRouter();
@@ -186,27 +153,31 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
       {contenu.domaines.map((domaine, d) => (
         <Card key={d}>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center justify-between gap-2 text-base">
-              <span>
-                {d + 1}. {domaine.titre}
-                {domaine.personnalise && (
-                  <Badge variant="outline" className="ml-2">
-                    Ajoutée
-                  </Badge>
-                )}
-              </span>
-              {domaine.personnalise && !lectureSeule && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    maj((c) => ({ ...c, domaines: c.domaines.filter((_, k) => k !== d) }))
+            <CardTitle className="flex items-start gap-1 text-base">
+              <span>{d + 1}.</span>
+              <LibelleEditable
+                valeur={domaine.titre}
+                lectureSeule={lectureSeule}
+                onRenommer={(titre) => {
+                  if (contenu.domaines.some((x, k) => k !== d && x.titre.toLowerCase() === titre.toLowerCase())) {
+                    toast.error('Cette matière existe déjà');
+                    return;
                   }
-                >
-                  <X className="h-4 w-4 mr-1" />
-                  Retirer
-                </Button>
-              )}
+                  maj((c) => {
+                    c.domaines[d].titre = titre;
+                    return c;
+                  });
+                }}
+                onSupprimer={() => {
+                  if (
+                    domaine.competences.some((x) => x.niveau !== null) &&
+                    !confirm(`Supprimer « ${domaine.titre} » et ses évaluations pour cet élève ?`)
+                  ) {
+                    return;
+                  }
+                  maj((c) => ({ ...c, domaines: c.domaines.filter((_, k) => k !== d) }));
+                }}
+              />
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -215,23 +186,26 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
                 key={i}
                 className="flex flex-col gap-2 border-b border-border pb-3 last:border-0 sm:flex-row sm:items-center sm:justify-between"
               >
-                <p className="text-sm flex-1">
-                  {comp.libelle}
-                  {comp.personnalise && !lectureSeule && (
-                    <button
-                      type="button"
-                      className="ml-2 text-xs text-red-600 hover:underline"
-                      onClick={() =>
-                        maj((c) => {
-                          c.domaines[d].competences.splice(i, 1);
-                          return c;
-                        })
-                      }
-                    >
-                      retirer
-                    </button>
-                  )}
-                </p>
+                <LibelleEditable
+                  className="text-sm"
+                  valeur={comp.libelle}
+                  lectureSeule={lectureSeule}
+                  onRenommer={(libelle) =>
+                    maj((c) => {
+                      c.domaines[d].competences[i].libelle = libelle;
+                      return c;
+                    })
+                  }
+                  onSupprimer={() => {
+                    if (comp.niveau !== null && !confirm('Supprimer cette compétence déjà évaluée pour cet élève ?')) {
+                      return;
+                    }
+                    maj((c) => {
+                      c.domaines[d].competences.splice(i, 1);
+                      return c;
+                    });
+                  }}
+                />
                 <div className="flex gap-1 flex-shrink-0">
                   {NIVEAUX_COMPETENCE.map((n) => (
                     <button
@@ -257,7 +231,7 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
                 placeholder="Ajouter une compétence évaluée"
                 onAjouter={(libelle) =>
                   maj((c) => {
-                    c.domaines[d].competences.push({ libelle, niveau: null, personnalise: true });
+                    c.domaines[d].competences.push({ libelle, niveau: null });
                     return c;
                   })
                 }
@@ -280,7 +254,7 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
                 }
                 maj((c) => ({
                   ...c,
-                  domaines: [...c.domaines, { titre, competences: [], personnalise: true }],
+                  domaines: [...c.domaines, { titre, competences: [] }],
                 }));
               }}
             />

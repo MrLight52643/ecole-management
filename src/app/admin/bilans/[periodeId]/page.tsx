@@ -27,6 +27,6 @@ export default async function BilanClassePage({
   }
 
   return (
-    <BilanClasse periode={result.data.periode} eleves={result.data.eleves} basePath="/admin/bilans" />
+    <BilanClasse periode={result.data.periode} eleves={result.data.eleves} basePath="/admin/bilans" role={result.data.role} />
   );
 }

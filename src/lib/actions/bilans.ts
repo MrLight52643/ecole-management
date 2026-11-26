@@ -11,6 +11,7 @@ import {
   bilanComplet,
   contenuBilanVide,
   type ContenuBilan,
+  type GrilleBilan,
 } from '@/lib/constants/grille-bilan-arabe';
 import { dateLocale, formatDate } from '@/lib/utils/dates';
 import { logger } from '@/lib/utils/logger';
@@ -24,6 +25,7 @@ export type BilanPeriode = {
   classe_nom: string;
   titre: string;
   ouvert: boolean;
+  grille: GrilleBilan | null;
   created_at: string;
   nb_eleves: number;
   nb_remplis: number;
@@ -74,7 +76,7 @@ export type BilanVersionParent = {
 };
 
 const SELECT_PERIODE = `
-  SELECT bp.id, bp.classe_id, c.nom AS classe_nom, bp.titre, bp.ouvert, to_json(bp.created_at) #>> '{}' AS created_at,
+  SELECT bp.id, bp.classe_id, c.nom AS classe_nom, bp.titre, bp.ouvert, bp.grille, to_json(bp.created_at) #>> '{}' AS created_at,
          (SELECT COUNT(*)::int FROM eleves e WHERE e.classe_id = bp.classe_id AND e.actif = true) AS nb_eleves,
          (SELECT COUNT(*)::int FROM bilans b WHERE b.periode_id = bp.id) AS nb_remplis,
          (SELECT COUNT(*)::int FROM bilans b WHERE b.periode_id = bp.id AND b.statut = 'a_valider') AS nb_a_valider,
@@ -145,7 +147,7 @@ function texte(valeur: unknown, max: number): string | null {
   return valeur;
 }
 
-// Reconstruit un contenu propre ; refuse tout retrait de la grille de base
+// Reconstruit un contenu propre
 function validerContenu(brut: ContenuBilan): ContenuBilan | string {
   const niveaux: (string | null)[] = [...NIVEAUX_COMPETENCE.map((n) => n.value), null];
   const appreciations: (string | null)[] = [...APPRECIATIONS.map((a) => a.value), null];
@@ -163,21 +165,10 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
       const libelle = texte(c?.libelle, 300)?.trim();
       if (!libelle) return 'Compétence invalide (300 caractères maximum)';
       if (!niveaux.includes(c.niveau ?? null)) return 'Niveau invalide';
-      competences.push({
-        libelle,
-        niveau: c.niveau ?? null,
-        ...(c.personnalise || d.personnalise ? { personnalise: true } : {}),
-      });
+      competences.push({ libelle, niveau: c.niveau ?? null });
     }
     if (competences.length === 0) return `Ajoutez au moins une compétence à « ${titre} »`;
-    domaines.push({ titre, competences, ...(d.personnalise ? { personnalise: true } : {}) });
-  }
-
-  for (const base of GRILLE_BILAN_ARABE) {
-    const domaine = domaines.find((d) => !d.personnalise && d.titre === base.titre);
-    if (!domaine || base.competences.some((l) => !domaine.competences.some((c) => c.libelle === l))) {
-      return 'La grille de base ne peut pas être modifiée';
-    }
+    domaines.push({ titre, competences });
   }
 
   const enseignant = texte(brut.enseignant, 120);
@@ -380,7 +371,7 @@ export async function getBilanEleve(
          WHERE a.classe_id = $1 AND a.actif = true`,
         [acces.periode.classe_id]
       );
-      contenu = contenuBilanVide(profs?.noms ?? '', dateLocale());
+      contenu = contenuBilanVide(profs?.noms ?? '', dateLocale(), acces.periode.grille ?? GRILLE_BILAN_ARABE);
     }
 
     const versions = bilan
@@ -442,6 +433,57 @@ export async function enregistrerBilan(
   } catch (error) {
     logger.error('Erreur enregistrement bilan:', error);
     return { success: false, error: "Impossible d'enregistrer le bilan" };
+  }
+}
+
+// La grille de la classe ne s'applique qu'aux fiches pas encore enregistrées
+export async function enregistrerGrillePeriode(
+  periodeId: string,
+  brut: GrilleBilan
+): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesPeriode(periodeId);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+    if (acces.role === 'professeur' && !acces.periode.ouvert) {
+      return { success: false, error: 'Ce bilan est fermé par l’administration' };
+    }
+
+    if (!Array.isArray(brut) || brut.length === 0 || brut.length > 30) {
+      return { success: false, error: 'La fiche doit contenir entre 1 et 30 matières' };
+    }
+
+    const grille: GrilleBilan = [];
+    for (const d of brut) {
+      const titre = texte(d?.titre, 100)?.trim();
+      if (!titre) return { success: false, error: 'Nom de matière invalide (100 caractères maximum)' };
+      if (grille.some((g) => g.titre.toLowerCase() === titre.toLowerCase())) {
+        return { success: false, error: `La matière « ${titre} » est en double` };
+      }
+      if (!Array.isArray(d.competences) || d.competences.length > 60) {
+        return { success: false, error: 'Contenu invalide' };
+      }
+      const competences: string[] = [];
+      for (const c of d.competences) {
+        const libelle = texte(c, 300)?.trim();
+        if (!libelle) return { success: false, error: 'Compétence invalide (300 caractères maximum)' };
+        competences.push(libelle);
+      }
+      if (competences.length === 0) {
+        return { success: false, error: `Ajoutez au moins une compétence à « ${titre} »` };
+      }
+      grille.push({ titre, competences });
+    }
+
+    await execute('UPDATE bilan_periodes SET grille = $1 WHERE id = $2', [
+      JSON.stringify(grille),
+      periodeId,
+    ]);
+
+    revaliderBilans();
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur enregistrement grille bilan:', error);
+    return { success: false, error: "Impossible d'enregistrer la fiche bilan" };
   }
 }
 

@@ -50,7 +50,9 @@ export const LEGENDE_FICHE = [
   { label: 'N.E.', description: 'Non évalué.' },
 ];
 
-export const GRILLE_BILAN_ARABE: { titre: string; competences: string[] }[] = [
+export type GrilleBilan = { titre: string; competences: string[] }[];
+
+export const GRILLE_BILAN_ARABE: GrilleBilan = [
   {
     titre: 'Lecture arabe',
     competences: [
@@ -138,9 +140,13 @@ export const GRILLE_BILAN_ARABE: { titre: string; competences: string[] }[] = [
   },
 ];
 
-export function contenuBilanVide(enseignant: string, dateBilan: string): ContenuBilan {
+export function contenuBilanVide(
+  enseignant: string,
+  dateBilan: string,
+  grille: GrilleBilan = GRILLE_BILAN_ARABE
+): ContenuBilan {
   return {
-    domaines: GRILLE_BILAN_ARABE.map((d) => ({
+    domaines: grille.map((d) => ({
       titre: d.titre,
       competences: d.competences.map((libelle) => ({ libelle, niveau: null })),
     })),

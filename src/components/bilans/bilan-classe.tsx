@@ -3,7 +3,9 @@ import { ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ModifierFicheBilan } from '@/components/bilans/grille-editeur';
 import type { BilanPeriode, EleveBilanResume } from '@/lib/actions/bilans';
+import { GRILLE_BILAN_ARABE } from '@/lib/constants/grille-bilan-arabe';
 
 function StatutBadge({ eleve }: { eleve: EleveBilanResume }) {
   if (!eleve.statut) return <Badge variant="outline">À remplir</Badge>;
@@ -22,10 +24,12 @@ export default function BilanClasse({
   periode,
   eleves,
   basePath,
+  role,
 }: {
   periode: BilanPeriode;
   eleves: EleveBilanResume[];
   basePath: string;
+  role: 'admin' | 'professeur';
 }) {
   return (
     <div className="space-y-4">
@@ -36,9 +40,18 @@ export default function BilanClasse({
             {periode.classe_nom} · {periode.ouvert ? 'Saisie ouverte' : 'Saisie fermée'}
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href={basePath}>Retour</Link>
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {(role === 'admin' || periode.ouvert) && (
+            <ModifierFicheBilan
+              periodeId={periode.id}
+              grilleInitiale={periode.grille ?? GRILLE_BILAN_ARABE}
+              nbFichesEnregistrees={eleves.filter((e) => e.bilan_id).length}
+            />
+          )}
+          <Button asChild variant="outline">
+            <Link href={basePath}>Retour</Link>
+          </Button>
+        </div>
       </div>
 
       <Card>

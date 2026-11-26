@@ -171,6 +171,7 @@ export type Database = {
           classe_id: string
           created_at: string
           cree_par: string | null
+          grille: Json | null
           id: string
           organisation_id: string | null
           ouvert: boolean
@@ -180,6 +181,7 @@ export type Database = {
           classe_id: string
           created_at?: string
           cree_par?: string | null
+          grille?: Json | null
           id?: string
           organisation_id?: string | null
           ouvert?: boolean
@@ -189,6 +191,7 @@ export type Database = {
           classe_id?: string
           created_at?: string
           cree_par?: string | null
+          grille?: Json | null
           id?: string
           organisation_id?: string | null
           ouvert?: boolean
