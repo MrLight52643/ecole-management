@@ -9,12 +9,12 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowRightLeft } from 'lucide-react';
 import { transfererEleveFiliere, type OrgAvecGroupes } from '@/lib/actions/transfert-filiere';
 
-const FORMULES_PAR_FILIERE: Record<string, string[]> = {
+export const FORMULES_PAR_FILIERE: Record<string, string[]> = {
   coran: ['Coran Homme', 'Coran Enfant', 'Coran Femme Semaine', 'Coran Femme Weekend'],
   arabe: ['Arabe Enfant', 'Arabe Adulte'],
 };
 
-function getTypeFiliere(orgNom: string): 'coran' | 'arabe' | null {
+export function getTypeFiliere(orgNom: string): 'coran' | 'arabe' | null {
   const nom = orgNom.toLowerCase();
   if (nom.includes('qoran') || nom.includes('coran')) return 'coran';
   if (nom.includes('arabe')) return 'arabe';

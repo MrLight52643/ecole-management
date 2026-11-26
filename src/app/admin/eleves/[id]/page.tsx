@@ -7,12 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { getEleveById } from '@/lib/actions/eleves';
 import { getTousLesGroupes } from '@/lib/actions/groupes';
-import { getTousGroupesParOrganisation } from '@/lib/actions/transfert-filiere';
+import { getTousGroupesParOrganisation, getFicheJumelle } from '@/lib/actions/transfert-filiere';
 import { query } from '@/lib/db';
 import { DeleteEleveButton } from './delete-eleve-button';
 import { EleveEditableFields } from './eleve-editable-fields';
 import { EleveClasseSelector } from './eleve-classe-selector';
 import { EleveTransfertFiliere } from './eleve-transfert-filiere';
+import { EleveDoubleInscription } from './eleve-double-inscription';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
 import ResultatsControles from '@/components/shared/resultats-controles';
 import { EleveArchiveButton } from './eleve-archive-button';
@@ -64,6 +65,9 @@ export default async function EleveDetailPage({
   // Charger toutes les orgs+groupes pour le transfert de filière
   const orgGroupesResult = await getTousGroupesParOrganisation();
   const orgGroupes = orgGroupesResult.success && orgGroupesResult.data ? orgGroupesResult.data : [];
+
+  const ficheJumelleResult = await getFicheJumelle(eleve.id);
+  const ficheJumelle = ficheJumelleResult.success ? ficheJumelleResult.data ?? null : null;
 
   // Récupérer les présences sur la période choisie, avec les justificatifs parents
   let dateDebut: string | null = null;
@@ -240,6 +244,14 @@ export default async function EleveDetailPage({
           formuleActuelle={eleve.formule_inscription ?? null}
           classeActuelleId={eleve.classe_id ?? null}
           orgGroupes={orgGroupes}
+        />
+
+        {/* Double inscription (autre filière) */}
+        <EleveDoubleInscription
+          eleveId={eleve.id}
+          organisationActuelleId={eleve.organisation_id ?? null}
+          orgGroupes={orgGroupes}
+          ficheJumelle={ficheJumelle}
         />
 
         {/* Champs éditables inline */}
