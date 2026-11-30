@@ -1,7 +1,7 @@
 import { CheckCircle2, ClipboardCheck, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 import { getResultatsControlesEleve } from '@/lib/actions/controles';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import ValiderResultatControle from '@/components/shared/valider-resultat-controle';
@@ -17,7 +17,7 @@ function couleurNote(note: number): string {
 
 // Parent : seuls les contrôles rendus visibles par le prof sont renvoyés
 export default async function ResultatsControles({ eleveId }: { eleveId: string }) {
-  if ((await getCurrentUserOrganisationType()) !== 'coran') return null;
+  if ((await getEleveOrganisationType(eleveId)) !== 'coran') return null;
 
   const [result, role] = await Promise.all([getResultatsControlesEleve(eleveId), getCurrentUserRole()]);
   const estParent = role === 'parent';

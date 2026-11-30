@@ -2,16 +2,14 @@ import { ClipboardCheck } from 'lucide-react';
 import { getMesEnfants } from '@/lib/actions/parent';
 import { getResultatsControlesEleve } from '@/lib/actions/controles';
 import ResultatsControles from '@/components/shared/resultats-controles';
-import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ParentResultatsPage() {
-  const [enfantsResult, organisationType] = await Promise.all([
-    getMesEnfants(),
-    getCurrentUserOrganisationType(),
-  ]);
-  const enfants = organisationType === 'coran' ? enfantsResult.data || [] : [];
+  const tousEnfants = (await getMesEnfants()).data || [];
+  const types = await Promise.all(tousEnfants.map((enfant) => getEleveOrganisationType(enfant.id)));
+  const enfants = tousEnfants.filter((_, i) => types[i] === 'coran');
 
   const resultats = await Promise.all(
     enfants.map((enfant) => getResultatsControlesEleve(enfant.id))

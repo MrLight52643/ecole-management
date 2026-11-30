@@ -63,9 +63,14 @@ export const getCurrentUserOrganisationId = cache(async (): Promise<string | nul
     }
   }
 
+  // En rôle prof, la filière est celle de la fiche prof : un même compte peut être
+  // parent dans une filière et professeur dans l'autre
   const accountData = await queryOne<{ organisation_id: string | null }>(
-    'SELECT organisation_id FROM professeur_accounts WHERE user_id = $1',
-    [session.user.id]
+    `SELECT COALESCE(CASE WHEN $2 = 'professeur' THEN p.organisation_id END, pa.organisation_id) AS organisation_id
+     FROM professeur_accounts pa
+     LEFT JOIN professeurs p ON p.id = pa.professeur_id
+     WHERE pa.user_id = $1`,
+    [session.user.id, session.user.role]
   )
 
   return accountData?.organisation_id ?? undefined
@@ -133,11 +138,28 @@ export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 
     [orgId]
   )
 
-  if (!orgData?.nom) {
+  return typeDepuisNom(orgData?.nom)
+})
+
+/**
+ * Type de la filière d'un élève (et non de l'utilisateur connecté) :
+ * un parent peut avoir des enfants dans une autre filière que celle de son compte.
+ */
+export const getEleveOrganisationType = cache(async (eleveId: string): Promise<'coran' | 'arabe' | null> => {
+  const orgData = await queryOne<{ nom: string }>(
+    `SELECT o.nom FROM eleves e JOIN organisations o ON o.id = e.organisation_id WHERE e.id = $1`,
+    [eleveId]
+  )
+
+  return typeDepuisNom(orgData?.nom)
+})
+
+function typeDepuisNom(nom: string | undefined): 'coran' | 'arabe' | null {
+  if (!nom) {
     return null
   }
 
-  const nomLower = orgData.nom.toLowerCase()
+  const nomLower = nom.toLowerCase()
   if (nomLower.includes('qoran') || nomLower.includes('coran')) {
     return 'coran'
   }
@@ -146,4 +168,4 @@ export const getCurrentUserOrganisationType = cache(async (): Promise<'coran' | 
   }
 
   return null
-})
+}

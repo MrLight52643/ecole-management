@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { FileCheck2, Printer } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
+import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 import { getVersionsBilanEleve } from '@/lib/actions/bilans';
 import { formatDate } from '@/lib/utils/dates';
 
 // Parent : seules les versions validées par l'administration existent ici
 export default async function BilansEleve({ eleveId }: { eleveId: string }) {
-  if ((await getCurrentUserOrganisationType()) !== 'arabe') return null;
+  if ((await getEleveOrganisationType(eleveId)) !== 'arabe') return null;
 
   const result = await getVersionsBilanEleve(eleveId);
   const versions = result.data ?? [];
