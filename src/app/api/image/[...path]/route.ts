@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
-import { join } from 'path';
+import { resolve, sep } from 'path';
 import { logger } from '@/lib/utils/logger';
 
 export async function GET(
@@ -10,8 +10,14 @@ export async function GET(
   try {
     const { path: pathArray } = await params;
     const path = pathArray.join('/');
-    const uploadDir = process.env.UPLOAD_DIR || './uploads';
-    const filePath = join(uploadDir, path);
+    const uploadDir = resolve(process.env.UPLOAD_DIR || './uploads');
+    const filePath = resolve(uploadDir, path);
+
+    // Bloque toute sortie du dossier d'upload (../, chemin absolu), et les PDF de poemes
+    // qui exigent une connexion : ils passent par /api/poemes/[id]/pdf
+    if (!filePath.startsWith(uploadDir + sep) || filePath.startsWith(resolve(uploadDir, 'poemes') + sep)) {
+      return NextResponse.json({ error: 'Image not found' }, { status: 404 });
+    }
 
     const file = await readFile(filePath);
 
