@@ -13,7 +13,7 @@ export type PushNotificationPayload = {
   // La notification reste affichee jusqu'a ce que l'utilisateur la touche
   requireInteraction?: boolean;
   data?: {
-    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion' | 'message';
+    type: 'absence' | 'recitation' | 'deduction' | 'inscription' | 'devoir' | 'reunion' | 'message' | 'poeme';
     eleveId?: string;
     url?: string;
     // Objet concerne (comportement, devoir, recitation...) : sert a l'accuse de lecture

@@ -5,10 +5,12 @@ import { usePathname } from 'next/navigation';
 import { parentTabGroups } from './parent-nav-items';
 import { cn } from '@/lib/utils';
 
-export function ParentTabs() {
+export function ParentTabs({ aEnfantCoran }: { aEnfantCoran: boolean }) {
   const pathname = usePathname();
 
-  const tabs = parentTabGroups.find((groupe) => groupe.some((tab) => tab.href === pathname));
+  const tabs = parentTabGroups
+    .find((groupe) => groupe.some((tab) => tab.href === pathname))
+    ?.filter((tab) => !tab.coranOnly || aEnfantCoran);
 
   if (!tabs) return null;
 

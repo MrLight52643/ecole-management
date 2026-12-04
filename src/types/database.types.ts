@@ -1481,6 +1481,57 @@ export type Database = {
           },
         ]
       }
+      poemes: {
+        Row: {
+          created_at: string
+          cree_par: string | null
+          fichier_path: string
+          id: string
+          nb_vers: number
+          organisation_id: string
+          professeur_id: string | null
+          titre: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          cree_par?: string | null
+          fichier_path: string
+          id?: string
+          nb_vers: number
+          organisation_id: string
+          professeur_id?: string | null
+          titre: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          cree_par?: string | null
+          fichier_path?: string
+          id?: string
+          nb_vers?: number
+          organisation_id?: string
+          professeur_id?: string | null
+          titre?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      poemes_classes: {
+        Row: {
+          classe_id: string
+          poeme_id: string
+        }
+        Insert: {
+          classe_id: string
+          poeme_id: string
+        }
+        Update: {
+          classe_id?: string
+          poeme_id?: string
+        }
+        Relationships: []
+      }
       presences: {
         Row: {
           annee_scolaire: string | null
@@ -2087,6 +2138,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      recitations_poemes: {
+        Row: {
+          classe_id: string | null
+          created_at: string
+          date_recitation: string
+          eleve_id: string
+          id: string
+          organisation_id: string | null
+          poeme_id: string
+          professeur_id: string | null
+          remarque: string | null
+          resultat: string
+          vers_debut: number
+          vers_fin: number
+        }
+        Insert: {
+          classe_id?: string | null
+          created_at?: string
+          date_recitation?: string
+          eleve_id: string
+          id?: string
+          organisation_id?: string | null
+          poeme_id: string
+          professeur_id?: string | null
+          remarque?: string | null
+          resultat: string
+          vers_debut: number
+          vers_fin: number
+        }
+        Update: {
+          classe_id?: string | null
+          created_at?: string
+          date_recitation?: string
+          eleve_id?: string
+          id?: string
+          organisation_id?: string | null
+          poeme_id?: string
+          professeur_id?: string | null
+          remarque?: string | null
+          resultat?: string
+          vers_debut?: number
+          vers_fin?: number
+        }
+        Relationships: []
       }
       sessions_cours: {
         Row: {

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { marquerPresences } from '@/lib/actions/professeur';
-import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer, CheckCheck, WifiOff, BookOpen, RotateCcw } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer, CheckCheck, WifiOff, BookOpen, RotateCcw, ScrollText } from 'lucide-react';
 import {
   dateAppel,
   ecrireBrouillon,
@@ -342,6 +342,15 @@ export default function AppelInterface({
                 Révision
               </Button>
             </div>
+            <Button
+              size="lg"
+              className="w-full"
+              variant="outline"
+              onClick={() => router.push(`/prof/poemes/seance/${classe.id}`)}
+            >
+              <ScrollText className="h-5 w-5 mr-2" />
+              Poème
+            </Button>
           </CardContent>
         </Card>
       )}

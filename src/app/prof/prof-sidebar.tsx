@@ -41,7 +41,7 @@ export const profNavItems: NavItem[] = [
     href: '/prof/recitations',
     label: 'Suivi',
     icon: BookOpenText,
-    match: ['/prof/recitations', '/prof/revisions', '/prof/devoirs'],
+    match: ['/prof/recitations', '/prof/revisions', '/prof/poemes', '/prof/devoirs'],
   },
   {
     href: '/prof/eleves',

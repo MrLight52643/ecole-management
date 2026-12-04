@@ -14,7 +14,7 @@ export const parentNavItems: ParentNavItem[] = [
   {
     href: '/parent/recitations',
     label: 'Suivi',
-    match: ['/parent/recitations', '/parent/devoirs', '/parent/resultats'],
+    match: ['/parent/recitations', '/parent/poemes', '/parent/devoirs', '/parent/resultats'],
   },
   {
     href: '/parent/justifications',
@@ -29,6 +29,8 @@ export const parentNavItems: ParentNavItem[] = [
 export interface ParentTab {
   href: string;
   label: string;
+  // Affiche seulement si au moins un enfant est en filiere Coran (double filiere comprise)
+  coranOnly?: boolean;
 }
 
 // Onglets d'un groupe. Le groupe actif est resolu par egalite stricte du
@@ -40,6 +42,7 @@ export const parentTabGroups: ParentTab[][] = [
   ],
   [
     { href: '/parent/recitations', label: 'Récitations' },
+    { href: '/parent/poemes', label: 'Poèmes', coranOnly: true },
     { href: '/parent/devoirs', label: 'Devoirs' },
     { href: '/parent/resultats', label: 'Résultats' },
   ],

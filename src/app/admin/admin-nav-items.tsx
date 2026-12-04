@@ -54,7 +54,7 @@ export function getAdminNavLinks(organisationType: 'coran' | 'arabe' | null): Ad
     {
       href: '/admin/groupes',
       label: 'Groupes',
-      match: ['/admin/groupes', '/admin/recitations', '/admin/devoirs', '/admin/controles', '/admin/comportements'],
+      match: ['/admin/groupes', '/admin/recitations', '/admin/poemes', '/admin/devoirs', '/admin/controles', '/admin/comportements'],
     },
     {
       href: '/admin/inscriptions',
@@ -90,6 +90,7 @@ export function getAdminTabGroups(organisationType: 'coran' | 'arabe' | null): A
     [
       { href: '/admin/groupes', label: 'Groupes' },
       { href: '/admin/recitations', label: 'Récitations' },
+      { href: '/admin/poemes', label: 'Poèmes' },
       { href: '/admin/devoirs', label: 'Devoirs' },
       { href: '/admin/controles', label: 'Contrôles' },
       { href: '/admin/comportements', label: 'Points & sanctions' },

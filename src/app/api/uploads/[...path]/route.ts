@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { posix } from 'path'
 import { readFile, getMimeType } from '@/lib/storage/local'
 
 /**
@@ -12,6 +13,14 @@ export async function GET(
   try {
     const { path } = await params
     const filePath = path.join('/')
+
+    // Les PDF de poemes exigent une connexion : ils passent par /api/poemes/[id]/pdf
+    if (posix.normalize(filePath).replace(/^\.?\/+/, '').split('/')[0] === 'poemes') {
+      return NextResponse.json(
+        { error: 'Fichier non trouvé' },
+        { status: 404 }
+      )
+    }
 
     const fileBuffer = await readFile(filePath)
 
