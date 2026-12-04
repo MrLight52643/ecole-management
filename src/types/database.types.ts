@@ -1491,6 +1491,7 @@ export type Database = {
           organisation_id: string
           professeur_id: string | null
           titre: string
+          toutes_classes: boolean
           updated_at: string
         }
         Insert: {
@@ -1502,6 +1503,7 @@ export type Database = {
           organisation_id: string
           professeur_id?: string | null
           titre: string
+          toutes_classes?: boolean
           updated_at?: string
         }
         Update: {
@@ -1513,6 +1515,7 @@ export type Database = {
           organisation_id?: string
           professeur_id?: string | null
           titre?: string
+          toutes_classes?: boolean
           updated_at?: string
         }
         Relationships: []

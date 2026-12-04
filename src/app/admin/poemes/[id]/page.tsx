@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getSuiviPoeme } from '@/lib/actions/poemes';
+import { getClasses } from '@/lib/actions/recitations';
 import SuiviPoemeVue from '@/components/poemes/suivi-poeme-vue';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PoemeAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await getSuiviPoeme(id);
+  const [result, classesResult] = await Promise.all([getSuiviPoeme(id), getClasses()]);
 
   if (!result.success || !result.data) {
     return (
@@ -20,5 +21,13 @@ export default async function PoemeAdminPage({ params }: { params: Promise<{ id:
     );
   }
 
-  return <SuiviPoemeVue suivi={result.data} retour="/admin/poemes" supprimable />;
+  return (
+    <SuiviPoemeVue
+      suivi={result.data}
+      retour="/admin/poemes"
+      gerable
+      admin
+      classesChoix={classesResult.data || []}
+    />
+  );
 }

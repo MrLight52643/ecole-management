@@ -33,7 +33,7 @@ export default function ListePoemes({ poemes, base }: { poemes: Poeme[]; base: s
                     {poeme.classes.length > 0 && ` · ${poeme.classes.map((c) => c.nom).join(', ')}`}
                   </p>
                 </div>
-                {!poeme.professeur_id && <Badge variant="secondary">Commun</Badge>}
+                {poeme.toutes_classes && <Badge variant="secondary">Toutes les classes</Badge>}
                 <ChevronRight className="h-4 w-4 text-gray-400" />
               </Link>
             </li>

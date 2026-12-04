@@ -21,8 +21,10 @@ export type Poeme = {
   id: string;
   titre: string;
   nb_vers: number;
-  // null : poeme commun a toute l'ecole
+  // null : poeme ajoute par l'administration
   professeur_id: string | null;
+  // Visible dans toutes les classes de la filiere ; sinon seulement dans `classes`
+  toutes_classes: boolean;
   auteur: string | null;
   classes: { id: string; nom: string }[];
 };
@@ -50,12 +52,12 @@ export type EleveSeancePoeme = {
   recitations_du_jour: RecitationPoeme[];
 };
 
-// Visibilite d'un poeme dans une classe : commun a l'organisation, ou rattache a la classe
+// Visibilite d'un poeme dans une classe : ouvert a toutes les classes, ou rattache a la classe
 const VISIBLE_DANS_CLASSE = `(p.organisation_id = c.organisation_id
-  AND (p.professeur_id IS NULL
+  AND (p.toutes_classes
        OR EXISTS (SELECT 1 FROM poemes_classes pc WHERE pc.poeme_id = p.id AND pc.classe_id = c.id)))`;
 
-const COLONNES_POEME = `p.id, p.titre, p.nb_vers, p.professeur_id,
+const COLONNES_POEME = `p.id, p.titre, p.nb_vers, p.professeur_id, p.toutes_classes,
   CASE WHEN pr.id IS NULL THEN NULL ELSE pr.prenom || ' ' || pr.nom END AS auteur,
   (SELECT COALESCE(json_agg(json_build_object('id', cl.id, 'nom', cl.nom) ORDER BY cl.nom), '[]'::json)
    FROM poemes_classes pc JOIN classes cl ON cl.id = pc.classe_id
@@ -153,7 +155,7 @@ export async function getPoemes(): Promise<ActionResult<Poeme[]>> {
         `SELECT ${COLONNES_POEME}
          FROM poemes p LEFT JOIN professeurs pr ON pr.id = p.professeur_id
          WHERE p.organisation_id = $1
-         ORDER BY (p.professeur_id IS NOT NULL), p.titre`,
+         ORDER BY (NOT p.toutes_classes), p.titre`,
         [organisationId]
       );
       return { success: true, data: poemes };
@@ -170,7 +172,7 @@ export async function getPoemes(): Promise<ActionResult<Poeme[]>> {
           OR EXISTS (SELECT 1 FROM affectations_profs_classes a
                      JOIN classes c ON c.id = a.classe_id
                      WHERE a.professeur_id = $1 AND a.actif = true AND ${VISIBLE_DANS_CLASSE})
-       ORDER BY (p.professeur_id IS NOT NULL), p.titre`,
+       ORDER BY (NOT p.toutes_classes), p.titre`,
       [account.professeur_id]
     );
     return { success: true, data: poemes };
@@ -374,7 +376,7 @@ export async function getSeancePoeme(
        JOIN classes c ON c.id = $1
        LEFT JOIN professeurs pr ON pr.id = p.professeur_id
        WHERE ${VISIBLE_DANS_CLASSE}
-       ORDER BY (p.professeur_id IS NOT NULL), p.titre`,
+       ORDER BY (NOT p.toutes_classes), p.titre`,
       [classeId]
     );
 
@@ -588,7 +590,7 @@ export async function getPoemesForParent(): Promise<ActionResult<PoemesEnfant[]>
     const enfants = await query<PoemesEnfant>(
       `SELECT e.id, e.prenom, e.nom,
          (SELECT COALESCE(json_agg(json_build_object(
-             'id', p.id, 'titre', p.titre, 'nb_vers', p.nb_vers, 'professeur_id', p.professeur_id,
+             'id', p.id, 'titre', p.titre, 'nb_vers', p.nb_vers, 'professeur_id', p.professeur_id, 'toutes_classes', p.toutes_classes,
              'auteur', NULL, 'classes', '[]'::json,
              'position', ${POSITION_ELEVE},
              'historique', (SELECT COALESCE(json_agg(h ORDER BY h.date_recitation DESC, h.created_at DESC), '[]'::json) FROM (
@@ -596,7 +598,7 @@ export async function getPoemesForParent(): Promise<ActionResult<PoemesEnfant[]>
                 FROM recitations_poemes r LEFT JOIN professeurs pf ON pf.id = r.professeur_id
                 WHERE r.eleve_id = e.id AND r.poeme_id = p.id
                 ORDER BY r.date_recitation DESC, r.created_at DESC LIMIT 20) h)
-           ) ORDER BY (p.professeur_id IS NOT NULL), p.titre), '[]'::json)
+           ) ORDER BY (NOT p.toutes_classes), p.titre), '[]'::json)
           FROM poemes p WHERE ${VISIBLE_DANS_CLASSE}) AS poemes
        FROM parent_eleves pe
        JOIN eleves e ON e.id = pe.eleve_id

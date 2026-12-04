@@ -6,16 +6,22 @@ import type { SuiviPoeme } from '@/lib/actions/poemes';
 import LecteurPoeme from './lecteur-poeme';
 import SuiviElevePoeme from './suivi-eleve-poeme';
 import SupprimerPoemeButton from './supprimer-poeme-button';
+import AjouterPoemeButton from './ajouter-poeme-button';
 
-// Page d'un poeme (prof et admin) : lecture du PDF et avancement de chaque eleve
+// Page d'un poeme (prof et admin) : lecture du PDF et avancement de chaque eleve.
+// gerable : l'utilisateur peut modifier et supprimer le poeme (classes : choix possibles).
 export default function SuiviPoemeVue({
   suivi,
   retour,
-  supprimable,
+  gerable,
+  classesChoix,
+  admin = false,
 }: {
   suivi: SuiviPoeme;
   retour: string;
-  supprimable: boolean;
+  gerable: boolean;
+  classesChoix: { id: string; nom: string }[];
+  admin?: boolean;
 }) {
   const { poeme, classes } = suivi;
 
@@ -28,14 +34,20 @@ export default function SuiviPoemeVue({
             Poèmes
           </Link>
         </Button>
-        {supprimable && <SupprimerPoemeButton poemeId={poeme.id} titre={poeme.titre} retour={retour} />}
+        {gerable && (
+          <div className="flex items-center gap-1">
+            <AjouterPoemeButton classes={classesChoix} admin={admin} poeme={poeme} />
+            <SupprimerPoemeButton poemeId={poeme.id} titre={poeme.titre} retour={retour} />
+          </div>
+        )}
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>{poeme.titre}</CardTitle>
           <CardDescription>
-            {poeme.nb_vers} vers · {poeme.auteur ? `ajouté par ${poeme.auteur}` : "commun à toute l'école"}
+            {poeme.nb_vers} vers · {poeme.auteur ? `ajouté par ${poeme.auteur}` : "ajouté par l'administration"} ·{' '}
+            {poeme.toutes_classes ? 'toutes les classes' : poeme.classes.map((c) => c.nom).join(', ')}
           </CardDescription>
         </CardHeader>
         <CardContent>
