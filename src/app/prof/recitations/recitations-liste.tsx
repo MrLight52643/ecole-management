@@ -1,9 +1,15 @@
 import { getClassesProfesseur } from '@/lib/actions/professeur-classes';
-import { getRecitationsClasse } from '@/lib/actions/recitations';
+import { getRecitationsClasse, type TypeSeance } from '@/lib/actions/recitations';
 import RecitationsListeClient from './recitations-liste-client';
 import { BookOpen } from 'lucide-react';
 
-export default async function RecitationsListe({ classeId }: { classeId?: string }) {
+export default async function RecitationsListe({
+  classeId,
+  type = 'recitation',
+}: {
+  classeId?: string;
+  type?: TypeSeance;
+}) {
   // Charger les classes du professeur
   const classesResult = await getClassesProfesseur();
 
@@ -25,8 +31,8 @@ export default async function RecitationsListe({ classeId }: { classeId?: string
 
   // Classe demandée dans l'URL si le professeur y est affecté, sinon la première
   const classeActive = classes.find(c => c.id === classeId) ?? classes[0];
-  const recitationsResult = await getRecitationsClasse(classeActive.id);
+  const recitationsResult = await getRecitationsClasse(classeActive.id, { type });
   const recitations = recitationsResult.success && recitationsResult.data ? recitationsResult.data : [];
 
-  return <RecitationsListeClient classes={classes} initialRecitations={recitations} />;
+  return <RecitationsListeClient classes={classes} initialRecitations={recitations} type={type} />;
 }

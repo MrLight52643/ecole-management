@@ -44,7 +44,7 @@ export default async function ParentRecitationsPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <BookOpen className="h-6 w-6" />
-          Récitations
+          Récitations et révisions
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Les 30 derniers jours, et ce qu&apos;il reste à réviser
@@ -84,6 +84,9 @@ export default async function ParentRecitationsPage() {
                   {aReviser.map((devoir) => (
                     <div key={devoir.id} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="font-semibold">{plage(devoir)}</span>
+                      {devoir.type_seance === 'revision' && (
+                        <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">Révision</Badge>
+                      )}
                       <span className="text-blue-800 dark:text-blue-400 flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         pour le{' '}
@@ -97,7 +100,7 @@ export default async function ParentRecitationsPage() {
               {/* Historique, le plus recent en premier */}
               {siennes.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-2">
-                  Aucune récitation ces 30 derniers jours
+                  Aucune récitation ni révision ces 30 derniers jours
                 </p>
               ) : (
                 <div className="divide-y divide-border">
@@ -107,7 +110,12 @@ export default async function ParentRecitationsPage() {
                       className="py-2.5 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-sm">{plage(recitation)}</p>
+                        <p className="font-medium text-sm flex flex-wrap items-center gap-2">
+                          {plage(recitation)}
+                          {recitation.type_seance === 'revision' && (
+                            <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">Révision</Badge>
+                          )}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {format(new Date(recitation.date_recitation), 'EEEE d MMMM', {
                             locale: fr,

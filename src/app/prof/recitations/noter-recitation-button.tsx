@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { getSeanceRecitation, type SeanceRecitation } from '@/lib/actions/recitations';
+import { getSeanceRecitation, type SeanceRecitation, type TypeSeance } from '@/lib/actions/recitations';
 import { getClassesProfesseur, type ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
 import SeanceCarrousel from './seance/[classeId]/seance-carrousel';
@@ -31,6 +31,7 @@ interface NoterRecitationButtonProps {
   classeId?: string;
   classeNom?: string;
   triggerVariant?: 'default' | 'row';
+  type?: TypeSeance;
 }
 
 // Une fiche du carrousel de séance pour un seul élève : même saisie que pendant la séance
@@ -40,12 +41,15 @@ export default function NoterRecitationButton({
   classeId: classeIdProp,
   classeNom,
   triggerVariant = 'default',
+  type = 'recitation',
 }: NoterRecitationButtonProps) {
   const prefill = Boolean(eleveIdProp && classeIdProp);
   const router = useRouter();
+  const revision = type === 'revision';
 
   // Fenêtre et choix conservés 5 min dans la session ; la saisie l'est par le carrousel
-  const cle = (champ: string) => `noter-recitation:${eleveIdProp ?? 'libre'}:${champ}`;
+  const cle = (champ: string) =>
+    `${revision ? 'noter-revision' : 'noter-recitation'}:${eleveIdProp ?? 'libre'}:${champ}`;
   const [open, setOpen] = usePersistedState(cle('open'), false);
   const [classeId, setClasseId] = usePersistedState<string>(cle('classe'), classeIdProp || '');
   const [eleveId, setEleveId] = usePersistedState<string>(cle('eleve'), eleveIdProp || '');
@@ -73,7 +77,7 @@ export default function NoterRecitationButton({
     if (!open || !classeId || seance?.classe.id === classeId) return;
     setLoadingSeance(true);
     setError(null);
-    getSeanceRecitation(classeId).then((result) => {
+    getSeanceRecitation(classeId, type).then((result) => {
       setLoadingSeance(false);
       if (result.success && result.data) setSeance(result.data);
       else setError(result.error || 'Erreur lors du chargement de la classe');
@@ -96,12 +100,12 @@ export default function NoterRecitationButton({
         {triggerVariant === 'row' ? (
           <Button variant="outline" size="sm">
             <BookOpen className="h-4 w-4 mr-2" />
-            Réciter
+            {revision ? 'Réviser' : 'Réciter'}
           </Button>
         ) : (
           <Button size="lg">
             <Plus className="h-5 w-5 mr-2" />
-            Noter une récitation
+            {revision ? 'Noter une révision' : 'Noter une récitation'}
           </Button>
         )}
       </DialogTrigger>
@@ -109,7 +113,7 @@ export default function NoterRecitationButton({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <BookOpen className="h-6 w-6" />
-            Noter une récitation
+            {revision ? 'Noter une révision' : 'Noter une récitation'}
           </DialogTitle>
           <DialogDescription>
             {prefill ? `${eleveNom ?? ''}${classeNom ? ` — ${classeNom}` : ''}` : 'Choisissez la classe puis l\'élève'}

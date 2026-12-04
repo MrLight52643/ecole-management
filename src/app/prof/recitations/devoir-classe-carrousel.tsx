@@ -82,8 +82,9 @@ function plageProposee(eleve: EleveSeance): PlageSourate | null {
 const normaliser = (valeur: string) =>
   valeur.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-const saisieInitiale = (eleve: EleveSeance): Saisie => ({
-  plages: [{ cle: nouvelleCle(), plage: plageProposee(eleve) }],
+// Révision : rien n'est proposé, le prof choisit ce qui est à réviser
+const saisieInitiale = (eleve: EleveSeance, revision: boolean): Saisie => ({
+  plages: [{ cle: nouvelleCle(), plage: revision ? null : plageProposee(eleve) }],
   consignes: '',
 });
 
@@ -95,6 +96,7 @@ export default function DevoirClasseCarrousel({
   onFermer: () => void;
 }) {
   const eleves = seance.eleves;
+  const revision = seance.type === 'revision';
   const [index, setIndex] = useState(0);
   const [saisies, setSaisies] = useState<Record<string, Saisie>>({});
   const [date, setDate] = useState(dansSeptJours());
@@ -109,7 +111,7 @@ export default function DevoirClasseCarrousel({
     setSaisies((precedent) => ({ ...precedent, [eleve.id]: { ...saisie, ...modif } }));
   };
 
-  const clePersistance = `devoir-classe:${seance.classe.id}:${dateLocale()}`;
+  const clePersistance = `devoir-classe:${revision ? 'revision:' : ''}${seance.classe.id}:${dateLocale()}`;
   const restaureRef = useRef(false);
 
   useLayoutEffect(() => {
@@ -147,7 +149,7 @@ export default function DevoirClasseCarrousel({
   useEffect(() => {
     if (!restaureRef.current || !eleve || saisies[eleve.id]) return;
     setSaisies((precedent) =>
-      precedent[eleve.id] ? precedent : { ...precedent, [eleve.id]: saisieInitiale(eleve) }
+      precedent[eleve.id] ? precedent : { ...precedent, [eleve.id]: saisieInitiale(eleve, revision) }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, saisies]);
@@ -186,6 +188,7 @@ export default function DevoirClasseCarrousel({
       plages,
       datePrevue: date,
       consignes: saisie.consignes.trim() || undefined,
+      type: seance.type,
     });
     setEnCours(false);
 
@@ -319,7 +322,7 @@ export default function DevoirClasseCarrousel({
           {eleve.derniere_recitation.length > 0 && (
             <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
               <p className="text-xs text-gray-500">
-                Dernière récitation · {formatDate(eleve.derniere_recitation[0].date_recitation)}
+                {revision ? 'Dernière révision' : 'Dernière récitation'} · {formatDate(eleve.derniere_recitation[0].date_recitation)}
               </p>
               {eleve.derniere_recitation.map((r) => (
                 <p key={r.id}>{resumePlage(plageDepuisLigne(r))}</p>

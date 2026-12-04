@@ -20,16 +20,18 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { getSeanceRecitation, type SeanceRecitation } from '@/lib/actions/recitations';
+import { getSeanceRecitation, type SeanceRecitation, type TypeSeance } from '@/lib/actions/recitations';
 import { getClassesProfesseur, type ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
 import DevoirClasseCarrousel from './devoir-classe-carrousel';
 
 // Devoirs de la classe élève par élève, comme en séance : la saisie en cours est gardée par le carrousel
-export default function DevoirClasseButton() {
+export default function DevoirClasseButton({ type = 'recitation' }: { type?: TypeSeance }) {
   const router = useRouter();
-  const [open, setOpen] = usePersistedState('devoir-classe:open', false);
-  const [classeId, setClasseId] = usePersistedState('devoir-classe:classe', '');
+  const revision = type === 'revision';
+  const prefixe = revision ? 'devoir-classe-revision' : 'devoir-classe';
+  const [open, setOpen] = usePersistedState(`${prefixe}:open`, false);
+  const [classeId, setClasseId] = usePersistedState(`${prefixe}:classe`, '');
 
   const [classes, setClasses] = useState<ClasseProfesseur[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
@@ -53,7 +55,7 @@ export default function DevoirClasseButton() {
     if (!open || !classeId || seance?.classe.id === classeId) return;
     setLoadingSeance(true);
     setError(null);
-    getSeanceRecitation(classeId).then((result) => {
+    getSeanceRecitation(classeId, type).then((result) => {
       setLoadingSeance(false);
       if (result.success && result.data) setSeance(result.data);
       else setError(result.error || 'Erreur lors du chargement de la classe');
@@ -81,10 +83,12 @@ export default function DevoirClasseButton() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarClock className="h-6 w-6" />
-            Devoir de récitation pour la classe
+            {revision ? 'Devoir de révision pour la classe' : 'Devoir de récitation pour la classe'}
           </DialogTitle>
           <DialogDescription>
-            Un devoir est proposé pour chaque élève à la suite de sa progression
+            {revision
+              ? 'Indiquez pour chaque élève ce qu\'il doit réviser'
+              : 'Un devoir est proposé pour chaque élève à la suite de sa progression'}
           </DialogDescription>
         </DialogHeader>
 

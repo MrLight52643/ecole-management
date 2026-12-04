@@ -114,7 +114,8 @@ function plageDepuisLigne(ligne: {
   };
 }
 
-function plagesDepuisEleve(eleve: EleveSeance): PlageRecitee[] {
+// Révision : rien n'est proposé d'après la progression, le prof choisit ce qui est révisé
+function plagesDepuisEleve(eleve: EleveSeance, revision: boolean): PlageRecitee[] {
   if (eleve.devoirs_attendus.length > 0) {
     return eleve.devoirs_attendus.map((devoir) => ({
       cle: nouvelleCle(),
@@ -123,7 +124,7 @@ function plagesDepuisEleve(eleve: EleveSeance): PlageRecitee[] {
     }));
   }
 
-  const plage = eleve.progression
+  const plage = eleve.progression && !revision
     ? calculerPlageSuivante(
         {
           sourateDebutNumero: eleve.progression.sourate_debut_numero,
@@ -149,7 +150,8 @@ function prochaineANoter(plages: PlageRecitee[], etape: number): number {
 }
 
 // Le devoir suivant se calcule depuis la dernière plage récitée
-function devoirDepuisPlages(plages: PlageRecitee[], sensPalier1?: SensPalier1): PlageDevoir[] {
+function devoirDepuisPlages(plages: PlageRecitee[], sensPalier1: SensPalier1 | undefined, revision: boolean): PlageDevoir[] {
+  if (revision) return [];
   const derniere = [...plages]
     .reverse()
     .find((p) => !p.ignoree && p.plage && p.plage.sourateDebutNumero)?.plage;
@@ -157,9 +159,9 @@ function devoirDepuisPlages(plages: PlageRecitee[], sensPalier1?: SensPalier1): 
   return suivante ? [{ cle: 'propose', plage: suivante }] : [];
 }
 
-function saisieInitiale(eleve: EleveSeance): Saisie {
+function saisieInitiale(eleve: EleveSeance, revision: boolean): Saisie {
   return {
-    plages: eleve.id ? plagesDepuisEleve(eleve) : [{ cle: nouvelleCle(), plage: null }],
+    plages: eleve.id ? plagesDepuisEleve(eleve, revision) : [{ cle: nouvelleCle(), plage: null }],
     etape: 0,
     remarque: '',
     punitionType: 'petite',
@@ -226,6 +228,8 @@ export default function SeanceCarrousel({
   onFermer?: () => void;
 }) {
   const router = useRouter();
+  const revision = seance.type === 'revision';
+  const base = revision ? '/prof/revisions' : '/prof/recitations';
 
   // Comme à l'appel : les élèves déjà notés au chargement sont masqués ; ceux notés pendant
   // la séance restent dans la liste pour ne pas décaler la navigation
@@ -246,7 +250,7 @@ export default function SeanceCarrousel({
   const eleve = eleves[index];
 
   const [saisie, setSaisie] = useState<Saisie>(() =>
-    eleves[0] ? saisieInitiale(eleves[0]) : saisieInitiale({} as EleveSeance)
+    eleves[0] ? saisieInitiale(eleves[0], revision) : saisieInitiale({} as EleveSeance, revision)
   );
   const [faites, setFaites] = useState<Record<string, Faite>>(() =>
     Object.fromEntries(
@@ -272,7 +276,7 @@ export default function SeanceCarrousel({
   // Plusieurs élèves passés d'affilée : pas de confirmation dans les 3 s qui suivent un passage
   const dernierPassageRef = useRef(0);
 
-  const clePersistance = `seance:${seance.classe.id}:${dateLocale()}${eleveFiche ? `:eleve:${eleveFiche}` : ''}`;
+  const clePersistance = `seance:${revision ? 'revision:' : ''}${seance.classe.id}:${dateLocale()}${eleveFiche ? `:eleve:${eleveFiche}` : ''}`;
   const restaureRef = useRef(false);
 
   // Reprise après rafraîchissement : la liste d'élèves masqués d'origine est reprise telle quelle,
@@ -302,7 +306,7 @@ export default function SeanceCarrousel({
         devoirs: stockee.saisie.devoirs.map((d) => (d.cle === 'propose' ? d : { ...d, cle: nouvelleCle() })),
       });
     } else if (liste[0]) {
-      setSaisie(saisieInitiale(liste[0]));
+      setSaisie(saisieInitiale(liste[0], revision));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -332,7 +336,7 @@ export default function SeanceCarrousel({
     setAfficherNotes(notesVisibles);
     setIndex(nouvelIndex === -1 ? 0 : nouvelIndex);
     const cible = nouvelleListe[nouvelIndex === -1 ? 0 : nouvelIndex];
-    if (cible) setSaisie(saisieInitiale(cible));
+    if (cible) setSaisie(saisieInitiale(cible, revision));
     setRemarqueOuverte(false);
     setDevoirOuvert(false);
     setNotePunition(false);
@@ -342,7 +346,7 @@ export default function SeanceCarrousel({
   const aller = (cible: number) => {
     const borne = Math.min(Math.max(cible, 0), eleves.length);
     setIndex(borne);
-    if (eleves[borne]) setSaisie(saisieInitiale(eleves[borne]));
+    if (eleves[borne]) setSaisie(saisieInitiale(eleves[borne], revision));
     setRemarqueOuverte(false);
     setDevoirOuvert(false);
     setNotePunition(false);
@@ -352,14 +356,14 @@ export default function SeanceCarrousel({
   // Le devoir de la prochaine séance suit la plage récitée tant que le prof n'y touche pas
   const devoirPropose: PlageDevoir[] = saisie.devoirTouche
     ? saisie.devoirs
-    : devoirDepuisPlages(saisie.plages, eleve?.sens_palier1);
+    : devoirDepuisPlages(saisie.plages, eleve?.sens_palier1, revision);
   const devoirsAEnregistrer = saisie.sansDevoir ? [] : plagesValides(devoirPropose);
 
   // Toucher au devoir le fige : il ne suit plus la plage récitée
   const modifierDevoirs = (maj: (devoirs: PlageDevoir[]) => PlageDevoir[]) =>
     setSaisie((etat) => ({
       ...etat,
-      devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages, eleve?.sens_palier1)),
+      devoirs: maj(etat.devoirTouche ? etat.devoirs : devoirDepuisPlages(etat.plages, eleve?.sens_palier1, revision)),
       devoirTouche: true,
     }));
 
@@ -435,7 +439,7 @@ export default function SeanceCarrousel({
     const prenom = eleve.prenom;
     const devoirs = saisie.sansDevoir
       ? []
-      : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages, eleve.sens_palier1));
+      : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages, eleve.sens_palier1, revision));
     const devoirDate = saisie.devoirDate;
     const remarque = saisie.remarque.trim();
     const description = saisie.punitionDescription.trim();
@@ -474,6 +478,7 @@ export default function SeanceCarrousel({
           devoirId: p.devoirId,
           punition:
             i === indexPunition && description ? { type: punitionType, description } : undefined,
+          type: seance.type,
         });
 
         if (!result.success || !result.data) {
@@ -503,6 +508,7 @@ export default function SeanceCarrousel({
           classeId: seance.classe.id,
           plages: devoirs,
           datePrevue: devoirDate,
+          type: seance.type,
         });
         if (!devoirResult.success) {
           majFaite(eleveId, { devoirs: [] });
@@ -584,6 +590,7 @@ export default function SeanceCarrousel({
         classeId: seance.classe.id,
         plages: devoirs,
         datePrevue: devoirDate,
+        type: seance.type,
       });
       if (!devoirResult.success) {
         majFaite(eleveId, { devoirs: [] });
@@ -613,7 +620,7 @@ export default function SeanceCarrousel({
 
   const quitter = () => {
     effacerPersistance(clePersistance);
-    router.push('/prof/recitations');
+    router.push(base);
     router.refresh();
   };
 
@@ -644,7 +651,7 @@ export default function SeanceCarrousel({
           </CardContent>
         </Card>
         <Button asChild variant="outline">
-          <Link href="/prof/recitations">Retour</Link>
+          <Link href={base}>Retour</Link>
         </Button>
       </div>
     );
@@ -718,7 +725,9 @@ export default function SeanceCarrousel({
             <X className="h-4 w-4 mr-1" />
             Quitter
           </Button>
-          <span className="text-sm font-medium truncate">{seance.classe.nom}</span>
+          <span className="text-sm font-medium truncate">
+            {revision && 'Révision · '}{seance.classe.nom}
+          </span>
           <span className="relative flex items-center gap-0.5 text-sm text-gray-500 flex-shrink-0">
             {index + 1} / {eleves.length}
             <ChevronDown className="h-3 w-3 opacity-60" />
@@ -802,7 +811,7 @@ export default function SeanceCarrousel({
               {eleve.derniere_recitation.length > 0 && (
                 <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
                   <p className="text-xs text-gray-500">
-                    Dernière récitation · {formatDate(eleve.derniere_recitation[0].date_recitation)}
+                    {revision ? 'Dernière révision' : 'Dernière récitation'} · {formatDate(eleve.derniere_recitation[0].date_recitation)}
                   </p>
                   {eleve.derniere_recitation.map((r) => (
                     <p key={r.id}>
@@ -834,7 +843,7 @@ export default function SeanceCarrousel({
                         {p.note ?? p.noteAvant
                           ? LIBELLE_NOTE[(p.note ?? p.noteAvant)!]
                           : p.ignoree
-                            ? 'pas récitée'
+                            ? revision ? 'pas révisée' : 'pas récitée'
                             : 'à noter'}
                       </button>
                     ))}
@@ -855,10 +864,10 @@ export default function SeanceCarrousel({
                   <div className="min-w-0">
                     <p className="text-xs text-gray-500">
                       {reprise
-                        ? 'Plage récitée'
+                        ? revision ? 'Plage révisée' : 'Plage récitée'
                         : courante.devoirId
                           ? 'Devoir attendu'
-                          : 'Suite proposée'}
+                          : revision ? 'Plage à réviser' : 'Suite proposée'}
                       {saisie.plages.length > 1 &&
                         ` · plage ${saisie.etape + 1}/${saisie.plages.length}`}
                     </p>
@@ -903,7 +912,7 @@ export default function SeanceCarrousel({
                 </div>
                 {!reprise && saisie.plages.length > 1 && (
                   <Button variant="ghost" className="w-full" onClick={ignorer}>
-                    Pas récitée
+                    {revision ? 'Pas révisée' : 'Pas récitée'}
                   </Button>
                 )}
                 {reprise && (
@@ -955,7 +964,7 @@ export default function SeanceCarrousel({
                 <Textarea
                   value={saisie.remarque}
                   onChange={(e) => setSaisie((etat) => ({ ...etat, remarque: e.target.value }))}
-                  placeholder="Remarque sur la récitation"
+                  placeholder={revision ? 'Remarque sur la révision' : 'Remarque sur la récitation'}
                   rows={2}
                 />
               ) : (
@@ -1098,7 +1107,7 @@ export default function SeanceCarrousel({
           <AlertDialogHeader>
             <AlertDialogTitle>Passer {eleve.prenom} ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Aucune récitation ne sera enregistrée pour cet élève.
+              Aucune {revision ? 'révision' : 'récitation'} ne sera enregistrée pour cet élève.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

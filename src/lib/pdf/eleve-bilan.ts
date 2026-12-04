@@ -66,6 +66,7 @@ type RecitationsData = Array<{
   verset_fin: number;
   note: string;
   date_recitation: string;
+  type_seance: string;
 }>;
 
 type DonneesSupplementaires = {
@@ -422,31 +423,43 @@ export async function genererBilanElevePDF(
   }
 
   // ============================================
-  // SECTION 6: RÉCITATIONS CORAN
+  // SECTION 6: RÉCITATIONS ET RÉVISIONS CORAN
   // ============================================
-  if (recitations.length > 0) {
+  // Traduire les notes
+  const traduireNote = (note: string) => {
+    const traductions: Record<string, string> = {
+      'a_refaire': 'À refaire',
+      'assez_bien': 'Assez bien',
+      'bien': 'Bien',
+      'tres_bien': 'Très bien',
+      'excellent': 'Excellent',
+    };
+    return traductions[note] || note;
+  };
+
+  const sections = [
+    { titre: 'RÉCITATIONS CORAN', lignes: recitations.filter(r => r.type_seance !== 'revision') },
+    { titre: 'RÉVISIONS CORAN', lignes: recitations.filter(r => r.type_seance === 'revision') },
+  ];
+
+  for (const section of sections) {
+    if (section.lignes.length === 0) continue;
+
+    if (yPosition > 220) {
+      doc.addPage();
+      yPosition = 20;
+    }
+
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...couleurSecondaire);
-    doc.text('RÉCITATIONS CORAN', margin, yPosition);
+    doc.text(section.titre, margin, yPosition);
     yPosition += 8;
-
-    // Traduire les notes
-    const traduireNote = (note: string) => {
-      const traductions: Record<string, string> = {
-        'a_refaire': 'À refaire',
-        'assez_bien': 'Assez bien',
-        'bien': 'Bien',
-        'tres_bien': 'Très bien',
-        'excellent': 'Excellent',
-      };
-      return traductions[note] || note;
-    };
 
     autoTable(doc, {
       startY: yPosition,
       head: [['Date', 'Sourate', 'Versets', 'Appréciation']],
-      body: recitations.map(r => [
+      body: section.lignes.map(r => [
         formatDate(r.date_recitation),
         `${r.sourate_numero}. ${r.sourate_nom}`,
         `${r.verset_debut} - ${r.verset_fin}`,

@@ -110,10 +110,15 @@ export default function RecitationsHistorique({ eleveId }: Props) {
                           day: 'numeric',
                         })}
                       </div>
-                      <Badge className={`${noteConfig.color} flex items-center gap-1`}>
-                        <span>{noteConfig.icon}</span>
-                        <span>{noteConfig.label}</span>
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        {recitation.type_seance === 'revision' && (
+                          <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">Révision</Badge>
+                        )}
+                        <Badge className={`${noteConfig.color} flex items-center gap-1`}>
+                          <span>{noteConfig.icon}</span>
+                          <span>{noteConfig.label}</span>
+                        </Badge>
+                      </div>
                     </div>
 
                     {/* Sourate et Versets */}

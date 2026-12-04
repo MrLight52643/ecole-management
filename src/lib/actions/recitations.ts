@@ -19,6 +19,9 @@ export type ActionResult<T = unknown> = {
 // Types pour les récitations
 export type NoteRecitation = 'a_refaire' | 'assez_bien' | 'bien' | 'tres_bien' | 'excellent';
 
+// Une revision porte sur ce qui est deja appris : elle ne fait pas avancer la progression
+export type TypeSeance = 'recitation' | 'revision';
+
 export type Recitation = {
   id: string;
   eleve_id: string;
@@ -33,6 +36,7 @@ export type Recitation = {
   note: NoteRecitation;
   remarque: string | null;
   date_recitation: string;
+  type_seance: TypeSeance;
   created_at: string;
   updated_at: string;
 };
@@ -98,6 +102,7 @@ export async function creerRecitation(data: {
   remarque?: string;
   devoirId?: string;
   punition?: { type: 'petite' | 'grosse'; description: string };
+  type?: TypeSeance;
 }): Promise<ActionResult<Recitation>> {
   try {
     logger.log('🚀 [creerRecitation] Début création récitation:', data);
@@ -190,11 +195,14 @@ export async function creerRecitation(data: {
 
     logger.log('📝 [creerRecitation] Données à insérer');
 
+    const typeSeance: TypeSeance = data.type ?? 'recitation';
+
     // Vérifier que le devoir honoré appartient bien à cet élève (si fourni)
     if (data.devoirId) {
       const devoir = await queryOne<{ id: string }>(
-        `SELECT id FROM recitations_devoirs WHERE id = $1 AND eleve_id = $2 AND statut = 'a_faire'`,
-        [data.devoirId, data.eleveId]
+        `SELECT id FROM recitations_devoirs
+         WHERE id = $1 AND eleve_id = $2 AND statut = 'a_faire' AND type_seance = $3`,
+        [data.devoirId, data.eleveId, typeSeance]
       );
 
       if (!devoir) {
@@ -207,8 +215,9 @@ export async function creerRecitation(data: {
     const recitation = await queryOne<Recitation>(
       `INSERT INTO recitations_coran (
         eleve_id, professeur_id, classe_id, sourate_debut_numero, sourate_debut_nom,
-        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id, devoir_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id, devoir_id,
+        type_seance
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
       RETURNING *`,
       [
         data.eleveId,
@@ -224,6 +233,7 @@ export async function creerRecitation(data: {
         data.remarque || null,
         organisationId || null,
         data.devoirId || null,
+        typeSeance,
       ]
     );
 
@@ -269,10 +279,11 @@ export async function creerRecitation(data: {
       const subscriptions = await getParentSubscriptionsForEleve(data.eleveId);
 
       // Appel meme sans appareil abonne : trace l'accuse de lecture
-      const notifBody = `a récité ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin}) - Note: ${data.note}`;
+      const estRevision = typeSeance === 'revision';
+      const notifBody = `a ${estRevision ? 'révisé' : 'récité'} ${data.sourateDebutNom} (v.${data.versetDebut}-${data.versetFin}) - Note: ${data.note}`;
 
       await sendPushToSubscriptions(subscriptions, {
-        title: `Nouvelle récitation - ${eleveNom}`,
+        title: `${estRevision ? 'Nouvelle révision' : 'Nouvelle récitation'} - ${eleveNom}`,
         body: notifBody,
         icon: '/icon-192x192.png',
         data: {
@@ -287,6 +298,7 @@ export async function creerRecitation(data: {
     }
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
     revalidatePath(`/prof/eleves/${data.eleveId}`);
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 
@@ -409,6 +421,7 @@ export async function getRecitationsClasse(
   options?: {
     dateDebut?: string;
     dateFin?: string;
+    type?: TypeSeance;
   }
 ): Promise<ActionResult<RecitationAvecDetails[]>> {
   try {
@@ -459,6 +472,10 @@ export async function getRecitationsClasse(
       sql += ` AND r.date_recitation <= $${paramIndex++}`;
       params.push(options.dateFin);
     }
+    if (options?.type) {
+      sql += ` AND r.type_seance = $${paramIndex++}`;
+      params.push(options.type);
+    }
 
     sql += ` ORDER BY r.date_recitation DESC`;
 
@@ -496,6 +513,7 @@ export type DevoirRecitation = {
   consignes: string | null;
   date_prevue: string;
   statut: StatutDevoirRecitation;
+  type_seance: TypeSeance;
   created_at: string;
   updated_at: string;
 };
@@ -558,6 +576,7 @@ export async function creerDevoirRecitation(data: {
   plages: PlageSourate[];
   datePrevue: string;
   consignes?: string;
+  type?: TypeSeance;
 }): Promise<ActionResult<DevoirRecitation[]>> {
   try {
     const account = await getCurrentAccount();
@@ -609,6 +628,7 @@ export async function creerDevoirRecitation(data: {
     }
 
     const organisationId = await getCurrentUserOrganisationId();
+    const typeSeance: TypeSeance = data.type ?? 'recitation';
 
     // Une ligne par sourate : les sourates d'un devoir peuvent ne pas se suivre
     const devoirs: DevoirRecitation[] = [];
@@ -617,8 +637,9 @@ export async function creerDevoirRecitation(data: {
       const devoir = await queryOne<DevoirRecitation>(
         `INSERT INTO recitations_devoirs (
           eleve_id, classe_id, professeur_id, sourate_debut_numero, sourate_debut_nom,
-          sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, consignes, date_prevue, organisation_id,
+          type_seance
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING *`,
         [
           data.eleveId,
@@ -633,6 +654,7 @@ export async function creerDevoirRecitation(data: {
           data.consignes || null,
           data.datePrevue,
           organisationId || null,
+          typeSeance,
         ]
       );
 
@@ -655,7 +677,7 @@ export async function creerDevoirRecitation(data: {
       // Appel meme sans appareil abonne : trace l'accuse de lecture.
       // Une seule notification pour toutes les sourates : rattachee a la premiere ligne du devoir
       await sendPushToSubscriptions(subscriptions, {
-        title: `Devoir de récitation - ${eleve.prenom} ${eleve.nom}`,
+        title: `${typeSeance === 'revision' ? 'Devoir de révision' : 'Devoir de récitation'} - ${eleve.prenom} ${eleve.nom}`,
         body: `À réviser pour le ${new Date(`${data.datePrevue}T00:00:00`).toLocaleDateString('fr-FR')} : ${resumePlages(data.plages)}`,
         icon: '/icon-192x192.png',
         data: {
@@ -670,6 +692,7 @@ export async function creerDevoirRecitation(data: {
     }
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
     revalidatePath(`/prof/eleves/${data.eleveId}`);
     revalidatePath(`/parent/enfants/${data.eleveId}`);
 
@@ -688,7 +711,8 @@ export async function creerDevoirRecitation(data: {
  * - Professeur : uniquement ses classes affectées
  */
 export async function getDevoirsRecitationClasse(
-  classeId: string
+  classeId: string,
+  type: TypeSeance = 'recitation'
 ): Promise<ActionResult<DevoirRecitationAvecDetails[]>> {
   try {
     const account = await getCurrentAccount();
@@ -721,13 +745,14 @@ export async function getDevoirsRecitationClasse(
         (SELECT bool_or(n.clique_at IS NOT NULL) FROM notifications_envoyees n
          WHERE n.eleve_id = d.eleve_id
            AND n.ref_id IN (SELECT x.id FROM recitations_devoirs x
-                            WHERE x.eleve_id = d.eleve_id AND x.date_prevue = d.date_prevue)) as vu_parent
+                            WHERE x.eleve_id = d.eleve_id AND x.date_prevue = d.date_prevue
+                              AND x.type_seance = d.type_seance)) as vu_parent
        FROM recitations_devoirs d
        LEFT JOIN eleves e ON e.id = d.eleve_id
        LEFT JOIN classes c ON c.id = d.classe_id
-       WHERE d.classe_id = $1
+       WHERE d.classe_id = $1 AND d.type_seance = $2
        ORDER BY d.statut ASC, d.date_prevue ASC`,
-      [classeId]
+      [classeId, type]
     );
 
     return { success: true, data: devoirs };
@@ -797,6 +822,7 @@ export async function modifierDevoirRecitation(
     }
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
 
     return { success: true, data: devoir };
   } catch (error) {
@@ -825,6 +851,7 @@ export async function supprimerDevoirRecitation(devoirId: string): Promise<Actio
     await execute(`DELETE FROM recitations_devoirs WHERE id = $1`, [devoirId]);
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
 
     return { success: true };
   } catch (error) {
@@ -962,6 +989,7 @@ export async function modifierRecitation(
     }
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
     revalidatePath('/admin/recitations');
 
     return {
@@ -1006,6 +1034,7 @@ export async function supprimerRecitation(recitationId: string): Promise<ActionR
     await execute(`DELETE FROM recitations_coran WHERE id = $1`, [recitationId]);
 
     revalidatePath('/prof/recitations');
+    revalidatePath('/prof/revisions');
     revalidatePath('/admin/recitations');
 
     return { success: true };
@@ -1803,6 +1832,7 @@ export type EleveSeance = {
 export type SeanceRecitation = {
   classe: { id: string; nom: string };
   eleves: EleveSeance[];
+  type: TypeSeance;
 };
 
 /**
@@ -1810,7 +1840,8 @@ export type SeanceRecitation = {
  * devoir attendu, dernière progression, présence du jour et récitation déjà saisie.
  */
 export async function getSeanceRecitation(
-  classeId: string
+  classeId: string,
+  type: TypeSeance = 'recitation'
 ): Promise<ActionResult<SeanceRecitation>> {
   try {
     const account = await getCurrentAccount();
@@ -1864,11 +1895,11 @@ export async function getSeanceRecitation(
               p.statut AS presence_statut,
               (SELECT COALESCE(json_agg(d ORDER BY d.created_at), '[]'::json)
                FROM recitations_devoirs d
-               WHERE d.eleve_id = e.id AND d.statut = 'a_faire'
+               WHERE d.eleve_id = e.id AND d.statut = 'a_faire' AND d.type_seance = $2
                  AND d.created_at::date < CURRENT_DATE
                  AND d.date_prevue = (
                    SELECT MIN(d2.date_prevue) FROM recitations_devoirs d2
-                   WHERE d2.eleve_id = e.id AND d2.statut = 'a_faire'
+                   WHERE d2.eleve_id = e.id AND d2.statut = 'a_faire' AND d2.type_seance = $2
                      AND d2.created_at::date < CURRENT_DATE
                  )) AS devoirs_attendus,
               g.sourate_fin_numero AS progression_sourate_fin_numero,
@@ -1876,16 +1907,17 @@ export async function getSeanceRecitation(
               g.dernier_verset_fin AS progression_dernier_verset_fin,
               (SELECT COALESCE(json_agg(r ORDER BY r.created_at), '[]'::json)
                FROM recitations_coran r
-               WHERE r.eleve_id = e.id AND r.date_recitation = CURRENT_DATE) AS recitations_du_jour,
+               WHERE r.eleve_id = e.id AND r.date_recitation = CURRENT_DATE
+                 AND r.type_seance = $2) AS recitations_du_jour,
               (SELECT COALESCE(json_agg(dd ORDER BY dd.created_at), '[]'::json)
                FROM recitations_devoirs dd
-               WHERE dd.eleve_id = e.id AND dd.statut = 'a_faire'
+               WHERE dd.eleve_id = e.id AND dd.statut = 'a_faire' AND dd.type_seance = $2
                  AND dd.created_at::date = CURRENT_DATE) AS devoirs_donnes,
               (SELECT COALESCE(json_agg(rp ORDER BY rp.created_at), '[]'::json)
                FROM recitations_coran rp
-               WHERE rp.eleve_id = e.id AND rp.date_recitation = (
+               WHERE rp.eleve_id = e.id AND rp.type_seance = $2 AND rp.date_recitation = (
                  SELECT MAX(rp2.date_recitation) FROM recitations_coran rp2
-                 WHERE rp2.eleve_id = e.id AND rp2.date_recitation < CURRENT_DATE
+                 WHERE rp2.eleve_id = e.id AND rp2.type_seance = $2 AND rp2.date_recitation < CURRENT_DATE
                )) AS derniere_recitation,
               COALESCE(e.sens_palier1, c.sens_palier1, 'descendant') AS sens_palier1
        FROM eleves e
@@ -1894,7 +1926,7 @@ export async function getSeanceRecitation(
        LEFT JOIN presences p ON p.eleve_id = e.id AND p.date = CURRENT_DATE AND p.classe_id = $1
        WHERE e.classe_id = $1 AND e.actif = true
        ORDER BY e.prenom`,
-      [classeId]
+      [classeId, type]
     );
 
     const eleves: EleveSeance[] = (lignes || []).map((ligne) => ({
@@ -1918,7 +1950,7 @@ export async function getSeanceRecitation(
       sens_palier1: ligne.sens_palier1,
     }));
 
-    return { success: true, data: { classe, eleves } };
+    return { success: true, data: { classe, eleves, type } };
   } catch (error) {
     logger.error('❌ [getSeanceRecitation] Erreur:', error);
     return {

@@ -27,7 +27,7 @@ import { Trash2, CalendarClock, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
-import { supprimerDevoirRecitation, type DevoirRecitationAvecDetails } from '@/lib/actions/recitations';
+import { supprimerDevoirRecitation, type DevoirRecitationAvecDetails, type TypeSeance } from '@/lib/actions/recitations';
 import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { VuChecks } from '@/components/shared/vu-checks';
 import DevoirRecitationDialog from './devoir-recitation-dialog';
@@ -75,12 +75,15 @@ export default function DevoirsRecitationListeClient({
   devoirs: tousDevoirs,
   classes,
   classeActiveId,
+  type = 'recitation',
 }: {
   devoirs: DevoirRecitationAvecDetails[];
   classes: ClasseProfesseur[];
   classeActiveId: string;
+  type?: TypeSeance;
 }) {
   const router = useRouter();
+  const revision = type === 'revision';
   const [filtre, setFiltre] = usePersistedState<'a_faire' | 'fait' | 'tous'>('devoirs-recitation:filtre', 'a_faire');
   const [nomFiltre, setNomFiltre] = useState('');
 
@@ -137,7 +140,7 @@ export default function DevoirsRecitationListeClient({
       <div className="space-y-4">
         {classes.length > 1 && choixClasseEtNom}
         <div className="text-center py-8 text-sm text-gray-500">
-          Aucun devoir de récitation donné pour cette classe
+          Aucun devoir de {revision ? 'révision' : 'récitation'} donné pour cette classe
         </div>
       </div>
     );
@@ -175,7 +178,7 @@ export default function DevoirsRecitationListeClient({
           </>
         ) : (
           <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-            Récité
+            {revision ? 'Révisé' : 'Récité'}
           </Badge>
         )}
       </div>
@@ -202,7 +205,7 @@ export default function DevoirsRecitationListeClient({
       <div className="space-y-2">
         {visibles.length === 0 ? (
           <p className="text-sm text-gray-500">
-            {filtre === 'a_faire' ? 'Aucun devoir en attente' : 'Aucun devoir récité'}
+            {filtre === 'a_faire' ? 'Aucun devoir en attente' : revision ? 'Aucun devoir révisé' : 'Aucun devoir récité'}
           </p>
         ) : (
           visibles.map(ligne)

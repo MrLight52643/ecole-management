@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { getRecitationsClasse, type RecitationAvecDetails } from '@/lib/actions/recitations';
+import { getRecitationsClasse, type RecitationAvecDetails, type TypeSeance } from '@/lib/actions/recitations';
 import type { ClasseProfesseur } from '@/lib/actions/professeur-classes';
 import { useRouter } from 'next/navigation';
 import { VuChecks } from '@/components/shared/vu-checks';
@@ -37,6 +37,7 @@ import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
 type Props = {
   classes: ClasseProfesseur[];
   initialRecitations: RecitationAvecDetails[];
+  type?: TypeSeance;
 };
 
 const NOTE_CONFIG: Record<string, { label: string; color: string }> = {
@@ -71,7 +72,8 @@ type RecitationsGroupees = {
   nombreRecitations: number;
 };
 
-export default function RecitationsListeClient({ classes, initialRecitations }: Props) {
+export default function RecitationsListeClient({ classes, initialRecitations, type = 'recitation' }: Props) {
+  const mot = type === 'revision' ? 'révision' : 'récitation';
   // La classe vit dans l'URL : le choix survit au retour arrière et au partage du lien.
   // Défaut = première classe, celle que le serveur charge sans paramètre.
   const [classeId, setClasseId] = useUrlFilter('classe', classes[0]?.id ?? '', 0, true);
@@ -102,7 +104,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
     setExpandedEleves(new Set()); // Reset expanded state
 
     startTransition(async () => {
-      const result = await getRecitationsClasse(value);
+      const result = await getRecitationsClasse(value, { type });
       if (result.success && result.data) {
         setRecitations(result.data);
       }
@@ -113,7 +115,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
   // Recharger la liste après modification ou suppression
   const rechargerRecitations = () => {
     startTransition(async () => {
-      const result = await getRecitationsClasse(classeId);
+      const result = await getRecitationsClasse(classeId, { type });
       if (result.success && result.data) {
         setRecitations(result.data);
       }
@@ -260,10 +262,10 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
         <div className="text-center py-12">
           <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">
-            Aucune récitation enregistrée
+            Aucune {mot} enregistrée
           </h3>
           <p className="text-gray-600">
-            Commencez à noter les récitations de vos élèves
+            Commencez à noter les {mot}s de vos élèves
           </p>
         </div>
       </div>
@@ -313,7 +315,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="derniere">Dernière récitation</SelectItem>
+              <SelectItem value="derniere">Dernière {mot}</SelectItem>
               {datesDisponibles.map((date) => (
                 <SelectItem key={date.cle} value={date.cle}>
                   {libelleJour(date.valeur)} ({date.nombre})
@@ -356,7 +358,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
             />
           </div>
           <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
-            {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({nombreRecitationsAffichees} récitation{nombreRecitationsAffichees > 1 ? 's' : ''})
+            {recitationsGroupees.length} élève{recitationsGroupees.length > 1 ? 's' : ''} ({nombreRecitationsAffichees} {mot}{nombreRecitationsAffichees > 1 ? 's' : ''})
           </div>
           {searchQuery && (
             <Button
@@ -397,7 +399,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
             {recitationsGroupees.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  {searchQuery || dateFiltre ? 'Aucune récitation trouvée' : 'Aucune récitation enregistrée'}
+                  {searchQuery || dateFiltre ? `Aucune ${mot} trouvée` : `Aucune ${mot} enregistrée`}
                 </TableCell>
               </TableRow>
             ) : (
@@ -448,7 +450,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           <VuChecks vu={recitation.vu_parent} />
                           {groupe.nombreRecitations > 1 && (
                             <Badge variant="secondary" className="ml-2 text-xs">
-                              {groupe.nombreRecitations} récitations
+                              {groupe.nombreRecitations} {mot}s
                             </Badge>
                           )}
                         </div>
@@ -535,7 +537,7 @@ export default function RecitationsListeClient({ classes, initialRecitations }: 
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2 pl-8 text-sm text-gray-500">
-                              <span>↳ Récitation #{rang}</span>
+                              <span>↳ {mot.charAt(0).toUpperCase() + mot.slice(1)} #{rang}</span>
                             </div>
                           </TableCell>
                           <TableCell>

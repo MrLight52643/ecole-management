@@ -801,6 +801,11 @@ export default function AdminRecitationsPage() {
                               <Badge variant="outline" className="ml-2">
                                 {item.type === 'coran' ? 'Coran' : 'Arabe'}
                               </Badge>
+                              {item.type === 'coran' && item.type_seance === 'revision' && (
+                                <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                                  Révision
+                                </Badge>
+                              )}
                               {item.type === 'coran' && <VuChecks vu={item.vu_parent} />}
                             </div>
 

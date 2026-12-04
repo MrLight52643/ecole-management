@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { marquerPresences } from '@/lib/actions/professeur';
-import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer, CheckCheck, WifiOff } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Save, ArrowLeft, Timer, CheckCheck, WifiOff, BookOpen, RotateCcw } from 'lucide-react';
 import {
   dateAppel,
   ecrireBrouillon,
@@ -58,6 +58,11 @@ export default function AppelInterface({
   const [justifies, setJustifies] = useState<Set<string>>(new Set(justificationsInitiales));
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  // Après l'appel, le prof choisit entre récitation et révision (filière Coran)
+  const [choixSuite, setChoixSuite] = useState(false);
+  const proposerRevision = suiteRecitation && organisationType !== 'arabe';
+  // La révision a en général lieu le dimanche : elle passe en premier ce jour-là
+  const dimanche = new Date().getDay() === 0;
   const [afficherTous, setAfficherTous] = useState(false);
   const [enAttenteReseau, setEnAttenteReseau] = useState(false);
   const [brouillonCharge, setBrouillonCharge] = useState(false);
@@ -188,6 +193,12 @@ export default function AppelInterface({
         if (result.success) {
           effacerBrouillon(classe.id);
           setSuccess(true);
+          if (proposerRevision) {
+            setChoixSuite(true);
+            // Le bouton d'enregistrement est en bas : remonter jusqu'au choix
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
           setTimeout(() => {
             router.push(suiteRecitation ? `/prof/recitations/seance/${classe.id}` : '/prof/dashboard');
           }, 1500);
@@ -303,6 +314,34 @@ export default function AppelInterface({
             <p className="text-green-800 text-sm font-medium">
               ✓ Présences enregistrées avec succès !
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {choixSuite && (
+        <Card>
+          <CardContent className="py-4 space-y-3">
+            <p className="font-medium">Que fait-on maintenant ?</p>
+            <div className={`flex gap-2 ${dimanche ? 'flex-col-reverse sm:flex-row-reverse' : 'flex-col sm:flex-row'}`}>
+              <Button
+                size="lg"
+                className="flex-1"
+                variant={dimanche ? 'outline' : 'default'}
+                onClick={() => router.push(`/prof/recitations/seance/${classe.id}`)}
+              >
+                <BookOpen className="h-5 w-5 mr-2" />
+                Récitation
+              </Button>
+              <Button
+                size="lg"
+                className="flex-1"
+                variant={dimanche ? 'default' : 'outline'}
+                onClick={() => router.push(`/prof/revisions/seance/${classe.id}`)}
+              >
+                <RotateCcw className="h-5 w-5 mr-2" />
+                Révision
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

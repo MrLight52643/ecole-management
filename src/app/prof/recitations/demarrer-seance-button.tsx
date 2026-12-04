@@ -5,18 +5,26 @@ import { useRouter } from 'next/navigation';
 import { Play, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import type { TypeSeance } from '@/lib/actions/recitations';
 
 type ClasseOption = { id: string; nom: string };
 
-export default function DemarrerSeanceButton({ classes }: { classes: ClasseOption[] }) {
+export default function DemarrerSeanceButton({
+  classes,
+  type = 'recitation',
+}: {
+  classes: ClasseOption[];
+  type?: TypeSeance;
+}) {
   const router = useRouter();
+  const base = type === 'revision' ? '/prof/revisions' : '/prof/recitations';
   const [choixOuvert, setChoixOuvert] = useState(false);
 
   if (classes.length === 0) return null;
 
   const demarrer = () => {
     if (classes.length === 1) {
-      router.push(`/prof/recitations/seance/${classes[0].id}`);
+      router.push(`${base}/seance/${classes[0].id}`);
       return;
     }
     setChoixOuvert((ouvert) => !ouvert);
@@ -28,7 +36,7 @@ export default function DemarrerSeanceButton({ classes }: { classes: ClasseOptio
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
           <div>
             <p className="font-semibold text-green-900 dark:text-green-300">
-              Séance de récitation
+              {type === 'revision' ? 'Séance de révision' : 'Séance de récitation'}
             </p>
             <p className="text-sm text-green-800 dark:text-green-400">
               Toute la classe en une fois : un élève à l&apos;écran, une note, on passe au suivant
@@ -47,7 +55,7 @@ export default function DemarrerSeanceButton({ classes }: { classes: ClasseOptio
                 key={classe.id}
                 variant="outline"
                 className="justify-start bg-white dark:bg-gray-950"
-                onClick={() => router.push(`/prof/recitations/seance/${classe.id}`)}
+                onClick={() => router.push(`${base}/seance/${classe.id}`)}
               >
                 <Users className="h-4 w-4 mr-2 flex-shrink-0" />
                 <span className="truncate">{classe.nom}</span>

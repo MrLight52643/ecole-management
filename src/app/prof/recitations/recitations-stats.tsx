@@ -75,7 +75,7 @@ export default async function RecitationsStats() {
   // Récitations du jour
   const countTodayResult = await queryOne<{ count: number }>(
     `SELECT COUNT(*) as count FROM recitations_coran
-     WHERE classe_id IN (${placeholders}) AND date_recitation = $${classeIds.length + 1}`,
+     WHERE classe_id IN (${placeholders}) AND type_seance = 'recitation' AND date_recitation = $${classeIds.length + 1}`,
     [...classeIds, today]
   );
   const countToday = Number(countTodayResult?.count) || 0;
@@ -83,7 +83,7 @@ export default async function RecitationsStats() {
   // Récitations de la semaine
   const countWeekResult = await queryOne<{ count: number }>(
     `SELECT COUNT(*) as count FROM recitations_coran
-     WHERE classe_id IN (${placeholders}) AND date_recitation >= $${classeIds.length + 1}`,
+     WHERE classe_id IN (${placeholders}) AND type_seance = 'recitation' AND date_recitation >= $${classeIds.length + 1}`,
     [...classeIds, weekAgoStr]
   );
   const countWeek = Number(countWeekResult?.count) || 0;
@@ -91,7 +91,7 @@ export default async function RecitationsStats() {
   // Récitations du mois
   const countMonthResult = await queryOne<{ count: number }>(
     `SELECT COUNT(*) as count FROM recitations_coran
-     WHERE classe_id IN (${placeholders}) AND date_recitation >= $${classeIds.length + 1}`,
+     WHERE classe_id IN (${placeholders}) AND type_seance = 'recitation' AND date_recitation >= $${classeIds.length + 1}`,
     [...classeIds, monthAgoStr]
   );
   const countMonth = Number(countMonthResult?.count) || 0;

@@ -12,7 +12,7 @@ export async function chargerProgressionPaliers(eleveId: string): Promise<Palier
     query<RecitationProgression>(
       `SELECT sourate_debut_numero, sourate_fin_numero, verset_debut, verset_fin, note, created_at
        FROM recitations_coran
-       WHERE eleve_id = $1`,
+       WHERE eleve_id = $1 AND type_seance = 'recitation'`,
       [eleveId]
     ),
     query<CorrectionSourate>(

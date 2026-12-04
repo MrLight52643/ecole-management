@@ -1143,7 +1143,7 @@ export async function getDataForPdfExport(eleveId: string, classeId: string | nu
   solde: { points_actuels: number; total_deduit: number } | null;
   deductions: Array<{ motif: string; points_deduits: number; date_deduction: string; remarque: string | null }>;
   punitions: Array<{ type_punition: string; description: string | null; statut: string; seuil_atteint: number | null; date_punition: string }>;
-  recitations: Array<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string }>;
+  recitations: Array<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string; type_seance: string }>;
   evaluations: Array<{ date_evaluation: string; appreciation: string | null; commentaire: string | null }>;
   devoirs: Array<{ titre: string; description: string | null; note: number | null; deadline: string | null }>;
   professeurNom: string | null;
@@ -1172,8 +1172,8 @@ export async function getDataForPdfExport(eleveId: string, classeId: string | nu
     );
 
     // Récitations
-    const recitations = await query<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string }>(
-      `SELECT sourate_debut_nom, sourate_debut_numero, verset_debut, verset_fin, note, date_recitation
+    const recitations = await query<{ sourate_debut_nom: string; sourate_debut_numero: number; verset_debut: number; verset_fin: number; note: number; date_recitation: string; type_seance: string }>(
+      `SELECT sourate_debut_nom, sourate_debut_numero, verset_debut, verset_fin, note, date_recitation, type_seance
        FROM recitations_coran WHERE eleve_id = $1 ORDER BY date_recitation DESC LIMIT 20`,
       [eleveId]
     );

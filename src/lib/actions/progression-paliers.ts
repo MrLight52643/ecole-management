@@ -102,7 +102,7 @@ async function cocherSouratesPrecedentes(
   const recitations = await query<RecitationProgression & { eleve_id: string }>(
     `SELECT eleve_id, sourate_debut_numero, sourate_fin_numero, verset_debut, verset_fin, note, created_at
      FROM recitations_coran
-     WHERE eleve_id = ANY($1::uuid[])`,
+     WHERE eleve_id = ANY($1::uuid[]) AND type_seance = 'recitation'`,
     [eleves.map((e) => e.id)]
   );
 

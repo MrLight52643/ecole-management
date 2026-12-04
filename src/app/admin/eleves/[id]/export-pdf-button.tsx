@@ -58,6 +58,7 @@ export function ExportPdfButton({ eleveId, eleve, presenceStats }: Props) {
         verset_fin: r.verset_fin,
         note: String(r.note),
         date_recitation: r.date_recitation,
+        type_seance: r.type_seance,
       }));
 
       // Préparer les données supplémentaires (mapper pour correspondre aux types)

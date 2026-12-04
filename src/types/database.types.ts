@@ -1897,6 +1897,7 @@ export type Database = {
           sourate_debut_numero: number
           sourate_fin_nom: string
           sourate_fin_numero: number
+          type_seance: string
           statut: string
           updated_at: string
           verset_debut: number
@@ -1915,6 +1916,7 @@ export type Database = {
           sourate_debut_numero: number
           sourate_fin_nom: string
           sourate_fin_numero: number
+          type_seance?: string
           statut?: string
           updated_at?: string
           verset_debut: number
@@ -1933,6 +1935,7 @@ export type Database = {
           sourate_debut_numero?: number
           sourate_fin_nom?: string
           sourate_fin_numero?: number
+          type_seance?: string
           statut?: string
           updated_at?: string
           verset_debut?: number
@@ -1986,6 +1989,7 @@ export type Database = {
           sourate_debut_numero: number
           sourate_fin_nom: string
           sourate_fin_numero: number
+          type_seance: string
           updated_at: string | null
           verset_debut: number
           verset_fin: number
@@ -2006,6 +2010,7 @@ export type Database = {
           sourate_debut_numero: number
           sourate_fin_nom: string
           sourate_fin_numero: number
+          type_seance?: string
           updated_at?: string | null
           verset_debut: number
           verset_fin: number
@@ -2026,6 +2031,7 @@ export type Database = {
           sourate_debut_numero?: number
           sourate_fin_nom?: string
           sourate_fin_numero?: number
+          type_seance?: string
           updated_at?: string | null
           verset_debut?: number
           verset_fin?: number
