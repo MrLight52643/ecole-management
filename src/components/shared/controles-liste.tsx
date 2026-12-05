@@ -45,15 +45,69 @@ import {
   type Controle,
 } from '@/lib/actions/controles';
 import {
+  BAREME_MAX_CONTROLE,
   MATIERES_CONTROLE,
+  NOTE_MAX_CONTROLE,
+  UNITES_RECITATION,
+  configMatiere,
   estMatiereStandard,
   libelleMatiere,
+  type UniteRecitation,
 } from '@/lib/constants/matieres-controle';
 import { dateLocale, formatDate } from '@/lib/utils/dates';
 
 type ClasseOption = { id: string; nom: string };
 
 const TOUTES = 'toutes';
+const SANS_UNITE = 'aucune';
+
+type Reglage = { bareme: string; unite: UniteRecitation | null };
+
+function ReglageMatiere({
+  matiere,
+  reglage,
+  onChange,
+}: {
+  matiere: string;
+  reglage: Reglage;
+  onChange: (reglage: Reglage) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 pt-2">
+      <Label htmlFor={`bareme-${matiere}`} className="text-xs text-muted-foreground">
+        Barème
+      </Label>
+      <Input
+        id={`bareme-${matiere}`}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={BAREME_MAX_CONTROLE}
+        className="w-20 h-8"
+        value={reglage.bareme}
+        onChange={(e) => onChange({ ...reglage, bareme: e.target.value })}
+      />
+      <Select
+        value={reglage.unite ?? SANS_UNITE}
+        onValueChange={(v) =>
+          onChange({ ...reglage, unite: v === SANS_UNITE ? null : (v as UniteRecitation) })
+        }
+      >
+        <SelectTrigger className="h-8 flex-1" aria-label="Récitation comptée">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={SANS_UNITE}>Sans comptage</SelectItem>
+          {UNITES_RECITATION.map((u) => (
+            <SelectItem key={u.value} value={u.value}>
+              Nb de {u.value}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 function ControleDialog({
   ouvert,
@@ -73,6 +127,14 @@ function ControleDialog({
   const [titre, setTitre] = useState(controle?.titre ?? '');
   const [date, setDate] = useState(controle?.date_controle ?? dateLocale());
   const [matieres, setMatieres] = useState<string[]>(controle?.matieres ?? []);
+  const [reglages, setReglages] = useState<Record<string, Reglage>>(() =>
+    Object.fromEntries(
+      (controle?.matieres ?? []).map((m) => {
+        const { bareme, unite } = configMatiere(controle!.config_matieres, m);
+        return [m, { bareme: String(bareme), unite }];
+      })
+    )
+  );
   const [nouvelleMatiere, setNouvelleMatiere] = useState('');
   const [enCours, setEnCours] = useState(false);
 
@@ -80,6 +142,11 @@ function ControleDialog({
     ? controle.matieres.filter((m) => !matieres.includes(m))
     : [];
   const personnalisees = matieres.filter((m) => !estMatiereStandard(m));
+
+  const reglageDe = (m: string): Reglage =>
+    reglages[m] ?? { bareme: String(NOTE_MAX_CONTROLE), unite: null };
+  const changerReglage = (m: string) => (reglage: Reglage) =>
+    setReglages((r) => ({ ...r, [m]: reglage }));
 
   // Les matières standard gardent l'ordre de la liste, les personnalisées suivent
   const basculer = (matiere: string, coche: boolean) =>
@@ -118,8 +185,22 @@ function ControleDialog({
       return;
     }
 
+    const baremeInvalide = matieres.find((m) => {
+      const bareme = Number(reglageDe(m).bareme);
+      return !Number.isInteger(bareme) || bareme < 1 || bareme > BAREME_MAX_CONTROLE;
+    });
+    if (baremeInvalide) {
+      toast.error(
+        `${libelleMatiere(baremeInvalide)} : barème entier entre 1 et ${BAREME_MAX_CONTROLE}`
+      );
+      return;
+    }
+
     setEnCours(true);
-    const donnees = { titre, date_controle: date, matieres };
+    const config_matieres = Object.fromEntries(
+      matieres.map((m) => [m, { bareme: Number(reglageDe(m).bareme), unite: reglageDe(m).unite }])
+    );
+    const donnees = { titre, date_controle: date, matieres, config_matieres };
     const result = controle
       ? await modifierControle(controle.id, donnees)
       : await creerControle({ ...donnees, classe_id: classeId });
@@ -193,35 +274,44 @@ function ControleDialog({
             <Label>Matières contrôlées</Label>
             <div className="space-y-2">
               {MATIERES_CONTROLE.map((m) => (
-                <label
-                  key={m.value}
-                  className="flex items-center gap-3 rounded-md border border-border px-3 py-2 cursor-pointer"
-                >
-                  <Checkbox
-                    checked={matieres.includes(m.value)}
-                    onCheckedChange={(coche) => basculer(m.value, coche === true)}
-                  />
-                  <span className="flex-1 text-sm">{m.label}</span>
-                  <span className="text-sm text-muted-foreground" dir="rtl">
-                    {m.arabe}
-                  </span>
-                </label>
+                <div key={m.value} className="rounded-md border border-border px-3 py-2">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <Checkbox
+                      checked={matieres.includes(m.value)}
+                      onCheckedChange={(coche) => basculer(m.value, coche === true)}
+                    />
+                    <span className="flex-1 text-sm">{m.label}</span>
+                    <span className="text-sm text-muted-foreground" dir="rtl">
+                      {m.arabe}
+                    </span>
+                  </label>
+                  {matieres.includes(m.value) && (
+                    <ReglageMatiere
+                      matiere={m.value}
+                      reglage={reglageDe(m.value)}
+                      onChange={changerReglage(m.value)}
+                    />
+                  )}
+                </div>
               ))}
               {personnalisees.map((m) => (
                 <div
                   key={m}
-                  className="flex items-center gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2"
+                  className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2"
                 >
-                  <span className="flex-1 text-sm">{m}</span>
-                  <span className="text-xs text-muted-foreground">Personnalisée</span>
-                  <button
-                    type="button"
-                    aria-label={`Retirer ${m}`}
-                    onClick={() => basculer(m, false)}
-                    className="text-muted-foreground hover:text-red-600"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <span className="flex-1 text-sm">{m}</span>
+                    <span className="text-xs text-muted-foreground">Personnalisée</span>
+                    <button
+                      type="button"
+                      aria-label={`Retirer ${m}`}
+                      onClick={() => basculer(m, false)}
+                      className="text-muted-foreground hover:text-red-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <ReglageMatiere matiere={m} reglage={reglageDe(m)} onChange={changerReglage(m)} />
                 </div>
               ))}
               <div className="flex gap-2">
@@ -315,7 +405,7 @@ export default function ControlesListe({
             <ClipboardCheck className="h-6 w-6" />
             Contrôles
           </h1>
-          <p className="text-sm text-muted-foreground">Notes sur 20, par matière</p>
+          <p className="text-sm text-muted-foreground">Notes par matière, barème au choix</p>
         </div>
         <div className="flex gap-2">
           {classes.length > 1 && (

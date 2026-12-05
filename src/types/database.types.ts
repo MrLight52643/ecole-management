@@ -321,6 +321,7 @@ export type Database = {
       controles: {
         Row: {
           classe_id: string
+          config_matieres: Json
           created_at: string
           cree_par: string | null
           date_controle: string
@@ -333,6 +334,7 @@ export type Database = {
         }
         Insert: {
           classe_id: string
+          config_matieres?: Json
           created_at?: string
           cree_par?: string | null
           date_controle?: string
@@ -345,6 +347,7 @@ export type Database = {
         }
         Update: {
           classe_id?: string
+          config_matieres?: Json
           created_at?: string
           cree_par?: string | null
           date_controle?: string
@@ -1230,6 +1233,7 @@ export type Database = {
           eleve_id: string
           matiere: string
           modifie_par: string | null
+          nb_recites: number | null
           note: number
           updated_at: string
         }
@@ -1238,6 +1242,7 @@ export type Database = {
           eleve_id: string
           matiere: string
           modifie_par?: string | null
+          nb_recites?: number | null
           note: number
           updated_at?: string
         }
@@ -1246,6 +1251,7 @@ export type Database = {
           eleve_id?: string
           matiere?: string
           modifie_par?: string | null
+          nb_recites?: number | null
           note?: number
           updated_at?: string
         }

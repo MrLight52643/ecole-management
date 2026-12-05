@@ -5,13 +5,15 @@ import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 import { getResultatsControlesEleve } from '@/lib/actions/controles';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import ValiderResultatControle from '@/components/shared/valider-resultat-controle';
-import { libelleMatiere, NOTE_MAX_CONTROLE } from '@/lib/constants/matieres-controle';
+import { libelleMatiere, libelleRecites } from '@/lib/constants/matieres-controle';
 import { formatDate } from '@/lib/utils/dates';
 
-function couleurNote(note: number): string {
-  if (note >= 16) return 'text-green-700 dark:text-green-400';
-  if (note >= 12) return 'text-blue-700 dark:text-blue-400';
-  if (note >= 10) return 'text-orange-700 dark:text-orange-400';
+// Seuils exprimés sur 20, appliqués au pourcentage du barème
+function couleurNote(note: number, bareme: number): string {
+  const sur20 = (note / bareme) * 20;
+  if (sur20 >= 16) return 'text-green-700 dark:text-green-400';
+  if (sur20 >= 12) return 'text-blue-700 dark:text-blue-400';
+  if (sur20 >= 10) return 'text-orange-700 dark:text-orange-400';
   return 'text-red-700 dark:text-red-400';
 }
 
@@ -31,7 +33,7 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
           <ClipboardCheck className="h-5 w-5" />
           Contrôles
         </CardTitle>
-        <CardDescription>Notes sur {NOTE_MAX_CONTROLE}</CardDescription>
+        <CardDescription>Notes par matière</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {controles.map((controle) => (
@@ -55,8 +57,13 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
               {controle.notes.map((n) => (
                 <div key={n.matiere} className="flex items-center justify-between text-sm">
                   <span>{libelleMatiere(n.matiere)}</span>
-                  <span className={`font-semibold ${couleurNote(n.note)}`}>
-                    {n.note.toLocaleString('fr-FR')} / {NOTE_MAX_CONTROLE}
+                  <span className="text-right">
+                    <span className={`font-semibold ${couleurNote(n.note, n.bareme)}`}>
+                      {n.note.toLocaleString('fr-FR')} / {n.bareme}
+                    </span>
+                    {n.unite && n.nb_recites !== null && (
+                      <span className="text-muted-foreground"> · {libelleRecites(n.nb_recites, n.unite)}</span>
+                    )}
                   </span>
                 </div>
               ))}

@@ -23,7 +23,14 @@ import {
   enregistrerNotesControle,
   type ControleSaisie as DonneesSaisie,
 } from '@/lib/actions/controles';
-import { MATIERES_CONTROLE, NOTE_MAX_CONTROLE, libelleMatiere } from '@/lib/constants/matieres-controle';
+import {
+  MATIERES_CONTROLE,
+  NOTE_MAX_CONTROLE,
+  configMatiere,
+  libelleMatiere,
+  libelleRecites,
+  type ConfigMatieres,
+} from '@/lib/constants/matieres-controle';
 import { formatDate } from '@/lib/utils/dates';
 
 type Notes = Record<string, number>;
@@ -34,16 +41,27 @@ function versChamps(notes: Notes, matieres: string[]): Record<string, string> {
   );
 }
 
-function lireNote(valeur: string): number | null | 'invalide' {
+function lireNote(valeur: string, bareme: number): number | null | 'invalide' {
   const texte = valeur.trim().replace(',', '.');
   if (texte === '') return null;
   const note = Number(texte);
-  if (!Number.isFinite(note) || note < 0 || note > NOTE_MAX_CONTROLE) return 'invalide';
+  if (!Number.isFinite(note) || note < 0 || note > bareme) return 'invalide';
   return note;
 }
 
-function moyenne(notes: Notes, matieres: string[]): number | null {
-  const valeurs = matieres.map((m) => notes[m]).filter((n) => n !== undefined);
+function lireRecites(valeur: string): number | null | 'invalide' {
+  const texte = valeur.trim();
+  if (texte === '') return null;
+  const nombre = Number(texte);
+  if (!Number.isInteger(nombre) || nombre < 0 || nombre > 10000) return 'invalide';
+  return nombre;
+}
+
+// Moyenne ramenée sur 20, les barèmes pouvant différer d'une matière à l'autre
+function moyenne(notes: Notes, matieres: string[], config: ConfigMatieres): number | null {
+  const valeurs = matieres
+    .filter((m) => notes[m] !== undefined)
+    .map((m) => (notes[m] / configMatiere(config, m).bareme) * NOTE_MAX_CONTROLE);
   if (valeurs.length === 0) return null;
   return Math.round((valeurs.reduce((a, b) => a + b, 0) / valeurs.length) * 100) / 100;
 }
@@ -60,9 +78,14 @@ export default function ControleSaisie({
   const router = useRouter();
   const { controle, eleves } = saisie;
   const matieres = controle.matieres;
+  const config = controle.config_matieres;
+  const reglage = (m: string) => configMatiere(config, m);
 
   const [notes, setNotes] = useState<Record<string, Notes>>(() =>
     Object.fromEntries(eleves.map((e) => [e.id, e.notes]))
+  );
+  const [recites, setRecites] = useState<Record<string, Notes>>(() =>
+    Object.fromEntries(eleves.map((e) => [e.id, e.recites]))
   );
   const [index, setIndex] = useState(() => {
     const premierANoter = eleves.findIndex((e) => Object.keys(e.notes).length < matieres.length);
@@ -70,6 +93,9 @@ export default function ControleSaisie({
   });
   const [champs, setChamps] = useState(() =>
     versChamps(eleves[index]?.notes ?? {}, matieres)
+  );
+  const [champsRecites, setChampsRecites] = useState(() =>
+    versChamps(eleves[index]?.recites ?? {}, matieres)
   );
   const [visible, setVisible] = useState(controle.visible);
   const [tableau, setTableau] = useState(false);
@@ -92,7 +118,21 @@ export default function ControleSaisie({
 
   const eleve = eleves[index];
   const notesEleve = notes[eleve.id] ?? {};
-  const modifie = matieres.some((m) => champs[m] !== versChamps(notesEleve, matieres)[m]);
+  const recitesEleve = recites[eleve.id] ?? {};
+  const modifie = matieres.some(
+    (m) =>
+      champs[m] !== versChamps(notesEleve, matieres)[m] ||
+      champsRecites[m] !== versChamps(recitesEleve, matieres)[m]
+  );
+  // Ordre de passage avec Entrée : la note, puis le nombre récité si la matière en a un
+  const champsOrdonnes = matieres.flatMap((m) =>
+    reglage(m).unite ? [`note-${m}`, `recites-${m}`] : [`note-${m}`]
+  );
+  const passerAuSuivant = (id: string) => {
+    const suivant = champsOrdonnes[champsOrdonnes.indexOf(id) + 1];
+    if (suivant) document.getElementById(suivant)?.focus();
+    else enregistrerEtSuivant();
+  };
   const nombreVus = eleves.filter((e) => e.vu_parent).length;
   const nombreComplets = eleves.filter(
     (e) => Object.keys(notes[e.id] ?? {}).length === matieres.length
@@ -102,14 +142,30 @@ export default function ControleSaisie({
   const enregistrer = async (): Promise<boolean> => {
     if (!modifie) return true;
 
-    const lues = matieres.map((matiere) => ({ matiere, note: lireNote(champs[matiere]) }));
+    const lues = matieres.map((matiere) => ({
+      matiere,
+      note: lireNote(champs[matiere], reglage(matiere).bareme),
+      nb_recites: reglage(matiere).unite ? lireRecites(champsRecites[matiere] ?? '') : null,
+    }));
     const invalide = lues.find((l) => l.note === 'invalide');
     if (invalide) {
-      toast.error(`${libelleMatiere(invalide.matiere)} : la note doit être entre 0 et ${NOTE_MAX_CONTROLE}`);
+      toast.error(
+        `${libelleMatiere(invalide.matiere)} : la note doit être entre 0 et ${reglage(invalide.matiere).bareme}`
+      );
+      return false;
+    }
+    const recitesInvalide = lues.find((l) => l.nb_recites === 'invalide');
+    if (recitesInvalide) {
+      toast.error(`${libelleMatiere(recitesInvalide.matiere)} : nombre récité invalide`);
+      return false;
+    }
+    const sansNote = lues.find((l) => l.nb_recites !== null && l.note === null);
+    if (sansNote) {
+      toast.error(`${libelleMatiere(sansNote.matiere)} : saisissez la note`);
       return false;
     }
 
-    const aEnvoyer = lues as { matiere: string; note: number | null }[];
+    const aEnvoyer = lues as { matiere: string; note: number | null; nb_recites: number | null }[];
     setEnCours(true);
     const result = await enregistrerNotesControle(controle.id, eleve.id, aEnvoyer);
     setEnCours(false);
@@ -120,11 +176,15 @@ export default function ControleSaisie({
     }
 
     const nouvelles: Notes = {};
-    for (const { matiere, note } of aEnvoyer) {
+    const nouveauxRecites: Notes = {};
+    for (const { matiere, note, nb_recites } of aEnvoyer) {
       if (note !== null) nouvelles[matiere] = note;
+      if (note !== null && nb_recites !== null) nouveauxRecites[matiere] = nb_recites;
     }
     setNotes((actuelles) => ({ ...actuelles, [eleve.id]: nouvelles }));
+    setRecites((actuels) => ({ ...actuels, [eleve.id]: nouveauxRecites }));
     setChamps(versChamps(nouvelles, matieres));
+    setChampsRecites(versChamps(nouveauxRecites, matieres));
     return true;
   };
 
@@ -138,6 +198,7 @@ export default function ControleSaisie({
     if (!(await enregistrer())) return;
     setIndex(cible);
     setChamps(versChamps(notes[eleves[cible].id] ?? {}, matieres));
+    setChampsRecites(versChamps(recites[eleves[cible].id] ?? {}, matieres));
     setTableau(false);
   };
 
@@ -222,25 +283,33 @@ export default function ControleSaisie({
                   <TableHead>Élève</TableHead>
                   {matieres.map((m) => (
                     <TableHead key={m} className="text-center whitespace-nowrap">
-                      {libelleMatiere(m)}
+                      {libelleMatiere(m)} /{reglage(m).bareme}
                     </TableHead>
                   ))}
-                  {matieres.length > 1 && <TableHead className="text-center">Moyenne</TableHead>}
+                  {matieres.length > 1 && (
+                    <TableHead className="text-center whitespace-nowrap">Moyenne /{NOTE_MAX_CONTROLE}</TableHead>
+                  )}
                   <TableHead className="text-center whitespace-nowrap">Vu parent</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {eleves.map((e, i) => {
                   const n = notes[e.id] ?? {};
-                  const moy = moyenne(n, matieres);
+                  const r = recites[e.id] ?? {};
+                  const moy = moyenne(n, matieres, config);
                   return (
                     <TableRow key={e.id} className="cursor-pointer" onClick={() => aller(i)}>
                       <TableCell className="whitespace-nowrap">
                         {e.prenom} {e.nom}
                       </TableCell>
                       {matieres.map((m) => (
-                        <TableCell key={m} className="text-center">
+                        <TableCell key={m} className="text-center whitespace-nowrap">
                           {n[m] === undefined ? '–' : n[m].toLocaleString('fr-FR')}
+                          {r[m] !== undefined && reglage(m).unite && (
+                            <span className="block text-xs text-muted-foreground">
+                              {libelleRecites(r[m], reglage(m).unite!)}
+                            </span>
+                          )}
                         </TableCell>
                       ))}
                       {matieres.length > 1 && (
@@ -297,34 +366,62 @@ export default function ControleSaisie({
               </p>
 
               <div className="space-y-3">
-                {matieres.map((m, i) => (
-                  <div key={m} className="flex items-center gap-3">
-                    <Label htmlFor={`note-${m}`} className="flex-1 min-w-0">
-                      <span className="block">{libelleMatiere(m)}</span>
-                      {ARABE[m] && (
-                        <span className="block text-xs text-muted-foreground" dir="rtl">
-                          {ARABE[m]}
-                        </span>
+                {matieres.map((m, i) => {
+                  const { bareme, unite } = reglage(m);
+                  return (
+                    <div key={m} className="space-y-2">
+                      <div className="flex items-center gap-3">
+                        <Label htmlFor={`note-${m}`} className="flex-1 min-w-0">
+                          <span className="block">{libelleMatiere(m)}</span>
+                          {ARABE[m] && (
+                            <span className="block text-xs text-muted-foreground" dir="rtl">
+                              {ARABE[m]}
+                            </span>
+                          )}
+                        </Label>
+                        <Input
+                          id={`note-${m}`}
+                          inputMode="decimal"
+                          autoFocus={i === 0}
+                          className="w-20 text-center text-lg"
+                          value={champs[m] ?? ''}
+                          onChange={(e) => setChamps((c) => ({ ...c, [m]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter') return;
+                            e.preventDefault();
+                            passerAuSuivant(`note-${m}`);
+                          }}
+                        />
+                        <span className="text-sm text-muted-foreground w-10">/ {bareme}</span>
+                      </div>
+                      {unite && (
+                        <div className="flex items-center gap-3">
+                          <Label
+                            htmlFor={`recites-${m}`}
+                            className="flex-1 text-right text-sm text-muted-foreground"
+                          >
+                            Nb de {unite} récités
+                          </Label>
+                          <Input
+                            id={`recites-${m}`}
+                            inputMode="numeric"
+                            className="w-20 text-center"
+                            value={champsRecites[m] ?? ''}
+                            onChange={(e) =>
+                              setChampsRecites((c) => ({ ...c, [m]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key !== 'Enter') return;
+                              e.preventDefault();
+                              passerAuSuivant(`recites-${m}`);
+                            }}
+                          />
+                          <span className="w-10" />
+                        </div>
                       )}
-                    </Label>
-                    <Input
-                      id={`note-${m}`}
-                      inputMode="decimal"
-                      autoFocus={i === 0}
-                      className="w-20 text-center text-lg"
-                      value={champs[m] ?? ''}
-                      onChange={(e) => setChamps((c) => ({ ...c, [m]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter') return;
-                        e.preventDefault();
-                        const suivant = matieres[i + 1];
-                        if (suivant) document.getElementById(`note-${suivant}`)?.focus();
-                        else enregistrerEtSuivant();
-                      }}
-                    />
-                    <span className="text-sm text-muted-foreground w-8">/ {NOTE_MAX_CONTROLE}</span>
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex items-center justify-between gap-2">

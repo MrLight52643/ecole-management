@@ -4,7 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { execute, query, queryOne, transaction } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
-import { NOTE_MAX_CONTROLE } from '@/lib/constants/matieres-controle';
+import {
+  BAREME_MAX_CONTROLE,
+  UNITES_RECITATION,
+  configMatiere,
+  libelleMatiere,
+  type ConfigMatieres,
+  type UniteRecitation,
+} from '@/lib/constants/matieres-controle';
 import { logger } from '@/lib/utils/logger';
 import type { ActionResult } from '@/lib/actions/recitations';
 
@@ -15,6 +22,7 @@ export type Controle = {
   titre: string | null;
   date_controle: string;
   matieres: string[];
+  config_matieres: ConfigMatieres;
   visible: boolean;
   nb_eleves: number;
   nb_eleves_notes: number;
@@ -25,6 +33,7 @@ export type EleveControle = {
   prenom: string;
   nom: string;
   notes: Record<string, number>;
+  recites: Record<string, number>;
   vu_parent: boolean;
 };
 
@@ -40,7 +49,13 @@ export type ResultatControle = {
   classe_nom: string;
   visible: boolean;
   valide_le: string | null;
-  notes: { matiere: string; note: number }[];
+  notes: {
+    matiere: string;
+    note: number;
+    bareme: number;
+    unite: UniteRecitation | null;
+    nb_recites: number | null;
+  }[];
 };
 
 type DonneesControle = {
@@ -48,12 +63,13 @@ type DonneesControle = {
   titre: string;
   date_controle: string;
   matieres: string[];
+  config_matieres: ConfigMatieres;
 };
 
 const SELECT_CONTROLE = `
   SELECT ct.id, ct.classe_id, c.nom AS classe_nom, ct.titre,
          to_char(ct.date_controle, 'YYYY-MM-DD') AS date_controle,
-         ct.matieres, ct.visible,
+         ct.matieres, ct.config_matieres, ct.visible,
          (SELECT COUNT(*)::int FROM eleves e WHERE e.classe_id = ct.classe_id AND e.actif = true) AS nb_eleves,
          (SELECT COUNT(DISTINCT n.eleve_id)::int FROM notes_controle n WHERE n.controle_id = ct.id) AS nb_eleves_notes
   FROM controles ct
@@ -116,7 +132,26 @@ function validerDonnees(data: DonneesControle): string | null {
     return 'Une matière est en double';
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date_controle)) return 'Date invalide';
+  for (const matiere of data.matieres) {
+    const { bareme, unite } = configMatiere(data.config_matieres, matiere);
+    if (!Number.isInteger(bareme) || bareme < 1 || bareme > BAREME_MAX_CONTROLE) {
+      return `${libelleMatiere(matiere)} : le barème doit être un entier entre 1 et ${BAREME_MAX_CONTROLE}`;
+    }
+    if (unite !== null && !UNITES_RECITATION.some((u) => u.value === unite)) {
+      return `${libelleMatiere(matiere)} : unité invalide`;
+    }
+  }
   return null;
+}
+
+// Ne garde que les matières du contrôle
+function configNettoyee(data: DonneesControle): ConfigMatieres {
+  return Object.fromEntries(
+    data.matieres.map((m) => {
+      const { bareme, unite } = configMatiere(data.config_matieres, m);
+      return [m, { bareme, unite }];
+    })
+  );
 }
 
 function revaliderControles() {
@@ -179,14 +214,15 @@ export async function creerControle(data: DonneesControle): Promise<ActionResult
     if ('erreur' in acces) return { success: false, error: acces.erreur };
 
     const controle = await queryOne<{ id: string }>(
-      `INSERT INTO controles (classe_id, titre, date_controle, matieres, cree_par, organisation_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO controles (classe_id, titre, date_controle, matieres, config_matieres, cree_par, organisation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id`,
       [
         data.classe_id,
         data.titre.trim() || null,
         data.date_controle,
         data.matieres,
+        JSON.stringify(configNettoyee(data)),
         acces.accountId,
         acces.organisationId,
       ]
@@ -200,7 +236,7 @@ export async function creerControle(data: DonneesControle): Promise<ActionResult
   }
 }
 
-// Retirer une matière supprime aussi ses notes
+// Retirer une matière supprime aussi ses notes ; retirer l'unité efface les nombres récités
 export async function modifierControle(
   controleId: string,
   data: Omit<DonneesControle, 'classe_id'>
@@ -209,18 +245,38 @@ export async function modifierControle(
     const acces = await verifierAccesControle(controleId);
     if ('erreur' in acces) return { success: false, error: acces.erreur };
 
-    const erreur = validerDonnees({ ...data, classe_id: acces.controle.classe_id });
+    const donnees = { ...data, classe_id: acces.controle.classe_id };
+    const erreur = validerDonnees(donnees);
     if (erreur) return { success: false, error: erreur };
+    const config = configNettoyee(donnees);
+
+    const maxima = await query<{ matiere: string; max: number }>(
+      `SELECT matiere, MAX(note)::float AS max FROM notes_controle
+       WHERE controle_id = $1 GROUP BY matiere`,
+      [controleId]
+    );
+    const depassee = maxima.find((m) => config[m.matiere] && m.max > config[m.matiere].bareme);
+    if (depassee) {
+      return {
+        success: false,
+        error: `${libelleMatiere(depassee.matiere)} : une note déjà saisie (${depassee.max}) dépasse ce barème`,
+      };
+    }
 
     await transaction(async (client) => {
       await client.query(
-        `UPDATE controles SET titre = $2, date_controle = $3, matieres = $4, updated_at = now()
+        `UPDATE controles SET titre = $2, date_controle = $3, matieres = $4, config_matieres = $5, updated_at = now()
          WHERE id = $1`,
-        [controleId, data.titre.trim() || null, data.date_controle, data.matieres]
+        [controleId, data.titre.trim() || null, data.date_controle, data.matieres, JSON.stringify(config)]
       );
       await client.query(
         `DELETE FROM notes_controle WHERE controle_id = $1 AND NOT (matiere = ANY($2::text[]))`,
         [controleId, data.matieres]
+      );
+      await client.query(
+        `UPDATE notes_controle SET nb_recites = NULL
+         WHERE controle_id = $1 AND nb_recites IS NOT NULL AND matiere = ANY($2::text[])`,
+        [controleId, data.matieres.filter((m) => config[m].unite === null)]
       );
     });
 
@@ -282,6 +338,12 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
                  WHERE n.controle_id = $1 AND n.eleve_id = e.id),
                 '{}'::json
               ) AS notes,
+              COALESCE(
+                (SELECT json_object_agg(n.matiere, n.nb_recites)
+                 FROM notes_controle n
+                 WHERE n.controle_id = $1 AND n.eleve_id = e.id AND n.nb_recites IS NOT NULL),
+                '{}'::json
+              ) AS recites,
               EXISTS (SELECT 1 FROM validations_controle v
                       WHERE v.controle_id = $1 AND v.eleve_id = e.id) AS vu_parent
        FROM eleves e
@@ -298,22 +360,33 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
   }
 }
 
-// note = null efface la note de la matière
+// note = null efface la note de la matière ; nb_recites n'est gardé que si la matière a une unité
 export async function enregistrerNotesControle(
   controleId: string,
   eleveId: string,
-  notes: { matiere: string; note: number | null }[]
+  notes: { matiere: string; note: number | null; nb_recites: number | null }[]
 ): Promise<ActionResult<void>> {
   try {
     const acces = await verifierAccesControle(controleId);
     if ('erreur' in acces) return { success: false, error: acces.erreur };
 
-    for (const { matiere, note } of notes) {
+    for (const { matiere, note, nb_recites } of notes) {
       if (!acces.controle.matieres.includes(matiere)) {
         return { success: false, error: 'Matière absente de ce contrôle' };
       }
-      if (note !== null && (!Number.isFinite(note) || note < 0 || note > NOTE_MAX_CONTROLE)) {
-        return { success: false, error: `La note doit être comprise entre 0 et ${NOTE_MAX_CONTROLE}` };
+      const { bareme, unite } = configMatiere(acces.controle.config_matieres, matiere);
+      if (note !== null && (!Number.isFinite(note) || note < 0 || note > bareme)) {
+        return {
+          success: false,
+          error: `${libelleMatiere(matiere)} : la note doit être comprise entre 0 et ${bareme}`,
+        };
+      }
+      if (nb_recites !== null) {
+        if (unite === null) return { success: false, error: `${libelleMatiere(matiere)} : pas de récitation à compter` };
+        if (note === null) return { success: false, error: `${libelleMatiere(matiere)} : saisissez la note` };
+        if (!Number.isInteger(nb_recites) || nb_recites < 0 || nb_recites > 10000) {
+          return { success: false, error: `${libelleMatiere(matiere)} : nombre récité invalide` };
+        }
       }
     }
 
@@ -332,16 +405,18 @@ export async function enregistrerNotesControle(
     await transaction(async (client) => {
       if (aEnregistrer.length > 0) {
         await client.query(
-          `INSERT INTO notes_controle (controle_id, eleve_id, matiere, note, modifie_par)
-           SELECT $1::uuid, $2::uuid, matiere, note, $5::uuid
-           FROM unnest($3::text[], $4::numeric[]) AS t(matiere, note)
+          `INSERT INTO notes_controle (controle_id, eleve_id, matiere, note, nb_recites, modifie_par)
+           SELECT $1::uuid, $2::uuid, matiere, note, nb_recites, $6::uuid
+           FROM unnest($3::text[], $4::numeric[], $5::int[]) AS t(matiere, note, nb_recites)
            ON CONFLICT (controle_id, eleve_id, matiere) DO UPDATE
-           SET note = EXCLUDED.note, modifie_par = EXCLUDED.modifie_par, updated_at = now()`,
+           SET note = EXCLUDED.note, nb_recites = EXCLUDED.nb_recites,
+               modifie_par = EXCLUDED.modifie_par, updated_at = now()`,
           [
             controleId,
             eleveId,
             aEnregistrer.map((n) => n.matiere),
             aEnregistrer.map((n) => Math.round(n.note! * 100) / 100),
+            aEnregistrer.map((n) => n.nb_recites),
             acces.accountId,
           ]
         );
@@ -403,8 +478,13 @@ export async function getResultatsControlesEleve(
               c.nom AS classe_nom, ct.visible,
               (SELECT to_char(v.valide_le, 'YYYY-MM-DD') FROM validations_controle v
                WHERE v.controle_id = ct.id AND v.eleve_id = $1) AS valide_le,
-              json_agg(json_build_object('matiere', n.matiere, 'note', n.note::float)
-                       ORDER BY array_position(ct.matieres, n.matiere)) AS notes
+              json_agg(json_build_object(
+                         'matiere', n.matiere,
+                         'note', n.note::float,
+                         'bareme', COALESCE((ct.config_matieres -> n.matiere ->> 'bareme')::int, 20),
+                         'unite', ct.config_matieres -> n.matiere ->> 'unite',
+                         'nb_recites', n.nb_recites
+                       ) ORDER BY array_position(ct.matieres, n.matiere)) AS notes
        FROM notes_controle n
        JOIN controles ct ON ct.id = n.controle_id
        JOIN classes c ON c.id = ct.classe_id
