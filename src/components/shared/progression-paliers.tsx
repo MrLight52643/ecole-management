@@ -1,11 +1,30 @@
-import { Target } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { queryOne } from '@/lib/db';
-import { chargerProgressionPaliers } from '@/lib/helpers/progression-eleve';
-import type { SensPalier1 } from '@/lib/helpers/paliers-coran';
+import { chargerTableauSourates } from '@/lib/helpers/progression-eleve';
+import { NOTES_MAITRISE, type CaseSourate, type SensPalier1 } from '@/lib/helpers/paliers-coran';
 import ProgressionPalierDialog from './progression-palier-dialog';
 import SensPalierSelect from './sens-palier-select';
+
+// Sourate faite sans récitation notée : palier dépassé ou validée à la main
+const SANS_NOTE = 'bg-teal-600';
+
+function classesCase(s: CaseSourate): string {
+  const commencee = s.versetsRecites > 0 || s.note !== null;
+  if (!commencee) return 'bg-muted text-muted-foreground';
+  const fond = s.note?.couleur ?? SANS_NOTE;
+  const texte = fond === 'bg-yellow-500' ? 'text-yellow-950' : 'text-white';
+  const contour = s.maitrisee ? 'border-transparent' : 'border-dashed border-foreground/70 opacity-80';
+  return `${fond} ${texte} ${contour}`;
+}
+
+function infoBulle(s: CaseSourate): string {
+  const versets = s.maitrisee
+    ? `${s.nombreVersets} versets`
+    : `${s.versetsRecites} / ${s.nombreVersets} versets`;
+  return `${s.numero}. ${s.nomFrancais} · ${versets}${s.note ? ` · ${s.note.label}` : ''}`;
+}
 
 // À rendre seulement après avoir validé l'accès à l'élève
 export default async function ProgressionPaliers({
@@ -20,7 +39,7 @@ export default async function ProgressionPaliers({
   const orgType = await getCurrentUserOrganisationType();
   if (orgType === 'arabe') return null;
 
-  const paliers = await chargerProgressionPaliers(eleveId);
+  const groupes = await chargerTableauSourates(eleveId);
   const eleve = modifiable
     ? await queryOne<{ sens_palier1: SensPalier1 | null }>(
         `SELECT sens_palier1 FROM eleves WHERE id = $1`,
@@ -32,10 +51,30 @@ export default async function ProgressionPaliers({
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Target className="h-5 w-5" />
-          Progression par palier
+          <BookOpen className="h-5 w-5" />
+          Sourates
         </CardTitle>
-        <CardDescription>Calculée à partir des récitations validées</CardDescription>
+        <CardDescription>Couleur : moyenne des notes de récitation de la sourate</CardDescription>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+          {NOTES_MAITRISE.map((n) => (
+            <span key={n.value} className="flex items-center gap-1">
+              <span className={`h-3 w-3 rounded-sm ${n.couleur}`} />
+              {n.label}
+            </span>
+          ))}
+          <span className="flex items-center gap-1">
+            <span className={`h-3 w-3 rounded-sm ${SANS_NOTE}`} />
+            Faite, sans note
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-3 w-3 rounded-sm border border-dashed border-foreground/70" />
+            En cours
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-3 w-3 rounded-sm bg-muted" />
+            Pas faite
+          </span>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {modifiable && (
@@ -44,31 +83,32 @@ export default async function ProgressionPaliers({
             <SensPalierSelect cible="eleve" id={eleveId} sens={eleve?.sens_palier1 ?? null} />
           </div>
         )}
-        {paliers.map((palier) => (
-          <div key={palier.numero} className="space-y-1.5">
+        {groupes.map(({ palier, sourates }) => (
+          <div key={palier?.numero ?? 'hors-parcours'} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 min-h-7">
               <p className="text-sm font-medium">
-                Palier {palier.numero} : {palier.nom}
+                {palier ? `Palier ${palier.numero} : ${palier.nom}` : 'Hors parcours'}
+                {palier && (
+                  <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
+                    {palier.pourcentage} %
+                  </span>
+                )}
               </p>
-              {modifiable && <ProgressionPalierDialog eleveId={eleveId} palier={palier} />}
+              {modifiable && palier && <ProgressionPalierDialog eleveId={eleveId} palier={palier} />}
             </div>
-            <div className="flex items-center gap-3">
-              <div
-                role="progressbar"
-                aria-valuenow={palier.pourcentage}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`Palier ${palier.numero}`}
-                className="h-3 flex-1 overflow-hidden rounded-full bg-muted"
-              >
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1">
+              {sourates.map((s) => (
                 <div
-                  className={`h-full rounded-full transition-all ${palier.couleur}`}
-                  style={{ width: `${palier.pourcentage}%` }}
-                />
-              </div>
-              <span className="w-11 text-right text-sm font-semibold tabular-nums">
-                {palier.pourcentage} %
-              </span>
+                  key={s.numero}
+                  title={infoBulle(s)}
+                  className={`rounded-md border-2 px-1 py-1 text-center leading-tight ${classesCase(s)}`}
+                >
+                  <span className="block text-[10px] tabular-nums opacity-80">{s.numero}</span>
+                  <span className="block truncate text-xs" dir="rtl">
+                    {s.nomArabe}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         ))}

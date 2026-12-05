@@ -193,3 +193,85 @@ export function calculerProgressionPaliers(
     };
   });
 }
+
+// Échelle des notes de récitation, de la plus faible à la meilleure
+export const NOTES_MAITRISE = [
+  { value: 'a_refaire', label: 'À refaire', couleur: 'bg-red-500' },
+  { value: 'assez_bien', label: 'Assez bien', couleur: 'bg-orange-500' },
+  { value: 'bien', label: 'Bien', couleur: 'bg-yellow-500' },
+  { value: 'tres_bien', label: 'Très bien', couleur: 'bg-blue-500' },
+  { value: 'excellent', label: 'Excellent', couleur: 'bg-green-500' },
+] as const;
+
+export type CaseSourate = SourateProgression & {
+  // Moyenne des notes des récitations de la sourate, ramenée à la note la plus proche
+  note: (typeof NOTES_MAITRISE)[number] | null;
+};
+
+export type GroupeSourates = {
+  palier: PalierProgression | null;
+  sourates: CaseSourate[];
+};
+
+/**
+ * Tableau des sourates par palier, puis les sourates 18 à 1 hors parcours.
+ * Une sourate faite ou commencée prend la couleur de la moyenne de ses notes.
+ */
+export function calculerTableauSourates(
+  recitations: RecitationProgression[],
+  corrections: CorrectionSourate[]
+): GroupeSourates[] {
+  const rangs = new Map<string, number>(NOTES_MAITRISE.map((n, i) => [n.value, i]));
+  const notesParSourate = new Map<number, number[]>();
+  const versetsHorsParcours = new Map<number, Set<number>>();
+  const correctionsParSourate = new Map(corrections.map((c) => [c.sourate_numero, c]));
+
+  for (const r of recitations) {
+    for (let numero = r.sourate_debut_numero; numero <= r.sourate_fin_numero; numero++) {
+      const nombreVersets = SOURATES.find((s) => s.numero === numero)?.nombre_versets ?? 0;
+      const versets = versetsDeLaPlage(r, numero, nombreVersets);
+      if (versets.length === 0) continue;
+
+      const rang = rangs.get(r.note);
+      if (rang !== undefined) notesParSourate.set(numero, [...(notesParSourate.get(numero) ?? []), rang]);
+
+      if (numero > SOURATE_HORS_PARCOURS_MAX || r.note === 'a_refaire') continue;
+      const correction = correctionsParSourate.get(numero);
+      if (correction && new Date(r.created_at).getTime() <= new Date(correction.updated_at).getTime()) continue;
+      const deja = versetsHorsParcours.get(numero) ?? new Set<number>();
+      versets.forEach((v) => deja.add(v));
+      versetsHorsParcours.set(numero, deja);
+    }
+  }
+
+  const avecNote = (s: SourateProgression): CaseSourate => {
+    const notes = notesParSourate.get(s.numero);
+    const moyenne = notes ? Math.round(notes.reduce((a, b) => a + b, 0) / notes.length) : null;
+    return { ...s, note: moyenne === null ? null : NOTES_MAITRISE[moyenne] };
+  };
+
+  const horsParcours = suite(SOURATE_HORS_PARCOURS_MAX, 1).map((numero) => {
+    const sourate = SOURATES.find((s) => s.numero === numero)!;
+    const correction = correctionsParSourate.get(numero);
+    const versetsRecites =
+      correction?.maitrisee
+        ? sourate.nombre_versets
+        : (versetsHorsParcours.get(numero)?.size ?? 0);
+    return avecNote({
+      numero,
+      nomArabe: sourate.nom_arabe,
+      nomFrancais: sourate.nom_francais,
+      nombreVersets: sourate.nombre_versets,
+      versetsRecites,
+      maitrisee: versetsRecites === sourate.nombre_versets,
+    });
+  });
+
+  return [
+    ...calculerProgressionPaliers(recitations, corrections).map((palier) => ({
+      palier,
+      sourates: palier.sourates.map(avecNote),
+    })),
+    { palier: null, sourates: horsParcours },
+  ];
+}
