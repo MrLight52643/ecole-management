@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export function EleveTransfertFiliere({
   orgGroupes,
 }: EleveTransfertFiliereProps) {
   const { toast } = useToast();
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const orgActuelle = orgGroupes.find((o) => o.orgId === organisationActuelleId);
@@ -72,10 +74,15 @@ export function EleveTransfertFiliere({
       );
 
       if (result.success) {
+        const changeDeFiliere = selectedOrgId !== organisationActuelleId;
         toast({
           title: 'Transfert effectué',
-          description: `L'élève a été transféré vers ${selectedOrg?.orgNom ?? 'la nouvelle filière'}.`,
+          description: changeDeFiliere
+            ? `L'élève a été transféré vers ${selectedOrg?.orgNom ?? 'la nouvelle filière'}. Sa fiche est visible depuis cette filière.`
+            : `L'élève a été transféré vers ${selectedOrg?.orgNom ?? 'la nouvelle filière'}.`,
         });
+        // La fiche n'est plus dans la filière active : la recharger donnerait un 404
+        if (changeDeFiliere) router.push('/admin/eleves');
       } else {
         toast({
           title: 'Erreur',

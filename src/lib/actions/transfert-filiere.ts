@@ -88,6 +88,7 @@ export async function transfererEleveFiliere(
 
 export type FicheJumelle = {
   id: string;
+  orgId: string;
   orgNom: string;
   classeNom: string | null;
 };
@@ -99,8 +100,8 @@ export async function getFicheJumelle(eleveId: string): Promise<ActionResult<Fic
       return { success: false, error: 'Accès réservé aux administrateurs' };
     }
 
-    const rows = await query<{ id: string; org_nom: string; classe_nom: string | null }>(
-      `SELECT j.id, o.nom as org_nom, c.nom as classe_nom
+    const rows = await query<{ id: string; org_id: string; org_nom: string; classe_nom: string | null }>(
+      `SELECT j.id, o.id as org_id, o.nom as org_nom, c.nom as classe_nom
        FROM eleves e
        JOIN eleves j ON j.id <> e.id
          AND LOWER(j.nom) = LOWER(e.nom)
@@ -118,7 +119,7 @@ export async function getFicheJumelle(eleveId: string): Promise<ActionResult<Fic
     const row = rows[0];
     return {
       success: true,
-      data: row ? { id: row.id, orgNom: row.org_nom, classeNom: row.classe_nom } : null,
+      data: row ? { id: row.id, orgId: row.org_id, orgNom: row.org_nom, classeNom: row.classe_nom } : null,
     };
   } catch (error) {
     return {

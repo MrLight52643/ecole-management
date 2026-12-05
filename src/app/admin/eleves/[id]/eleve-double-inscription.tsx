@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -14,6 +13,7 @@ import {
   type OrgAvecGroupes,
   type FicheJumelle,
 } from '@/lib/actions/transfert-filiere';
+import { switchOrganisation } from '@/lib/actions/organisation-switcher';
 import { FORMULES_PAR_FILIERE, getTypeFiliere } from './eleve-transfert-filiere';
 
 interface EleveDoubleInscriptionProps {
@@ -47,6 +47,23 @@ export function EleveDoubleInscription({
     setSelectedOrgId(orgId);
     setSelectedFormule('');
     setSelectedClasseId('non-affecte');
+  };
+
+  // La fiche jumelle est hors de la filière active : y basculer avant de l'ouvrir, sinon 404
+  const ouvrirFicheJumelle = () => {
+    if (!ficheJumelle) return;
+    startTransition(async () => {
+      const result = await switchOrganisation(ficheJumelle.orgId);
+      if (result.success) {
+        router.push(`/admin/eleves/${ficheJumelle.id}`);
+      } else {
+        toast({
+          title: 'Erreur',
+          description: result.error || 'Impossible de changer de filière',
+          variant: 'destructive',
+        });
+      }
+    });
   };
 
   const handleInscription = () => {
@@ -93,8 +110,9 @@ export function EleveDoubleInscription({
                 <Badge variant="secondary" className="ml-2">{ficheJumelle.classeNom}</Badge>
               )}
             </div>
-            <Button asChild variant="outline" className="w-full">
-              <Link href={`/admin/eleves/${ficheJumelle.id}`}>Voir la fiche dans l&apos;autre filière</Link>
+            <Button variant="outline" className="w-full" onClick={ouvrirFicheJumelle} disabled={isPending}>
+              {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Voir la fiche dans l&apos;autre filière
             </Button>
           </div>
         ) : autresOrgs.length === 0 ? (

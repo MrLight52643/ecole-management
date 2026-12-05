@@ -1,9 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { switchOrganisation } from '@/lib/actions/organisation-switcher'
-import type { OrganisationOption } from '@/lib/constants/super-admin'
+import { UUID_REGEX, type OrganisationOption } from '@/lib/constants/super-admin'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,7 @@ export default function OrganisationSwitcher({
   organisationActive: organisationActiveInitiale,
 }: OrganisationSwitcherProps) {
   const router = useRouter()
+  const pathname = usePathname()
   const [organisationActive, setOrganisationActive] = useState(organisationActiveInitiale)
   const [switching, setSwitching] = useState(false)
   const [isRefreshing, startRefresh] = useTransition()
@@ -50,7 +51,15 @@ export default function OrganisationSwitcher({
       // Rafraîchissement RSC plutôt que rechargement complet : le bundle n'est pas
       // re-parsé. Les pages admin qui chargent leurs données côté client sont
       // remontées via une key sur la filière active.
-      startRefresh(() => router.refresh())
+      // Une fiche (/admin/eleves/<id>…) appartient à l'ancienne filière : la recharger
+      // donnerait un 404, on revient donc à la liste de la section.
+      const segments = pathname.split('/')
+      const indexFiche = segments.findIndex((s) => UUID_REGEX.test(s))
+      if (indexFiche > 0) {
+        startRefresh(() => router.push(segments.slice(0, indexFiche).join('/') || '/'))
+      } else {
+        startRefresh(() => router.refresh())
+      }
     } else {
       setOrganisationActive(organisationPrecedente)
       toast.error(result.error || 'Erreur lors du changement de filière')
