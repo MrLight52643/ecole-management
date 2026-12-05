@@ -410,6 +410,56 @@ export async function getSeancePoeme(
 }
 
 /**
+ * Poeme choisi pour les seances de recitation et de revision de la classe (poeme null si aucun).
+ */
+export async function getPoemeSeance(classeId: string): Promise<ActionResult<SeancePoeme>> {
+  const classe = await queryOne<{ poeme_seance_id: string | null }>(
+    'SELECT poeme_seance_id FROM classes WHERE id = $1',
+    [classeId]
+  );
+  return getSeancePoeme(classeId, classe?.poeme_seance_id ?? undefined);
+}
+
+export async function choisirPoemeSeance(
+  classeId: string,
+  poemeId: string | null
+): Promise<ActionResult<void>> {
+  try {
+    const ctx = await getContexte();
+    if (!ctx) return { success: false, error: 'Non authentifié' };
+    const { account, role, organisationId, estAdmin } = ctx;
+
+    const classe = await queryOne<{ organisation_id: string | null }>(
+      'SELECT organisation_id FROM classes WHERE id = $1',
+      [classeId]
+    );
+    if (!classe) return { success: false, error: 'Classe introuvable' };
+
+    if (estAdmin) {
+      if (classe.organisation_id !== organisationId) return { success: false, error: 'Accès refusé' };
+    } else if (role !== 'professeur' || !account.professeur_id
+               || !(await profAffecte(account.professeur_id, classeId))) {
+      return { success: false, error: 'Vous n\'êtes pas affecté à cette classe' };
+    }
+
+    if (poemeId) {
+      const poeme = await queryOne<{ id: string }>(
+        `SELECT p.id FROM poemes p JOIN classes c ON c.id = $2
+         WHERE p.id = $1 AND ${VISIBLE_DANS_CLASSE}`,
+        [poemeId, classeId]
+      );
+      if (!poeme) return { success: false, error: 'Poème non disponible pour cette classe' };
+    }
+
+    await execute('UPDATE classes SET poeme_seance_id = $2 WHERE id = $1', [classeId, poemeId]);
+    return { success: true };
+  } catch (error) {
+    logger.error('[choisirPoemeSeance] Erreur:', error);
+    return { success: false, error: 'Erreur lors du changement de poème' };
+  }
+}
+
+/**
  * Note un passage : vers X a Y, recite ou a refaire.
  */
 export async function noterRecitationPoeme(data: {

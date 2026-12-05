@@ -32,6 +32,12 @@ import {
   type PlageSourate,
   type SeanceRecitation,
 } from '@/lib/actions/recitations';
+import {
+  choisirPoemeSeance,
+  getPoemeSeance,
+  type EleveSeancePoeme,
+  type SeancePoeme,
+} from '@/lib/actions/poemes';
 import type { SensPalier1 } from '@/lib/helpers/paliers-coran';
 import {
   calculerPlageSuivante,
@@ -41,6 +47,9 @@ import {
 import { dateLocale, formatDate } from '@/lib/utils/dates';
 import { effacerPersistance, ecrirePersistance, lirePersistance } from '@/hooks/use-persisted-state';
 import PlageEditor from './plage-editor';
+import BlocPoemeSeance from './bloc-poeme-seance';
+
+const SANS_POEME = 'aucun';
 
 const NOTES: { value: NoteRecitation; label: string; couleur: string }[] = [
   { value: 'a_refaire', label: 'À refaire', couleur: 'bg-red-500 hover:bg-red-600' },
@@ -323,6 +332,29 @@ export default function SeanceCarrousel({
     } satisfies SeancePersistee);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saisie, index, afficherTous, afficherNotes, passes, notesInitiaux]);
+
+  // Poème choisi pour la classe : bloc affiché sur chaque élève, réglage mémorisé par classe
+  const [poemeSeance, setPoemeSeance] = useState<SeancePoeme | null>(null);
+  const chargerPoeme = () =>
+    getPoemeSeance(seance.classe.id).then((res) => {
+      if (res.success && res.data) setPoemeSeance(res.data);
+    });
+  useEffect(() => {
+    chargerPoeme();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seance.classe.id]);
+
+  const changerPoeme = async (valeur: string) => {
+    const res = await choisirPoemeSeance(seance.classe.id, valeur === SANS_POEME ? null : valeur);
+    if (!res.success) {
+      toast.error(res.error || 'Erreur lors du changement de poème');
+      return;
+    }
+    await chargerPoeme();
+  };
+
+  const majElevePoeme = (maj: EleveSeancePoeme) =>
+    setPoemeSeance((p) => p && { ...p, eleves: p.eleves.map((e) => (e.id === maj.id ? maj : e)) });
 
   // La liste change : on reste sur le même élève plutôt que sur le même rang
   const changerFiltre = (tous: boolean, notesVisibles: boolean) => {
@@ -700,6 +732,11 @@ export default function SeanceCarrousel({
   const dejaNote = Boolean(faite);
   const courante = saisie.plages[saisie.etape];
 
+  const elevePoeme = poemeSeance?.eleves.find((e) => e.id === eleve.id);
+  const blocPoeme = poemeSeance?.poeme && elevePoeme && (
+    <BlocPoemeSeance key={eleve.id} poeme={poemeSeance.poeme} eleve={elevePoeme} onMaj={majElevePoeme} />
+  );
+
   return (
     <div
       className="max-w-2xl mx-auto"
@@ -752,6 +789,26 @@ export default function SeanceCarrousel({
             style={{ width: `${(nombreNotes / eleves.length) * 100}%` }}
           />
         </div>
+        {poemeSeance && poemeSeance.poemes.length > 0 && (
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <Label htmlFor="poeme-seance" className="text-sm">
+              Poème
+            </Label>
+            <select
+              id="poeme-seance"
+              className="h-8 max-w-[14rem] rounded-md border border-input bg-background px-2 text-sm"
+              value={poemeSeance.poeme?.id ?? SANS_POEME}
+              onChange={(e) => changerPoeme(e.target.value)}
+            >
+              <option value={SANS_POEME}>Aucun</option>
+              {poemeSeance.poemes.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.titre}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {notesInitiaux.size > 0 && (
           <div className="mt-2 flex items-center justify-center gap-2">
             <Switch
@@ -804,6 +861,7 @@ export default function SeanceCarrousel({
                   Corriger
                 </Button>
               )}
+              {blocPoeme}
             </div>
           ) : (
             <>
@@ -977,6 +1035,8 @@ export default function SeanceCarrousel({
                   + Remarque
                 </Button>
               )}
+
+              {blocPoeme}
 
               {/* Devoir de la prochaine séance : replié par défaut, le bouton "Aucun devoir" reste visible */}
               <div className="rounded-lg border border-border p-3 space-y-2">

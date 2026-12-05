@@ -273,6 +273,7 @@ export type Database = {
           niveau: string | null
           nom: string
           organisation_id: string | null
+          poeme_seance_id: string | null
           sens_palier1: string | null
           updated_at: string | null
         }
@@ -289,6 +290,7 @@ export type Database = {
           niveau?: string | null
           nom: string
           organisation_id?: string | null
+          poeme_seance_id?: string | null
           sens_palier1?: string | null
           updated_at?: string | null
         }
@@ -305,6 +307,7 @@ export type Database = {
           niveau?: string | null
           nom?: string
           organisation_id?: string | null
+          poeme_seance_id?: string | null
           sens_palier1?: string | null
           updated_at?: string | null
         }
