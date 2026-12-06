@@ -9,6 +9,8 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Calendar, FileText, User } from 'lucide-react';
 import ModifierJustificationModal from './modifier-justification-modal';
+import { HistoriqueJustification } from '@/components/justifications/historique-justification';
+import type { HistoriqueJustification as Historique } from '@/lib/actions/justifications';
 import SupprimerJustificationButton from './supprimer-justification-button';
 
 type Justification = {
@@ -20,6 +22,8 @@ type Justification = {
   raison_refus: string | null;
   note_valideur: string | null;
   pieces_jointes: any;
+  historique: Historique;
+  cloturee: boolean;
   presence: {
     date: string;
     statut: string;
@@ -44,6 +48,7 @@ export default function JustificationsList({
   const [filtreStatut, setFiltreStatut] = useState<string>('tous');
   const [filtreEnfant, setFiltreEnfant] = useState<string>('tous');
   const [justificationModif, setJustificationModif] = useState<Justification | null>(null);
+  const [justificationRejustif, setJustificationRejustif] = useState<Justification | null>(null);
 
   // Filtrer les justifications
   const justificationsFiltrees = justifications.filter((j) => {
@@ -151,8 +156,13 @@ export default function JustificationsList({
                             </div>
                           )}
                         </div>
-                        {getStatutBadge(justif.statut)}
+                        <div className="flex flex-col items-end gap-1">
+                          {getStatutBadge(justif.statut)}
+                          {justif.cloturee && <Badge variant="outline">Clôturée</Badge>}
+                        </div>
                       </div>
+
+                      <HistoriqueJustification historique={justif.historique} />
 
                       {/* Motif */}
                       <div className="bg-gray-50 p-3 rounded-md">
@@ -209,6 +219,17 @@ export default function JustificationsList({
                           <SupprimerJustificationButton justificationId={justif.id} />
                         </div>
                       )}
+                      {justif.statut === 'refuse' && !justif.cloturee && (
+                        <div className="flex items-center gap-2 pt-2 border-t">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setJustificationRejustif(justif)}
+                          >
+                            Rejustifier
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -223,6 +244,13 @@ export default function JustificationsList({
         <ModifierJustificationModal
           justification={justificationModif}
           onClose={() => setJustificationModif(null)}
+        />
+      )}
+      {justificationRejustif && (
+        <ModifierJustificationModal
+          justification={justificationRejustif}
+          mode="rejustifier"
+          onClose={() => setJustificationRejustif(null)}
         />
       )}
     </>

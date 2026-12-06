@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { modifierJustification } from '@/lib/actions/parent';
+import { modifierJustification, rejustifierJustification } from '@/lib/actions/parent';
 import { useRouter } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 
@@ -24,10 +24,13 @@ type Justification = {
 export default function ModifierJustificationModal({
   justification,
   onClose,
+  mode = 'modifier',
 }: {
   justification: Justification;
   onClose: () => void;
+  mode?: 'modifier' | 'rejustifier';
 }) {
+  const rejustifier = mode === 'rejustifier';
   const [motif, setMotif] = useState(justification.motif);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -42,16 +45,18 @@ export default function ModifierJustificationModal({
       return;
     }
 
-    if (motif === justification.motif) {
+    if (!rejustifier && motif === justification.motif) {
       // Aucune modification
       onClose();
       return;
     }
 
     startTransition(async () => {
-      const result = await modifierJustification(justification.id, {
-        motif: motif.trim(),
-      });
+      const result = rejustifier
+        ? await rejustifierJustification(justification.id, motif.trim())
+        : await modifierJustification(justification.id, {
+            motif: motif.trim(),
+          });
 
       if (!result.success) {
         setError(result.error || 'Erreur lors de la modification');
@@ -68,9 +73,11 @@ export default function ModifierJustificationModal({
     <Dialog open={true} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Modifier la justification</DialogTitle>
+          <DialogTitle>{rejustifier ? 'Rejustifier l\'absence' : 'Modifier la justification'}</DialogTitle>
           <DialogDescription>
-            Vous pouvez modifier le motif tant que la justification n&apos;a pas été traitée
+            {rejustifier
+              ? 'Complétez votre motif en tenant compte de la raison du refus. La demande sera de nouveau examinée.'
+              : 'Vous pouvez modifier le motif tant que la justification n\'a pas été traitée'}
           </DialogDescription>
         </DialogHeader>
 
@@ -105,7 +112,7 @@ export default function ModifierJustificationModal({
               Annuler
             </Button>
             <Button type="submit" disabled={isPending || !motif.trim()}>
-              {isPending ? 'Enregistrement...' : 'Enregistrer'}
+              {isPending ? 'Enregistrement...' : rejustifier ? 'Renvoyer' : 'Enregistrer'}
             </Button>
           </div>
         </form>

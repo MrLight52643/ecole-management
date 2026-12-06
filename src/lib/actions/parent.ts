@@ -9,6 +9,9 @@ import { sendCredentialsEmail } from '@/lib/email/credentials';
 import { deleteFileByUrl } from '@/lib/storage/local';
 import type { Tables } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
+import { getAdminSubscriptionsForOrganisation, getProfSubscriptionsForClasse } from '@/lib/notifications/getSubscriptions';
+import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
+import type { HistoriqueJustification } from '@/lib/actions/justifications';
 import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
@@ -48,7 +51,8 @@ type EnfantAvecStatsMensuelles = EleveAvecClasse & {
   };
 };
 
-type JustificationAvecDetails = Justification & {
+type JustificationAvecDetails = Omit<Justification, 'historique'> & {
+  historique: HistoriqueJustification;
   presence: PresenceAvecDetails | null;
   eleve: { prenom: string; nom: string } | null;
 };
@@ -683,7 +687,7 @@ export async function creerJustification(data: {
         } else if (existingJustif.statut === 'valide') {
           erreurs.push(`${dateLabel} : absence déjà justifiée et validée`);
         } else {
-          erreurs.push(`${dateLabel} : justification refusée, veuillez contacter l'administration`);
+          erreurs.push(`${dateLabel} : justification refusée, utilisez « Rejustifier » depuis vos justifications`);
         }
         continue;
       }
@@ -744,6 +748,8 @@ export async function getMesJustifications(): Promise<ActionResult<Justification
       raison_refus: string | null;
       note_valideur: string | null;
       pieces_jointes: string | null;
+      historique: unknown;
+      cloturee: boolean;
       presence_date: string;
       presence_statut: string;
       classe_nom: string | null;
@@ -751,6 +757,7 @@ export async function getMesJustifications(): Promise<ActionResult<Justification
       eleve_nom: string;
     }>(
       `SELECT j.id, j.motif, j.statut, j.date_demande, j.date_traitement, j.raison_refus, j.note_valideur, j.pieces_jointes,
+              j.historique, j.cloturee,
               p.date as presence_date, p.statut as presence_statut, c.nom as classe_nom,
               e.prenom as eleve_prenom, e.nom as eleve_nom
        FROM justifications j
@@ -926,6 +933,135 @@ export async function modifierJustification(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la modification',
+    };
+  }
+}
+
+/**
+ * Rejustifier une justification refusée : le tour précédent passe dans l'historique
+ * et la demande repart en attente avec le nouveau motif.
+ */
+export async function rejustifierJustification(
+  justificationId: string,
+  motif: string
+): Promise<ActionResult<Justification>> {
+  try {
+    if (!motif.trim()) {
+      return { success: false, error: 'Le motif est obligatoire' };
+    }
+
+    const account = await getCurrentAccount();
+    if (!account) {
+      return { success: false, error: 'Non authentifié' };
+    }
+
+    const role = await getCurrentUserRole();
+    if (role !== 'parent') {
+      return { success: false, error: 'Accès réservé aux parents' };
+    }
+
+    const justification = await queryOne<{
+      statut: string;
+      cloturee: boolean;
+      parent_account_id: string;
+      eleve_id: string;
+      presence_id: string;
+      organisation_id: string | null;
+    }>(
+      'SELECT statut, cloturee, parent_account_id, eleve_id, presence_id, organisation_id FROM justifications WHERE id = $1',
+      [justificationId]
+    );
+
+    if (!justification || justification.parent_account_id !== account.id) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
+
+    const liaison = await queryOne<{ id: string }>(
+      'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
+      [account.id, justification.eleve_id]
+    );
+
+    if (!liaison) {
+      return { success: false, error: 'Accès refusé' };
+    }
+
+    if (justification.cloturee) {
+      return { success: false, error: 'Cette justification a été clôturée, elle ne peut plus être complétée' };
+    }
+
+    if (justification.statut !== 'refuse') {
+      return { success: false, error: 'Seules les justifications refusées peuvent être rejustifiées' };
+    }
+
+    const updated = await queryOne<Justification>(
+      `UPDATE justifications
+       SET historique = historique || jsonb_build_array(jsonb_build_object(
+             'motif', motif,
+             'date_demande', date_demande,
+             'raison_refus', raison_refus,
+             'date_refus', date_traitement,
+             'valideur_id', valideur_id
+           )),
+           motif = $1, statut = 'en_attente', date_demande = NOW(),
+           raison_refus = NULL, date_traitement = NULL, valideur_id = NULL, note_valideur = NULL
+       WHERE id = $2 AND statut = 'refuse' AND cloturee = false
+       RETURNING *`,
+      [motif.trim(), justificationId]
+    );
+
+    if (!updated) {
+      return { success: false, error: 'La justification a changé entre-temps, rechargez la page' };
+    }
+
+    // Notifier le valideur : le prof de la classe en filière Coran, sinon les admins
+    if (justification.organisation_id) {
+      try {
+        const contexte = await queryOne<{ classe_id: string | null; coran: boolean; prenom: string; nom: string }>(
+          `SELECT p.classe_id, (o.nom ILIKE '%coran%' OR o.nom ILIKE '%qoran%') AS coran, e.prenom, e.nom
+           FROM presences p
+           JOIN organisations o ON o.id = p.organisation_id
+           JOIN eleves e ON e.id = p.eleve_id
+           WHERE p.id = $1`,
+          [justification.presence_id]
+        );
+
+        if (contexte) {
+          const versProf = contexte.coran && !!contexte.classe_id;
+          const subscriptions = versProf
+            ? await getProfSubscriptionsForClasse(contexte.classe_id as string)
+            : await getAdminSubscriptionsForOrganisation(justification.organisation_id);
+
+          if (subscriptions.length > 0) {
+            const texte = motif.trim();
+            await sendPushToSubscriptions(subscriptions, {
+              title: 'Justification complétée par le parent',
+              body: `${contexte.prenom} ${contexte.nom} - ${texte.substring(0, 50)}${texte.length > 50 ? '...' : ''}`,
+              icon: '/icon-192x192.png',
+              data: {
+                type: 'absence',
+                eleveId: justification.eleve_id,
+                url: versProf ? '/prof/justifications' : '/admin/justifications',
+              },
+            }).catch((error) => {
+              logger.error('❌ [rejustifierJustification] Erreur envoi notification:', error);
+            });
+          }
+        }
+      } catch (notifError) {
+        logger.error('❌ [rejustifierJustification] Erreur notification:', notifError);
+      }
+    }
+
+    revalidatePath('/parent/justifications');
+    revalidatePath(`/parent/enfants/${justification.eleve_id}`);
+    revalidatePath('/prof/justifications');
+    revalidatePath('/admin/justifications');
+
+    return { success: true, data: updated };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la rejustification',
     };
   }
 }

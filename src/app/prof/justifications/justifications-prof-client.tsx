@@ -1,15 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { usePersistedState } from '@/hooks/use-persisted-state';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { CheckCircle, XCircle, Clock, FileText } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, FileText, Lock } from 'lucide-react';
 import { ValiderJustificationModal } from '@/app/admin/justifications/valider-justification-modal';
 import { RefuserJustificationModal } from '@/app/admin/justifications/refuser-justification-modal';
+import { HistoriqueJustification } from '@/components/justifications/historique-justification';
+import { cloturerJustification, type HistoriqueJustification as Historique } from '@/lib/actions/justifications';
 
 type Justification = {
   id: string;
@@ -19,6 +23,8 @@ type Justification = {
   date_traitement: string | null;
   note_valideur: string | null;
   raison_refus: string | null;
+  historique: Historique;
+  cloturee: boolean;
   presence: {
     date: string;
     classe: { nom: string } | null;
@@ -47,6 +53,21 @@ export function JustificationsProfClient({ justifications }: Props) {
   const [filtre, setFiltre] = usePersistedState<'en_attente' | 'traitees' | 'tous'>('justifications-prof:filtre', 'en_attente');
   const [aValider, setAValider] = useState<Justification | null>(null);
   const [aRefuser, setARefuser] = useState<Justification | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const clore = (justification: Justification) => {
+    if (!confirm('Clore cette justification ? Le parent ne pourra plus la compléter.')) return;
+    startTransition(async () => {
+      const result = await cloturerJustification(justification.id);
+      if (!result.success) {
+        toast.error(result.error || 'Erreur lors de la clôture');
+        return;
+      }
+      toast.success('Justification clôturée');
+      router.refresh();
+    });
+  };
 
   const visibles = justifications.filter((j) => {
     if (filtre === 'tous') return true;
@@ -117,7 +138,15 @@ export function JustificationsProfClient({ justifications }: Props) {
                         À traiter
                       </Badge>
                     )}
+                    {justification.cloturee && (
+                      <Badge variant="outline">
+                        <Lock className="mr-1 h-3 w-3" />
+                        Clôturée
+                      </Badge>
+                    )}
                   </div>
+
+                  <HistoriqueJustification historique={justification.historique} />
 
                   <div className="rounded-lg bg-muted p-3">
                     <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
@@ -154,6 +183,7 @@ export function JustificationsProfClient({ justifications }: Props) {
                       </Button>
                     </div>
                   ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
                       Traitée
                       {justification.valideur?.prenom || justification.valideur?.nom
@@ -163,6 +193,13 @@ export function JustificationsProfClient({ justifications }: Props) {
                         ? ` le ${format(new Date(justification.date_traitement), 'dd/MM/yyyy')}`
                         : ''}
                     </p>
+                    {!justification.cloturee && (
+                      <Button size="sm" variant="outline" disabled={isPending} onClick={() => clore(justification)}>
+                        <Lock className="mr-2 h-4 w-4" />
+                        Clore
+                      </Button>
+                    )}
+                    </div>
                   )}
                 </CardContent>
               </Card>

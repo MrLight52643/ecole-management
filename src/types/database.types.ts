@@ -1018,10 +1018,13 @@ export type Database = {
       }
       justifications: {
         Row: {
+          cloturee: boolean
           created_at: string | null
+          date_cloture: string | null
           date_demande: string | null
           date_traitement: string | null
           eleve_id: string
+          historique: Json
           id: string
           motif: string
           note_valideur: string | null
@@ -1035,10 +1038,13 @@ export type Database = {
           valideur_id: string | null
         }
         Insert: {
+          cloturee?: boolean
           created_at?: string | null
+          date_cloture?: string | null
           date_demande?: string | null
           date_traitement?: string | null
           eleve_id: string
+          historique?: Json
           id?: string
           motif: string
           note_valideur?: string | null
@@ -1052,10 +1058,13 @@ export type Database = {
           valideur_id?: string | null
         }
         Update: {
+          cloturee?: boolean
           created_at?: string | null
+          date_cloture?: string | null
           date_demande?: string | null
           date_traitement?: string | null
           eleve_id?: string
+          historique?: Json
           id?: string
           motif?: string
           note_valideur?: string | null

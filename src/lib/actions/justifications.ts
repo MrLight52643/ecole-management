@@ -17,6 +17,14 @@ export type ActionResult<T = unknown> = {
 
 type Justification = Tables<'justifications'>;
 
+export type HistoriqueJustification = {
+  motif: string;
+  date_demande: string | null;
+  raison_refus: string | null;
+  date_refus: string | null;
+  valideur_id: string | null;
+}[];
+
 // =====================================================
 // Types étendus avec relations
 // =====================================================
@@ -36,6 +44,9 @@ type JustificationAvecDetails = {
   raison_refus: string | null;
   created_at: string;
   updated_at: string;
+  historique: HistoriqueJustification;
+  cloturee: boolean;
+  date_cloture: string | null;
   presence: {
     id: string;
     date: string;
@@ -86,6 +97,7 @@ export async function getToutesJustifications(
         j.id, j.presence_id, j.parent_account_id, j.eleve_id, j.motif,
         j.pieces_jointes, j.statut, j.date_demande, j.date_traitement,
         j.valideur_id, j.note_valideur, j.raison_refus, j.created_at, j.updated_at,
+        j.historique, j.cloturee, j.date_cloture,
         json_build_object(
           'id', p.id,
           'date', p.date,
@@ -180,6 +192,7 @@ export async function getJustificationsProf(
         j.id, j.presence_id, j.parent_account_id, j.eleve_id, j.motif,
         j.pieces_jointes, j.statut, j.date_demande, j.date_traitement,
         j.valideur_id, j.note_valideur, j.raison_refus, j.created_at, j.updated_at,
+        j.historique, j.cloturee, j.date_cloture,
         json_build_object(
           'id', p.id,
           'date', p.date,
@@ -704,8 +717,8 @@ export async function validerJustification(
 ): Promise<ActionResult<Justification>> {
   try {
     // Récupérer la justification
-    const justification = await queryOne<{ presence_id: string; statut: string }>(
-      'SELECT presence_id, statut FROM justifications WHERE id = $1',
+    const justification = await queryOne<{ presence_id: string; statut: string; cloturee: boolean }>(
+      'SELECT presence_id, statut, cloturee FROM justifications WHERE id = $1',
       [justificationId]
     );
 
@@ -716,6 +729,10 @@ export async function validerJustification(
     const droit = await verifierDroitDecision(justification.presence_id);
     if (!droit.ok) {
       return { success: false, error: droit.error };
+    }
+
+    if (justification.cloturee) {
+      return { success: false, error: 'Cette justification est clôturée' };
     }
 
     if (justification.statut === 'valide') {
@@ -814,8 +831,8 @@ export async function refuserJustification(
       return { success: false, error: 'La raison du refus est obligatoire' };
     }
 
-    const justification = await queryOne<{ statut: string; presence_id: string }>(
-      'SELECT statut, presence_id FROM justifications WHERE id = $1',
+    const justification = await queryOne<{ statut: string; presence_id: string; cloturee: boolean }>(
+      'SELECT statut, presence_id, cloturee FROM justifications WHERE id = $1',
       [justificationId]
     );
 
@@ -826,6 +843,10 @@ export async function refuserJustification(
     const droit = await verifierDroitDecision(justification.presence_id);
     if (!droit.ok) {
       return { success: false, error: droit.error };
+    }
+
+    if (justification.cloturee) {
+      return { success: false, error: 'Cette justification est clôturée' };
     }
 
     if (justification.statut === 'refuse') {
@@ -907,6 +928,117 @@ export async function refuserJustification(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors du refus',
+    };
+  }
+}
+
+/**
+ * Clôt une justification traitée : la décision devient définitive,
+ * le parent ne peut plus rejustifier.
+ */
+export async function cloturerJustification(
+  justificationId: string
+): Promise<ActionResult<Justification>> {
+  try {
+    const justification = await queryOne<{ statut: string; presence_id: string; eleve_id: string; cloturee: boolean }>(
+      'SELECT statut, presence_id, eleve_id, cloturee FROM justifications WHERE id = $1',
+      [justificationId]
+    );
+
+    if (!justification) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
+
+    const droit = await verifierDroitDecision(justification.presence_id);
+    if (!droit.ok) {
+      return { success: false, error: droit.error };
+    }
+
+    if (justification.cloturee) {
+      return { success: false, error: 'Cette justification est déjà clôturée' };
+    }
+
+    if (justification.statut === 'en_attente') {
+      return { success: false, error: 'Validez ou refusez la justification avant de la clore' };
+    }
+
+    const updated = await queryOne<Justification>(
+      `UPDATE justifications SET cloturee = true, date_cloture = NOW() WHERE id = $1 RETURNING *`,
+      [justificationId]
+    );
+
+    try {
+      const eleve = await queryOne<{ nom: string; prenom: string }>(
+        'SELECT nom, prenom FROM eleves WHERE id = $1',
+        [justification.eleve_id]
+      );
+      const subscriptions = await getParentSubscriptionsForEleve(justification.eleve_id);
+
+      if (eleve && subscriptions.length > 0) {
+        await sendPushToSubscriptions(subscriptions, {
+          title: `${eleve.prenom} ${eleve.nom}`,
+          body: `Justification d'absence clôturée (${justification.statut === 'valide' ? 'validée' : 'refusée'})`,
+          icon: '/icon-192x192.png',
+          data: {
+            type: 'absence',
+            eleveId: justification.eleve_id,
+            url: '/parent/justifications',
+          },
+        }).catch((error) => {
+          logger.error('❌ [cloturerJustification] Erreur envoi notification:', error);
+        });
+      }
+    } catch (notifError) {
+      logger.error('❌ [cloturerJustification] Erreur notification:', notifError);
+    }
+
+    revalidatePath('/admin/justifications');
+    revalidatePath('/prof/justifications');
+    revalidatePath('/parent/justifications');
+
+    return { success: true, data: updated as Justification };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la clôture',
+    };
+  }
+}
+
+/**
+ * Rouvre une justification clôturée (admin uniquement)
+ */
+export async function rouvrirJustification(
+  justificationId: string
+): Promise<ActionResult<Justification>> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin') {
+      return { success: false, error: 'Réservé aux administrateurs' };
+    }
+
+    const orgId = await requireOrganisationId();
+
+    const updated = await queryOne<Justification>(
+      `UPDATE justifications SET cloturee = false, date_cloture = NULL
+       WHERE id = $1 AND organisation_id = $2 AND cloturee = true
+       RETURNING *`,
+      [justificationId, orgId]
+    );
+
+    if (!updated) {
+      return { success: false, error: 'Justification non trouvée ou non clôturée' };
+    }
+
+    revalidatePath('/admin/justifications');
+    revalidatePath('/prof/justifications');
+    revalidatePath('/parent/justifications');
+
+    return { success: true, data: updated };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la réouverture',
     };
   }
 }

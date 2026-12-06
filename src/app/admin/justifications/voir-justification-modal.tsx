@@ -11,6 +11,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { logger } from '@/lib/utils/logger';
+import { HistoriqueJustification } from '@/components/justifications/historique-justification';
+import type { HistoriqueJustification as Historique } from '@/lib/actions/justifications';
 import { Calendar, User, FileText, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
 
 type JustificationAvecDetails = {
@@ -22,6 +24,7 @@ type JustificationAvecDetails = {
   date_traitement: string | null;
   note_valideur: string | null;
   raison_refus: string | null;
+  historique?: Historique;
   presence: {
     date: string | null;
     statut: string | null;
@@ -136,6 +139,8 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
               </p>
             </div>
           </div>
+
+          <HistoriqueJustification historique={justification.historique} />
 
           {/* Motif */}
           <div className="space-y-2">

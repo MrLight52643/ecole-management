@@ -33,11 +33,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { CheckCircle, XCircle, Search, Eye, Trash2, Loader2 } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Eye, Trash2, Loader2, Lock, LockOpen } from 'lucide-react';
 import { ValiderJustificationModal } from './valider-justification-modal';
 import { RefuserJustificationModal } from './refuser-justification-modal';
 import { VoirJustificationModal } from './voir-justification-modal';
-import { supprimerJustification } from '@/lib/actions/justifications';
+import { supprimerJustification, cloturerJustification, rouvrirJustification, type HistoriqueJustification as Historique } from '@/lib/actions/justifications';
 import { toast } from 'sonner';
 
 type JustificationAvecDetails = {
@@ -53,6 +53,8 @@ type JustificationAvecDetails = {
   valideur_id: string | null;
   note_valideur: string | null;
   raison_refus: string | null;
+  historique: Historique;
+  cloturee: boolean;
   created_at: string | null;
   updated_at: string | null;
   presence: {
@@ -124,6 +126,20 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
       return;
     }
     setJustificationToDelete(justification);
+  };
+
+  const basculerCloture = (justification: JustificationAvecDetails) => {
+    startTransition(async () => {
+      const result = justification.cloturee
+        ? await rouvrirJustification(justification.id)
+        : await cloturerJustification(justification.id);
+      if (result.success) {
+        toast.success(justification.cloturee ? 'Justification rouverte' : 'Justification clôturée');
+        router.refresh();
+      } else {
+        toast.error(result.error || 'Erreur');
+      }
+    });
   };
 
   const confirmerSuppression = () => {
@@ -212,7 +228,10 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                     {justification.presence?.classe?.nom || '-'}
                   </TableCell>
                   <TableCell>
-                    {getStatutBadge(justification.statut)}
+                    <div className="flex flex-wrap gap-1">
+                      {getStatutBadge(justification.statut)}
+                      {justification.cloturee && <Badge variant="outline">Clôturée</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell className="text-sm">
                     {justification.valideur
@@ -235,7 +254,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                         <Eye className="h-4 w-4 mr-1" />
                         Voir
                       </Button>
-                      {justification.statut !== 'valide' && (
+                      {justification.statut !== 'valide' && !justification.cloturee && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -246,7 +265,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                           Valider
                         </Button>
                       )}
-                      {justification.statut !== 'refuse' && (
+                      {justification.statut !== 'refuse' && !justification.cloturee && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -255,6 +274,21 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                         >
                           <XCircle className="h-4 w-4 mr-1" />
                           Refuser
+                        </Button>
+                      )}
+                      {justification.statut !== 'en_attente' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => basculerCloture(justification)}
+                          disabled={isPending}
+                        >
+                          {justification.cloturee ? (
+                            <LockOpen className="h-4 w-4 mr-1" />
+                          ) : (
+                            <Lock className="h-4 w-4 mr-1" />
+                          )}
+                          {justification.cloturee ? 'Rouvrir' : 'Clore'}
                         </Button>
                       )}
                       {justification.statut !== 'en_attente' && (
