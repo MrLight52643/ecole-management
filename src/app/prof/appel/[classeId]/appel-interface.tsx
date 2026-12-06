@@ -195,8 +195,6 @@ export default function AppelInterface({
           setSuccess(true);
           if (proposerRevision) {
             setChoixSuite(true);
-            // Le bouton d'enregistrement est en bas : remonter jusqu'au choix
-            window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
           }
           setTimeout(() => {
@@ -314,43 +312,6 @@ export default function AppelInterface({
             <p className="text-green-800 text-sm font-medium">
               ✓ Présences enregistrées avec succès !
             </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {choixSuite && (
-        <Card>
-          <CardContent className="py-4 space-y-3">
-            <p className="font-medium">Que fait-on maintenant ?</p>
-            <div className={`flex gap-2 ${dimanche ? 'flex-col-reverse sm:flex-row-reverse' : 'flex-col sm:flex-row'}`}>
-              <Button
-                size="lg"
-                className="flex-1"
-                variant={dimanche ? 'outline' : 'default'}
-                onClick={() => router.push(`/prof/recitations/seance/${classe.id}`)}
-              >
-                <BookOpen className="h-5 w-5 mr-2" />
-                Récitation
-              </Button>
-              <Button
-                size="lg"
-                className="flex-1"
-                variant={dimanche ? 'default' : 'outline'}
-                onClick={() => router.push(`/prof/revisions/seance/${classe.id}`)}
-              >
-                <RotateCcw className="h-5 w-5 mr-2" />
-                Révision
-              </Button>
-            </div>
-            <Button
-              size="lg"
-              className="w-full"
-              variant="outline"
-              onClick={() => router.push(`/prof/poemes/seance/${classe.id}`)}
-            >
-              <ScrollText className="h-5 w-5 mr-2" />
-              Poème
-            </Button>
           </CardContent>
         </Card>
       )}
@@ -623,8 +584,47 @@ export default function AppelInterface({
         )}
       </div>
 
+      {/* Choix de la suite à la place du bouton de validation, sous le doigt du prof */}
+      {choixSuite && (
+        <Card className="mt-4">
+          <CardContent className="py-4 space-y-3">
+            <p className="font-medium">Que fait-on maintenant ?</p>
+            <div className={`flex gap-2 ${dimanche ? 'flex-col-reverse sm:flex-row-reverse' : 'flex-col sm:flex-row'}`}>
+              <Button
+                size="lg"
+                className="flex-1"
+                variant={dimanche ? 'outline' : 'default'}
+                onClick={() => router.push(`/prof/recitations/seance/${classe.id}`)}
+              >
+                <BookOpen className="h-5 w-5 mr-2" />
+                Récitation
+              </Button>
+              <Button
+                size="lg"
+                className="flex-1"
+                variant={dimanche ? 'default' : 'outline'}
+                onClick={() => router.push(`/prof/revisions/seance/${classe.id}`)}
+              >
+                <RotateCcw className="h-5 w-5 mr-2" />
+                Révision
+              </Button>
+            </div>
+            <Button
+              size="lg"
+              className="w-full"
+              variant="outline"
+              onClick={() => router.push(`/prof/poemes/seance/${classe.id}`)}
+            >
+              <ScrollText className="h-5 w-5 mr-2" />
+              Poème
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+
       {/* Bouton de validation fixe en bas */}
-      {eleves.length > 0 && (
+      {eleves.length > 0 && !choixSuite && (
         <div className="mt-4 bg-card border-t border-border shadow-lg p-4">
           <div className="container mx-auto max-w-2xl">
             <Button
