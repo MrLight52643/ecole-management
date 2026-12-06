@@ -14,6 +14,7 @@ import {
   LayoutContextProvider,
   LiveKitRoom,
   ParticipantTile,
+  PreJoin,
   RoomAudioRenderer,
   isTrackReference,
   useCreateLayoutContext,
@@ -22,6 +23,7 @@ import {
   useParticipants,
   usePinnedTracks,
   useTracks,
+  type LocalUserChoices,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { DisconnectReason, RoomEvent, Track, type Participant } from 'livekit-client';
@@ -331,7 +333,9 @@ export function AppelReunion({
   retour: string;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [exclu, setExclu] = useState(false);
+  const [choix, setChoix] = useState<LocalUserChoices | null>(null);
 
   // Onglet dédié : le fermer, sinon revenir aux réunions
   const quitter = () => {
@@ -350,13 +354,40 @@ export function AppelReunion({
     );
   }
 
+  // Avant-appel : micro et caméra coupés par défaut, l'autorisation n'est demandée qu'au clic
+  if (!choix) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 overflow-y-auto p-4" data-lk-theme="default">
+        <h1 className="text-center text-xl font-medium">{appel.titre}</h1>
+        <PreJoin
+          className="w-full max-w-xl [&_#username]:hidden"
+          defaults={{ audioEnabled: false, videoEnabled: false }}
+          persistUserChoices={false}
+          // Le nom affiché vient du jeton : le champ masqué ne doit pas bloquer « Participer »
+          onValidate={() => true}
+          joinLabel="Participer"
+          micLabel="Micro"
+          camLabel="Caméra"
+          onSubmit={setChoix}
+          onError={(error) =>
+            toast({
+              title: 'Micro ou caméra inaccessible',
+              description: error.message,
+              variant: 'destructive',
+            })
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <LiveKitRoom
       serverUrl={appel.serverUrl}
       token={appel.token}
       connect
-      audio
-      video
+      audio={choix.audioEnabled ? { deviceId: choix.audioDeviceId } : false}
+      video={choix.videoEnabled ? { deviceId: choix.videoDeviceId } : false}
       data-lk-theme="default"
       className="h-full"
       style={{ background: '#111' }}
