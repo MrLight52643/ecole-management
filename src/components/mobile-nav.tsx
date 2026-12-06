@@ -19,6 +19,7 @@ export interface NavItem {
   label: string;
   icon: React.ElementType;
   match?: string[];
+  badge?: React.ReactNode;
 }
 
 interface MobileNavProps {
@@ -26,9 +27,10 @@ interface MobileNavProps {
   title: string;
   emoji?: string;
   children?: React.ReactNode; // Pour le footer (logout, etc.)
+  triggerBadge?: React.ReactNode;
 }
 
-export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileNavProps) {
+export function MobileNav({ navItems, title, emoji = '🕌', children, triggerBadge }: MobileNavProps) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -41,8 +43,9 @@ export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileN
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden">
+        <Button variant="ghost" size="icon" className="relative md:hidden">
           <Menu className="h-6 w-6" />
+          {triggerBadge && <span className="absolute right-1 top-1 flex">{triggerBadge}</span>}
           <span className="sr-only">Menu</span>
         </Button>
       </SheetTrigger>
@@ -74,6 +77,7 @@ export function MobileNav({ navItems, title, emoji = '🕌', children }: MobileN
                 >
                   <Icon className={cn('h-5 w-5 flex-shrink-0', active && 'text-green-700 dark:text-green-400')} />
                   <span>{item.label}</span>
+                  {item.badge && <span className="ml-auto flex">{item.badge}</span>}
                 </Link>
               );
             })}

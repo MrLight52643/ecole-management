@@ -1,4 +1,5 @@
-import { getReunionsParent } from '@/lib/actions/reunions';
+import { getReunionsParent, getReunionsEnDirect } from '@/lib/actions/reunions';
+import { RondDirect } from '@/components/reunions/point-direct';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { ExternalLink, Video } from 'lucide-react';
 import Link from 'next/link';
 
 export default async function ParentReunionsPage() {
-  const result = await getReunionsParent();
+  const [result, enDirect] = await Promise.all([getReunionsParent(), getReunionsEnDirect()]);
   const reunions = result.data || [];
 
   return (
@@ -40,6 +41,12 @@ export default async function ParentReunionsPage() {
                 <CardTitle className="flex flex-wrap items-center gap-2">
                   {reunion.titre}
                   {reunion.classe?.nom && <Badge variant="secondary">{reunion.classe.nom}</Badge>}
+                  {enDirect.includes(reunion.id) && (
+                    <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 text-red-700">
+                      <RondDirect />
+                      En direct
+                    </Badge>
+                  )}
                 </CardTitle>
                 <CardDescription>
                   {reunion.professeur && `${reunion.professeur.prenom} ${reunion.professeur.nom}`}
@@ -48,7 +55,7 @@ export default async function ParentReunionsPage() {
               </CardHeader>
               <CardContent>
                 {reunion.mode === 'integre' ? (
-                  <Link href={`/parent/reunions/${reunion.id}/appel`}>
+                  <Link href={`/parent/reunions/${reunion.id}/appel`} target="_blank">
                     <Button className="w-full sm:w-auto">
                       <Video className="h-4 w-4 mr-2" />
                       Rejoindre l&apos;appel

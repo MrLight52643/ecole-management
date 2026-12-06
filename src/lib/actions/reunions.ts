@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpers/organisation';
@@ -556,7 +556,12 @@ export async function getAppelReunion(reunionId: string): Promise<ActionResult<A
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      canUpdateOwnMetadata: true,
       roomAdmin: estProf,
+      // Partage d'écran réservé au prof
+      canPublishSources: estProf
+        ? undefined
+        : [TrackSource.CAMERA, TrackSource.MICROPHONE],
     });
 
     return {
@@ -620,5 +625,55 @@ export async function exclureParticipant(reunionId: string, identite: string): P
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de l\'exclusion',
     };
+  }
+}
+
+/**
+ * Baisser la main d'un participant (attribut LiveKit `main_levee`)
+ */
+export async function baisserMain(reunionId: string, identite: string): Promise<ActionResult<void>> {
+  try {
+    const acces = await verifierAccesReunion(reunionId);
+    if ('erreur' in acces) {
+      return { success: false, error: acces.erreur };
+    }
+
+    await livekitApi().updateParticipant(reunionId, identite, { attributes: { main_levee: '' } });
+
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors du baisser de main',
+    };
+  }
+}
+
+/**
+ * Réunions intégrées de l'utilisateur dont l'appel est en cours (au moins un participant connecté)
+ */
+export async function getReunionsEnDirect(): Promise<string[]> {
+  try {
+    const role = await getCurrentUserRole();
+    let ids: string[] = [];
+
+    if (role === 'parent') {
+      const result = await getReunionsParent();
+      ids = (result.data ?? []).filter((r) => r.mode === 'integre').map((r) => r.id);
+    } else if (role === 'professeur' || role === 'admin') {
+      const result = await getMesReunions();
+      ids = (result.data ?? []).filter((r) => r.mode === 'integre' && r.actif).map((r) => r.id);
+    }
+
+    // listRooms([]) renverrait toutes les salles du serveur
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const salles = await livekitApi().listRooms(ids);
+    return salles.filter((salle) => salle.numParticipants > 0).map((salle) => salle.name);
+  } catch (error) {
+    logger.warn('[getReunionsEnDirect] Salles non lues:', error);
+    return [];
   }
 }

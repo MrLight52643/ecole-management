@@ -21,6 +21,7 @@ import {
   ChatCircleDots,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
+import { PointDirect } from '@/components/reunions/point-direct';
 import { parentNavItems, type ParentNavItem } from './parent-nav-items';
 
 const iconByHref: Record<string, React.ElementType> = {
@@ -113,7 +114,7 @@ export default function ParentSidebar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
+                  'relative flex items-center gap-2.5 px-3.5 py-[9px] rounded-lg text-sm transition-all duration-150 mb-0.5',
                   active
                     ? 'bg-[#f0fdf4] text-[#22c55e] font-semibold'
                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-white font-normal',
@@ -129,6 +130,9 @@ export default function ParentSidebar() {
                 />
                 {!isCollapsed && (
                   <span className="whitespace-nowrap overflow-hidden text-ellipsis">{item.label}</span>
+                )}
+                {item.href === '/parent/reunions' && (
+                  <PointDirect className={isCollapsed ? 'absolute right-1.5 top-1.5' : 'ml-auto'} />
                 )}
               </Link>
             );

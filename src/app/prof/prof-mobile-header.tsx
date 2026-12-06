@@ -11,7 +11,12 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import RoleSwitcher from '@/components/role-switcher';
 import { logout } from '@/lib/auth/actions';
+import { PointDirect } from '@/components/reunions/point-direct';
 import { profNavItems } from './prof-sidebar';
+
+const profNavItemsAvecDirect = profNavItems.map((item) =>
+  item.href === '/prof/reunions' ? { ...item, badge: <PointDirect /> } : item
+);
 
 export function ProfMobileHeader() {
   const router = useRouter();
@@ -27,7 +32,7 @@ export function ProfMobileHeader() {
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">
-      <MobileNav navItems={profNavItems} title="Mosquée Omar" emoji="🏫">
+      <MobileNav navItems={profNavItemsAvecDirect} title="Mosquée Omar" emoji="🏫" triggerBadge={<PointDirect />}>
         {/* Footer du drawer */}
         <div className="space-y-3">
           <p className="text-sm font-medium text-gray-900 dark:text-white">Professeur</p>

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { usePersistedState } from '@/hooks/use-persisted-state';
 import { Badge } from '@/components/ui/badge';
+import { RondDirect, useReunionsEnDirect } from '@/components/reunions/point-direct';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -50,6 +51,7 @@ import { ExternalLink, Pencil, Plus, Trash2, Video } from 'lucide-react';
 
 export default function ReunionsClient() {
   const { toast } = useToast();
+  const enDirect = useReunionsEnDirect();
   const [isPending, startTransition] = useTransition();
   const [reunions, setReunions] = useState<ReunionProf[]>([]);
   const [classes, setClasses] = useState<ClasseProfesseur[]>([]);
@@ -244,6 +246,12 @@ export default function ReunionsClient() {
                       ) : (
                         <Badge variant="outline">Inactif</Badge>
                       )}
+                      {enDirect.includes(reunion.id) && (
+                        <Badge variant="outline" className="gap-1.5 border-red-200 bg-red-50 text-red-700">
+                          <RondDirect />
+                          En direct
+                        </Badge>
+                      )}
                     </div>
                     {reunion.mode === 'integre' ? (
                       <p className="text-sm text-gray-600 dark:text-gray-400 inline-flex items-center gap-1">
@@ -272,7 +280,7 @@ export default function ReunionsClient() {
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                     {reunion.mode === 'integre' && reunion.actif && (
-                      <Link href={`/prof/reunions/${reunion.id}/appel`}>
+                      <Link href={`/prof/reunions/${reunion.id}/appel`} target="_blank">
                         <Button size="sm">
                           <Video className="h-4 w-4 mr-2" />
                           Démarrer l&apos;appel

@@ -20,6 +20,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import RoleSwitcher from '@/components/role-switcher';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import { logout } from '@/lib/auth/actions';
+import { PointDirect } from '@/components/reunions/point-direct';
 import { parentNavItems } from './parent-nav-items';
 
 const iconByHref: Record<string, React.ElementType> = {
@@ -35,6 +36,7 @@ const iconByHref: Record<string, React.ElementType> = {
 const parentNavItemsWithIcons = parentNavItems.map((item) => ({
   ...item,
   icon: iconByHref[item.href],
+  badge: item.href === '/parent/reunions' ? <PointDirect /> : undefined,
 }));
 
 export function ParentMobileHeader() {
@@ -51,7 +53,7 @@ export function ParentMobileHeader() {
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center gap-4 border-b bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 px-4 md:hidden shadow-sm dark:shadow-gray-900">
-      <MobileNav navItems={parentNavItemsWithIcons} title="Espace Parent" emoji="👨‍👩‍👧‍👦">
+      <MobileNav navItems={parentNavItemsWithIcons} title="Espace Parent" emoji="👨‍👩‍👧‍👦" triggerBadge={<PointDirect />}>
         {/* Footer du drawer */}
         <div className="space-y-3">
           <p className="text-sm font-medium text-gray-900 dark:text-white">Parent</p>
