@@ -55,7 +55,7 @@ export default async function ParentReunionsPage() {
               </CardHeader>
               <CardContent>
                 {reunion.mode === 'integre' ? (
-                  <Link href={`/parent/reunions/${reunion.id}/appel`} target="_blank">
+                  <Link href={`/visio/${reunion.id}`} target="_blank">
                     <Button className="w-full sm:w-auto">
                       <Video className="h-4 w-4 mr-2" />
                       Rejoindre l&apos;appel

@@ -4,16 +4,29 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  CarouselLayout,
+  Chat,
+  ConnectionStateToast,
+  ControlBar,
+  FocusLayout,
+  FocusLayoutContainer,
+  GridLayout,
+  LayoutContextProvider,
   LiveKitRoom,
-  VideoConference,
+  ParticipantTile,
+  RoomAudioRenderer,
+  isTrackReference,
+  useCreateLayoutContext,
   useLocalParticipant,
   useParticipantAttribute,
   useParticipants,
+  usePinnedTracks,
+  useTracks,
+  type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
 import { DisconnectReason, RoomEvent, Track, type Participant } from 'livekit-client';
 import '@livekit/components-styles';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import {
   baisserMain,
@@ -21,7 +34,7 @@ import {
   exclureParticipant,
   type AppelReunion as Appel,
 } from '@/lib/actions/reunions';
-import { ArrowLeft, Hand, Mic, MicOff, UserX, Users } from 'lucide-react';
+import { Hand, Mic, MicOff, UserX, Users, X } from 'lucide-react';
 
 const MAIN_LEVEE = 'main_levee';
 
@@ -48,9 +61,8 @@ function BoutonMainLevee() {
 
   return (
     <Button
-      size="sm"
-      variant={levee ? 'default' : 'secondary'}
-      className={levee ? 'bg-amber-500 text-white hover:bg-amber-600' : undefined}
+      variant="secondary"
+      className={`h-11 rounded-full px-4 ${levee ? 'bg-amber-500 text-white hover:bg-amber-600' : ''}`}
       onClick={() => localParticipant.setAttributes({ [MAIN_LEVEE]: levee ? '' : '1' })}
     >
       <Hand className="mr-2 h-4 w-4" />
@@ -62,7 +74,15 @@ function BoutonMainLevee() {
 /**
  * Panneau du prof : présents, mains levées, micros, exclusion
  */
-function PanneauParticipants({ reunionId }: { reunionId: string }) {
+function PanneauParticipants({
+  reunionId,
+  ouvert,
+  onFermer,
+}: {
+  reunionId: string;
+  ouvert: boolean;
+  onFermer: () => void;
+}) {
   const participants = useParticipants({ updateOnlyOn: evenementsParticipants });
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -99,13 +119,22 @@ function PanneauParticipants({ reunionId }: { reunionId: string }) {
     .filter(({ micro }) => micro && !micro.isMuted);
 
   return (
-    <aside className="flex max-h-56 flex-col border-t border-white/10 md:max-h-none md:w-72 md:border-l md:border-t-0">
+    <aside
+      className={`absolute inset-0 z-20 flex-col bg-[#1e1e1e] md:static md:m-3 md:w-80 md:rounded-xl ${ouvert ? 'flex' : 'hidden'}`}
+    >
       <div className="flex items-center justify-between gap-2 border-b border-white/10 p-3">
         <span className="flex items-center gap-2 text-sm font-semibold">
           <Users className="h-4 w-4" />
           Présents ({participants.length})
         </span>
+        <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-white/10" title="Fermer" onClick={onFermer}>
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="border-b border-white/10 p-3">
         <Button
+          className="w-full"
           size="sm"
           variant="secondary"
           disabled={isPending || microsOuverts.length === 0}
@@ -117,7 +146,7 @@ function PanneauParticipants({ reunionId }: { reunionId: string }) {
           }
         >
           <MicOff className="mr-2 h-4 w-4" />
-          Tout couper
+          Couper tous les micros
         </Button>
       </div>
 
@@ -196,6 +225,102 @@ function PanneauParticipants({ reunionId }: { reunionId: string }) {
   );
 }
 
+function memePiste(a: TrackReferenceOrPlaceholder, b?: TrackReferenceOrPlaceholder) {
+  return !!b && a.participant.identity === b.participant.identity && a.source === b.source;
+}
+
+/**
+ * Scène, panneaux et barre de commandes, à la manière de Google Meet
+ */
+function Salle({ reunionId, titre, estProf }: { reunionId: string; titre: string; estProf: boolean }) {
+  const layoutContext = useCreateLayoutContext();
+  const [chatOuvert, setChatOuvert] = useState(false);
+  const [panneauOuvert, setPanneauOuvert] = useState(false);
+  const participants = useParticipants({ updateOnlyOn: evenementsParticipants });
+  const mainsLevees = participants.filter(aLaMainLevee).length;
+
+  const pistes = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: true },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { updateOnlyOn: [RoomEvent.ActiveSpeakersChanged], onlySubscribed: false }
+  );
+  const partages = pistes
+    .filter(isTrackReference)
+    .filter((piste) => piste.publication.source === Track.Source.ScreenShare);
+  const epingle = usePinnedTracks(layoutContext)?.[0];
+  // Un partage d'écran passe au premier plan, sauf si une autre vidéo est épinglée
+  const focus = epingle ?? partages[0];
+  const autres = pistes.filter((piste) => !memePiste(piste, focus));
+
+  return (
+    <LayoutContextProvider value={layoutContext} onWidgetChange={(etat) => setChatOuvert(etat.showChat)}>
+      <div className="flex h-full flex-col">
+        <header className="flex items-center justify-between gap-3 px-4 py-3">
+          <h1 className="truncate text-base font-medium">{titre}</h1>
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-gray-300">
+            <Users className="h-4 w-4" />
+            {participants.length}
+          </span>
+        </header>
+
+        <main className="relative flex min-h-0 flex-1">
+          <div className="min-w-0 flex-1">
+            {focus ? (
+              <div className="lk-focus-layout-wrapper h-full">
+                <FocusLayoutContainer>
+                  <CarouselLayout tracks={autres}>
+                    <ParticipantTile />
+                  </CarouselLayout>
+                  <FocusLayout trackRef={focus} />
+                </FocusLayoutContainer>
+              </div>
+            ) : (
+              <div className="lk-grid-layout-wrapper h-full">
+                <GridLayout tracks={pistes}>
+                  <ParticipantTile />
+                </GridLayout>
+              </div>
+            )}
+          </div>
+
+          <Chat
+            className="lk-chat absolute inset-0 z-20 md:static md:m-3 md:w-80 md:rounded-xl"
+            style={{ display: chatOuvert ? 'grid' : 'none' }}
+          />
+          {estProf && (
+            <PanneauParticipants reunionId={reunionId} ouvert={panneauOuvert} onFermer={() => setPanneauOuvert(false)} />
+          )}
+        </main>
+
+        <footer className="flex flex-wrap items-center justify-center gap-2 px-2 pb-2">
+          <ControlBar variation="minimal" controls={{ chat: true, settings: false }} />
+          {estProf ? (
+            <Button
+              variant="secondary"
+              className={`relative h-11 rounded-full px-4 ${panneauOuvert ? 'bg-blue-200 text-blue-900 hover:bg-blue-300' : ''}`}
+              title="Participants"
+              onClick={() => setPanneauOuvert((o) => !o)}
+            >
+              <Users className="h-5 w-5" />
+              {mainsLevees > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-xs text-white">
+                  {mainsLevees}
+                </span>
+              )}
+            </Button>
+          ) : (
+            <BoutonMainLevee />
+          )}
+        </footer>
+      </div>
+      <RoomAudioRenderer />
+      <ConnectionStateToast />
+    </LayoutContextProvider>
+  );
+}
+
 export function AppelReunion({
   reunionId,
   appel,
@@ -208,60 +333,42 @@ export function AppelReunion({
   const router = useRouter();
   const [exclu, setExclu] = useState(false);
 
+  // Onglet dédié : le fermer, sinon revenir aux réunions
+  const quitter = () => {
+    window.close();
+    router.push(retour);
+  };
+
   if (exclu) {
     return (
-      <Card>
-        <CardContent className="space-y-4 py-12 text-center">
-          <p className="text-gray-600">Le professeur vous a retiré de l&apos;appel.</p>
-          <Link href={retour}>
-            <Button variant="outline">Retour aux réunions</Button>
-          </Link>
-        </CardContent>
-      </Card>
+      <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-gray-300">Le professeur vous a retiré de l&apos;appel.</p>
+        <Button variant="secondary" onClick={quitter}>
+          Fermer
+        </Button>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Link href={retour}>
-          <Button variant="ghost" size="icon" aria-label="Retour">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        </Link>
-        <h1 className="truncate text-xl font-bold">{appel.titre}</h1>
-      </div>
-
-      <LiveKitRoom
-        serverUrl={appel.serverUrl}
-        token={appel.token}
-        connect
-        audio
-        video
-        data-lk-theme="default"
-        className="h-[75dvh] overflow-hidden rounded-lg"
-        onDisconnected={(reason) => {
-          if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-            setExclu(true);
-          } else {
-            // L'appel est ouvert dans un onglet dédié : le fermer, sinon revenir aux réunions
-            window.close();
-            router.push(retour);
-          }
-        }}
-      >
-        <div className="flex h-full flex-col md:flex-row">
-          <div className="relative min-h-0 flex-1">
-            {!appel.estProf && (
-              <div className="absolute right-3 top-3 z-10">
-                <BoutonMainLevee />
-              </div>
-            )}
-            <VideoConference />
-          </div>
-          {appel.estProf && <PanneauParticipants reunionId={reunionId} />}
-        </div>
-      </LiveKitRoom>
-    </div>
+    <LiveKitRoom
+      serverUrl={appel.serverUrl}
+      token={appel.token}
+      connect
+      audio
+      video
+      data-lk-theme="default"
+      className="h-full"
+      style={{ background: '#111' }}
+      onDisconnected={(reason) => {
+        if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
+          setExclu(true);
+        } else {
+          quitter();
+        }
+      }}
+    >
+      <Salle reunionId={reunionId} titre={appel.titre} estProf={appel.estProf} />
+    </LiveKitRoom>
   );
 }

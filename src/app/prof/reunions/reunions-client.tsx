@@ -280,7 +280,7 @@ export default function ReunionsClient() {
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                     {reunion.mode === 'integre' && reunion.actif && (
-                      <Link href={`/prof/reunions/${reunion.id}/appel`} target="_blank">
+                      <Link href={`/visio/${reunion.id}`} target="_blank">
                         <Button size="sm">
                           <Video className="h-4 w-4 mr-2" />
                           Démarrer l&apos;appel
