@@ -26,7 +26,14 @@ import {
   type LocalUserChoices,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
-import { DisconnectReason, RoomEvent, Track, type Participant } from 'livekit-client';
+import {
+  DisconnectReason,
+  RoomEvent,
+  Track,
+  VideoPresets,
+  type Participant,
+  type RoomOptions,
+} from 'livekit-client';
 import '@livekit/components-styles';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -39,6 +46,19 @@ import {
 import { Hand, Mic, MicOff, UserX, Users, X } from 'lucide-react';
 
 const MAIN_LEVEE = 'main_levee';
+
+// Caméra en 1080p et VP9 (plus net que VP8 à débit égal, repli VP8 si non supporté).
+// adaptiveStream/dynacast : chacun reçoit la qualité adaptée à sa vignette et à sa connexion.
+const optionsSalle: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  videoCaptureDefaults: { resolution: VideoPresets.h1080.resolution },
+  publishDefaults: {
+    videoCodec: 'vp9',
+    backupCodec: true,
+    videoEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
+  },
+};
 
 const evenementsParticipants = [
   RoomEvent.ParticipantConnected,
@@ -387,7 +407,12 @@ export function AppelReunion({
       token={appel.token}
       connect
       audio={choix.audioEnabled ? { deviceId: choix.audioDeviceId } : false}
-      video={choix.videoEnabled ? { deviceId: choix.videoDeviceId } : false}
+      video={
+        choix.videoEnabled
+          ? { deviceId: choix.videoDeviceId, resolution: VideoPresets.h1080.resolution }
+          : false
+      }
+      options={optionsSalle}
       data-lk-theme="default"
       className="h-full"
       style={{ background: '#111' }}
