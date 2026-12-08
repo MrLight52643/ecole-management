@@ -25,10 +25,16 @@ export type DomaineBilan = {
   titre: string;
   competences: CompetenceBilan[];
   personnalise?: boolean;
+  note?: number | null;
 };
+
+export const BAREMES = [10, 20] as const;
+
+export type Bareme = (typeof BAREMES)[number];
 
 export type ContenuBilan = {
   domaines: DomaineBilan[];
+  bareme?: Bareme;
   enseignant: string;
   date_bilan: string;
   points_forts: string;
@@ -150,6 +156,7 @@ export function contenuBilanVide(
       titre: d.titre,
       competences: d.competences.map((libelle) => ({ libelle, niveau: null })),
     })),
+    bareme: 20,
     enseignant,
     date_bilan: dateBilan,
     points_forts: '',
@@ -157,6 +164,18 @@ export function contenuBilanVide(
     objectifs: '',
     appreciation: null,
   };
+}
+
+export function moyenneBilan(contenu: ContenuBilan): number | null {
+  const notes = contenu.domaines
+    .map((d) => d.note)
+    .filter((n): n is number => typeof n === 'number');
+  if (notes.length === 0) return null;
+  return Math.round((notes.reduce((a, b) => a + b, 0) / notes.length) * 100) / 100;
+}
+
+export function formatNote(note: number): string {
+  return note.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 }
 
 export function bilanComplet(contenu: ContenuBilan): boolean {

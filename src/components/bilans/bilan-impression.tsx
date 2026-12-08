@@ -5,6 +5,8 @@ import {
   NIVEAUX_COMPETENCE,
   SOUS_TITRE_FICHE,
   TITRE_FICHE,
+  formatNote,
+  moyenneBilan,
 } from '@/lib/constants/grille-bilan-arabe';
 import type { BilanImprimable } from '@/lib/actions/bilans';
 import { formatDate } from '@/lib/utils/dates';
@@ -27,6 +29,8 @@ function Bloc({ titre, texte }: { titre: string; texte: string }) {
 
 export default function BilanImpression({ bilan }: { bilan: BilanImprimable }) {
   const { contenu } = bilan;
+  const bareme = contenu.bareme ?? 20;
+  const moyenne = moyenneBilan(contenu);
 
   return (
     <div className="min-h-screen bg-gray-100 print:bg-white py-6 print:py-0">
@@ -83,6 +87,9 @@ export default function BilanImpression({ bilan }: { bilan: BilanImprimable }) {
               <tr>
                 <th className="border border-gray-500 bg-gray-100 px-2 py-1 text-left uppercase">
                   {i + 1}. {domaine.titre}
+                  {typeof domaine.note === 'number' && (
+                    <span className="normal-case"> — {formatNote(domaine.note)}/{bareme}</span>
+                  )}
                 </th>
                 {NIVEAUX_COMPETENCE.map((n) => (
                   <th
@@ -111,6 +118,12 @@ export default function BilanImpression({ bilan }: { bilan: BilanImprimable }) {
 
         <section className="space-y-3 break-inside-avoid">
           <h2 className="font-bold uppercase">Bilan de l’enseignant(e)</h2>
+          {moyenne !== null && (
+            <p className="text-base">
+              <span className="font-semibold">Moyenne générale : </span>
+              {formatNote(moyenne)}/{bareme}
+            </p>
+          )}
           <Bloc titre="Points forts :" texte={contenu.points_forts} />
           <Bloc titre="Compétences à retravailler en priorité :" texte={contenu.a_retravailler} />
           <Bloc titre="Objectifs pour la prochaine période :" texte={contenu.objectifs} />

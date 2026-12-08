@@ -14,9 +14,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { enregistrerBilan, validerBilan, type BilanEleve } from '@/lib/actions/bilans';
 import {
   APPRECIATIONS,
+  BAREMES,
   CONSIGNE_FICHE,
   NIVEAUX_COMPETENCE,
   bilanComplet,
+  formatNote,
+  moyenneBilan,
+  type Bareme,
   type ContenuBilan,
   type NiveauCompetence,
 } from '@/lib/constants/grille-bilan-arabe';
@@ -43,6 +47,8 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
     0
   );
   const complet = bilanComplet(contenu);
+  const bareme = contenu.bareme ?? 20;
+  const moyenne = moyenneBilan(contenu);
   const derniereVersion = bilan.versions[0];
 
   const maj = (modif: (c: ContenuBilan) => ContenuBilan) => {
@@ -54,6 +60,21 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
     maj((c) => {
       const comp = c.domaines[d].competences[i];
       comp.niveau = comp.niveau === niveau ? null : niveau;
+      return c;
+    });
+
+  const choisirBareme = (b: Bareme) => {
+    if (contenu.domaines.some((d) => typeof d.note === 'number' && d.note > b)) {
+      toast.error(`Des notes dépassent ${b} : corrigez-les avant de changer de barème`);
+      return;
+    }
+    maj((c) => ({ ...c, bareme: b }));
+  };
+
+  const saisirNote = (d: number, valeur: string) =>
+    maj((c) => {
+      const n = Number(valeur.replace(',', '.'));
+      c.domaines[d].note = valeur.trim() === '' || Number.isNaN(n) ? null : n;
       return c;
     });
 
@@ -147,6 +168,28 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
           <p className="text-sm font-medium">
             {evaluees} / {total} compétences évaluées
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>Barème des notes</Label>
+            {BAREMES.map((b) => (
+              <button
+                key={b}
+                type="button"
+                disabled={lectureSeule}
+                onClick={() => choisirBareme(b)}
+                className={cn(
+                  'rounded-md border px-3 py-1 text-sm',
+                  bareme === b
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'border-border bg-background hover:bg-muted'
+                )}
+              >
+                /{b}
+              </button>
+            ))}
+            <span className="ml-auto text-sm font-semibold">
+              Moyenne générale : {moyenne === null ? '–' : `${formatNote(moyenne)} / ${bareme}`}
+            </span>
+          </div>
         </CardContent>
       </Card>
 
@@ -181,6 +224,24 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`bilan-note-${d}`} className="text-sm">
+                Note
+              </Label>
+              <Input
+                id={`bilan-note-${d}`}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={bareme}
+                step={0.5}
+                className="w-24"
+                value={domaine.note ?? ''}
+                disabled={lectureSeule}
+                onChange={(e) => saisirNote(d, e.target.value)}
+              />
+              <span className="text-sm text-muted-foreground">/ {bareme}</span>
+            </div>
             {domaine.competences.map((comp, i) => (
               <div
                 key={i}

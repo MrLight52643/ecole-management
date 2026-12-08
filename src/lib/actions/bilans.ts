@@ -6,6 +6,7 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
 import {
   APPRECIATIONS,
+  BAREMES,
   GRILLE_BILAN_ARABE,
   NIVEAUX_COMPETENCE,
   bilanComplet,
@@ -153,6 +154,8 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
   const appreciations: (string | null)[] = [...APPRECIATIONS.map((a) => a.value), null];
 
   if (!Array.isArray(brut?.domaines) || brut.domaines.length > 30) return 'Contenu invalide';
+  const bareme = brut.bareme ?? 20;
+  if (!BAREMES.includes(bareme)) return 'Barème invalide';
 
   const domaines: ContenuBilan['domaines'] = [];
   for (const d of brut.domaines) {
@@ -168,7 +171,14 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
       competences.push({ libelle, niveau: c.niveau ?? null });
     }
     if (competences.length === 0) return `Ajoutez au moins une compétence à « ${titre} »`;
-    domaines.push({ titre, competences });
+    const note = d.note ?? null;
+    if (
+      note !== null &&
+      (typeof note !== 'number' || note < 0 || note > bareme || !Number.isInteger(note * 2))
+    ) {
+      return `Note invalide pour « ${titre} » (entre 0 et ${bareme}, par demi-point)`;
+    }
+    domaines.push({ titre, competences, note });
   }
 
   const enseignant = texte(brut.enseignant, 120);
@@ -185,6 +195,7 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
 
   return {
     domaines,
+    bareme,
     enseignant: enseignant.trim(),
     date_bilan: brut.date_bilan,
     points_forts: points_forts.trim(),
