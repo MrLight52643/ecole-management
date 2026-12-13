@@ -433,7 +433,7 @@ export default function PresencesClient({
                                       <Send className="h-4 w-4 mr-2" />
                                       Justification en attente
                                     </Button>
-                                  ) : (
+                                  ) : peutValider && (
                                     <Button
                                       onClick={() => handleJustifier(absence)}
                                       size="sm"

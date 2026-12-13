@@ -66,6 +66,10 @@ type JustificationAvecDetails = {
     nom: string | null;
     prenom: string | null;
     role: string | null;
+  } | null;  parent?: {
+    nom: string | null;
+    prenom: string | null;
+    role: string | null;
   } | null;
 };
 
@@ -116,12 +120,17 @@ export async function getToutesJustifications(
         CASE WHEN va.id IS NOT NULL
              THEN json_build_object('nom', va.nom, 'prenom', va.prenom, 'role', va.role)
              ELSE NULL
-        END as valideur
+        END as valideur,
+        CASE WHEN sa.id IS NOT NULL
+             THEN json_build_object('nom', sa.nom, 'prenom', sa.prenom, 'role', sa.role)
+             ELSE NULL
+        END as parent
       FROM justifications j
       LEFT JOIN presences p ON p.id = j.presence_id
       LEFT JOIN classes c ON c.id = p.classe_id
       LEFT JOIN eleves e ON e.id = j.eleve_id
       LEFT JOIN professeur_accounts va ON va.id = j.valideur_id
+      LEFT JOIN professeur_accounts sa ON sa.id = j.parent_account_id
       WHERE 1=1
     `;
 

@@ -70,7 +70,7 @@ export default async function JustificationsPage() {
         <CardHeader>
           <CardTitle>Liste des Justifications</CardTitle>
           <CardDescription>
-            Toutes les demandes de justification soumises par les parents
+            Toutes les demandes de justification soumises par les parents et les professeurs
           </CardDescription>
         </CardHeader>
         <CardContent>

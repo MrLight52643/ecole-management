@@ -31,7 +31,7 @@ type JustificationAvecDetails = {
     classe: { nom: string } | null;
   } | null;
   eleve: { prenom: string; nom: string } | null;
-  parent?: { nom: string; prenom: string } | null;
+  parent?: { nom: string | null; prenom: string | null; role: string | null } | null;
 };
 
 interface VoirJustificationModalProps {
@@ -116,7 +116,7 @@ export function VoirJustificationModal({ justification, onClose }: VoirJustifica
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-sm font-medium">
               <User className="h-4 w-4" />
-              <span>Parent demandeur</span>
+              <span>{justification.parent?.role === 'professeur' ? 'Soumis par le professeur' : 'Parent demandeur'}</span>
             </div>
             <div className="pl-6">
               <p className="font-medium">

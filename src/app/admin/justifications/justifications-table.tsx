@@ -65,7 +65,7 @@ type JustificationAvecDetails = {
     classe: { nom: string } | null;
   } | null;
   eleve: { prenom: string; nom: string; classe_id: string | null } | null;
-  parent?: { nom: string; prenom: string } | null;
+  parent?: { nom: string | null; prenom: string | null; role: string | null } | null;
   valideur?: { nom: string | null; prenom: string | null; role: string | null } | null;
 };
 
@@ -87,8 +87,8 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
     const matchSearch = search === '' ||
       j.eleve?.nom.toLowerCase().includes(search.toLowerCase()) ||
       j.eleve?.prenom.toLowerCase().includes(search.toLowerCase()) ||
-      j.parent?.nom.toLowerCase().includes(search.toLowerCase()) ||
-      j.parent?.prenom.toLowerCase().includes(search.toLowerCase());
+      j.parent?.nom?.toLowerCase().includes(search.toLowerCase()) ||
+      j.parent?.prenom?.toLowerCase().includes(search.toLowerCase());
 
     const matchStatut = statutFilter === 'tous' || j.statut === statutFilter;
 
@@ -194,7 +194,7 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
           <TableHeader>
             <TableRow>
               <TableHead>Élève</TableHead>
-              <TableHead>Parent</TableHead>
+              <TableHead>Soumis par</TableHead>
               <TableHead>Date absence</TableHead>
               <TableHead>Classe</TableHead>
               <TableHead>Statut</TableHead>
@@ -217,7 +217,10 @@ export function JustificationsTable({ justifications }: JustificationsTableProps
                     {justification.eleve?.prenom} {justification.eleve?.nom}
                   </TableCell>
                   <TableCell>
-                    {justification.parent?.prenom} {justification.parent?.nom}
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span>{justification.parent?.prenom} {justification.parent?.nom}</span>
+                      {justification.parent?.role === 'professeur' && <Badge variant="outline">Prof</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell>
                     {justification.presence?.date
