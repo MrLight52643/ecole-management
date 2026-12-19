@@ -630,6 +630,15 @@ export async function creerDevoirRecitation(data: {
     const organisationId = await getCurrentUserOrganisationId();
     const typeSeance: TypeSeance = data.type ?? 'recitation';
 
+    // Le nouveau devoir remplace ceux des séances précédentes restés à faire (ex. "à refaire"),
+    // sinon la séance suivante reproposerait le plus ancien
+    await execute(
+      `UPDATE recitations_devoirs SET statut = 'fait', updated_at = now()
+       WHERE eleve_id = $1 AND type_seance = $2 AND statut = 'a_faire'
+         AND created_at::date < CURRENT_DATE`,
+      [data.eleveId, typeSeance]
+    );
+
     // Une ligne par sourate : les sourates d'un devoir peuvent ne pas se suivre
     const devoirs: DevoirRecitation[] = [];
 
