@@ -158,14 +158,18 @@ function prochaineANoter(plages: PlageRecitee[], etape: number): number {
   return -1;
 }
 
-// Le devoir suivant se calcule depuis la dernière plage récitée
+// Le devoir suivant reprend les plages à refaire, puis la suite de la dernière plage récitée si elle est acquise
 function devoirDepuisPlages(plages: PlageRecitee[], sensPalier1: SensPalier1 | undefined, revision: boolean): PlageDevoir[] {
   if (revision) return [];
-  const derniere = [...plages]
-    .reverse()
-    .find((p) => !p.ignoree && p.plage && p.plage.sourateDebutNumero)?.plage;
-  const suivante = derniere ? calculerPlageSuivante(derniere, undefined, sensPalier1) : null;
-  return suivante ? [{ cle: 'propose', plage: suivante }] : [];
+  const recitees = plages.filter((p) => !p.ignoree && p.plage && p.plage.sourateDebutNumero);
+  const aRefaire = (p: PlageRecitee) => (p.note ?? p.noteAvant) === 'a_refaire';
+  const devoirs: PlageDevoir[] = recitees
+    .filter(aRefaire)
+    .map((p, i) => ({ cle: `propose-refaire-${i}`, plage: p.plage }));
+  const derniere = recitees[recitees.length - 1];
+  const suivante = derniere && !aRefaire(derniere) ? calculerPlageSuivante(derniere.plage!, undefined, sensPalier1) : null;
+  if (suivante) devoirs.push({ cle: 'propose', plage: suivante });
+  return devoirs;
 }
 
 function saisieInitiale(eleve: EleveSeance, revision: boolean): Saisie {
