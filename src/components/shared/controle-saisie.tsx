@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Check, Table as TableIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Table as TableIcon, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
@@ -336,8 +336,14 @@ export default function ControleSaisie({
     }
   };
 
+  // Une saisie incomplète ou invalide n'empêche pas de quitter : elle est abandonnée après confirmation
   const quitter = async () => {
-    if (!(await enregistrer())) return;
+    if (
+      !(await enregistrer()) &&
+      !confirm(`La saisie de ${eleve.prenom} n'est pas complète et ne sera pas enregistrée. Quitter quand même ?`)
+    ) {
+      return;
+    }
     router.push(basePath);
     router.refresh();
   };
@@ -349,7 +355,7 @@ export default function ControleSaisie({
       return;
     }
     setVisible(valeur);
-    toast.success(valeur ? 'Notes visibles par les parents' : 'Notes masquées aux parents');
+    toast.success(valeur ? 'Les parents voient maintenant les notes' : 'Les notes sont cachées aux parents');
   };
 
   const etatEleve = (id: string) => {
@@ -386,8 +392,9 @@ export default function ControleSaisie({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Switch id="controle-visible" checked={visible} onCheckedChange={changerVisibilite} />
-            <Label htmlFor="controle-visible" className="text-sm cursor-pointer">
-              {visible ? 'Visible par les parents' : 'Masqué aux parents'}
+            <Label htmlFor="controle-visible" className="text-sm cursor-pointer flex items-center gap-1">
+              {visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              {visible ? 'Notes montrées aux parents' : 'Notes cachées aux parents'}
             </Label>
           </div>
           <Button variant="outline" size="sm" onClick={() => setTableau((t) => !t)}>

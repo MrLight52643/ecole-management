@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ClipboardCheck, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ClipboardCheck, Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -381,7 +381,7 @@ export default function ControlesListe({
       toast.error(result.error || 'Erreur');
       return;
     }
-    toast.success(visible ? 'Notes visibles par les parents' : 'Notes masquées aux parents');
+    toast.success(visible ? 'Les parents voient maintenant les notes' : 'Les notes sont cachées aux parents');
     router.refresh();
   };
 
@@ -454,8 +454,9 @@ export default function ControlesListe({
                   checked={controle.visible}
                   onCheckedChange={(visible) => changerVisibilite(controle, visible)}
                 />
-                <Label htmlFor={`visible-${controle.id}`} className="text-sm cursor-pointer">
-                  {controle.visible ? 'Visible' : 'Masqué'}
+                <Label htmlFor={`visible-${controle.id}`} className="text-sm cursor-pointer flex items-center gap-1">
+                  {controle.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  {controle.visible ? 'Montré aux parents' : 'Caché aux parents'}
                 </Label>
               </div>
             </div>
