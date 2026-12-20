@@ -7,11 +7,12 @@ export const MATIERES_CONTROLE = [
   { value: 'duaa', label: 'Duaa', arabe: 'الأدعية' },
 ] as const;
 
-// Matière dont la note peut se détailler en questions (sourate + verset de départ)
+// Matière dont la note peut se détailler en questions, évaluée sur un nombre de hesb
 export const MATIERE_CORAN = 'coran';
 export const QUESTIONS_CORAN_MAX = 50;
+export const UNITE_CORAN = 'hesb';
 
-export type QuestionCoran = { sourate: number; verset: number; points_max: number; note: number };
+export type QuestionCoran = { points_max: number; note: number };
 
 // Barème par défaut d'une matière, et base des moyennes ramenées sur 20
 export const NOTE_MAX_CONTROLE = 20;
@@ -20,6 +21,7 @@ export const BAREME_MAX_CONTROLE = 100;
 export const UNITES_RECITATION = [
   { value: 'vers', label: 'Vers', singulier: 'vers' },
   { value: 'hadiths', label: 'Hadiths', singulier: 'hadith' },
+  { value: 'hesb', label: 'Hesb', singulier: 'hesb' },
 ] as const;
 
 export type UniteRecitation = (typeof UNITES_RECITATION)[number]['value'];
@@ -28,8 +30,10 @@ export type ConfigMatiere = { bareme: number; unite: UniteRecitation | null };
 
 export type ConfigMatieres = Record<string, ConfigMatiere>;
 
+// Le Coran est toujours évalué sur un nombre de hesb
 export function configMatiere(config: ConfigMatieres, matiere: string): ConfigMatiere {
-  return config[matiere] ?? { bareme: NOTE_MAX_CONTROLE, unite: null };
+  const reglage = config[matiere] ?? { bareme: NOTE_MAX_CONTROLE, unite: null };
+  return matiere === MATIERE_CORAN ? { ...reglage, unite: UNITE_CORAN } : reglage;
 }
 
 export function libelleRecites(nombre: number, unite: UniteRecitation): string {

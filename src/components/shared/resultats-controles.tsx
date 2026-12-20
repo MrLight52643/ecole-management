@@ -6,7 +6,6 @@ import { getResultatsControlesEleve } from '@/lib/actions/controles';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import ValiderResultatControle from '@/components/shared/valider-resultat-controle';
 import { MATIERE_CORAN, libelleMatiere, libelleRecites } from '@/lib/constants/matieres-controle';
-import { getNomSourate } from '@/lib/data/sourates';
 import { formatDate } from '@/lib/utils/dates';
 
 // Seuils exprimés sur 20, appliqués au pourcentage du barème
@@ -77,7 +76,7 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
                 {controle.questions_coran.map((q, i) => (
                   <div key={i} className="flex items-center justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate">
-                      Q{i + 1} · {getNomSourate(q.sourate)}, verset {q.verset}
+                      Question {i + 1}
                     </span>
                     <span className={`flex-shrink-0 font-medium ${couleurNote(q.note, q.points_max)}`}>
                       {q.note.toLocaleString('fr-FR')} / {q.points_max.toLocaleString('fr-FR')}

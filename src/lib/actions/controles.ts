@@ -8,6 +8,7 @@ import {
   BAREME_MAX_CONTROLE,
   MATIERE_CORAN,
   QUESTIONS_CORAN_MAX,
+  UNITE_CORAN,
   UNITES_RECITATION,
   configMatiere,
   libelleMatiere,
@@ -15,7 +16,6 @@ import {
   type QuestionCoran,
   type UniteRecitation,
 } from '@/lib/constants/matieres-controle';
-import { getNombreVersets } from '@/lib/data/sourates';
 import { logger } from '@/lib/utils/logger';
 import type { ActionResult } from '@/lib/actions/recitations';
 
@@ -371,7 +371,6 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
               ) AS recites,
               COALESCE(
                 (SELECT json_agg(json_build_object(
-                          'sourate', q.sourate, 'verset', q.verset,
                           'points_max', q.points_max::float, 'note', q.note::float
                         ) ORDER BY q.ordre)
                  FROM questions_controle_coran q
@@ -401,10 +400,6 @@ function validerQuestionsCoran(questions: QuestionCoran[], bareme: number): stri
   }
   for (const [i, q] of questions.entries()) {
     const question = `${libelle}, question ${i + 1}`;
-    if (!Number.isInteger(q.sourate) || q.sourate < 1 || q.sourate > 114) return `${question} : sourate invalide`;
-    if (!Number.isInteger(q.verset) || q.verset < 1 || q.verset > getNombreVersets(q.sourate)) {
-      return `${question} : verset invalide pour cette sourate`;
-    }
     if (!Number.isFinite(q.points_max) || q.points_max <= 0) return `${question} : points invalides`;
     if (!Number.isFinite(q.note) || q.note < 0 || q.note > q.points_max) {
       return `${question} : la note doit être entre 0 et ${q.points_max}`;
@@ -513,15 +508,12 @@ export async function enregistrerNotesControle(
       );
       if (questions.length > 0) {
         await client.query(
-          `INSERT INTO questions_controle_coran (controle_id, eleve_id, ordre, sourate, verset, points_max, note)
-           SELECT $1::uuid, $2::uuid, ordre, sourate, verset, points_max, note
-           FROM unnest($3::int[], $4::int[], $5::numeric[], $6::numeric[])
-                WITH ORDINALITY AS t(sourate, verset, points_max, note, ordre)`,
+          `INSERT INTO questions_controle_coran (controle_id, eleve_id, ordre, points_max, note)
+           SELECT $1::uuid, $2::uuid, ordre, points_max, note
+           FROM unnest($3::numeric[], $4::numeric[]) WITH ORDINALITY AS t(points_max, note, ordre)`,
           [
             controleId,
             eleveId,
-            questions.map((q) => q.sourate),
-            questions.map((q) => q.verset),
             questions.map((q) => q.points_max),
             questions.map((q) => q.note),
           ]
@@ -581,12 +573,11 @@ export async function getResultatsControlesEleve(
                          'matiere', n.matiere,
                          'note', n.note::float,
                          'bareme', COALESCE((ct.config_matieres -> n.matiere ->> 'bareme')::int, 20),
-                         'unite', ct.config_matieres -> n.matiere ->> 'unite',
+                         'unite', CASE WHEN n.matiere = $3 THEN $4 ELSE ct.config_matieres -> n.matiere ->> 'unite' END,
                          'nb_recites', n.nb_recites
                        ) ORDER BY array_position(ct.matieres, n.matiere)) AS notes,
               COALESCE(
                 (SELECT json_agg(json_build_object(
-                          'sourate', q.sourate, 'verset', q.verset,
                           'points_max', q.points_max::float, 'note', q.note::float
                         ) ORDER BY q.ordre)
                  FROM questions_controle_coran q
@@ -599,7 +590,7 @@ export async function getResultatsControlesEleve(
        WHERE n.eleve_id = $1 AND ($2::boolean = false OR ct.visible = true)
        GROUP BY ct.id, c.nom
        ORDER BY ct.date_controle DESC, ct.created_at DESC`,
-      [eleveId, visiblesSeulement]
+      [eleveId, visiblesSeulement, MATIERE_CORAN, UNITE_CORAN]
     );
 
     return { success: true, data: resultats };

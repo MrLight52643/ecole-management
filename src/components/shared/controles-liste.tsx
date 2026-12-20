@@ -46,8 +46,10 @@ import {
 } from '@/lib/actions/controles';
 import {
   BAREME_MAX_CONTROLE,
+  MATIERE_CORAN,
   MATIERES_CONTROLE,
   NOTE_MAX_CONTROLE,
+  UNITE_CORAN,
   UNITES_RECITATION,
   configMatiere,
   estMatiereStandard,
@@ -87,24 +89,28 @@ function ReglageMatiere({
         value={reglage.bareme}
         onChange={(e) => onChange({ ...reglage, bareme: e.target.value })}
       />
-      <Select
-        value={reglage.unite ?? SANS_UNITE}
-        onValueChange={(v) =>
-          onChange({ ...reglage, unite: v === SANS_UNITE ? null : (v as UniteRecitation) })
-        }
-      >
-        <SelectTrigger className="h-8 flex-1" aria-label="Récitation comptée">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={SANS_UNITE}>Sans comptage</SelectItem>
-          {UNITES_RECITATION.map((u) => (
-            <SelectItem key={u.value} value={u.value}>
-              Nb de {u.value}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {matiere === MATIERE_CORAN ? (
+        <span className="flex-1 text-xs text-muted-foreground">Évalué sur un nombre de hesb</span>
+      ) : (
+        <Select
+          value={reglage.unite ?? SANS_UNITE}
+          onValueChange={(v) =>
+            onChange({ ...reglage, unite: v === SANS_UNITE ? null : (v as UniteRecitation) })
+          }
+        >
+          <SelectTrigger className="h-8 flex-1" aria-label="Récitation comptée">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SANS_UNITE}>Sans comptage</SelectItem>
+            {UNITES_RECITATION.filter((u) => u.value !== UNITE_CORAN).map((u) => (
+              <SelectItem key={u.value} value={u.value}>
+                Nb de {u.value}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 }

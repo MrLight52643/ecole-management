@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Table as TableIcon, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -35,7 +34,6 @@ import {
   type ConfigMatieres,
   type QuestionCoran,
 } from '@/lib/constants/matieres-controle';
-import { SOURATES, getNombreVersets } from '@/lib/data/sourates';
 import { formatDate } from '@/lib/utils/dates';
 
 type Notes = Record<string, number>;
@@ -62,19 +60,12 @@ function lireRecites(valeur: string): number | null | 'invalide' {
   return nombre;
 }
 
-type ChampQuestion = { sourate: string; verset: string; points_max: string; note: string };
-
-const OPTIONS_SOURATES = SOURATES.map((s) => ({
-  value: s.numero.toString(),
-  label: `${s.numero}. ${s.nom_arabe} · ${s.nom_francais}`,
-}));
+type ChampQuestion = { points_max: string; note: string };
 
 const enTexte = (n: number) => String(n).replace('.', ',');
 
 function versChampsQuestions(questions: QuestionCoran[]): ChampQuestion[] {
   return questions.map((q) => ({
-    sourate: String(q.sourate),
-    verset: String(q.verset),
     points_max: enTexte(q.points_max),
     note: enTexte(q.note),
   }));
@@ -95,12 +86,6 @@ function lireQuestions(
   const questions: QuestionCoran[] = [];
   for (const [i, c] of champs.entries()) {
     const libelle = `Question ${i + 1}`;
-    const sourate = Number(c.sourate);
-    if (!c.sourate || !Number.isInteger(sourate)) return { erreur: `${libelle} : choisissez la sourate` };
-    const verset = Number(c.verset.trim());
-    if (!Number.isInteger(verset) || verset < 1 || verset > getNombreVersets(sourate)) {
-      return { erreur: `${libelle} : verset entre 1 et ${getNombreVersets(sourate)}` };
-    }
     const pointsMax = Number(c.points_max.trim().replace(',', '.'));
     if (!c.points_max.trim() || !Number.isFinite(pointsMax) || pointsMax <= 0) {
       return { erreur: `${libelle} : points invalides` };
@@ -108,7 +93,7 @@ function lireQuestions(
     const note = lireNote(c.note, pointsMax);
     if (note === null) return { erreur: `${libelle} : saisissez la note` };
     if (note === 'invalide') return { erreur: `${libelle} : la note doit être entre 0 et ${enTexte(pointsMax)}` };
-    questions.push({ sourate, verset, points_max: pointsMax, note });
+    questions.push({ points_max: pointsMax, note });
   }
   const total = questions.reduce((t, q) => t + Math.round(q.points_max * 100), 0);
   if (questions.length > 0 && total !== bareme * 100) {
@@ -205,32 +190,29 @@ export default function ControleSaisie({
     const n = Number(c.note.trim().replace(',', '.'));
     return c.note.trim() && Number.isFinite(n) ? t + Math.round(n * 100) : t;
   }, 0) / 100;
-  const totalPointsMax = champsQuestions.reduce((t, c) => {
-    const n = Number(c.points_max.trim().replace(',', '.'));
-    return Number.isFinite(n) ? t + Math.round(n * 100) : t;
-  }, 0) / 100;
 
-  // Le prof fixe le nombre de questions : les points sont répartis à parts égales, puis modifiables
+  // Le prof fixe le nombre de questions : le barème est réparti à parts égales entre elles
   const changerNombreQuestions = (valeur: string) => {
     setChampNbQuestions(valeur);
     const nombre = Number(valeur.trim());
     if (valeur.trim() === '' || !Number.isInteger(nombre) || nombre < 0 || nombre > QUESTIONS_CORAN_MAX) return;
     const points = repartition(reglage(MATIERE_CORAN).bareme, nombre);
     setChampsQuestions((actuelles) =>
-      points.map((p, i) => ({ ...(actuelles[i] ?? { sourate: '', verset: '', note: '' }), points_max: p }))
+      points.map((p, i) => ({ note: actuelles[i]?.note ?? '', points_max: p }))
     );
   };
   const majQuestion = (i: number, champ: Partial<ChampQuestion>) =>
     setChampsQuestions((actuelles) => actuelles.map((c, j) => (j === i ? { ...c, ...champ } : c)));
 
   // Ordre de passage avec Entrée : la note, puis le nombre récité si la matière en a un ;
-  // pour le Coran, le nombre de questions puis le verset et la note de chaque question
+  // pour le Coran, le nombre de hesb, le nombre de questions puis la note de chaque question
   const champsOrdonnes = matieres.flatMap((m) => {
     if (m === MATIERE_CORAN) {
       return [
         ...(avecQuestions ? [] : [`note-${m}`]),
+        `recites-${m}`,
         'nb-questions',
-        ...champsQuestions.flatMap((_, i) => [`verset-q${i}`, `note-q${i}`]),
+        ...champsQuestions.map((_, i) => `note-q${i}`),
       ];
     }
     return reglage(m).unite ? [`note-${m}`, `recites-${m}`] : [`note-${m}`];
@@ -276,7 +258,11 @@ export default function ControleSaisie({
     }
     const recitesInvalide = lues.find((l) => l.nb_recites === 'invalide');
     if (recitesInvalide) {
-      toast.error(`${libelleMatiere(recitesInvalide.matiere)} : nombre récité invalide`);
+      toast.error(
+        recitesInvalide.matiere === MATIERE_CORAN
+          ? `${libelleMatiere(MATIERE_CORAN)} : nombre de hesb invalide`
+          : `${libelleMatiere(recitesInvalide.matiere)} : nombre récité invalide`
+      );
       return false;
     }
     const sansNote = lues.find((l) => l.nb_recites !== null && l.note === null);
@@ -540,7 +526,7 @@ export default function ControleSaisie({
                             htmlFor={`recites-${m}`}
                             className="flex-1 text-right text-sm text-muted-foreground"
                           >
-                            Nb de {unite} récités
+                            {m === MATIERE_CORAN ? 'Nombre de hesb' : `Nb de ${unite} récités`}
                           </Label>
                           <Input
                             id={`recites-${m}`}
@@ -579,70 +565,26 @@ export default function ControleSaisie({
                             />
                             <span className="w-10" />
                           </div>
-                          {champsQuestions.map((c, qi) => {
-                            const max = c.sourate ? getNombreVersets(Number(c.sourate)) : null;
-                            return (
-                              <div key={qi} className="space-y-2 border-t border-border pt-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm font-medium w-8">Q{qi + 1}</span>
-                                  <div className="flex-1 min-w-0">
-                                    <Combobox
-                                      options={OPTIONS_SOURATES}
-                                      value={c.sourate || undefined}
-                                      onValueChange={(v) => majQuestion(qi, { sourate: v })}
-                                      placeholder="Sourate..."
-                                    />
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 pl-10 text-sm">
-                                  <Label htmlFor={`verset-q${qi}`} className="text-muted-foreground">
-                                    Verset
-                                  </Label>
-                                  <Input
-                                    id={`verset-q${qi}`}
-                                    inputMode="numeric"
-                                    className="w-16 text-center"
-                                    placeholder={max ? `1-${max}` : ''}
-                                    value={c.verset}
-                                    onChange={(e) => majQuestion(qi, { verset: e.target.value })}
-                                    onKeyDown={(e) => {
-                                      if (e.key !== 'Enter') return;
-                                      e.preventDefault();
-                                      passerAuSuivant(`verset-q${qi}`);
-                                    }}
-                                  />
-                                  <Label htmlFor={`note-q${qi}`} className="ml-auto text-muted-foreground">
-                                    Note
-                                  </Label>
-                                  <Input
-                                    id={`note-q${qi}`}
-                                    inputMode="decimal"
-                                    className="w-16 text-center"
-                                    value={c.note}
-                                    onChange={(e) => majQuestion(qi, { note: e.target.value })}
-                                    onKeyDown={(e) => {
-                                      if (e.key !== 'Enter') return;
-                                      e.preventDefault();
-                                      passerAuSuivant(`note-q${qi}`);
-                                    }}
-                                  />
-                                  <span className="text-muted-foreground">/</span>
-                                  <Input
-                                    aria-label={`Points de la question ${qi + 1}`}
-                                    inputMode="decimal"
-                                    className="w-16 text-center"
-                                    value={c.points_max}
-                                    onChange={(e) => majQuestion(qi, { points_max: e.target.value })}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                          {avecQuestions && Math.round(totalPointsMax * 100) !== bareme * 100 && (
-                            <p className="text-xs text-orange-700 dark:text-orange-400">
-                              Total des points : {enTexte(totalPointsMax)} / {bareme} attendu
-                            </p>
-                          )}
+                          {champsQuestions.map((c, qi) => (
+                            <div key={qi} className="flex items-center gap-3 border-t border-border pt-2">
+                              <Label htmlFor={`note-q${qi}`} className="flex-1 text-sm">
+                                Question {qi + 1}
+                              </Label>
+                              <Input
+                                id={`note-q${qi}`}
+                                inputMode="decimal"
+                                className="w-20 text-center"
+                                value={c.note}
+                                onChange={(e) => majQuestion(qi, { note: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key !== 'Enter') return;
+                                  e.preventDefault();
+                                  passerAuSuivant(`note-q${qi}`);
+                                }}
+                              />
+                              <span className="text-sm text-muted-foreground w-10">/ {c.points_max}</span>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
