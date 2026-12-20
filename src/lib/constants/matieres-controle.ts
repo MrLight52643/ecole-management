@@ -7,6 +7,12 @@ export const MATIERES_CONTROLE = [
   { value: 'duaa', label: 'Duaa', arabe: 'الأدعية' },
 ] as const;
 
+// Matière dont la note peut se détailler en questions (sourate + verset de départ)
+export const MATIERE_CORAN = 'coran';
+export const QUESTIONS_CORAN_MAX = 50;
+
+export type QuestionCoran = { sourate: number; verset: number; points_max: number; note: number };
+
 // Barème par défaut d'une matière, et base des moyennes ramenées sur 20
 export const NOTE_MAX_CONTROLE = 20;
 export const BAREME_MAX_CONTROLE = 100;

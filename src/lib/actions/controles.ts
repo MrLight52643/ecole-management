@@ -6,12 +6,16 @@ import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
 import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
 import {
   BAREME_MAX_CONTROLE,
+  MATIERE_CORAN,
+  QUESTIONS_CORAN_MAX,
   UNITES_RECITATION,
   configMatiere,
   libelleMatiere,
   type ConfigMatieres,
+  type QuestionCoran,
   type UniteRecitation,
 } from '@/lib/constants/matieres-controle';
+import { getNombreVersets } from '@/lib/data/sourates';
 import { logger } from '@/lib/utils/logger';
 import type { ActionResult } from '@/lib/actions/recitations';
 
@@ -34,6 +38,7 @@ export type EleveControle = {
   nom: string;
   notes: Record<string, number>;
   recites: Record<string, number>;
+  questions_coran: QuestionCoran[];
   vu_parent: boolean;
 };
 
@@ -56,6 +61,7 @@ export type ResultatControle = {
     unite: UniteRecitation | null;
     nb_recites: number | null;
   }[];
+  questions_coran: QuestionCoran[];
 };
 
 type DonneesControle = {
@@ -263,6 +269,22 @@ export async function modifierControle(
       };
     }
 
+    // Les points max des questions Coran saisies doivent rester égaux au barème
+    if (config[MATIERE_CORAN]) {
+      const autreTotal = await queryOne<{ total: number }>(
+        `SELECT SUM(points_max)::float AS total FROM questions_controle_coran
+         WHERE controle_id = $1 GROUP BY eleve_id
+         HAVING SUM(points_max) <> $2 LIMIT 1`,
+        [controleId, config[MATIERE_CORAN].bareme]
+      );
+      if (autreTotal) {
+        return {
+          success: false,
+          error: `${libelleMatiere(MATIERE_CORAN)} : des questions déjà saisies totalisent ${autreTotal.total} points, le barème ne peut pas changer`,
+        };
+      }
+    }
+
     await transaction(async (client) => {
       await client.query(
         `UPDATE controles SET titre = $2, date_controle = $3, matieres = $4, config_matieres = $5, updated_at = now()
@@ -278,6 +300,9 @@ export async function modifierControle(
          WHERE controle_id = $1 AND nb_recites IS NOT NULL AND matiere = ANY($2::text[])`,
         [controleId, data.matieres.filter((m) => config[m].unite === null)]
       );
+      if (!config[MATIERE_CORAN]) {
+        await client.query('DELETE FROM questions_controle_coran WHERE controle_id = $1', [controleId]);
+      }
     });
 
     revaliderControles();
@@ -344,6 +369,15 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
                  WHERE n.controle_id = $1 AND n.eleve_id = e.id AND n.nb_recites IS NOT NULL),
                 '{}'::json
               ) AS recites,
+              COALESCE(
+                (SELECT json_agg(json_build_object(
+                          'sourate', q.sourate, 'verset', q.verset,
+                          'points_max', q.points_max::float, 'note', q.note::float
+                        ) ORDER BY q.ordre)
+                 FROM questions_controle_coran q
+                 WHERE q.controle_id = $1 AND q.eleve_id = e.id),
+                '[]'::json
+              ) AS questions_coran,
               EXISTS (SELECT 1 FROM validations_controle v
                       WHERE v.controle_id = $1 AND v.eleve_id = e.id) AS vu_parent
        FROM eleves e
@@ -360,15 +394,60 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
   }
 }
 
-// note = null efface la note de la matière ; nb_recites n'est gardé que si la matière a une unité
+function validerQuestionsCoran(questions: QuestionCoran[], bareme: number): string | null {
+  const libelle = libelleMatiere(MATIERE_CORAN);
+  if (questions.length > QUESTIONS_CORAN_MAX) {
+    return `${libelle} : ${QUESTIONS_CORAN_MAX} questions maximum`;
+  }
+  for (const [i, q] of questions.entries()) {
+    const question = `${libelle}, question ${i + 1}`;
+    if (!Number.isInteger(q.sourate) || q.sourate < 1 || q.sourate > 114) return `${question} : sourate invalide`;
+    if (!Number.isInteger(q.verset) || q.verset < 1 || q.verset > getNombreVersets(q.sourate)) {
+      return `${question} : verset invalide pour cette sourate`;
+    }
+    if (!Number.isFinite(q.points_max) || q.points_max <= 0) return `${question} : points invalides`;
+    if (!Number.isFinite(q.note) || q.note < 0 || q.note > q.points_max) {
+      return `${question} : la note doit être entre 0 et ${q.points_max}`;
+    }
+  }
+  const totalCentiemes = questions.reduce((t, q) => t + Math.round(q.points_max * 100), 0);
+  if (questions.length > 0 && totalCentiemes !== bareme * 100) {
+    return `${libelle} : le total des points des questions (${totalCentiemes / 100}) doit être égal au barème (${bareme})`;
+  }
+  return null;
+}
+
+// note = null efface la note de la matière ; nb_recites n'est gardé que si la matière a une unité.
+// Avec des questions Coran, la note Coran est la somme de leurs notes.
 export async function enregistrerNotesControle(
   controleId: string,
   eleveId: string,
-  notes: { matiere: string; note: number | null; nb_recites: number | null }[]
+  notesSaisies: { matiere: string; note: number | null; nb_recites: number | null }[],
+  questionsCoran: QuestionCoran[] = []
 ): Promise<ActionResult<void>> {
   try {
     const acces = await verifierAccesControle(controleId);
     if ('erreur' in acces) return { success: false, error: acces.erreur };
+
+    const questions = questionsCoran.map((q) => ({
+      ...q,
+      points_max: Math.round(q.points_max * 100) / 100,
+      note: Math.round(q.note * 100) / 100,
+    }));
+    if (questions.length > 0) {
+      if (!acces.controle.matieres.includes(MATIERE_CORAN)) {
+        return { success: false, error: 'Ce contrôle ne comporte pas de Coran' };
+      }
+      const erreurQuestions = validerQuestionsCoran(
+        questions,
+        configMatiere(acces.controle.config_matieres, MATIERE_CORAN).bareme
+      );
+      if (erreurQuestions) return { success: false, error: erreurQuestions };
+    }
+    const sommeQuestions = questions.reduce((t, q) => t + Math.round(q.note * 100), 0) / 100;
+    const notes = notesSaisies.map((n) =>
+      n.matiere === MATIERE_CORAN && questions.length > 0 ? { ...n, note: sommeQuestions } : n
+    );
 
     for (const { matiere, note, nb_recites } of notes) {
       if (!acces.controle.matieres.includes(matiere)) {
@@ -428,6 +507,26 @@ export async function enregistrerNotesControle(
           [controleId, eleveId, aEffacer]
         );
       }
+      await client.query(
+        'DELETE FROM questions_controle_coran WHERE controle_id = $1 AND eleve_id = $2',
+        [controleId, eleveId]
+      );
+      if (questions.length > 0) {
+        await client.query(
+          `INSERT INTO questions_controle_coran (controle_id, eleve_id, ordre, sourate, verset, points_max, note)
+           SELECT $1::uuid, $2::uuid, ordre, sourate, verset, points_max, note
+           FROM unnest($3::int[], $4::int[], $5::numeric[], $6::numeric[])
+                WITH ORDINALITY AS t(sourate, verset, points_max, note, ordre)`,
+          [
+            controleId,
+            eleveId,
+            questions.map((q) => q.sourate),
+            questions.map((q) => q.verset),
+            questions.map((q) => q.points_max),
+            questions.map((q) => q.note),
+          ]
+        );
+      }
       // Notes modifiées : le parent doit revalider
       await client.query(
         'DELETE FROM validations_controle WHERE controle_id = $1 AND eleve_id = $2',
@@ -484,7 +583,16 @@ export async function getResultatsControlesEleve(
                          'bareme', COALESCE((ct.config_matieres -> n.matiere ->> 'bareme')::int, 20),
                          'unite', ct.config_matieres -> n.matiere ->> 'unite',
                          'nb_recites', n.nb_recites
-                       ) ORDER BY array_position(ct.matieres, n.matiere)) AS notes
+                       ) ORDER BY array_position(ct.matieres, n.matiere)) AS notes,
+              COALESCE(
+                (SELECT json_agg(json_build_object(
+                          'sourate', q.sourate, 'verset', q.verset,
+                          'points_max', q.points_max::float, 'note', q.note::float
+                        ) ORDER BY q.ordre)
+                 FROM questions_controle_coran q
+                 WHERE q.controle_id = ct.id AND q.eleve_id = $1),
+                '[]'::json
+              ) AS questions_coran
        FROM notes_controle n
        JOIN controles ct ON ct.id = n.controle_id
        JOIN classes c ON c.id = ct.classe_id

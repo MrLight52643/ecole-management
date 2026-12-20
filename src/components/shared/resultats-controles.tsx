@@ -5,7 +5,8 @@ import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 import { getResultatsControlesEleve } from '@/lib/actions/controles';
 import { getCurrentUserRole } from '@/lib/auth/actions';
 import ValiderResultatControle from '@/components/shared/valider-resultat-controle';
-import { libelleMatiere, libelleRecites } from '@/lib/constants/matieres-controle';
+import { MATIERE_CORAN, libelleMatiere, libelleRecites } from '@/lib/constants/matieres-controle';
+import { getNomSourate } from '@/lib/data/sourates';
 import { formatDate } from '@/lib/utils/dates';
 
 // Seuils exprimés sur 20, appliqués au pourcentage du barème
@@ -68,6 +69,23 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
                 </div>
               ))}
             </div>
+            {controle.questions_coran.length > 0 && controle.notes.some((n) => n.matiere === MATIERE_CORAN) && (
+              <div className="rounded-md bg-muted/50 p-2 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {libelleMatiere(MATIERE_CORAN)} · détail des questions
+                </p>
+                {controle.questions_coran.map((q, i) => (
+                  <div key={i} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate">
+                      Q{i + 1} · {getNomSourate(q.sourate)}, verset {q.verset}
+                    </span>
+                    <span className={`flex-shrink-0 font-medium ${couleurNote(q.note, q.points_max)}`}>
+                      {q.note.toLocaleString('fr-FR')} / {q.points_max.toLocaleString('fr-FR')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             {controle.valide_le ? (
               <p className="flex items-center gap-1 text-xs text-green-700 dark:text-green-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
