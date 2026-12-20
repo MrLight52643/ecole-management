@@ -14,6 +14,11 @@ export const UNITE_CORAN = 'hesb';
 
 export type QuestionCoran = { points_max: number; note: number };
 
+// Note de tajwid du Coran : à part, hors moyenne, barème propre à chaque élève, désactivable
+export const BAREME_TAJWID_DEFAUT = 5;
+
+export type TajwidCoran = { actif: boolean; bareme: number; note: number | null };
+
 // Barème par défaut d'une matière, et base des moyennes ramenées sur 20
 export const NOTE_MAX_CONTROLE = 20;
 export const BAREME_MAX_CONTROLE = 100;
@@ -26,14 +31,15 @@ export const UNITES_RECITATION = [
 
 export type UniteRecitation = (typeof UNITES_RECITATION)[number]['value'];
 
-export type ConfigMatiere = { bareme: number; unite: UniteRecitation | null };
+export type ConfigMatiere = { bareme: number; unite: UniteRecitation | null; bareme_tajwid?: number };
 
 export type ConfigMatieres = Record<string, ConfigMatiere>;
 
 // Le Coran est toujours évalué sur un nombre de hesb
 export function configMatiere(config: ConfigMatieres, matiere: string): ConfigMatiere {
   const reglage = config[matiere] ?? { bareme: NOTE_MAX_CONTROLE, unite: null };
-  return matiere === MATIERE_CORAN ? { ...reglage, unite: UNITE_CORAN } : reglage;
+  if (matiere !== MATIERE_CORAN) return reglage;
+  return { ...reglage, unite: UNITE_CORAN, bareme_tajwid: reglage.bareme_tajwid ?? BAREME_TAJWID_DEFAUT };
 }
 
 export function libelleRecites(nombre: number, unite: UniteRecitation): string {

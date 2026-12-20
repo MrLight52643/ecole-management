@@ -14,6 +14,7 @@ import {
   libelleMatiere,
   type ConfigMatieres,
   type QuestionCoran,
+  type TajwidCoran,
   type UniteRecitation,
 } from '@/lib/constants/matieres-controle';
 import { logger } from '@/lib/utils/logger';
@@ -39,6 +40,8 @@ export type EleveControle = {
   notes: Record<string, number>;
   recites: Record<string, number>;
   questions_coran: QuestionCoran[];
+  // null : réglage par défaut du contrôle (tajwid activée, barème par défaut, pas de note)
+  tajwid: TajwidCoran | null;
   vu_parent: boolean;
 };
 
@@ -62,6 +65,7 @@ export type ResultatControle = {
     nb_recites: number | null;
   }[];
   questions_coran: QuestionCoran[];
+  tajwid: { note: number; bareme: number } | null;
 };
 
 type DonneesControle = {
@@ -147,6 +151,12 @@ function validerDonnees(data: DonneesControle): string | null {
       return `${libelleMatiere(matiere)} : unité invalide`;
     }
   }
+  if (data.matieres.includes(MATIERE_CORAN)) {
+    const { bareme_tajwid } = configMatiere(data.config_matieres, MATIERE_CORAN);
+    if (!Number.isInteger(bareme_tajwid) || bareme_tajwid! < 1 || bareme_tajwid! > BAREME_MAX_CONTROLE) {
+      return `Tajwid : le barème doit être un entier entre 1 et ${BAREME_MAX_CONTROLE}`;
+    }
+  }
   return null;
 }
 
@@ -154,8 +164,8 @@ function validerDonnees(data: DonneesControle): string | null {
 function configNettoyee(data: DonneesControle): ConfigMatieres {
   return Object.fromEntries(
     data.matieres.map((m) => {
-      const { bareme, unite } = configMatiere(data.config_matieres, m);
-      return [m, { bareme, unite }];
+      const { bareme, unite, bareme_tajwid } = configMatiere(data.config_matieres, m);
+      return [m, m === MATIERE_CORAN ? { bareme, unite, bareme_tajwid } : { bareme, unite }];
     })
   );
 }
@@ -302,6 +312,7 @@ export async function modifierControle(
       );
       if (!config[MATIERE_CORAN]) {
         await client.query('DELETE FROM questions_controle_coran WHERE controle_id = $1', [controleId]);
+        await client.query('DELETE FROM tajwid_controle_coran WHERE controle_id = $1', [controleId]);
       }
     });
 
@@ -377,11 +388,15 @@ export async function getControleSaisie(controleId: string): Promise<ActionResul
                  WHERE q.controle_id = $1 AND q.eleve_id = e.id),
                 '[]'::json
               ) AS questions_coran,
+              (SELECT json_build_object('actif', t.actif, 'bareme', t.bareme, 'note', t.note::float)
+               FROM tajwid_controle_coran t
+               WHERE t.controle_id = $1 AND t.eleve_id = e.id) AS tajwid,
               EXISTS (SELECT 1 FROM validations_controle v
                       WHERE v.controle_id = $1 AND v.eleve_id = e.id) AS vu_parent
        FROM eleves e
        WHERE (e.classe_id = $2 AND e.actif = true)
           OR e.id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $1)
+          OR e.id IN (SELECT eleve_id FROM tajwid_controle_coran WHERE controle_id = $1)
        ORDER BY e.prenom, e.nom`,
       [controleId, acces.controle.classe_id]
     );
@@ -414,11 +429,13 @@ function validerQuestionsCoran(questions: QuestionCoran[], bareme: number): stri
 
 // note = null efface la note de la matière ; nb_recites n'est gardé que si la matière a une unité.
 // Avec des questions Coran, la note Coran est la somme de leurs notes.
+// tajwid = null laisse la tajwid de l'élève telle quelle.
 export async function enregistrerNotesControle(
   controleId: string,
   eleveId: string,
   notesSaisies: { matiere: string; note: number | null; nb_recites: number | null }[],
-  questionsCoran: QuestionCoran[] = []
+  questionsCoran: QuestionCoran[] = [],
+  tajwidSaisie: TajwidCoran | null = null
 ): Promise<ActionResult<void>> {
   try {
     const acces = await verifierAccesControle(controleId);
@@ -438,6 +455,24 @@ export async function enregistrerNotesControle(
         configMatiere(acces.controle.config_matieres, MATIERE_CORAN).bareme
       );
       if (erreurQuestions) return { success: false, error: erreurQuestions };
+    }
+    const tajwid = tajwidSaisie && {
+      ...tajwidSaisie,
+      note: tajwidSaisie.note === null ? null : Math.round(tajwidSaisie.note * 100) / 100,
+    };
+    const baremeTajwidDefaut = configMatiere(acces.controle.config_matieres, MATIERE_CORAN).bareme_tajwid!;
+    if (tajwid) {
+      if (!acces.controle.matieres.includes(MATIERE_CORAN)) {
+        return { success: false, error: 'Ce contrôle ne comporte pas de Coran' };
+      }
+      if (tajwid.actif) {
+        if (!Number.isInteger(tajwid.bareme) || tajwid.bareme < 1 || tajwid.bareme > BAREME_MAX_CONTROLE) {
+          return { success: false, error: `Tajwid : le barème doit être un entier entre 1 et ${BAREME_MAX_CONTROLE}` };
+        }
+        if (tajwid.note !== null && (!Number.isFinite(tajwid.note) || tajwid.note < 0 || tajwid.note > tajwid.bareme)) {
+          return { success: false, error: `Tajwid : la note doit être entre 0 et ${tajwid.bareme}` };
+        }
+      }
     }
     const sommeQuestions = questions.reduce((t, q) => t + Math.round(q.note * 100), 0) / 100;
     const notes = notesSaisies.map((n) =>
@@ -468,7 +503,8 @@ export async function enregistrerNotesControle(
       `SELECT id FROM eleves
        WHERE id = $1
          AND (classe_id = $2
-              OR id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $3))`,
+              OR id IN (SELECT eleve_id FROM notes_controle WHERE controle_id = $3)
+              OR id IN (SELECT eleve_id FROM tajwid_controle_coran WHERE controle_id = $3))`,
       [eleveId, acces.controle.classe_id, controleId]
     );
     if (!eleve) return { success: false, error: "Cet élève n'est pas dans la classe du contrôle" };
@@ -518,6 +554,29 @@ export async function enregistrerNotesControle(
             questions.map((q) => q.note),
           ]
         );
+      }
+      // Tajwid activée, sans note et au barème par défaut : rien à stocker
+      if (tajwid) {
+        if (tajwid.actif && tajwid.note === null && tajwid.bareme === baremeTajwidDefaut) {
+          await client.query(
+            'DELETE FROM tajwid_controle_coran WHERE controle_id = $1 AND eleve_id = $2',
+            [controleId, eleveId]
+          );
+        } else {
+          await client.query(
+            `INSERT INTO tajwid_controle_coran (controle_id, eleve_id, actif, bareme, note)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (controle_id, eleve_id) DO UPDATE
+             SET actif = EXCLUDED.actif, bareme = EXCLUDED.bareme, note = EXCLUDED.note`,
+            [
+              controleId,
+              eleveId,
+              tajwid.actif,
+              tajwid.actif ? tajwid.bareme : null,
+              tajwid.actif ? tajwid.note : null,
+            ]
+          );
+        }
       }
       // Notes modifiées : le parent doit revalider
       await client.query(
@@ -583,7 +642,10 @@ export async function getResultatsControlesEleve(
                  FROM questions_controle_coran q
                  WHERE q.controle_id = ct.id AND q.eleve_id = $1),
                 '[]'::json
-              ) AS questions_coran
+              ) AS questions_coran,
+              (SELECT json_build_object('note', t.note::float, 'bareme', t.bareme)
+               FROM tajwid_controle_coran t
+               WHERE t.controle_id = ct.id AND t.eleve_id = $1 AND t.actif AND t.note IS NOT NULL) AS tajwid
        FROM notes_controle n
        JOIN controles ct ON ct.id = n.controle_id
        JOIN classes c ON c.id = ct.classe_id

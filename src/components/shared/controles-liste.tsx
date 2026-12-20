@@ -46,6 +46,7 @@ import {
 } from '@/lib/actions/controles';
 import {
   BAREME_MAX_CONTROLE,
+  BAREME_TAJWID_DEFAUT,
   MATIERE_CORAN,
   MATIERES_CONTROLE,
   NOTE_MAX_CONTROLE,
@@ -63,7 +64,7 @@ type ClasseOption = { id: string; nom: string };
 const TOUTES = 'toutes';
 const SANS_UNITE = 'aucune';
 
-type Reglage = { bareme: string; unite: UniteRecitation | null };
+type Reglage = { bareme: string; unite: UniteRecitation | null; bareme_tajwid?: string };
 
 function ReglageMatiere({
   matiere,
@@ -90,7 +91,22 @@ function ReglageMatiere({
         onChange={(e) => onChange({ ...reglage, bareme: e.target.value })}
       />
       {matiere === MATIERE_CORAN ? (
-        <span className="flex-1 text-xs text-muted-foreground">Évalué sur un nombre de hesb</span>
+        <>
+          <Label htmlFor="bareme-tajwid" className="text-xs text-muted-foreground">
+            Tajwid
+          </Label>
+          <Input
+            id="bareme-tajwid"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={BAREME_MAX_CONTROLE}
+            className="w-20 h-8"
+            value={reglage.bareme_tajwid ?? String(BAREME_TAJWID_DEFAUT)}
+            onChange={(e) => onChange({ ...reglage, bareme_tajwid: e.target.value })}
+          />
+          <span className="flex-1 text-xs text-muted-foreground">Sur un nombre de hesb</span>
+        </>
       ) : (
         <Select
           value={reglage.unite ?? SANS_UNITE}
@@ -136,8 +152,10 @@ function ControleDialog({
   const [reglages, setReglages] = useState<Record<string, Reglage>>(() =>
     Object.fromEntries(
       (controle?.matieres ?? []).map((m) => {
-        const { bareme, unite } = configMatiere(controle!.config_matieres, m);
-        return [m, { bareme: String(bareme), unite }];
+        const { bareme, unite, bareme_tajwid } = configMatiere(controle!.config_matieres, m);
+        const reglage: Reglage = { bareme: String(bareme), unite };
+        if (bareme_tajwid !== undefined) reglage.bareme_tajwid = String(bareme_tajwid);
+        return [m, reglage];
       })
     )
   );
@@ -202,9 +220,25 @@ function ControleDialog({
       return;
     }
 
+    const baremeTajwid = Number(reglageDe(MATIERE_CORAN).bareme_tajwid ?? BAREME_TAJWID_DEFAUT);
+    if (
+      matieres.includes(MATIERE_CORAN) &&
+      (!Number.isInteger(baremeTajwid) || baremeTajwid < 1 || baremeTajwid > BAREME_MAX_CONTROLE)
+    ) {
+      toast.error(`Tajwid : barème entier entre 1 et ${BAREME_MAX_CONTROLE}`);
+      return;
+    }
+
     setEnCours(true);
     const config_matieres = Object.fromEntries(
-      matieres.map((m) => [m, { bareme: Number(reglageDe(m).bareme), unite: reglageDe(m).unite }])
+      matieres.map((m) => [
+        m,
+        {
+          bareme: Number(reglageDe(m).bareme),
+          unite: reglageDe(m).unite,
+          ...(m === MATIERE_CORAN && { bareme_tajwid: baremeTajwid }),
+        },
+      ])
     );
     const donnees = { titre, date_controle: date, matieres, config_matieres };
     const result = controle

@@ -85,6 +85,14 @@ export default async function ResultatsControles({ eleveId }: { eleveId: string 
                 ))}
               </div>
             )}
+            {controle.tajwid && (
+              <div className="flex items-center justify-between rounded-md bg-muted/50 p-2 text-sm">
+                <span>Tajwid</span>
+                <span className={`font-semibold ${couleurNote(controle.tajwid.note, controle.tajwid.bareme)}`}>
+                  {controle.tajwid.note.toLocaleString('fr-FR')} / {controle.tajwid.bareme}
+                </span>
+              </div>
+            )}
             {controle.valide_le ? (
               <p className="flex items-center gap-1 text-xs text-green-700 dark:text-green-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />

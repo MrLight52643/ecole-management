@@ -24,6 +24,7 @@ import {
   type ControleSaisie as DonneesSaisie,
 } from '@/lib/actions/controles';
 import {
+  BAREME_MAX_CONTROLE,
   MATIERE_CORAN,
   MATIERES_CONTROLE,
   NOTE_MAX_CONTROLE,
@@ -33,6 +34,7 @@ import {
   libelleRecites,
   type ConfigMatieres,
   type QuestionCoran,
+  type TajwidCoran,
 } from '@/lib/constants/matieres-controle';
 import { formatDate } from '@/lib/utils/dates';
 
@@ -102,6 +104,29 @@ function lireQuestions(
   return { questions };
 }
 
+type ChampTajwid = { actif: boolean; bareme: string; note: string };
+
+// Sans réglage propre à l'élève : tajwid activée sur le barème par défaut du contrôle
+function versChampTajwid(tajwid: TajwidCoran | null, baremeDefaut: number): ChampTajwid {
+  if (!tajwid) return { actif: true, bareme: String(baremeDefaut), note: '' };
+  return {
+    actif: tajwid.actif,
+    bareme: String(tajwid.actif ? tajwid.bareme : baremeDefaut),
+    note: tajwid.note === null ? '' : enTexte(tajwid.note),
+  };
+}
+
+function lireTajwid(champ: ChampTajwid, baremeDefaut: number): { tajwid: TajwidCoran } | { erreur: string } {
+  if (!champ.actif) return { tajwid: { actif: false, bareme: baremeDefaut, note: null } };
+  const bareme = Number(champ.bareme.trim());
+  if (!Number.isInteger(bareme) || bareme < 1 || bareme > BAREME_MAX_CONTROLE) {
+    return { erreur: `barème entier entre 1 et ${BAREME_MAX_CONTROLE}` };
+  }
+  const note = lireNote(champ.note, bareme);
+  if (note === 'invalide') return { erreur: `la note doit être entre 0 et ${bareme}` };
+  return { tajwid: { actif: true, bareme, note } };
+}
+
 const sommeNotes = (questions: QuestionCoran[]) =>
   questions.reduce((t, q) => t + Math.round(q.note * 100), 0) / 100;
 
@@ -128,6 +153,8 @@ export default function ControleSaisie({
   const matieres = controle.matieres;
   const config = controle.config_matieres;
   const reglage = (m: string) => configMatiere(config, m);
+  const avecCoran = matieres.includes(MATIERE_CORAN);
+  const baremeTajwidDefaut = reglage(MATIERE_CORAN).bareme_tajwid!;
 
   const [notes, setNotes] = useState<Record<string, Notes>>(() =>
     Object.fromEntries(eleves.map((e) => [e.id, e.notes]))
@@ -137,6 +164,9 @@ export default function ControleSaisie({
   );
   const [questions, setQuestions] = useState<Record<string, QuestionCoran[]>>(() =>
     Object.fromEntries(eleves.map((e) => [e.id, e.questions_coran]))
+  );
+  const [tajwids, setTajwids] = useState<Record<string, TajwidCoran | null>>(() =>
+    Object.fromEntries(eleves.map((e) => [e.id, e.tajwid]))
   );
   const [index, setIndex] = useState(() => {
     const premierANoter = eleves.findIndex((e) => Object.keys(e.notes).length < matieres.length);
@@ -153,6 +183,9 @@ export default function ControleSaisie({
   );
   const [champNbQuestions, setChampNbQuestions] = useState(() =>
     String(eleves[index]?.questions_coran.length ?? 0)
+  );
+  const [champTajwid, setChampTajwid] = useState(() =>
+    versChampTajwid(eleves[index]?.tajwid ?? null, baremeTajwidDefaut)
   );
   const [visible, setVisible] = useState(controle.visible);
   const [tableau, setTableau] = useState(false);
@@ -183,7 +216,11 @@ export default function ControleSaisie({
       (m) =>
         champs[m] !== versChamps(notesEleve, matieres)[m] ||
         champsRecites[m] !== versChamps(recitesEleve, matieres)[m]
-    ) || JSON.stringify(champsQuestions) !== JSON.stringify(versChampsQuestions(questionsEleve));
+    ) ||
+    JSON.stringify(champsQuestions) !== JSON.stringify(versChampsQuestions(questionsEleve)) ||
+    (avecCoran &&
+      JSON.stringify(champTajwid) !==
+        JSON.stringify(versChampTajwid(tajwids[eleve.id] ?? null, baremeTajwidDefaut)));
 
   // Total provisoire affiché à la place de la note Coran pendant la saisie des questions
   const totalQuestions = champsQuestions.reduce((t, c) => {
@@ -213,6 +250,7 @@ export default function ControleSaisie({
         `recites-${m}`,
         'nb-questions',
         ...champsQuestions.map((_, i) => `note-q${i}`),
+        ...(champTajwid.actif ? ['note-tajwid'] : []),
       ];
     }
     return reglage(m).unite ? [`note-${m}`, `recites-${m}`] : [`note-${m}`];
@@ -239,6 +277,16 @@ export default function ControleSaisie({
         return false;
       }
       questionsLues = lecture.questions;
+    }
+
+    let tajwidLu: TajwidCoran | null = null;
+    if (avecCoran) {
+      const lecture = lireTajwid(champTajwid, baremeTajwidDefaut);
+      if ('erreur' in lecture) {
+        toast.error(`Tajwid : ${lecture.erreur}`);
+        return false;
+      }
+      tajwidLu = lecture.tajwid;
     }
 
     const lues = matieres.map((matiere) => ({
@@ -273,7 +321,13 @@ export default function ControleSaisie({
 
     const aEnvoyer = lues as { matiere: string; note: number | null; nb_recites: number | null }[];
     setEnCours(true);
-    const result = await enregistrerNotesControle(controle.id, eleve.id, aEnvoyer, questionsLues);
+    const result = await enregistrerNotesControle(
+      controle.id,
+      eleve.id,
+      aEnvoyer,
+      questionsLues,
+      tajwidLu
+    );
     setEnCours(false);
 
     if (!result.success) {
@@ -294,6 +348,10 @@ export default function ControleSaisie({
     setChampsRecites(versChamps(nouveauxRecites, matieres));
     setChampsQuestions(versChampsQuestions(questionsLues));
     setChampNbQuestions(String(questionsLues.length));
+    if (avecCoran) {
+      setTajwids((actuels) => ({ ...actuels, [eleve.id]: tajwidLu }));
+      setChampTajwid(versChampTajwid(tajwidLu, baremeTajwidDefaut));
+    }
     return true;
   };
 
@@ -311,6 +369,7 @@ export default function ControleSaisie({
     const questionsCible = questions[eleves[cible].id] ?? [];
     setChampsQuestions(versChampsQuestions(questionsCible));
     setChampNbQuestions(String(questionsCible.length));
+    setChampTajwid(versChampTajwid(tajwids[eleves[cible].id] ?? null, baremeTajwidDefaut));
     setTableau(false);
   };
 
@@ -416,6 +475,7 @@ export default function ControleSaisie({
                   const n = notes[e.id] ?? {};
                   const r = recites[e.id] ?? {};
                   const q = questions[e.id] ?? [];
+                  const t = tajwids[e.id];
                   const moy = moyenne(n, matieres, config);
                   return (
                     <TableRow key={e.id} className="cursor-pointer" onClick={() => aller(i)}>
@@ -433,6 +493,11 @@ export default function ControleSaisie({
                           {m === MATIERE_CORAN && q.length > 0 && (
                             <span className="block text-xs text-muted-foreground">
                               {q.length} question{q.length > 1 ? 's' : ''}
+                            </span>
+                          )}
+                          {m === MATIERE_CORAN && t?.actif && t.note !== null && (
+                            <span className="block text-xs text-muted-foreground">
+                              Tajwid {t.note.toLocaleString('fr-FR')} / {t.bareme}
                             </span>
                           )}
                         </TableCell>
@@ -585,6 +650,43 @@ export default function ControleSaisie({
                               <span className="text-sm text-muted-foreground w-10">/ {c.points_max}</span>
                             </div>
                           ))}
+                          <div className="flex items-center gap-3 border-t border-border pt-2">
+                            <Switch
+                              id="tajwid-actif"
+                              checked={champTajwid.actif}
+                              onCheckedChange={(actif) => setChampTajwid((c) => ({ ...c, actif }))}
+                              aria-label="Noter la tajwid de cet élève"
+                            />
+                            <Label htmlFor={champTajwid.actif ? 'note-tajwid' : 'tajwid-actif'} className="flex-1 text-sm">
+                              Tajwid
+                            </Label>
+                            {champTajwid.actif ? (
+                              <>
+                                <Input
+                                  id="note-tajwid"
+                                  inputMode="decimal"
+                                  className="w-20 text-center"
+                                  value={champTajwid.note}
+                                  onChange={(e) => setChampTajwid((c) => ({ ...c, note: e.target.value }))}
+                                  onKeyDown={(e) => {
+                                    if (e.key !== 'Enter') return;
+                                    e.preventDefault();
+                                    passerAuSuivant('note-tajwid');
+                                  }}
+                                />
+                                <span className="text-sm text-muted-foreground">/</span>
+                                <Input
+                                  aria-label="Barème de la tajwid pour cet élève"
+                                  inputMode="numeric"
+                                  className="w-12 text-center px-1"
+                                  value={champTajwid.bareme}
+                                  onChange={(e) => setChampTajwid((c) => ({ ...c, bareme: e.target.value }))}
+                                />
+                              </>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">Pas de tajwid</span>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
