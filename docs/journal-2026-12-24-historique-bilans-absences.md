@@ -66,6 +66,11 @@ Application : `docker compose run --rm migrate`. Attention, `migrate.sh` ne s'ar
 - `src/lib/actions/controles.ts` : `getResultatsControlesEleve` ouvert au prof de la classe.
 - `src/app/admin/eleves/[id]/page.tsx`, `src/app/prof/eleves/[id]/page.tsx` : contrôles (Coran), bilans (arabe), historique.
 
+### Correctif — `76e327b` Bilans invisibles pour certains parents
+- Cause : `peutVoirEleve` exigeait que le compte connecté soit en filière arabe. 37 parents d'élèves arabe ont un compte rattaché à la filière Coran, dont les 2 parents du seul bilan validé : bilans invisibles dans Résultats, fiche enfant et impression.
+- `src/lib/actions/bilans.ts` : pour le rôle parent, on vérifie la filière de l'enfant (`getEleveOrganisationType`) + la liaison `parent_eleves`. Admin et prof inchangés.
+- Vérifié : typage, image déployée. Non testé dans le navigateur (se connecter avec un de ces parents, page Résultats).
+
 ## Configuration modifiée
 - `/root/.claude/CLAUDE.md` et `/opt/.claude/CLAUDE.md` : suppression des interdictions de build, de commit/push sans demande et de push sur main. L'interdiction des force-push est conservée.
 
