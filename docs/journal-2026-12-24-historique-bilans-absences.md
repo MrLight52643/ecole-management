@@ -71,6 +71,9 @@ Application : `docker compose run --rm migrate`. Attention, `migrate.sh` ne s'ar
 - `src/lib/actions/bilans.ts` : pour le rôle parent, on vérifie la filière de l'enfant (`getEleveOrganisationType`) + la liaison `parent_eleves`. Admin et prof inchangés.
 - Vérifié : typage, image déployée. Non testé dans le navigateur (se connecter avec un de ces parents, page Résultats).
 
+### Style — `c1e665b` Couleurs du bilan affiché
+- `src/components/bilans/bilan-impression.tsx` (vue parent + impression admin/prof) : case cochée colorée avec « ✕ » (vert Acquis, orange En cours, rouge Non acquis, gris N.E.), en-têtes de colonnes teintés, légende avec pastilles, appréciation générale colorée. `print-color-adjust: exact` pour garder les couleurs à l'impression.
+
 ## Configuration modifiée
 - `/root/.claude/CLAUDE.md` et `/opt/.claude/CLAUDE.md` : suppression des interdictions de build, de commit/push sans demande et de push sur main. L'interdiction des force-push est conservée.
 
