@@ -16,6 +16,9 @@ import { EleveTransfertFiliere } from './eleve-transfert-filiere';
 import { EleveDoubleInscription } from './eleve-double-inscription';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
 import ResultatsControles from '@/components/shared/resultats-controles';
+import BilansEleve from '@/components/bilans/bilans-eleve';
+import HistoriqueActiviteEleve from '@/components/shared/historique-activite-eleve';
+import { getHistoriqueActiviteEleve } from '@/lib/actions/historique-eleve';
 import { EleveArchiveButton } from './eleve-archive-button';
 import { EleveIdentiteSection } from './eleve-identite-section';
 import { EleveInscriptionSection } from './eleve-inscription-section';
@@ -268,6 +271,10 @@ export default async function EleveDetailPage({
       <ProgressionPaliers eleveId={eleve.id} modifiable />
 
       <ResultatsControles eleveId={eleve.id} />
+
+      <BilansEleve eleveId={eleve.id} />
+
+      <HistoriqueActiviteEleve activites={(await getHistoriqueActiviteEleve(eleve.id)).data ?? []} />
 
       {/* Statistiques de présence */}
       <Card>

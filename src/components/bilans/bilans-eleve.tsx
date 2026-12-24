@@ -7,7 +7,8 @@ import { formatDate } from '@/lib/utils/dates';
 import AccuserLectureBilan from '@/components/bilans/accuser-lecture-bilan';
 
 // Parent : seules les versions validées par l'administration existent ici, toutes conservées
-export default async function BilansEleve({ eleveId }: { eleveId: string }) {
+// accuseLecture : le parent confirme sa lecture ; ailleurs, on affiche seulement l'état de lecture
+export default async function BilansEleve({ eleveId, accuseLecture = false }: { eleveId: string; accuseLecture?: boolean }) {
   if ((await getEleveOrganisationType(eleveId)) !== 'arabe') return null;
 
   const result = await getVersionsBilanEleve(eleveId);
@@ -43,8 +44,10 @@ export default async function BilansEleve({ eleveId }: { eleveId: string }) {
             </Link>
             {v.lu_le ? (
               <span className="text-xs text-green-700">Lu le {formatDate(v.lu_le)}</span>
-            ) : (
+            ) : accuseLecture ? (
               <AccuserLectureBilan versionId={v.id} />
+            ) : (
+              <span className="text-xs text-muted-foreground">Pas encore lu par le parent</span>
             )}
           </div>
         ))}

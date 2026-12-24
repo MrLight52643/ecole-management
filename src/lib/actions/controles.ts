@@ -619,6 +619,15 @@ export async function getResultatsControlesEleve(
         return { success: false, error: 'Accès refusé' };
       }
       visiblesSeulement = false;
+    } else if (role === 'professeur') {
+      const eleve = await queryOne<{ id: string }>(
+        `SELECT e.id FROM eleves e
+         JOIN affectations_profs_classes a ON a.classe_id = e.classe_id AND a.actif = true
+         WHERE e.id = $1 AND a.professeur_id = $2`,
+        [eleveId, account.professeur_id]
+      );
+      if (!eleve) return { success: false, error: 'Accès refusé' };
+      visiblesSeulement = false;
     } else {
       return { success: false, error: 'Accès refusé' };
     }

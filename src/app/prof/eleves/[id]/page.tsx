@@ -9,6 +9,10 @@ import { ArrowLeft } from 'lucide-react';
 import { getProxiedImageUrl } from '@/lib/utils/image';
 import { PhotoLightbox } from './photo-lightbox';
 import ProgressionPaliers from '@/components/shared/progression-paliers';
+import ResultatsControles from '@/components/shared/resultats-controles';
+import BilansEleve from '@/components/bilans/bilans-eleve';
+import HistoriqueActiviteEleve from '@/components/shared/historique-activite-eleve';
+import { getHistoriqueActiviteEleve } from '@/lib/actions/historique-eleve';
 import { dateLocale } from '@/lib/utils/dates';
 import { getAnneeScolaireCourante } from '@/lib/utils/cycle-scolaire-helpers';
 import HistoriquePresences, { type PresenceHistorique } from '@/app/admin/eleves/[id]/historique-presences';
@@ -255,6 +259,12 @@ export default async function ProfEleveDetailPage({
         </Card>
 
         <ProgressionPaliers eleveId={eleveId} modifiable className="md:col-span-2" />
+
+        <div className="md:col-span-2 space-y-6">
+          <ResultatsControles eleveId={eleveId} />
+          <BilansEleve eleveId={eleveId} />
+          <HistoriqueActiviteEleve activites={(await getHistoriqueActiviteEleve(eleveId)).data ?? []} />
+        </div>
 
         {/* 4. Historique */}
         <div className="md:col-span-2">

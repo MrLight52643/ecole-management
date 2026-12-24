@@ -175,7 +175,7 @@ export default async function EnfantDetailPage({
 
       <ResultatsControles eleveId={id} />
 
-      <BilansEleve eleveId={id} />
+      <BilansEleve eleveId={id} accuseLecture />
 
       {/* Informations personnelles */}
       <Card>

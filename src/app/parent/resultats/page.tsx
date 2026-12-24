@@ -49,7 +49,7 @@ export default async function ParentResultatsPage() {
           <h2 className="text-lg font-semibold">
             {enfant.prenom} {enfant.nom}
           </h2>
-          <BilansEleve eleveId={enfant.id} />
+          <BilansEleve eleveId={enfant.id} accuseLecture />
         </div>
       ))}
     </div>
