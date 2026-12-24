@@ -140,6 +140,11 @@ Tables principales:
 - Placer les Server Actions dans `src/lib/actions/`
 - Placer les types dans `src/types/database.types.ts` (maintenir manuellement, heritage Supabase)
 
+## Journal des modifications
+
+- Consulter `docs/journal-*.md` avant de reprendre une fonctionnalite : decisions validees, migrations, fichiers touches, points ouverts.
+- Dernier journal : `docs/journal-2026-12-24-historique-bilans-absences.md` (historique eleve, bilans arabe, note /20, suppression d'absences, profs absents).
+
 ## Points d'attention
 
 1. **Authentification**: Utiliser NextAuth v5 (next-auth beta 30), configurer dans `src/lib/auth/`
