@@ -37,6 +37,7 @@ export default async function AbsencesPrevuesProfPage() {
       <AbsencesPrevuesTable
         absences={result.data || []}
         peutDecider={organisationType === 'coran'}
+        messageSuppression="La demande disparaît de votre historique uniquement. L'administration la conserve et l'élève reste noté absent ce jour-là."
       />
     </div>
   );

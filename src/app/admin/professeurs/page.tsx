@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getProfesseursAvecStats, getStatistiquesProfesseurs } from '@/lib/actions/professeurs-admin';
+import { getProfesseursAvecStats, getStatistiquesProfesseurs, getAbsencesProfesseurs } from '@/lib/actions/professeurs-admin';
+import { AbsencesProfesseurs } from './absences-professeurs';
 import { ProfesseursTable } from './professeurs-table';
 import { CreateProfesseurButton } from './create-professeur-button';
 import { Users, UserCheck, UserX, GraduationCap } from 'lucide-react';
@@ -9,9 +10,10 @@ import { AdminStatCard } from '../admin-ui';
 export const revalidate = 60;
 
 export default async function ProfesseursPage() {
-  const [result, statsResult] = await Promise.all([
+  const [result, statsResult, absencesResult] = await Promise.all([
     getProfesseursAvecStats(),
     getStatistiquesProfesseurs(),
+    getAbsencesProfesseurs(),
   ]);
 
   if (!result.success || !result.data) {
@@ -56,6 +58,11 @@ export default async function ProfesseursPage() {
           <ProfesseursTable professeurs={professeurs} />
         </CardContent>
       </Card>
+
+      <AbsencesProfesseurs
+        absences={absencesResult.success ? absencesResult.data || [] : []}
+        professeurs={professeurs.filter((p) => p.actif)}
+      />
     </div>
   );
 }

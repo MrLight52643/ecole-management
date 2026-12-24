@@ -6,6 +6,7 @@ import { getCurrentUserOrganisationId, requireOrganisationId } from '@/lib/helpe
 import { createOrLinkProfesseurAccount, updateAccountEmail } from '@/lib/helpers/account-management';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
+import { getCurrentUserRole } from '@/lib/auth/actions';
 import { dateLocale } from '@/lib/utils/dates';
 
 export type ActionResult<T = unknown> = {
@@ -909,5 +910,111 @@ export async function getProfesseursAvecStats(): Promise<ActionResult<Professeur
       success: false,
       error: error instanceof Error ? error.message : 'Erreur récupération professeurs',
     };
+  }
+}
+
+// =====================================================
+// ABSENCES DES PROFESSEURS (simple information admin)
+// =====================================================
+
+export type AbsenceProfesseur = {
+  id: string;
+  professeur_id: string;
+  date: string;
+  motif: string | null;
+  prenom: string;
+  nom: string;
+};
+
+/**
+ * Absences des professeurs : à venir et des 60 derniers jours
+ */
+export async function getAbsencesProfesseurs(): Promise<ActionResult<AbsenceProfesseur[]>> {
+  try {
+    if ((await getCurrentUserRole()) !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await requireOrganisationId();
+
+    const data = await query<AbsenceProfesseur>(
+      `SELECT ap.id, ap.professeur_id, ap.date::text as date, ap.motif, p.prenom, p.nom
+       FROM absences_professeurs ap
+       JOIN professeurs p ON p.id = ap.professeur_id
+       WHERE ap.organisation_id = $1 AND ap.date >= CURRENT_DATE - 60
+       ORDER BY ap.date DESC, p.nom, p.prenom`,
+      [organisationId]
+    );
+
+    return { success: true, data };
+  } catch (error) {
+    logger.error('Erreur getAbsencesProfesseurs:', error);
+    return { success: false, error: 'Erreur lors de la récupération des absences' };
+  }
+}
+
+/**
+ * Marque un professeur absent à une date
+ */
+export async function ajouterAbsenceProfesseur(data: {
+  professeur_id: string;
+  date: string;
+  motif?: string;
+}): Promise<ActionResult> {
+  try {
+    if ((await getCurrentUserRole()) !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await requireOrganisationId();
+
+    const professeur = await queryOne<{ id: string }>(
+      'SELECT id FROM professeurs WHERE id = $1 AND organisation_id = $2',
+      [data.professeur_id, organisationId]
+    );
+    if (!professeur) {
+      return { success: false, error: 'Professeur introuvable' };
+    }
+
+    const inseree = await queryOne<{ id: string }>(
+      `INSERT INTO absences_professeurs (organisation_id, professeur_id, date, motif)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (professeur_id, date) DO NOTHING
+       RETURNING id`,
+      [organisationId, data.professeur_id, data.date, data.motif?.trim() || null]
+    );
+    if (!inseree) {
+      return { success: false, error: 'Ce professeur est déjà marqué absent à cette date' };
+    }
+
+    revalidatePath('/admin/professeurs');
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur ajouterAbsenceProfesseur:', error);
+    return { success: false, error: "Erreur lors de l'enregistrement de l'absence" };
+  }
+}
+
+/**
+ * Retire une absence : le professeur redevient présent ce jour-là
+ */
+export async function supprimerAbsenceProfesseur(id: string): Promise<ActionResult> {
+  try {
+    if ((await getCurrentUserRole()) !== 'admin') {
+      return { success: false, error: 'Accès réservé aux administrateurs' };
+    }
+
+    const organisationId = await requireOrganisationId();
+
+    await execute(
+      'DELETE FROM absences_professeurs WHERE id = $1 AND organisation_id = $2',
+      [id, organisationId]
+    );
+
+    revalidatePath('/admin/professeurs');
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur supprimerAbsenceProfesseur:', error);
+    return { success: false, error: "Erreur lors de la suppression de l'absence" };
   }
 }

@@ -438,7 +438,7 @@ export async function getAbsencesPrevues(): Promise<ActionResult<AbsencePrevueAv
       }
 
       const placeholders = classeIds.map((_, i) => `$${i + 2}`).join(', ');
-      sql += ` AND ap.classe_id IN (${placeholders})`;
+      sql += ` AND ap.classe_id IN (${placeholders}) AND NOT ap.masque_prof`;
       params.push(...classeIds);
     }
 
@@ -643,6 +643,62 @@ export async function refuserAbsencePrevue(id: string, raison: string): Promise<
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors du refus',
+    };
+  }
+}
+
+/**
+ * Supprime une absence prévue validée de l'historique.
+ * - Admin : suppression en base (la présence 'absent' créée à la validation reste)
+ * - Professeur : masquée de son historique uniquement, l'admin la voit toujours
+ */
+export async function supprimerAbsencePrevue(id: string): Promise<ActionResult> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'admin' && role !== 'professeur') {
+      return { success: false, error: 'Accès réservé aux administrateurs et professeurs' };
+    }
+
+    const organisationId = await requireOrganisationId();
+
+    const demande = await queryOne<{ statut: string; classe_id: string | null }>(
+      'SELECT statut, classe_id FROM absences_prevues WHERE id = $1 AND organisation_id = $2',
+      [id, organisationId]
+    );
+
+    if (!demande) {
+      return { success: false, error: 'Demande introuvable' };
+    }
+
+    if (demande.statut !== 'valide') {
+      return { success: false, error: 'Seules les absences validées peuvent être supprimées' };
+    }
+
+    if (role === 'admin') {
+      await execute('DELETE FROM absences_prevues WHERE id = $1', [id]);
+    } else {
+      const account = await getCurrentAccount();
+      if (!account?.professeur_id) {
+        return { success: false, error: 'Professeur non trouvé' };
+      }
+
+      const classeIds = await getClassesProfesseur(account.professeur_id);
+      if (!demande.classe_id || !classeIds.includes(demande.classe_id)) {
+        return { success: false, error: 'Accès non autorisé' };
+      }
+
+      await execute('UPDATE absences_prevues SET masque_prof = true WHERE id = $1', [id]);
+    }
+
+    revalidatePath('/admin/absences-prevues');
+    revalidatePath('/prof/absences-prevues');
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur supprimerAbsencePrevue:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
     };
   }
 }

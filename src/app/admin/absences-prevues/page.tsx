@@ -31,7 +31,10 @@ export default async function AbsencesPrevuesAdminPage() {
         </p>
       </div>
 
-      <AbsencesPrevuesTable absences={result.data || []} />
+      <AbsencesPrevuesTable
+        absences={result.data || []}
+        messageSuppression="La demande est supprimée définitivement, pour vous et pour les professeurs. L'élève reste noté absent ce jour-là."
+      />
     </div>
   );
 }

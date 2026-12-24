@@ -15,11 +15,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Calendar, User, Check, X } from 'lucide-react';
+import { Calendar, User, Check, X, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   validerAbsencePrevue,
   refuserAbsencePrevue,
+  supprimerAbsencePrevue,
   type AbsencePrevueAvecDetails,
 } from '@/lib/actions/absences-prevues';
 import { VuChecks } from '@/components/shared/vu-checks';
@@ -27,13 +28,16 @@ import { VuChecks } from '@/components/shared/vu-checks';
 export default function AbsencesPrevuesTable({
   absences,
   peutDecider = true,
+  messageSuppression,
 }: {
   absences: AbsencePrevueAvecDetails[];
   peutDecider?: boolean;
+  messageSuppression: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ absence: AbsencePrevueAvecDetails; type: 'valider' | 'refuser' } | null>(null);
   const [remarque, setRemarque] = useState('');
+  const [aSupprimer, setASupprimer] = useState<AbsencePrevueAvecDetails | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -61,6 +65,23 @@ export default function AbsencesPrevuesTable({
 
       setDecision(null);
       setRemarque('');
+      router.refresh();
+    });
+  };
+
+  const handleSupprimer = () => {
+    if (!aSupprimer) return;
+    setError(null);
+
+    startTransition(async () => {
+      const result = await supprimerAbsencePrevue(aSupprimer.id);
+
+      if (!result.success) {
+        setError(result.error || 'Erreur lors de la suppression');
+        return;
+      }
+
+      setASupprimer(null);
       router.refresh();
     });
   };
@@ -117,9 +138,21 @@ export default function AbsencesPrevuesTable({
           Refusée
         </Badge>
       ) : (
-        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 self-start">
-          Validée
-        </Badge>
+        <div className="flex items-center gap-2 self-start">
+          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+            Validée
+          </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+            disabled={isPending}
+            onClick={() => setASupprimer(absence)}
+            aria-label="Supprimer"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -194,6 +227,24 @@ export default function AbsencesPrevuesTable({
                 {isPending ? 'Refus...' : 'Confirmer le refus'}
               </Button>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={aSupprimer !== null} onOpenChange={(open) => !open && setASupprimer(null)}>
+        <DialogContent className="sm:max-w-[450px]">
+          <DialogHeader>
+            <DialogTitle>Supprimer cette absence de l&apos;historique ?</DialogTitle>
+            <DialogDescription>{messageSuppression}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setASupprimer(null)} disabled={isPending}>
+              Annuler
+            </Button>
+            <Button variant="destructive" onClick={handleSupprimer} disabled={isPending}>
+              {isPending ? 'Suppression...' : 'Supprimer'}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

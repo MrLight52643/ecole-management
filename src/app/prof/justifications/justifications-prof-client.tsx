@@ -9,11 +9,11 @@ import { fr } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { CheckCircle, XCircle, Clock, FileText, Lock } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, FileText, Lock, Trash2 } from 'lucide-react';
 import { ValiderJustificationModal } from '@/app/admin/justifications/valider-justification-modal';
 import { RefuserJustificationModal } from '@/app/admin/justifications/refuser-justification-modal';
 import { HistoriqueJustification } from '@/components/justifications/historique-justification';
-import { cloturerJustification, type HistoriqueJustification as Historique } from '@/lib/actions/justifications';
+import { cloturerJustification, masquerJustificationProf, type HistoriqueJustification as Historique } from '@/lib/actions/justifications';
 
 type Justification = {
   id: string;
@@ -65,6 +65,19 @@ export function JustificationsProfClient({ justifications }: Props) {
         return;
       }
       toast.success('Justification clôturée');
+      router.refresh();
+    });
+  };
+
+  const supprimer = (justification: Justification) => {
+    if (!confirm('Supprimer cette justification de votre historique ? L\'administration la conserve.')) return;
+    startTransition(async () => {
+      const result = await masquerJustificationProf(justification.id);
+      if (!result.success) {
+        toast.error(result.error || 'Erreur lors de la suppression');
+        return;
+      }
+      toast.success('Justification supprimée de votre historique');
       router.refresh();
     });
   };
@@ -193,12 +206,26 @@ export function JustificationsProfClient({ justifications }: Props) {
                         ? ` le ${format(new Date(justification.date_traitement), 'dd/MM/yyyy')}`
                         : ''}
                     </p>
-                    {!justification.cloturee && (
-                      <Button size="sm" variant="outline" disabled={isPending} onClick={() => clore(justification)}>
-                        <Lock className="mr-2 h-4 w-4" />
-                        Clore
-                      </Button>
-                    )}
+                    <div className="flex gap-2">
+                      {!justification.cloturee && (
+                        <Button size="sm" variant="outline" disabled={isPending} onClick={() => clore(justification)}>
+                          <Lock className="mr-2 h-4 w-4" />
+                          Clore
+                        </Button>
+                      )}
+                      {justification.statut === 'valide' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-red-600 hover:text-red-700"
+                          disabled={isPending}
+                          onClick={() => supprimer(justification)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Supprimer
+                        </Button>
+                      )}
+                    </div>
                     </div>
                   )}
                 </CardContent>

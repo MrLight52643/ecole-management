@@ -228,7 +228,7 @@ export async function getJustificationsProf(
       LEFT JOIN classes c ON c.id = p.classe_id
       LEFT JOIN eleves e ON e.id = j.eleve_id
       LEFT JOIN professeur_accounts va ON va.id = j.valideur_id
-      WHERE a.professeur_id = $1
+      WHERE a.professeur_id = $1 AND NOT j.masque_prof
     `;
 
     const params: unknown[] = [account.professeur_id];
@@ -1098,6 +1098,57 @@ export async function supprimerJustification(
     return { success: true };
   } catch (error) {
     logger.error('Erreur supprimerJustification:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
+    };
+  }
+}
+
+/**
+ * Retire une justification validée de l'historique du professeur.
+ * La ligne reste en base et reste visible pour l'admin.
+ */
+export async function masquerJustificationProf(
+  justificationId: string
+): Promise<ActionResult> {
+  try {
+    const role = await getCurrentUserRole();
+    if (role !== 'professeur') {
+      return { success: false, error: 'Accès réservé aux professeurs' };
+    }
+
+    const account = await getCurrentAccount();
+    if (!account?.professeur_id) {
+      return { success: false, error: 'Aucun professeur associé à ce compte' };
+    }
+
+    const justification = await queryOne<{ statut: string }>(
+      `SELECT j.statut
+       FROM justifications j
+       JOIN presences p ON p.id = j.presence_id
+       JOIN affectations_profs_classes a
+         ON a.classe_id = p.classe_id AND a.actif = true AND a.date_fin IS NULL
+       WHERE j.id = $1 AND a.professeur_id = $2
+       LIMIT 1`,
+      [justificationId, account.professeur_id]
+    );
+
+    if (!justification) {
+      return { success: false, error: 'Justification non trouvée' };
+    }
+
+    if (justification.statut !== 'valide') {
+      return { success: false, error: 'Seules les justifications validées peuvent être supprimées' };
+    }
+
+    await execute('UPDATE justifications SET masque_prof = true WHERE id = $1', [justificationId]);
+
+    revalidatePath('/prof/justifications');
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur masquerJustificationProf:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Erreur lors de la suppression',
