@@ -14,6 +14,7 @@ import {
   type ResultatPoeme,
 } from '@/lib/actions/poemes';
 import BarreAvancement from '@/components/poemes/barre-avancement';
+import { formaterNoteSur20, lireNoteSur20 } from '@/lib/utils/note-sur-20';
 
 function premierVers(position: number, nbVers: number): number {
   return Math.min(position + 1, nbVers);
@@ -25,15 +26,18 @@ export default function BlocPoemeSeance({
   poeme,
   eleve,
   onMaj,
+  noteSur20 = false,
 }: {
   poeme: Poeme;
   eleve: EleveSeancePoeme;
   onMaj: (eleve: EleveSeancePoeme) => void;
+  noteSur20?: boolean;
 }) {
   const nbVers = poeme.nb_vers;
   const [versDebut, setVersDebut] = useState(() => premierVers(eleve.position, nbVers));
   const [versFin, setVersFin] = useState(() => premierVers(eleve.position, nbVers));
   const [enCours, setEnCours] = useState(false);
+  const [note, setNote] = useState('');
 
   const borner = (v: number) => Math.max(1, Math.min(nbVers, Math.round(v) || 1));
 
@@ -42,8 +46,13 @@ export default function BlocPoemeSeance({
       toast.error('Le vers de fin doit suivre le vers de début');
       return;
     }
+    const noteLue = noteSur20 ? lireNoteSur20(note) : null;
+    if (noteLue === 'invalide') {
+      toast.error('La note doit être comprise entre 0 et 20');
+      return;
+    }
     setEnCours(true);
-    const res = await noterRecitationPoeme({ poemeId: poeme.id, eleveId: eleve.id, versDebut, versFin, resultat });
+    const res = await noterRecitationPoeme({ poemeId: poeme.id, eleveId: eleve.id, versDebut, versFin, resultat, noteSur20: noteLue });
     setEnCours(false);
     if (!res.success || !res.data) {
       toast.error(res.error || "Erreur lors de l'enregistrement");
@@ -53,6 +62,7 @@ export default function BlocPoemeSeance({
     onMaj({ ...eleve, position, recitations_du_jour: [...eleve.recitations_du_jour, res.data] });
     setVersDebut(premierVers(position, nbVers));
     setVersFin(premierVers(position, nbVers));
+    setNote('');
     toast.success(`Poème : ${resultat === 'recite' ? 'récité' : 'à refaire'}`);
   };
 
@@ -92,6 +102,7 @@ export default function BlocPoemeSeance({
             <span className={r.resultat === 'recite' ? 'text-green-700' : 'text-red-700'}>
               {r.resultat === 'recite' ? 'Récité' : 'À refaire'}
             </span>
+            {r.note_sur_20 != null && ` · ${formaterNoteSur20(r.note_sur_20)}`}
           </span>
           <Button
             variant="ghost"
@@ -137,6 +148,21 @@ export default function BlocPoemeSeance({
           />
         </div>
       </div>
+
+      {noteSur20 && (
+        <div className="flex items-center gap-2">
+          <Label htmlFor="poeme-note-sur-20" className="text-xs shrink-0">Note</Label>
+          <Input
+            id="poeme-note-sur-20"
+            inputMode="decimal"
+            className="w-24 text-center"
+            placeholder="—"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <span className="text-xs text-gray-500">/ 20</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <Button

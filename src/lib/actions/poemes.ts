@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne, execute } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationId, getCurrentUserOrganisationType } from '@/lib/helpers/organisation';
 import { getParentSubscriptionsForEleve } from '@/lib/notifications/getSubscriptions';
 import { sendPushToSubscriptions } from '@/lib/notifications/sendWebPush';
 import { deleteFile } from '@/lib/storage/local';
@@ -36,6 +36,8 @@ export type RecitationPoeme = {
   vers_debut: number;
   vers_fin: number;
   resultat: ResultatPoeme;
+  // Côté arabe uniquement, facultative
+  note_sur_20: number | null;
   remarque: string | null;
   date_recitation: string;
   created_at: string;
@@ -63,7 +65,7 @@ const COLONNES_POEME = `p.id, p.titre, p.nb_vers, p.professeur_id, p.toutes_clas
    FROM poemes_classes pc JOIN classes cl ON cl.id = pc.classe_id
    WHERE pc.poeme_id = p.id) AS classes`;
 
-const COLONNES_RECITATION = `r.id, r.poeme_id, r.eleve_id, r.vers_debut, r.vers_fin, r.resultat, r.remarque,
+const COLONNES_RECITATION = `r.id, r.poeme_id, r.eleve_id, r.vers_debut, r.vers_fin, r.resultat, r.note_sur_20::float AS note_sur_20, r.remarque,
   to_char(r.date_recitation, 'YYYY-MM-DD') AS date_recitation, r.created_at,
   CASE WHEN pf.id IS NULL THEN NULL ELSE pf.prenom || ' ' || pf.nom END AS professeur`;
 
@@ -340,6 +342,8 @@ export type SeancePoeme = {
   poemes: Poeme[];
   poeme: Poeme | null;
   eleves: EleveSeancePoeme[];
+  // Côté arabe : note sur 20 en plus du résultat
+  noteSur20: boolean;
 };
 
 /**
@@ -380,9 +384,11 @@ export async function getSeancePoeme(
       [classeId]
     );
 
+    const noteSur20 = (await getCurrentUserOrganisationType()) === 'arabe';
+
     const poeme = poemeId ? poemes.find((p) => p.id === poemeId) ?? null : null;
     if (!poeme) {
-      return { success: true, data: { classe, poemes, poeme: null, eleves: [] } };
+      return { success: true, data: { classe, poemes, poeme: null, eleves: [], noteSur20 } };
     }
 
     const eleves = await query<EleveSeancePoeme>(
@@ -402,7 +408,7 @@ export async function getSeancePoeme(
       [classeId, poeme.id]
     );
 
-    return { success: true, data: { classe, poemes, poeme, eleves } };
+    return { success: true, data: { classe, poemes, poeme, eleves, noteSur20 } };
   } catch (error) {
     logger.error('[getSeancePoeme] Erreur:', error);
     return { success: false, error: 'Erreur lors du chargement de la séance' };
@@ -468,6 +474,7 @@ export async function noterRecitationPoeme(data: {
   versDebut: number;
   versFin: number;
   resultat: ResultatPoeme;
+  noteSur20?: number | null;
   remarque?: string;
 }): Promise<ActionResult<RecitationPoeme>> {
   try {
@@ -503,11 +510,14 @@ export async function noterRecitationPoeme(data: {
     if (data.resultat !== 'recite' && data.resultat !== 'a_refaire') {
       return { success: false, error: 'Résultat invalide' };
     }
+    if (data.noteSur20 != null && !(data.noteSur20 >= 0 && data.noteSur20 <= 20)) {
+      return { success: false, error: 'La note doit être comprise entre 0 et 20' };
+    }
 
     const inseree = await queryOne<{ id: string }>(
       `INSERT INTO recitations_poemes
-         (poeme_id, eleve_id, professeur_id, classe_id, vers_debut, vers_fin, resultat, remarque, organisation_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+         (poeme_id, eleve_id, professeur_id, classe_id, vers_debut, vers_fin, resultat, remarque, organisation_id, note_sur_20)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [
         data.poemeId,
         data.eleveId,
@@ -518,6 +528,7 @@ export async function noterRecitationPoeme(data: {
         data.resultat,
         data.remarque?.trim() || null,
         eleve.organisation_id,
+        data.noteSur20 ?? null,
       ]
     );
 

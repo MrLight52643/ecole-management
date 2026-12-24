@@ -22,12 +22,13 @@ import {
 } from '@/lib/actions/poemes';
 import BarreAvancement from '@/components/poemes/barre-avancement';
 import LecteurPoeme from '@/components/poemes/lecteur-poeme';
+import { formaterNoteSur20, lireNoteSur20 } from '@/lib/utils/note-sur-20';
 
-type Saisie = { versDebut: number; versFin: number; remarque: string };
+type Saisie = { versDebut: number; versFin: number; remarque: string; note: string };
 
 function saisieDepuis(position: number, nbVers: number): Saisie {
   const debut = Math.min(position + 1, nbVers);
-  return { versDebut: debut, versFin: debut, remarque: '' };
+  return { versDebut: debut, versFin: debut, remarque: '', note: '' };
 }
 
 export default function SeancePoemeCarrousel({
@@ -77,6 +78,11 @@ export default function SeancePoemeCarrousel({
       toast.error('Le vers de fin doit suivre le vers de début');
       return;
     }
+    const noteSur20 = seance.noteSur20 ? lireNoteSur20(saisie.note) : null;
+    if (noteSur20 === 'invalide') {
+      toast.error('La note doit être comprise entre 0 et 20');
+      return;
+    }
     setEnCours(true);
     const res = await noterRecitationPoeme({
       poemeId: poeme.id,
@@ -84,6 +90,7 @@ export default function SeancePoemeCarrousel({
       versDebut: saisie.versDebut,
       versFin: saisie.versFin,
       resultat,
+      noteSur20,
       remarque: saisie.remarque,
     });
     setEnCours(false);
@@ -267,6 +274,7 @@ export default function SeancePoemeCarrousel({
                     <span className={r.resultat === 'recite' ? 'text-green-700' : 'text-red-700'}>
                       {r.resultat === 'recite' ? 'Récité' : 'À refaire'}
                     </span>
+                    {r.note_sur_20 != null && ` · ${formaterNoteSur20(r.note_sur_20)}`}
                     {r.remarque && <span className="block text-gray-500 italic">{r.remarque}</span>}
                   </span>
                   <Button
@@ -355,6 +363,21 @@ export default function SeancePoemeCarrousel({
                 ))}
               </div>
               <p className="text-xs text-gray-500 text-center">Le poème compte {nbVers} vers</p>
+
+              {seance.noteSur20 && (
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="note-sur-20" className="shrink-0">Note</Label>
+                  <Input
+                    id="note-sur-20"
+                    inputMode="decimal"
+                    className="w-24 text-center"
+                    placeholder="—"
+                    value={saisie.note}
+                    onChange={(e) => setSaisie((s) => ({ ...s, note: e.target.value }))}
+                  />
+                  <span className="text-sm text-gray-500">/ 20</span>
+                </div>
+              )}
 
               <div className="space-y-1">
                 <Label htmlFor="remarque">Remarque (facultatif)</Label>

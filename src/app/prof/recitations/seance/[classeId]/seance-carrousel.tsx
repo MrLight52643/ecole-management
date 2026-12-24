@@ -48,6 +48,7 @@ import { dateLocale, formatDate } from '@/lib/utils/dates';
 import { effacerPersistance, ecrirePersistance, lirePersistance } from '@/hooks/use-persisted-state';
 import PlageEditor from './plage-editor';
 import BlocPoemeSeance from './bloc-poeme-seance';
+import { formaterNoteSur20, lireNoteSur20 } from '@/lib/utils/note-sur-20';
 
 const SANS_POEME = 'aucun';
 
@@ -82,6 +83,7 @@ type Saisie = {
   plages: PlageRecitee[];
   etape: number;
   remarque: string;
+  noteSur20?: string;
   punitionType: 'petite' | 'grosse';
   punitionDescription: string;
   devoirs: PlageDevoir[];
@@ -94,6 +96,7 @@ type Saisie = {
 type Faite = {
   recitations: { recitationId?: string; plage: PlageSourate; note: NoteRecitation }[];
   remarque: string;
+  noteSur20?: string;
   devoirIds: string[];
   devoirs: PlageSourate[];
   devoirDate: string;
@@ -196,6 +199,7 @@ function saisieDepuisFaite(faite: Faite): Saisie {
     })),
     etape: 0,
     remarque: faite.remarque,
+    noteSur20: faite.noteSur20,
     punitionType: 'petite',
     punitionDescription: '',
     devoirs: faite.devoirs.map((plage) => ({ cle: nouvelleCle(), plage })),
@@ -224,6 +228,7 @@ function faiteDepuisEleve(eleve: EleveSeance): Faite | null {
       note: r.note,
     })),
     remarque: eleve.recitations_du_jour.find((r) => r.remarque)?.remarque ?? '',
+    noteSur20: eleve.recitations_du_jour.find((r) => r.note_sur_20 != null)?.note_sur_20?.toString() ?? '',
     devoirIds: eleve.devoirs_donnes.map((d) => d.id),
     devoirs: eleve.devoirs_donnes.map(plageDepuisLigne),
     devoirDate: eleve.devoirs_donnes[0]?.date_prevue.slice(0, 10) ?? dansSeptJours(),
@@ -478,6 +483,11 @@ export default function SeanceCarrousel({
       : plagesValides(saisie.devoirTouche ? saisie.devoirs : devoirDepuisPlages(plages, eleve.sens_palier1, revision));
     const devoirDate = saisie.devoirDate;
     const remarque = saisie.remarque.trim();
+    const noteSur20 = seance.noteSur20 ? lireNoteSur20(saisie.noteSur20) : null;
+    if (noteSur20 === 'invalide') {
+      toast.error('La note doit être comprise entre 0 et 20');
+      return;
+    }
     const description = saisie.punitionDescription.trim();
     const punitionType = saisie.punitionType;
     const indexPunition = notees.findIndex((p) => p.note === 'a_refaire');
@@ -488,6 +498,7 @@ export default function SeanceCarrousel({
       [eleveId]: {
         recitations: notees.map((p) => ({ plage: p.plage, note: p.note })),
         remarque,
+        noteSur20: noteSur20?.toString() ?? '',
         devoirIds: [],
         devoirs,
         devoirDate,
@@ -510,6 +521,7 @@ export default function SeanceCarrousel({
           versetDebut: p.plage.versetDebut,
           versetFin: p.plage.versetFin,
           note: p.note,
+          noteSur20,
           remarque: remarque || undefined,
           devoirId: p.devoirId,
           punition:
@@ -583,13 +595,18 @@ export default function SeanceCarrousel({
         note: p.note ?? p.noteAvant!,
       }));
     const remarque = saisie.remarque.trim();
+    const noteSur20 = seance.noteSur20 ? lireNoteSur20(saisie.noteSur20) : null;
+    if (noteSur20 === 'invalide') {
+      toast.error('La note doit être comprise entre 0 et 20');
+      return;
+    }
     const devoirs = devoirsAEnregistrer;
     const devoirDate = saisie.devoirDate;
     const devoirChange =
       devoirs.map(resumePlage).join('|') !== avant.devoirs.map(resumePlage).join('|') ||
       (devoirs.length > 0 && devoirDate !== avant.devoirDate);
 
-    majFaite(eleveId, { recitations, remarque, devoirs, devoirDate });
+    majFaite(eleveId, { recitations, remarque, noteSur20: noteSur20?.toString() ?? '', devoirs, devoirDate });
     setReprise(false);
 
     for (const r of recitations) {
@@ -602,6 +619,7 @@ export default function SeanceCarrousel({
         versetFin: r.plage.versetFin,
         note: r.note,
         remarque,
+        ...(seance.noteSur20 ? { noteSur20 } : {}),
       });
       if (!result.success) {
         toast.error(`${prenom} : ${result.error || 'correction impossible'}`);
@@ -738,7 +756,7 @@ export default function SeanceCarrousel({
 
   const elevePoeme = poemeSeance?.eleves.find((e) => e.id === eleve.id);
   const blocPoeme = poemeSeance?.poeme && elevePoeme && (
-    <BlocPoemeSeance key={eleve.id} poeme={poemeSeance.poeme} eleve={elevePoeme} onMaj={majElevePoeme} />
+    <BlocPoemeSeance key={eleve.id} poeme={poemeSeance.poeme} eleve={elevePoeme} onMaj={majElevePoeme} noteSur20={seance.noteSur20} />
   );
 
   return (
@@ -849,6 +867,9 @@ export default function SeanceCarrousel({
                     <span className="text-sm text-gray-600"> · {resumePlage(r.plage)}</span>
                   </p>
                 ))}
+                {faite.noteSur20 && (
+                  <p className="text-lg font-semibold">{formaterNoteSur20(faite.noteSur20)}</p>
+                )}
                 {faite.remarque && (
                   <p className="text-sm text-gray-500 italic">{faite.remarque}</p>
                 )}
@@ -1018,6 +1039,21 @@ export default function SeanceCarrousel({
                       ? 'Enregistrer et suivant'
                       : 'Plage suivante'}
                   </Button>
+                </div>
+              )}
+
+              {seance.noteSur20 && (
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="note-sur-20" className="shrink-0">Note</Label>
+                  <Input
+                    id="note-sur-20"
+                    inputMode="decimal"
+                    className="w-24"
+                    placeholder="—"
+                    value={saisie.noteSur20 ?? ''}
+                    onChange={(e) => setSaisie((etat) => ({ ...etat, noteSur20: e.target.value }))}
+                  />
+                  <span className="text-sm text-gray-500">/ 20</span>
                 </div>
               )}
 

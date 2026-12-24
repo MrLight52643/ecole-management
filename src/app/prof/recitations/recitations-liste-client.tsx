@@ -33,6 +33,7 @@ import { useRouter } from 'next/navigation';
 import { VuChecks } from '@/components/shared/vu-checks';
 import RecitationActions from './recitation-actions';
 import { NavigateurEleves } from '@/components/shared/navigateur-eleves';
+import { formaterNoteSur20 } from '@/lib/utils/note-sur-20';
 
 type Props = {
   classes: ClasseProfesseur[];
@@ -486,6 +487,9 @@ export default function RecitationsListeClient({ classes, initialRecitations, ty
                         <Badge className={noteConfig.color}>
                           {noteConfig.label}
                         </Badge>
+                        {recitation.note_sur_20 != null && (
+                          <span className="ml-2 text-sm font-semibold">{formaterNoteSur20(recitation.note_sur_20)}</span>
+                        )}
                       </TableCell>
                       <TableCell className="max-w-[120px] md:max-w-xs">
                         {recitation.remarque ? (
@@ -571,6 +575,9 @@ export default function RecitationsListeClient({ classes, initialRecitations, ty
                             <Badge className={recNoteConfig.color}>
                               {recNoteConfig.label}
                             </Badge>
+                            {rec.note_sur_20 != null && (
+                              <span className="ml-2 text-sm font-semibold">{formaterNoteSur20(rec.note_sur_20)}</span>
+                            )}
                           </TableCell>
                           <TableCell className="max-w-[120px] md:max-w-xs">
                             {rec.remarque ? (

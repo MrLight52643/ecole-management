@@ -34,6 +34,8 @@ export type Recitation = {
   verset_debut: number;
   verset_fin: number;
   note: NoteRecitation;
+  // Côté arabe uniquement, facultative
+  note_sur_20: number | null;
   remarque: string | null;
   date_recitation: string;
   type_seance: TypeSeance;
@@ -99,6 +101,7 @@ export async function creerRecitation(data: {
   versetDebut: number;
   versetFin: number;
   note: NoteRecitation;
+  noteSur20?: number | null;
   remarque?: string;
   devoirId?: string;
   punition?: { type: 'petite' | 'grosse'; description: string };
@@ -189,6 +192,10 @@ export async function creerRecitation(data: {
       return { success: false, error: 'Verset de fin doit être >= verset de début pour une même sourate' };
     }
 
+    if (data.noteSur20 != null && !(data.noteSur20 >= 0 && data.noteSur20 <= 20)) {
+      return { success: false, error: 'La note doit être comprise entre 0 et 20' };
+    }
+
     // Récupérer l'organisation
     const organisationId = await getCurrentUserOrganisationId();
     logger.log('🔍 [creerRecitation] Organisation ID:', organisationId);
@@ -216,8 +223,8 @@ export async function creerRecitation(data: {
       `INSERT INTO recitations_coran (
         eleve_id, professeur_id, classe_id, sourate_debut_numero, sourate_debut_nom,
         sourate_fin_numero, sourate_fin_nom, verset_debut, verset_fin, note, remarque, organisation_id, devoir_id,
-        type_seance
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        type_seance, note_sur_20
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       RETURNING *`,
       [
         data.eleveId,
@@ -234,6 +241,7 @@ export async function creerRecitation(data: {
         organisationId || null,
         data.devoirId || null,
         typeSeance,
+        data.noteSur20 ?? null,
       ]
     );
 
@@ -889,6 +897,7 @@ export async function modifierRecitation(
     versetDebut?: number;
     versetFin?: number;
     note?: NoteRecitation;
+    noteSur20?: number | null;
     remarque?: string;
   }
 ): Promise<ActionResult<Recitation>> {
@@ -976,6 +985,13 @@ export async function modifierRecitation(
     if (data.remarque !== undefined) {
       setClauses.push(`remarque = $${paramIndex++}`);
       params.push(data.remarque);
+    }
+    if (data.noteSur20 !== undefined) {
+      if (data.noteSur20 !== null && !(data.noteSur20 >= 0 && data.noteSur20 <= 20)) {
+        return { success: false, error: 'La note doit être comprise entre 0 et 20' };
+      }
+      setClauses.push(`note_sur_20 = $${paramIndex++}`);
+      params.push(data.noteSur20);
     }
 
     if (setClauses.length === 0) {
@@ -1812,6 +1828,7 @@ export type RecitationSeance = Pick<
   Recitation,
   | 'id'
   | 'note'
+  | 'note_sur_20'
   | 'remarque'
   | 'sourate_debut_numero'
   | 'sourate_debut_nom'
@@ -1842,6 +1859,8 @@ export type SeanceRecitation = {
   classe: { id: string; nom: string };
   eleves: EleveSeance[];
   type: TypeSeance;
+  // Côté arabe : note sur 20 en plus de l'appréciation
+  noteSur20: boolean;
 };
 
 /**
@@ -1959,7 +1978,9 @@ export async function getSeanceRecitation(
       sens_palier1: ligne.sens_palier1,
     }));
 
-    return { success: true, data: { classe, eleves, type } };
+    const noteSur20 = (await getCurrentUserOrganisationType()) === 'arabe';
+
+    return { success: true, data: { classe, eleves, type, noteSur20 } };
   } catch (error) {
     logger.error('❌ [getSeanceRecitation] Erreur:', error);
     return {

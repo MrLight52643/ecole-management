@@ -67,6 +67,7 @@ import {
   type NoteRecitation,
 } from '@/lib/actions/recitations';
 import { VuChecks } from '@/components/shared/vu-checks';
+import { formaterNoteSur20 } from '@/lib/utils/note-sur-20';
 
 const NOTES_OPTIONS: { value: NoteRecitation; label: string; color: string }[] = [
   { value: 'a_refaire', label: 'À refaire', color: 'bg-red-600' },
@@ -832,6 +833,9 @@ export default function AdminRecitationsPage() {
                                       <Badge>{(item as any).note}</Badge>
                                     );
                                   })()}
+                                  {(item as any).note_sur_20 != null && (
+                                    <span className="text-sm font-semibold">{formaterNoteSur20((item as any).note_sur_20)}</span>
+                                  )}
                                 </div>
                                 {(item as any).remarque && (
                                   <p className="text-sm text-gray-600 italic">

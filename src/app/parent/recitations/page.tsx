@@ -8,6 +8,7 @@ import {
   getDevoirsRecitationForParent,
   type NoteRecitation,
 } from '@/lib/actions/recitations';
+import { formaterNoteSur20 } from '@/lib/utils/note-sur-20';
 
 export const dynamic = 'force-dynamic';
 
@@ -123,9 +124,14 @@ export default async function ParentRecitationsPage() {
                           {recitation.remarque ? ` · ${recitation.remarque}` : ''}
                         </p>
                       </div>
-                      <Badge variant="outline" className={NOTES[recitation.note].classe}>
-                        {NOTES[recitation.note].label}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        {recitation.note_sur_20 != null && (
+                          <span className="text-sm font-semibold">{formaterNoteSur20(recitation.note_sur_20)}</span>
+                        )}
+                        <Badge variant="outline" className={NOTES[recitation.note].classe}>
+                          {NOTES[recitation.note].label}
+                        </Badge>
+                      </div>
                     </div>
                   ))}
                 </div>
