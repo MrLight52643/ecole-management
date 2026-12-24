@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { getEleveOrganisationType } from '@/lib/helpers/organisation';
 import { getVersionsBilanEleve } from '@/lib/actions/bilans';
 import { formatDate } from '@/lib/utils/dates';
+import AccuserLectureBilan from '@/components/bilans/accuser-lecture-bilan';
 
-// Parent : seules les versions validées par l'administration existent ici
+// Parent : seules les versions validées par l'administration existent ici, toutes conservées
 export default async function BilansEleve({ eleveId }: { eleveId: string }) {
   if ((await getEleveOrganisationType(eleveId)) !== 'arabe') return null;
 
@@ -20,27 +21,32 @@ export default async function BilansEleve({ eleveId }: { eleveId: string }) {
           <FileCheck2 className="h-5 w-5" />
           Bilans de compétences
         </CardTitle>
-        <CardDescription>Fiches validées par l&apos;école, imprimables</CardDescription>
+        <CardDescription>Bilans validés par l&apos;école, tous conservés et imprimables</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {versions.map((v) => (
-          <Link
+          <div
             key={v.id}
-            href={`/bilans/version/${v.id}`}
-            target="_blank"
-            className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 hover:bg-muted/50"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-border p-3"
           >
-            <span>
-              <span className="font-medium">
-                {v.titre_periode}
-                {v.numero > 1 && ` – version ${v.numero}`}
+            <Link href={`/bilans/version/${v.id}`} target="_blank" className="flex items-center gap-2 hover:underline">
+              <Printer className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <span>
+                <span className="font-medium">
+                  {v.titre_periode}
+                  {v.numero > 1 && ` – version ${v.numero}`}
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {v.classe_nom} · validé le {formatDate(v.valide_le)}
+                </span>
               </span>
-              <span className="block text-sm text-muted-foreground">
-                {v.classe_nom} · validé le {formatDate(v.valide_le)}
-              </span>
-            </span>
-            <Printer className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          </Link>
+            </Link>
+            {v.lu_le ? (
+              <span className="text-xs text-green-700">Lu le {formatDate(v.lu_le)}</span>
+            ) : (
+              <AccuserLectureBilan versionId={v.id} />
+            )}
+          </div>
         ))}
       </CardContent>
     </Card>

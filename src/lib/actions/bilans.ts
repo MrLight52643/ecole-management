@@ -48,6 +48,7 @@ export type VersionResume = {
   id: string;
   numero: number;
   valide_le: string;
+  lu_le: string | null;
 };
 
 export type BilanEleve = {
@@ -75,6 +76,7 @@ export type BilanVersionParent = {
   id: string;
   numero: number;
   valide_le: string;
+  lu_le: string | null;
   titre_periode: string;
   classe_nom: string;
 };
@@ -403,7 +405,8 @@ export async function getBilanEleve(
 
     const versions = bilan
       ? await query<VersionResume>(
-          `SELECT id, numero, to_json(valide_le) #>> '{}' AS valide_le FROM bilan_versions WHERE bilan_id = $1 ORDER BY numero DESC`,
+          `SELECT id, numero, to_json(valide_le) #>> '{}' AS valide_le, to_json(lu_le) #>> '{}' AS lu_le
+           FROM bilan_versions WHERE bilan_id = $1 ORDER BY numero DESC`,
           [bilan.id]
         )
       : [];
@@ -654,7 +657,8 @@ export async function getVersionsBilanEleve(
     if (!(await peutVoirEleve(eleveId))) return { success: false, error: 'Accès refusé' };
 
     const versions = await query<BilanVersionParent>(
-      `SELECT v.id, v.numero, to_json(v.valide_le) #>> '{}' AS valide_le, bp.titre AS titre_periode, c.nom AS classe_nom
+      `SELECT v.id, v.numero, to_json(v.valide_le) #>> '{}' AS valide_le, to_json(v.lu_le) #>> '{}' AS lu_le,
+              bp.titre AS titre_periode, c.nom AS classe_nom
        FROM bilan_versions v
        JOIN bilans b ON b.id = v.bilan_id
        JOIN bilan_periodes bp ON bp.id = b.periode_id
@@ -668,6 +672,36 @@ export async function getVersionsBilanEleve(
   } catch (error) {
     logger.error('Erreur chargement versions bilan:', error);
     return { success: false, error: 'Impossible de charger les bilans' };
+  }
+}
+
+// Parent : accusé de lecture d'un bilan validé (le premier parent qui confirme)
+export async function accuserLectureBilan(versionId: string): Promise<ActionResult<void>> {
+  try {
+    if ((await getCurrentUserRole()) !== 'parent') return { success: false, error: 'Réservé aux parents' };
+
+    const account = await getCurrentAccount();
+    if (!account) return { success: false, error: 'Non authentifié' };
+
+    const version = await queryOne<{ eleve_id: string }>(
+      `SELECT b.eleve_id FROM bilan_versions v JOIN bilans b ON b.id = v.bilan_id WHERE v.id = $1`,
+      [versionId]
+    );
+    if (!version || !(await peutVoirEleve(version.eleve_id))) {
+      return { success: false, error: 'Bilan introuvable' };
+    }
+
+    await execute(
+      'UPDATE bilan_versions SET lu_le = now(), lu_par = $1 WHERE id = $2 AND lu_le IS NULL',
+      [account.id, versionId]
+    );
+
+    revaliderBilans();
+    revalidatePath('/parent/resultats');
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur accusé de lecture bilan:', error);
+    return { success: false, error: "Impossible d'enregistrer la lecture" };
   }
 }
 

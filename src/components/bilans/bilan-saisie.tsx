@@ -451,6 +451,9 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
               >
                 <span>
                   Version {v.numero} – validée le {formatDate(v.valide_le)}
+                  <span className={cn('block text-xs', v.lu_le ? 'text-green-700' : 'text-muted-foreground')}>
+                    {v.lu_le ? `Lu par le parent le ${formatDate(v.lu_le)}` : 'Pas encore lu par le parent'}
+                  </span>
                 </span>
                 <Printer className="h-4 w-4 text-muted-foreground" />
               </Link>
