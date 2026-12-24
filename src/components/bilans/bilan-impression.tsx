@@ -127,6 +127,7 @@ export default function BilanImpression({ bilan }: { bilan: BilanImprimable }) {
           <Bloc titre="Points forts :" texte={contenu.points_forts} />
           <Bloc titre="Compétences à retravailler en priorité :" texte={contenu.a_retravailler} />
           <Bloc titre="Objectifs pour la prochaine période :" texte={contenu.objectifs} />
+          {contenu.comportement && <Bloc titre="Comportement et attentes :" texte={contenu.comportement} />}
           <div>
             <p className="font-semibold">Appréciation générale</p>
             <ul>

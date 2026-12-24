@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { AjoutLigne, LibelleEditable } from '@/components/bilans/grille-editeur';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { enregistrerBilan, validerBilan, type BilanEleve } from '@/lib/actions/bilans';
+import { enregistrerBilan, enregistrerNoteDirection, validerBilan, type BilanEleve } from '@/lib/actions/bilans';
 import {
   APPRECIATIONS,
   BAREMES,
@@ -39,6 +39,8 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
   const [contenu, setContenu] = useState<ContenuBilan>(bilan.contenu);
   const [modifie, setModifie] = useState(false);
   const [enCours, setEnCours] = useState(false);
+  const [noteDirection, setNoteDirection] = useState(bilan.note_direction ?? '');
+  const [noteDirectionModifiee, setNoteDirectionModifiee] = useState(false);
 
   const lectureSeule = bilan.role === 'professeur' && !bilan.periode.ouvert;
   const total = contenu.domaines.reduce((n, d) => n + d.competences.length, 0);
@@ -91,6 +93,19 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
       bilan.role === 'admin' ? 'Bilan enregistré' : 'Bilan enregistré, en attente de validation'
     );
     router.refresh();
+  };
+
+  const enregistrerDirection = async () => {
+    if (!bilan.bilan_id) return;
+    setEnCours(true);
+    const result = await enregistrerNoteDirection(bilan.bilan_id, noteDirection);
+    setEnCours(false);
+    if (!result.success) {
+      toast.error(result.error || 'Erreur');
+      return;
+    }
+    setNoteDirectionModifiee(false);
+    toast.success('Note de la direction enregistrée');
   };
 
   const valider = async () => {
@@ -333,6 +348,7 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
               ['points_forts', 'Points forts'],
               ['a_retravailler', 'Compétences à retravailler en priorité'],
               ['objectifs', 'Objectifs pour la prochaine période'],
+              ['comportement', 'Comportement et attentes'],
             ] as const
           ).map(([champ, label]) => (
             <div key={champ} className="space-y-1">
@@ -340,7 +356,7 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
               <Textarea
                 id={`bilan-${champ}`}
                 rows={3}
-                value={contenu[champ]}
+                value={contenu[champ] ?? ''}
                 disabled={lectureSeule}
                 onChange={(e) => maj((c) => ({ ...c, [champ]: e.target.value }))}
               />
@@ -371,6 +387,46 @@ export default function BilanSaisie({ bilan, basePath }: { bilan: BilanEleve; ba
           </div>
         </CardContent>
       </Card>
+
+      {bilan.role === 'admin' && (
+        <Card className="border-amber-300 bg-amber-50/40">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Direction (visible par l&apos;administration uniquement)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm">
+              Note de comportement :{' '}
+              <span className="font-semibold">{bilan.points_comportement ?? 100} / 100</span>
+            </p>
+            {bilan.bilan_id ? (
+              <div className="space-y-2">
+                <Label htmlFor="bilan-note-direction">Note de la direction</Label>
+                <Textarea
+                  id="bilan-note-direction"
+                  rows={3}
+                  value={noteDirection}
+                  onChange={(e) => {
+                    setNoteDirection(e.target.value);
+                    setNoteDirectionModifiee(true);
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={enregistrerDirection}
+                  disabled={enCours || !noteDirectionModifiee}
+                >
+                  Enregistrer la note
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Enregistrez d&apos;abord le bilan pour ajouter une note de la direction.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {(bilan.bilan_id || bilan.versions.length > 0) && (
         <Card>

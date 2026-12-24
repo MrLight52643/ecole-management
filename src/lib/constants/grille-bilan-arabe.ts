@@ -40,6 +40,8 @@ export type ContenuBilan = {
   points_forts: string;
   a_retravailler: string;
   objectifs: string;
+  // Comportement et attentes vis-à-vis de l'élève (absent des bilans antérieurs)
+  comportement?: string;
   appreciation: Appreciation | null;
 };
 
@@ -162,6 +164,7 @@ export function contenuBilanVide(
     points_forts: '',
     a_retravailler: '',
     objectifs: '',
+    comportement: '',
     appreciation: null,
   };
 }

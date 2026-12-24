@@ -58,6 +58,9 @@ export type BilanEleve = {
   contenu: ContenuBilan;
   versions: VersionResume[];
   role: 'admin' | 'professeur';
+  // Admin uniquement (null pour le professeur)
+  note_direction: string | null;
+  points_comportement: number | null;
 };
 
 export type BilanImprimable = {
@@ -185,7 +188,11 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
   const points_forts = texte(brut.points_forts, 2000);
   const a_retravailler = texte(brut.a_retravailler, 2000);
   const objectifs = texte(brut.objectifs, 2000);
-  if (enseignant === null || points_forts === null || a_retravailler === null || objectifs === null) {
+  const comportement = texte(brut.comportement ?? '', 2000);
+  if (
+    enseignant === null || points_forts === null || a_retravailler === null || objectifs === null ||
+    comportement === null
+  ) {
     return 'Texte trop long (2000 caractères maximum)';
   }
   if (typeof brut.date_bilan !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(brut.date_bilan)) {
@@ -201,6 +208,7 @@ function validerContenu(brut: ContenuBilan): ContenuBilan | string {
     points_forts: points_forts.trim(),
     a_retravailler: a_retravailler.trim(),
     objectifs: objectifs.trim(),
+    comportement: comportement.trim(),
     appreciation: brut.appreciation ?? null,
   };
 }
@@ -368,10 +376,18 @@ export async function getBilanEleve(
     const eleve = await eleveDeLaPeriode(acces.periode, eleveId);
     if (!eleve) return { success: false, error: "Cet élève n'est pas dans la classe du bilan" };
 
-    const bilan = await queryOne<{ id: string; statut: StatutBilan; contenu: ContenuBilan }>(
-      'SELECT id, statut, contenu FROM bilans WHERE periode_id = $1 AND eleve_id = $2',
+    const bilan = await queryOne<{ id: string; statut: StatutBilan; contenu: ContenuBilan; note_direction: string | null }>(
+      'SELECT id, statut, contenu, note_direction FROM bilans WHERE periode_id = $1 AND eleve_id = $2',
       [periodeId, eleveId]
     );
+
+    const estAdmin = acces.role === 'admin';
+    const solde = estAdmin
+      ? await queryOne<{ points_actuels: number }>(
+          'SELECT points_actuels FROM solde_points_eleves WHERE eleve_id = $1',
+          [eleveId]
+        )
+      : null;
 
     let contenu = bilan?.contenu;
     if (!contenu) {
@@ -402,6 +418,8 @@ export async function getBilanEleve(
         contenu,
         versions,
         role: acces.role,
+        note_direction: estAdmin ? bilan?.note_direction ?? null : null,
+        points_comportement: estAdmin ? solde?.points_actuels ?? 100 : null,
       },
     };
   } catch (error) {
@@ -529,6 +547,35 @@ export async function validerBilan(bilanId: string): Promise<ActionResult<void>>
   } catch (error) {
     logger.error('Erreur validation bilan:', error);
     return { success: false, error: 'Impossible de valider le bilan' };
+  }
+}
+
+// Admin : note de la direction, sans effet sur la validation ni sur ce que lisent les parents
+export async function enregistrerNoteDirection(
+  bilanId: string,
+  note: string
+): Promise<ActionResult<void>> {
+  try {
+    const bilan = await queryOne<{ periode_id: string }>(
+      'SELECT periode_id FROM bilans WHERE id = $1',
+      [bilanId]
+    );
+    if (!bilan) return { success: false, error: 'Bilan introuvable' };
+
+    const acces = await verifierAccesPeriode(bilan.periode_id);
+    if ('erreur' in acces) return { success: false, error: acces.erreur };
+    if (acces.role !== 'admin') return { success: false, error: 'Réservé à la direction' };
+
+    const valeur = texte(note, 2000);
+    if (valeur === null) return { success: false, error: 'Texte trop long (2000 caractères maximum)' };
+
+    await execute('UPDATE bilans SET note_direction = $1 WHERE id = $2', [valeur.trim() || null, bilanId]);
+
+    revalidatePath('/admin/bilans', 'layout');
+    return { success: true };
+  } catch (error) {
+    logger.error('Erreur enregistrement note direction:', error);
+    return { success: false, error: "Impossible d'enregistrer la note" };
   }
 }
 
