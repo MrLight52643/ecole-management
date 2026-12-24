@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { execute, query, queryOne, transaction } from '@/lib/db';
 import { getCurrentAccount, getCurrentUserRole } from '@/lib/auth/actions';
-import { getCurrentUserOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
+import { getCurrentUserOrganisationType, getEleveOrganisationType, requireOrganisationId } from '@/lib/helpers/organisation';
 import {
   APPRECIATIONS,
   BAREMES,
@@ -620,16 +620,18 @@ export async function getBilanImprimable(bilanId: string): Promise<ActionResult<
 async function peutVoirEleve(eleveId: string): Promise<boolean> {
   const account = await getCurrentAccount();
   if (!account) return false;
-  if ((await getCurrentUserOrganisationType()) !== 'arabe') return false;
 
   const role = await getCurrentUserRole();
+  // Un compte parent peut être rattaché à la filière Coran avec un enfant en filière arabe
   if (role === 'parent') {
+    if ((await getEleveOrganisationType(eleveId)) !== 'arabe') return false;
     const liaison = await queryOne<{ id: string }>(
       'SELECT id FROM parent_eleves WHERE parent_account_id = $1 AND eleve_id = $2 AND actif = true',
       [account.id, eleveId]
     );
     return !!liaison;
   }
+  if ((await getCurrentUserOrganisationType()) !== 'arabe') return false;
   if (role === 'admin') {
     const eleve = await queryOne<{ organisation_id: string | null }>(
       'SELECT organisation_id FROM eleves WHERE id = $1',
